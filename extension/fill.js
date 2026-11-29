@@ -400,11 +400,22 @@
     const text = (b) => (b.textContent || b.value || '').trim();
     const fields = visibleFields();
     const last = fields[fields.length - 1];
-    const all = deepAll(scope, 'button, input[type=submit]').filter((b) => visible(b) && SUBMIT.test(text(b)));
+    // SmartRecruiters' steps end in a <spl-button>Next</spl-button>, not a <button>. "Apply with Indeed / LinkedIn"
+    // signs you in elsewhere: never a submit.
+    const SR = /(^|\.)smartrecruiters\.com$/.test(location.hostname);
+    const all = deepAll(scope, 'button, input[type=submit]' + (SR ? ', spl-button' : '')).filter(
+      (b) =>
+        visible(b) &&
+        !/\bwith (indeed|linkedin|google|seek)\b/i.test(text(b)) &&
+        (SUBMIT.test(text(b)) || (SR && /^next$/i.test(text(b)))),
+    );
     const after = last ? all.filter((b) => last.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) : all;
     const pool = after.length ? after : all;
     return (
-      pool.find((b) => /submit application|^submit$/i.test(text(b))) || pool.find((b) => b.type === 'submit') || null
+      pool.find((b) => /submit application|^submit$/i.test(text(b))) ||
+      pool.find((b) => b.type === 'submit') ||
+      (SR && pool.find((b) => /^next$/i.test(text(b)))) ||
+      null
     );
   }
 
