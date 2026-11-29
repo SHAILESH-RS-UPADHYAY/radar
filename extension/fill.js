@@ -127,14 +127,15 @@
   /** The element that names a control: <label for>, aria-labelledby, Lever's card title, a wrapping label, its block. */
   function labelFor(el) {
     const forIt = labelOf(el.id, el);
-    if (forIt && forIt.textContent.trim()) return forIt;
+    // Workable's file label holds only an icon's fallback text; its name is in aria-labelledby.
+    if (forIt && textOf(forIt).trim()) return forIt;
     const by = el.getAttribute('aria-labelledby');
     const named =
       by &&
       by
         .split(/\s+/)
         .map((id) => document.getElementById(id))
-        .find((n) => n && n.textContent.trim());
+        .find((n) => n && textOf(n).trim());
     if (named) return named;
     // Lever writes the question once per card (.application-label); the input's own label may hold helper text.
     const card = el.closest('.application-question');
@@ -408,7 +409,10 @@
         'input[type=file]#resume, input[type=file][name="resume"], input[type=file][id*="resume" i], input[type=file][name*="resume" i], input[type=file][aria-label*="resume" i]',
       ) ||
       deepAll(scope, 'input[type=file]').find((i) => /resume|\bcv\b/i.test(labelText(i))) ||
-      deepAll(scope, 'input[type=file]')[0]
+      // Never a photo / avatar / cover-letter box: a resume there is worse than none.
+      deepAll(scope, 'input[type=file]').find(
+        (i) => !/photo|avatar|picture|image|cover/i.test(labelText(i) + ' ' + i.accept),
+      )
     );
   }
 
