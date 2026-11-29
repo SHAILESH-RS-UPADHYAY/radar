@@ -6,6 +6,7 @@ import { retireClosedMatches, reviveReopenedMatches } from '@/lib/pipeline/verif
 import { explainVectorError } from '@/lib/ai/embeddings';
 import type { ScanEvent } from '@/lib/scan-events';
 import { runScrape } from '@/lib/pipeline/scrape';
+import { ensureCompaniesSeeded } from '@/lib/scraper/seed';
 
 export const maxDuration = 60;
 export const dynamic = 'force-dynamic';
@@ -41,6 +42,7 @@ export async function POST(req: NextRequest) {
   // Sources added since the last pipeline run (new seed companies) have never been read: read a few after the answer
   // is sent, so the next scan already scores their jobs instead of waiting for the 6-hourly cron.
   after(async () => {
+    await ensureCompaniesSeeded(supabase).catch(() => {});
     const { data: fresh } = await supabase
       .from('companies')
       .select('id')
