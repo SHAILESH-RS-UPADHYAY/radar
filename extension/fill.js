@@ -917,9 +917,14 @@
     fieldsBefore >= 3 && visibleFields().length === 0 && !deepAll(document, '[aria-invalid="true"]').some(visible);
   // The employer turned the application away (Ramp's per-team limit, a duplicate): the form is gone, but nothing was sent.
   const REFUSED =
-    /(couldn['’]?t|could not|unable to) submit your application|reached your application limit|already (applied|submitted an application)|not (eligible|able) to apply/i;
+    /(couldn['’]?t|could not|unable to) submit your application|reached your application limit|not (eligible|able) to apply/i;
   const refused = () => REFUSED.test(pageText());
-  const confirmed = () => !refused() && (confirmedPath() || confirmations() > textBefore || formGone());
+  // The employer already holds an application for this posting (Lever's /already-received): it is applied, so it is
+  // logged as applied (C2 · OPS, and the duplicate check keeps RADAR from opening it again).
+  const ALREADY =
+    /already (applied|submitted an application)|application (was )?already (been )?(submitted|received)|\/already-received\b/i;
+  const already = () => ALREADY.test(pageText()) || ALREADY.test(location.pathname);
+  const confirmed = () => already() || (!refused() && (confirmedPath() || confirmations() > textBefore || formGone()));
 
   // =====================================================================================================
   // The panel (top frame only): shadow DOM, so the page's styles never touch it. Drag it by its header; ─ or a
