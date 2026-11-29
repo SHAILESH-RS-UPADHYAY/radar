@@ -369,6 +369,14 @@ const handlers = {
   async armed(msg, sender) {
     return { ok: !!(await update(sender.tab.id, { armedAt: Date.now() })) };
   },
+  // A form asks for the code the employer emailed: the RADAR tab reads it from your Gmail (its own session).
+  async 'security-code'(msg, sender) {
+    const entry = await read(sender.tab.id);
+    if (!entry) return { code: null };
+    return chrome.tabs
+      .sendMessage(entry.radarTab, { type: 'security-code', since: Number(msg.since) || 0 })
+      .catch(() => ({ code: null }));
+  },
   // The employer confirmed, or you pressed "I submitted it": RADAR logs the application once.
   async submitted(msg, sender) {
     const entry = await read(sender.tab.id);

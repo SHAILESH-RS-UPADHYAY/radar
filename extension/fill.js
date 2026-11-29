@@ -1394,12 +1394,40 @@
   let fuseWhy = '';
   let fuseWhyLine = null;
   /** The fuse burned down: press the form's Submit and log it when the employer confirms. */
+  /** Read the code the employer just emailed (via RADAR, from your Gmail), type it, and press Submit again. */
+  let codeTried = false;
+  async function enterEmailedCode(hud, sentAt) {
+    if (codeTried) return false;
+    codeTried = true;
+    hud.log('SYS', 'the employer emailed a security code: reading it from your Gmail…', 'dim');
+    let code = null;
+    for (let t = 0; t < 24 && !code; t++) {
+      const res = await ask({ type: 'security-code', since: sentAt });
+      code = res && res.code;
+      if (!code) await sleep(5000);
+    }
+    if (!code) {
+      hud.log('ERR', 'no security code arrived in Gmail within 2 minutes', 'err');
+      return false;
+    }
+    const boxes = deepAll(document, '[id^="security-input"]').filter(visible);
+    // Greenhouse shows one box per character; some forms one box for the whole code.
+    if (boxes.length > 1) boxes.forEach((b, n) => setValue(b, code[n] || ''));
+    else setValue(boxes[0], code);
+    hud.log('OK', 'security code typed from your Gmail', 'ok');
+    await sleep(500);
+    const again = submitCandidates()[0];
+    if (again) again.click();
+    return true;
+  }
+
   async function sendNow(hud) {
     if (captchaNow()) return park(hud, ['a CAPTCHA is on the form: finish it, then press Submit']);
     const button = submitCandidates()[0];
     if (!button) return park(hud, ['no Submit button found: press it yourself']);
     hud.log('SYS', "fuse burned down: pressing the form's Submit", 'dim');
     await ask({ type: 'armed' });
+    const sentAt = Date.now();
     button.click();
     for (let i = 0; i < 60; i++) {
       await sleep(1000);
@@ -1409,9 +1437,15 @@
         if (res && res.ok) hud.done(LOGGED);
         return;
       }
-      // Greenhouse may email a one-time code before it accepts: that code is yours to type.
-      if (deepAll(document, '[id^="security-input"]').some(visible))
+      // Greenhouse may email a one-time code before it accepts: RADAR reads it from your Gmail and types it.
+      // (Once typed, the boxes linger while the employer checks it: wait for the confirmation then.)
+      if (!codeTried && deepAll(document, '[id^="security-input"]').some(visible)) {
+        if (await enterEmailedCode(hud, sentAt)) {
+          i = 0;
+          continue;
+        }
         return park(hud, ['the employer emailed you a security code: type it here, then press Submit (RADAR logs it)']);
+      }
       // Some forms (Ashby) take the first click to run their invisible check: press once more.
       if (i === 4 && !confirmed() && submitCandidates()[0]) submitCandidates()[0].click();
       if (captchaNow()) return park(hud, ['a CAPTCHA appeared after Submit: finish it in this tab']);
