@@ -39,6 +39,10 @@ export async function POST(req: NextRequest) {
   const state = url ? await checkPosting(politeFetcher({ timeoutMs: 12_000 }), url) : 'unknown';
   if (state === 'closed') await recordChecks(supabase, [], [match.job_id]);
 
+  // RADAR opened it and it is live: the page only looked gone (a board link that bounces to the company's site).
+  // The match stays where it is.
+  if (state === 'live') return NextResponse.json({ closed: false, checked: state });
+
   // Applied matches stay in C2 · OPS; only Discovery / Vault ones are retired.
   if (match.status === 'new' || match.status === 'saved') {
     const { error: e } = await supabase

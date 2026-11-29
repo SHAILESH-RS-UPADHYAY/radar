@@ -609,7 +609,7 @@ export default function DashboardPage() {
     const m = matches.find((x) => x.id === id);
     if (!m) return;
     const company = m.job.company.name;
-    let url = m.job.resolved_url || m.job.form_url || m.job.apply_url;
+    let url = m.job.form_url || m.job.resolved_url || m.job.apply_url;
     // A board job (Indeed, LinkedIn, 4dayweek…) applies through an account there: look for the same role on the
     // employer's own ATS first, where RADAR can fill it.
     if (isBoardUrl(url)) {
