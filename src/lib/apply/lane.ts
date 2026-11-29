@@ -35,11 +35,28 @@ export function applyLane(job: Parameters<typeof applyUrl>[0]): { lane: Lane; vi
   return { lane: 'you', via };
 }
 
-/** One posting however it is linked: host + path, no query, hash, trailing slash or "/apply" step. */
+// Query parameters that name the posting itself (Greenhouse embed token, ?gh_jid=, Indeed jk…); the rest is tracking.
+const ID_PARAMS = ['for', 'token', 'gh_jid', 'jk', 'vjk', 'id', 'jobid', 'job_id', 'currentjobid'];
+
+/**
+ * One posting however it is linked: host + path without a trailing slash or "/apply" step, plus the query parameters
+ * that identify the job. A Greenhouse embed (?for=x&token=1) and its board page (/x/jobs/1) are the same posting.
+ * A mail link is never a posting.
+ */
 export function postingKey(url: string | null | undefined): string | null {
   try {
     const u = new URL(url || '');
-    return (u.hostname.replace(/^www\./, '') + u.pathname.replace(/\/(apply|application)?\/?$/i, '')).toLowerCase();
+    const host = u.hostname.replace(/^www\./, '').toLowerCase();
+    if (/(^|\.)mail\.google\.com$/.test(host)) return null;
+    const q = new Map([...u.searchParams].map(([k, v]) => [k.toLowerCase(), v]));
+    if (/greenhouse\.io$/.test(host)) {
+      const board = u.pathname.match(/^\/([^/]+)\/jobs\/(\d+)/);
+      if (q.get('for') && q.get('token')) return `greenhouse/${q.get('for')}/${q.get('token')}`.toLowerCase();
+      if (board) return `greenhouse/${board[1]}/${board[2]}`.toLowerCase();
+    }
+    const ids = ID_PARAMS.filter((k) => q.get(k)).map((k) => `${k}=${q.get(k)}`);
+    const path = u.pathname.replace(/\/(apply|application)?\/?$/i, '');
+    return (host + path + (ids.length ? '?' + ids.join('&') : '')).toLowerCase();
   } catch {
     return null;
   }

@@ -26,3 +26,15 @@ describe('postingKey', () => {
     expect(postingKey('https://jobs.lever.co/e/124')).not.toBe(postingKey('https://jobs.lever.co/e/123'));
   });
 });
+
+describe('postingKey ids', () => {
+  it('two Greenhouse embeds are two postings; an embed and its board page are one', () => {
+    const a = postingKey('https://job-boards.greenhouse.io/embed/job_app?for=digicert&token=1');
+    expect(a).not.toBe(postingKey('https://job-boards.greenhouse.io/embed/job_app?for=gitlab&token=2'));
+    expect(postingKey('https://job-boards.greenhouse.io/digicert/jobs/1')).toBe(a);
+  });
+  it('Indeed jobs differ by jk; a mail link is no posting', () => {
+    expect(postingKey('https://in.indeed.com/viewjob?jk=a')).not.toBe(postingKey('https://in.indeed.com/viewjob?jk=b'));
+    expect(postingKey('https://mail.google.com/mail/u/0')).toBeNull();
+  });
+});
