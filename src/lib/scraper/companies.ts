@@ -359,6 +359,26 @@ export const COMPANY_SEEDS: CompanySeed[] = [
   c('Intercom', 'https://job-boards.greenhouse.io/intercom', 'greenhouse', 'intercom', 'Growth', 'Dublin', 'Ireland'),
   c('Gusto', 'https://job-boards.greenhouse.io/gusto', 'greenhouse', 'gusto', 'Growth', 'Remote', 'USA'),
   c('Motorway', 'https://jobs.ashbyhq.com/motorway', 'ashby', 'motorway', 'Startup', 'London', 'UK'),
+  // ---------- Added 2026-11-30: more India hiring on public boards ----------
+  c('Glance', 'https://job-boards.greenhouse.io/glance', 'greenhouse', 'glance', 'Growth', 'Bangalore', 'India'),
+  c('Lyzr', 'https://jobs.ashbyhq.com/lyzr', 'ashby', 'lyzr', 'Startup', 'Bangalore', 'India'),
+  c('Ema', 'https://jobs.ashbyhq.com/ema', 'ashby', 'ema', 'Startup', 'Bangalore', 'India'),
+  c(
+    'SingleStore',
+    'https://job-boards.greenhouse.io/singlestore',
+    'greenhouse',
+    'singlestore',
+    'Growth',
+    'Hyderabad',
+    'India',
+  ),
+  c('Netskope', 'https://job-boards.greenhouse.io/netskope', 'greenhouse', 'netskope', 'MNC', 'Bangalore', 'India'),
+  c('Plane', 'https://jobs.ashbyhq.com/plane', 'ashby', 'plane', 'Startup', 'Remote', 'India'),
+  c('Yugabyte', 'https://job-boards.greenhouse.io/yugabyte', 'greenhouse', 'yugabyte', 'Growth', 'Bangalore', 'India'),
+  c('Neo4j', 'https://job-boards.greenhouse.io/neo4j', 'greenhouse', 'neo4j', 'Growth', 'Remote', 'Global'),
+  c('New Relic', 'https://job-boards.greenhouse.io/newrelic', 'greenhouse', 'newrelic', 'MNC', 'Hyderabad', 'India'),
+  c('100ms', 'https://jobs.lever.co/100ms', 'lever', '100ms', 'Startup', 'Bangalore', 'India'),
+  c('Redis', 'https://jobs.ashbyhq.com/redis', 'ashby', 'redis', 'Growth', 'Bangalore', 'India'),
   // ---------- Job boards (many employers each) ----------
   c(
     'Hacker News: Who is hiring',
