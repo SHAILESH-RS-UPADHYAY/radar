@@ -506,13 +506,8 @@
         const no = options.find((o) => DECLINE.test(t(o)));
         if (no) return no;
       }
-      // "How did you hear about us?" with no option like the answer (careers page, job board): their catch-all.
-      if (/\b(career|website|job board|online|internet|other|elsewhere|search)\b/.test(w)) {
-        const other = options.find((o) =>
-          /^(other|elsewhere|company website|careers? (page|site|website))\b/.test(t(o)),
-        );
-        if (other) return other;
-      }
+      const source = sourceFallback(options, w, t);
+      if (source) return source;
       // A place with no word match: the first suggestion only if it does not merely share a prefix with it.
       return loose && i >= 8 ? options.find((o) => !t(o).startsWith(w.slice(0, 4))) : null;
     };
@@ -601,7 +596,19 @@
       const s = tokens.filter((k) => o.t.split(' ').includes(k)).length / Math.max(tokens.length, 1);
       if (s > score) [top, score] = [o, s];
     }
-    return score >= 0.5 ? top : null;
+    if (score >= 0.5) return top;
+    return sourceFallback(options, w, (o) => o.t);
+  }
+
+  // "How did you hear about us?" with no option like the answer ("Company website"): the careers-page option first,
+  // then the form's catch-all (Other, Elsewhere).
+  function sourceFallback(options, w, t) {
+    if (!/\b(career|website|job board|online|internet|other|elsewhere|search)\b/.test(w)) return null;
+    return (
+      options.find((o) => /^(company website|careers? (page|site|website)|company careers?|website)\b/.test(t(o))) ||
+      options.find((o) => /^(other|elsewhere)\b/.test(t(o))) ||
+      null
+    );
   }
 
   function pickChoices(els, values) {
