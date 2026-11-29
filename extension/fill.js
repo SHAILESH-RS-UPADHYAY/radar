@@ -142,10 +142,13 @@
     if (head) return head;
     return el.closest('label') || blockHead(el, [el]);
   }
+  // A label's words without its icons: an <svg> may carry fallback text ("SVGs not supported by this browser.").
+  const textOf = (n) =>
+    n.nodeType === 3 ? n.nodeValue : n.nodeName.toLowerCase() === 'svg' ? '' : [...n.childNodes].map(textOf).join('');
   const labelText = (el) => {
     const l = labelFor(el);
     return (
-      (l && l.textContent) ||
+      (l && textOf(l).trim()) ||
       el.getAttribute('aria-label') ||
       hostLabel(el) ||
       el.getAttribute('placeholder') ||
