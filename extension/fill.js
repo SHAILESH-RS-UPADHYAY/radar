@@ -492,6 +492,13 @@
         if (s > score) [top, score] = [o, s];
       }
       if (top && score >= 0.5) return top;
+      // "How did you hear about us?" with no option like the answer (careers page, job board): their catch-all.
+      if (/\b(career|website|job board|online|internet|other|elsewhere|search)\b/.test(w)) {
+        const other = options.find((o) =>
+          /^(other|elsewhere|company website|careers? (page|site|website))\b/.test(t(o)),
+        );
+        if (other) return other;
+      }
       // A place with no word match: the first suggestion only if it does not merely share a prefix with it.
       return loose && i >= 8 ? options.find((o) => !t(o).startsWith(w.slice(0, 4))) : null;
     };
