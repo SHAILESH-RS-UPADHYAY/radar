@@ -7,7 +7,6 @@ const PAGE = { width: 595.28, height: 841.89 }; // A4
 const MARGIN = { x: 50, top: 48, bottom: 48 };
 const INK = rgb(0.08, 0.08, 0.08);
 const MUTED = rgb(0.38, 0.38, 0.38);
-const RULE = rgb(0.75, 0.75, 0.75);
 
 // Characters outside WinAnsi (what the standard PDF fonts can encode) that have a sensible stand-in.
 const SWAPS: Record<string, string> = { '₹': 'INR ', '→': '->', '←': '<-', '✓': '', '✔': '', '★': '*' };
@@ -56,14 +55,29 @@ export function wrap(text: string, font: PDFFont, size: number, width: number): 
   return lines;
 }
 
+const ACCENT = rgb(0.09, 0.27, 0.55); // one quiet navy: headings, name, links
+
+/** One page when it fits: the type shrinks a step at a time (never under 85%) before a second page starts. */
 export async function renderResumePdf(resume: TailoredResume): Promise<Uint8Array> {
+  let doc = await draw(resume, 1);
+  for (const k of [0.94, 0.89, 0.85]) {
+    if (doc.getPageCount() === 1) break;
+    doc = await draw(resume, k);
+  }
+  return doc.save();
+}
+
+async function draw(resume: TailoredResume, k: number): Promise<PDFDocument> {
   const doc = await PDFDocument.create();
   const regular = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const italic = await doc.embedFont(StandardFonts.HelveticaOblique);
   doc.setTitle(pdfSafe(resume.name + ' - Resume'));
   doc.setAuthor(pdfSafe(resume.name));
   doc.setCreator('RADAR');
 
+  const BODY = 9.5 * k;
+  const LH = 1.32;
   const contentWidth = PAGE.width - MARGIN.x * 2;
   let page: PDFPage = doc.addPage([PAGE.width, PAGE.height]);
   let y = PAGE.height - MARGIN.top;
@@ -76,62 +90,76 @@ export async function renderResumePdf(resume: TailoredResume): Promise<Uint8Arra
   const text = (s: string, x: number, size: number, font = regular, color = INK) =>
     page.drawText(s, { x, y, size, font, color });
 
-  /** Wrapped paragraph; `indent` hangs every line after a bullet or prefix. */
   const paragraph = (
     raw: string,
-    opts: { size?: number; font?: PDFFont; color?: typeof INK; indent?: number } = {},
+    opts: { size?: number; font?: PDFFont; color?: typeof INK; center?: boolean } = {},
   ) => {
-    const { size = 9.5, font = regular, color = INK, indent = 0 } = opts;
-    const lineHeight = size * 1.35;
-    for (const line of wrap(pdfSafe(raw), font, size, contentWidth - indent)) {
-      ensure(lineHeight);
-      y -= lineHeight;
-      text(line, MARGIN.x + indent, size, font, color);
+    const { size = BODY, font = regular, color = INK, center = false } = opts;
+    for (const line of wrap(pdfSafe(raw), font, size, contentWidth)) {
+      ensure(size * LH);
+      y -= size * LH;
+      const x = center ? (PAGE.width - font.widthOfTextAtSize(line, size)) / 2 : MARGIN.x;
+      text(line, x, size, font, color);
     }
   };
+  /** "Label: rest" with the label bold, wrapped as one paragraph (skills). */
+  const labelled = (label: string, rest: string) => {
+    const head = pdfSafe(label) + ': ';
+    const indent = bold.widthOfTextAtSize(head, BODY);
+    wrap(pdfSafe(rest), regular, BODY, contentWidth - indent).forEach((line, i) => {
+      ensure(BODY * LH);
+      y -= BODY * LH;
+      if (i === 0) text(head, MARGIN.x, BODY, bold);
+      text(line, MARGIN.x + indent, BODY);
+    });
+  };
   const bullet = (raw: string) => {
-    const size = 9.5;
-    const lineHeight = size * 1.35;
-    wrap(pdfSafe(raw), regular, size, contentWidth - 12).forEach((line, i) => {
-      ensure(lineHeight);
-      y -= lineHeight;
-      if (i === 0) text('•', MARGIN.x + 2, size);
-      text(line, MARGIN.x + 12, size);
+    wrap(pdfSafe(raw), regular, BODY, contentWidth - 12).forEach((line, i) => {
+      ensure(BODY * LH);
+      y -= BODY * LH;
+      if (i === 0) text('•', MARGIN.x + 3, BODY, bold, ACCENT);
+      text(line, MARGIN.x + 12, BODY);
     });
   };
   const heading = (label: string) => {
-    ensure(28);
-    y -= 16;
-    text(pdfSafe(label.toUpperCase()), MARGIN.x, 10.5, bold);
-    y -= 5;
-    page.drawLine({
-      start: { x: MARGIN.x, y },
-      end: { x: PAGE.width - MARGIN.x, y },
-      thickness: 0.6,
-      color: RULE,
-    });
-    y -= 2;
+    ensure(30 * k);
+    y -= 15 * k;
+    text(pdfSafe(label.toUpperCase()), MARGIN.x, 10.5 * k, bold, ACCENT);
+    y -= 4.5 * k;
+    page.drawLine({ start: { x: MARGIN.x, y }, end: { x: PAGE.width - MARGIN.x, y }, thickness: 0.8, color: ACCENT });
+    y -= 1.5 * k;
   };
-  /** Bold left label with muted text right-aligned on the same line (e.g. role and dates). */
-  const entry = (left: string, right: string) => {
-    const size = 10;
-    const leftSafe = pdfSafe(left);
-    const rightSafe = pdfSafe(right);
-    const rightWidth = rightSafe ? regular.widthOfTextAtSize(rightSafe, 9) : 0;
-    const lines = wrap(leftSafe, bold, size, contentWidth - rightWidth - 12);
-    lines.forEach((line, i) => {
-      ensure(size * 1.4);
-      y -= size * (i === 0 ? 1.6 : 1.35);
-      text(line, MARGIN.x, size, bold);
-      if (i === 0 && rightSafe) text(rightSafe, PAGE.width - MARGIN.x - rightWidth, 9, regular, MUTED);
-    });
+  /** Bold title, a muted second part after it, and dates right-aligned on the same line. */
+  const entry = (title: string, sub: string, right: string) => {
+    const size = 10 * k;
+    const r = pdfSafe(right);
+    const rw = r ? italic.widthOfTextAtSize(r, 9 * k) : 0;
+    const t = pdfSafe(title);
+    const s = sub ? '  |  ' + pdfSafe(sub) : '';
+    ensure(size * 1.6);
+    y -= size * 1.55;
+    if (r) text(r, PAGE.width - MARGIN.x - rw, 9 * k, italic, MUTED);
+    const room = contentWidth - rw - 12;
+    if (bold.widthOfTextAtSize(t, size) + regular.widthOfTextAtSize(s, size) <= room) {
+      text(t, MARGIN.x, size, bold);
+      if (s) text(s, MARGIN.x + bold.widthOfTextAtSize(t, size), size, regular, MUTED);
+    } else {
+      const lines = wrap(t + s, bold, size, room);
+      text(lines[0], MARGIN.x, size, bold);
+      for (const l of lines.slice(1)) {
+        y -= size * LH;
+        text(l, MARGIN.x, size, bold);
+      }
+    }
   };
 
-  // Header
-  y -= 20;
-  text(pdfSafe(resume.name), MARGIN.x, 20, bold);
-  if (resume.headline) paragraph(resume.headline, { size: 10.5, color: MUTED });
-  if (resume.contact.length) paragraph(resume.contact.join('  |  '), { size: 9, color: MUTED });
+  // Header: centred name, headline, contact line.
+  y -= 22 * k;
+  const name = pdfSafe(resume.name);
+  text(name, (PAGE.width - bold.widthOfTextAtSize(name, 21 * k)) / 2, 21 * k, bold, ACCENT);
+  y -= 4 * k;
+  if (resume.headline) paragraph(resume.headline, { size: 10.5 * k, color: INK, center: true });
+  if (resume.contact.length) paragraph(resume.contact.join('  •  '), { size: 8.8 * k, color: MUTED, center: true });
 
   if (resume.summary) {
     heading('Summary');
@@ -139,29 +167,27 @@ export async function renderResumePdf(resume: TailoredResume): Promise<Uint8Arra
   }
   if (resume.skills.length) {
     heading('Skills');
-    for (const group of resume.skills) paragraph(group.group + ': ' + group.items.join(', '));
+    for (const g of resume.skills) labelled(g.group, g.items.join(', '));
   }
   if (resume.experience.length) {
     heading('Experience');
     for (const e of resume.experience) {
-      entry([e.title, e.company].filter(Boolean).join(' - '), e.dates);
-      if (e.location) paragraph(e.location, { size: 9, color: MUTED });
+      entry(e.title, [e.company, e.location].filter(Boolean).join(', '), e.dates);
       e.bullets.forEach(bullet);
     }
   }
   if (resume.projects.length) {
     heading('Projects');
     for (const p of resume.projects) {
-      entry(p.name, p.link);
-      if (p.stack) paragraph(p.stack, { size: 9, color: MUTED });
+      entry(p.name, p.stack, p.link);
       p.bullets.forEach(bullet);
     }
   }
   if (resume.education.length) {
     heading('Education');
     for (const e of resume.education) {
-      entry([e.degree, e.school].filter(Boolean).join(' - '), e.dates);
-      if (e.details) paragraph(e.details, { size: 9, color: MUTED });
+      entry(e.degree, e.school, e.dates);
+      if (e.details) paragraph(e.details, { size: 9 * k, color: MUTED });
     }
   }
   for (const extra of resume.extras) {
@@ -169,6 +195,5 @@ export async function renderResumePdf(resume: TailoredResume): Promise<Uint8Arra
     heading(extra.heading);
     extra.items.forEach(bullet);
   }
-
-  return doc.save();
+  return doc;
 }

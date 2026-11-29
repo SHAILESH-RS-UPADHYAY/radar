@@ -10,6 +10,7 @@ vi.mock('@/lib/ai/embeddings', () => ({
 import { embedText, fetchJobVector } from '@/lib/ai/embeddings';
 import { SIM_CEIL, SIM_FLOOR } from '@/lib/ai/matcher';
 import {
+  sameShape,
   aiEngine,
   aiProviders,
   cosine,
@@ -229,5 +230,25 @@ describe('AI providers (Anthropic · Gemini · Grok)', () => {
       'gemini-3.5-flash-lite',
     ]);
     expect(urls.at(-1)).toBe('https://api.groq.com/openai/v1/chat/completions');
+  });
+});
+
+describe('sameShape', () => {
+  const base = {
+    name: 'A',
+    headline: '',
+    contact: [],
+    summary: '',
+    skills: [{ group: 'Languages', items: ['Python'] }],
+    experience: [{ title: 'Dev', company: 'X', location: '', dates: '2024', bullets: ['built a', 'built b'] }],
+    projects: [],
+    education: [],
+    extras: [],
+  };
+  it('a keyword swap keeps the shape; a cut bullet or a reorder does not', () => {
+    const swapped = { ...base, experience: [{ ...base.experience[0], bullets: ['built REST APIs', 'built b'] }] };
+    expect(sameShape(base, swapped)).toBe(true);
+    expect(sameShape(base, { ...base, experience: [{ ...base.experience[0], bullets: ['built a'] }] })).toBe(false);
+    expect(sameShape(base, { ...base, skills: [{ group: 'AI', items: [] }] })).toBe(false);
   });
 });

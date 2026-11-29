@@ -15,6 +15,7 @@ export function OverclockCard({
   onTailor,
   onReview,
   onOpen,
+  onHack,
 }: {
   match: MatchedJob;
   tailored: TailoredSummary | undefined;
@@ -23,6 +24,8 @@ export function OverclockCard({
   onReview: (tailoredId: string) => void;
   /** Opens the JD terminal for this match. */
   onOpen?: (id: string) => void;
+  /** ↯ TAILOR + HACK: tailors first when needed, then applies with that resume (extension installed only). */
+  onHack?: (matchId: string) => void;
 }) {
   const { job } = match;
   const open = onOpen ? () => onOpen(match.id) : undefined;
@@ -97,6 +100,20 @@ export function OverclockCard({
             <p className="font-mono text-[10px] tracking-[0.2em] text-dim">TAILORED · PROJECTION UNAVAILABLE</p>
           )}
 
+          {onHack && !busy && (
+            <button
+              type="button"
+              onClick={() => onHack(match.id)}
+              title="One click: RADAR tailors your resume for this job (if not done yet) and applies with it."
+              className={
+                button +
+                ' group/run flex items-center justify-center gap-2 border-phosphor bg-phosphor/10 py-2.5 text-phosphor shadow-[0_0_22px_rgb(var(--glow)/0.35)] hover:bg-phosphor hover:text-black'
+              }
+            >
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-phosphor group-hover/run:bg-black" />
+              {tailored ? '↯ HACK' : '↯ TAILOR + HACK'}
+            </button>
+          )}
           {busy ? (
             <div className="flex items-center justify-center gap-2 border border-hud-amber/40 py-2.5 font-mono text-[10px] font-bold tracking-[0.2em] text-hud-amber">
               <span className="h-3 w-3 animate-spin rounded-full border-2 border-hud-amber/30 border-t-hud-amber" />
