@@ -93,8 +93,10 @@ const SYSTEM = `You tailor a candidate's resume to one job posting. You are edit
 
 Rules:
 - Use only facts present in the resume and profile. Never invent employers, titles, dates, degrees, metrics, links or skills.
-- You may reorder sections and bullets, rewrite bullets for clarity and impact, merge or cut weaker ones, and use the posting's wording where it truthfully describes the same thing.
-- Lead with the experience and projects most relevant to this posting. Keep the resume to one page (about 450 to 650 words).
+- This is a light keyword pass, not a rewrite. Mirror the resume exactly: the same sections in the same order, the same jobs, projects and degrees in the same order, the same number of bullets under each, the same headline and contact lines.
+- Inside a bullet, change only words: swap a term for the posting's term where it truthfully means the same thing ("REST services" → "REST APIs"), and add a skill the resume already shows elsewhere. Keep each bullet's facts, numbers and length (within a few words).
+- Summary: at most one sentence may change, to name the role and the posting's top keywords the resume backs up.
+- Skills: the same groups; you may move the posting's skills to the front of a group and add skills the resume or profile shows.
 - Skills: only skills the resume or profile shows, grouped (for example Languages, AI/ML, Backend, Tools).
 - If the posting asks for something the resume does not show, keep it out of the resume and add it to gaps with one line of honest advice: add it if the candidate genuinely has it, otherwise how to close the gap.
 - changes: each edit you made, one short line each.
@@ -408,8 +410,8 @@ const REVIEW = `You are a hiring manager at the company in the posting, reading 
 
 Check, in this order:
 1. Truth: every employer, title, date, metric, link and skill must appear in <resume> or <profile>. Remove anything that does not.
-2. Fit: would the first third of the page make you keep reading for THIS posting? Reorder or sharpen bullets if not.
-3. Plain writing: cut buzzwords, keyword stuffing and filler; keep the posting's wording only where it is true.
+2. Shape: the draft must keep the resume's sections, entries, their order and the number of bullets under each. Put back anything that was moved, merged or cut; never reorder or rewrite whole bullets.
+3. Plain writing: cut buzzwords and keyword stuffing; keep the posting's wording only where it is true.
 4. The cover letter must stay 180 to 260 words and only use resume facts.
 
 Return the full revised tailoring with the same fields. Keep gaps honest. In changes, keep the drafter's lines and add one line per fix you made, each starting with "Review: ". If nothing needs fixing, return the draft unchanged.`;
@@ -424,11 +426,25 @@ export async function reviewTailored(draft: TailorOutput, context: string): Prom
       REVIEW + JSON_RULE,
       context + '\n\n<draft>\n' + JSON.stringify(draft) + '\n</draft>',
     );
-    return parseTailored(text);
+    const revised = parseTailored(text);
+    return sameShape(draft.resume, revised.resume) ? revised : draft;
   } catch (err) {
     console.warn('[OVERCLOCK] review skipped:', err instanceof Error ? err.message : err);
     return draft;
   }
+}
+
+/** Two resumes with the same sections, entries (in order) and bullets per entry: a keyword pass, not a rewrite. */
+export function sameShape(a: TailoredResume, b: TailoredResume): boolean {
+  const shape = (r: TailoredResume) =>
+    JSON.stringify([
+      r.skills.map((g) => g.group.toLowerCase()),
+      r.experience.map((e) => [e.company.toLowerCase(), e.dates, e.bullets.length]),
+      r.projects.map((p) => [p.name.toLowerCase(), p.bullets.length]),
+      r.education.map((e) => e.school.toLowerCase()),
+      r.extras.map((x) => [x.heading.toLowerCase(), x.items.length]),
+    ]);
+  return shape(a) === shape(b);
 }
 
 /**

@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 // and the request travels down it: your session, the API route, the tables it reads, the gates and the ranking,
 // one hop at a time. The steps are the real path of GET /api/dashboard.
 
-type Tab = 'DISCOVERY' | 'VAULT' | 'SPLIT' | 'OVERCLOCK' | 'OPS' | 'UPSKILL';
+type Tab = 'DISCOVERY' | 'VAULT' | 'OVERCLOCK' | 'OPS' | 'UPSKILL';
 
 const COMMON = [
   ['CLERK', 'session token verified', 'operator signed in'],
@@ -24,11 +24,6 @@ const PATH: Record<Tab, readonly (readonly [string, string, string])[]> = {
     ['SUPABASE', 'match_scores · status = saved', 'your vault'],
     ['VERIFY', 'apply links checked', 'dead postings retired'],
     ['RANK', 'auto-vault ≥ threshold', 'then your saves'],
-  ],
-  SPLIT: [
-    ['SUPABASE', 'open matches over your bar', 'vault + discovery'],
-    ['ROUTE', 'greenhouse · lever · ashby · workable', 'radar fires these'],
-    ['HAND', 'indeed · linkedin · workday · sites', 'your move'],
   ],
   OVERCLOCK: [
     ['SUPABASE', 'matches 50–79 · tailored_resumes', 'near misses'],

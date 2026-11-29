@@ -26,7 +26,8 @@ const LANE_COLOR: Record<OpsLane, string> = {
 };
 import { RadarLogo } from '@/components/brand/RadarLogo';
 import { HudPanel, StatusLight } from '@/components/hud/Hud';
-import { SplitBoard } from '@/components/dashboard/SplitBoard';
+import { RouteSwitch, type Route } from '@/components/dashboard/RouteSwitch';
+import { applyLane } from '@/lib/apply/lane';
 import { Toast, type Notice } from '@/components/hud/Toast';
 import { OpsCard } from '@/components/dashboard/OpsCard';
 import { FunnelStrip } from '@/components/dashboard/FunnelStrip';
@@ -69,7 +70,7 @@ import {
   type TailoredSummary,
 } from '@/components/dashboard/types';
 
-type PrimaryTab = 'DISCOVERY' | 'VAULT' | 'SPLIT' | 'OVERCLOCK' | 'OPS' | 'UPSKILL';
+type PrimaryTab = 'DISCOVERY' | 'VAULT' | 'OVERCLOCK' | 'OPS' | 'UPSKILL';
 type Section = 'dream' | 'recommended' | 'startup';
 
 interface VaultSettings {
@@ -186,6 +187,8 @@ export default function DashboardPage() {
   const [heldBack, setHeldBack] = useState<Record<string, number>>({});
   const [vaultExp, setVaultExp] = useState<Record<string, StatedExperience>>({});
   const [primaryTab, setPrimaryTab] = useState<PrimaryTab>('DISCOVERY');
+  // GHOST MODE (RADAR applies by itself) or MANUAL OVERRIDE (Indeed, LinkedIn, Workday, sites): one switch for every list.
+  const [route, setRoute] = useState<Route>('auto');
   // A tab opens at its top, not wherever the last tab was scrolled to.
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
@@ -559,6 +562,15 @@ export default function DashboardPage() {
         m.score <= OVERCLOCK_MAX,
     )
     .sort(byScore);
+  const isAuto = (m: MatchedJob) => applyLane(m.job).lane === 'auto';
+  const pile = (list: MatchedJob[]) => list.filter((m) => isAuto(m) === (route === 'auto'));
+  const piles = (list: MatchedJob[]) => {
+    const auto = list.filter(isAuto).length;
+    return { auto, you: list.length - auto };
+  };
+  const discoveryShown = pile(discovery);
+  const savedShown = pile(filteredSaved);
+  const candidatesShown = pile(candidates);
   // Skills the near-miss jobs keep asking for, most common first.
   const gapRadar = Object.entries(
     candidates
@@ -613,6 +625,14 @@ export default function DashboardPage() {
     }
     setNotice({ tone: 'info', text: `${company}'s form is opening in a new tab · your details fill in a second…` });
     void oneClickApply(api, { matchId: id, url, company });
+  };
+
+  // OVERCLOCK's one click: tailor the resume for this job when it has none yet, then HACK it. The prepared form picks
+  // up the tailored resume (prepareForm returns its id), and the application records which version went out.
+  const tailorAndHack = async (id: string) => {
+    const m = matches.find((x) => x.id === id);
+    if (m && !tailoredByJob[m.job.id]) await tailor(id);
+    await hackNow(id);
   };
 
   // What the extension reports from the form tab: filled, then applied (the employer confirmed, or you pressed
@@ -680,12 +700,9 @@ export default function DashboardPage() {
   useEffect(() => onExtension((e) => onExtensionEvent.current(e)), []);
 
   const minScore = vaultSettings?.vault_min_score ?? 80;
-  // SPLIT: every open job you have not acted on, cut into RADAR-applies and you-apply.
-  const splitJobs = shown.filter((m) => (m.status === 'new' || m.status === 'saved') && !postingClosed(m.job));
   const TABS: { key: PrimaryTab; label: string; short: string; count: number | null }[] = [
     { key: 'DISCOVERY', label: 'DISCOVERY', short: 'DISCOVER', count: available.length },
     { key: 'VAULT', label: 'THE VAULT', short: 'VAULT', count: saved.length },
-    { key: 'SPLIT', label: 'SPLIT', short: 'SPLIT', count: splitJobs.filter((m) => m.score >= minScore).length },
     { key: 'OVERCLOCK', label: 'OVERCLOCK', short: 'BOOST', count: candidates.length },
     { key: 'OPS', label: 'C2 · OPS', short: 'OPS', count: activeOps.length },
     { key: 'UPSKILL', label: 'LEVEL UP', short: 'LEVEL', count: null },
@@ -1076,11 +1093,12 @@ export default function DashboardPage() {
                   New matches from the latest scan in the {SECTIONS.find((s) => s.key === activeTab)?.label} lane,
                   strongest first.
                 </PageTitle>
+                <RouteSwitch value={route} onChange={setRoute} counts={piles(discovery)} />
                 {!loading && inLane.length > 0 && (
                   <QueryBar
                     filters={discoveryFilters}
                     scope="discovery"
-                    shown={discovery.length}
+                    shown={discoveryShown.length}
                     total={inLane.length}
                     onChange={setDiscoveryFilters}
                   />
@@ -1107,7 +1125,7 @@ export default function DashboardPage() {
                       </Link>
                     </div>
                   </EmptyState>
-                ) : discovery.length === 0 ? (
+                ) : discoveryShown.length === 0 ? (
                   <EmptyState
                     label="SIGNAL://FILTERED"
                     title="No signals match your filters."
@@ -1126,7 +1144,7 @@ export default function DashboardPage() {
                 ) : (
                   <div className="space-y-4">
                     <AnimatePresence>
-                      {discovery.map((m) => (
+                      {discoveryShown.map((m) => (
                         <DiscoveryCard
                           key={m.id}
                           match={m}
@@ -1235,15 +1253,15 @@ export default function DashboardPage() {
                 <PageTitle
                   title="Your shortlist"
                   action={
-                    filteredSaved.length > 1 && (
+                    savedShown.length > 1 && (
                       <button
                         type="button"
-                        onClick={() => startRun(filteredSaved.map((m) => m.id))}
+                        onClick={() => startRun(savedShown.map((m) => m.id))}
                         className="group/run flex w-full shrink-0 items-center justify-center gap-3 rounded-full border border-phosphor bg-phosphor/10 py-3.5 font-mono text-xs font-bold tracking-[0.35em] text-phosphor shadow-[0_0_28px_rgb(var(--glow)/0.3)] transition-all hover:bg-phosphor hover:text-black sm:w-auto sm:px-10"
                       >
                         <span className="h-2 w-2 animate-pulse rounded-full bg-phosphor group-hover/run:bg-black" />
-                        <span className="glitch" data-text={'INFILTRATE ALL · ' + filteredSaved.length}>
-                          INFILTRATE ALL · {filteredSaved.length}
+                        <span className="glitch" data-text={'INFILTRATE ALL · ' + savedShown.length}>
+                          INFILTRATE ALL · {savedShown.length}
                         </span>
                       </button>
                     )
@@ -1253,12 +1271,13 @@ export default function DashboardPage() {
                     ? `Matches scoring ${minScore}%+ land here automatically after every scan.`
                     : 'Auto-vault is off. Save jobs from Discovery to keep them here.'}
                 </PageTitle>
+                <RouteSwitch value={route} onChange={setRoute} counts={piles(filteredSaved)} />
 
                 {saved.length > 0 && (
                   <QueryBar
                     filters={vaultFilters}
                     scope="vault"
-                    shown={filteredSaved.length}
+                    shown={savedShown.length}
                     total={saved.length}
                     onChange={setVaultFilters}
                   />
@@ -1270,7 +1289,7 @@ export default function DashboardPage() {
                     title="The Vault is empty."
                     body="Strong matches are saved automatically after each scan, or save jobs from Discovery yourself."
                   />
-                ) : filteredSaved.length === 0 ? (
+                ) : savedShown.length === 0 ? (
                   <EmptyState
                     label="VAULT://NO_MATCHES"
                     title="No jobs match your active filters."
@@ -1289,7 +1308,7 @@ export default function DashboardPage() {
                 ) : (
                   <div className="space-y-4">
                     <AnimatePresence>
-                      {filteredSaved.map((m) => (
+                      {savedShown.map((m) => (
                         <VaultCard
                           key={m.id}
                           match={m}
@@ -1304,27 +1323,6 @@ export default function DashboardPage() {
                   </div>
                 )}
               </div>
-            </motion.section>
-          )}
-
-          {!loading && primaryTab === 'SPLIT' && (
-            <motion.section
-              key="SPLIT"
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -16 }}
-            >
-              <PageTitle kicker="// SPLIT" title="RADAR's pile · your pile">
-                Every open job at {minScore}%+, cut in two: the left side RADAR submits by itself, the right side needs
-                you (Indeed, LinkedIn, Workday, a careers site). No filters to set.
-              </PageTitle>
-              <SplitBoard
-                jobs={splitJobs}
-                bar={minScore}
-                onHack={extension ? hackNow : undefined}
-                onDone={(id) => void setStatus([id], 'applied')}
-                onSkip={(id) => void setStatus([id], 'dismissed')}
-              />
             </motion.section>
           )}
 
@@ -1391,6 +1389,7 @@ export default function DashboardPage() {
                   Jobs scoring {OVERCLOCK_MIN}–{OVERCLOCK_MAX}%. Tailor your resume to one, then INFILTRATE it from the
                   Vault.
                 </PageTitle>
+                <RouteSwitch value={route} onChange={setRoute} counts={piles(candidates)} />
                 {!overclockReady && (
                   <div className="mb-6">
                     <HudPanel label="OVERCLOCK://OFFLINE" status="MIGRATION NEEDED" tone="warn" bodyClassName="p-5">
@@ -1401,7 +1400,7 @@ export default function DashboardPage() {
                     </HudPanel>
                   </div>
                 )}
-                {candidates.length === 0 ? (
+                {candidatesShown.length === 0 ? (
                   <EmptyState
                     label="OVERCLOCK://IDLE"
                     title="No near-misses right now."
@@ -1410,7 +1409,7 @@ export default function DashboardPage() {
                 ) : (
                   <div className="space-y-4">
                     <AnimatePresence>
-                      {candidates.map((m) => (
+                      {candidatesShown.map((m) => (
                         <OverclockCard
                           key={m.id}
                           match={m}
@@ -1419,6 +1418,7 @@ export default function DashboardPage() {
                           onTailor={(id, force) => void tailor(id, force)}
                           onReview={setPreview}
                           onOpen={setBriefingId}
+                          onHack={extension ? (id) => void tailorAndHack(id) : undefined}
                         />
                       ))}
                     </AnimatePresence>
