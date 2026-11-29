@@ -492,6 +492,13 @@
         if (s > score) [top, score] = [o, s];
       }
       if (top && score >= 0.5) return top;
+      // Declining a voluntary question (EEO): each form words it its own way ("Decline to self-identify",
+      // "I don't wish to answer", "Prefer not to say").
+      const DECLINE = /\b(decline|don ?t wish|do not wish|prefer not|not to (say|answer|disclose)|rather not)\b/;
+      if (DECLINE.test(w)) {
+        const no = options.find((o) => DECLINE.test(t(o)));
+        if (no) return no;
+      }
       // "How did you hear about us?" with no option like the answer (careers page, job board): their catch-all.
       if (/\b(career|website|job board|online|internet|other|elsewhere|search)\b/.test(w)) {
         const other = options.find((o) =>
