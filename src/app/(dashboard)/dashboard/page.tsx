@@ -100,6 +100,20 @@ function mainCity(location: string | null): string | null {
 }
 
 const byScore = (a: MatchedJob, b: MatchedJob) => b.score - a.score;
+const PAGE = 40;
+
+function ShowMore({ left, onMore }: { left: number; onMore: () => void }) {
+  if (left <= 0) return null;
+  return (
+    <button
+      type="button"
+      onClick={onMore}
+      className="w-full border border-phosphor/30 py-3 font-mono text-[11px] font-bold tracking-[0.3em] text-phosphor transition-colors hover:bg-phosphor/10 active:scale-[0.99]"
+    >
+      SHOW {Math.min(left, PAGE)} MORE · {left} LEFT
+    </button>
+  );
+}
 const byRecent = (a: MatchedJob, b: MatchedJob) => (b.status_changed_at || '').localeCompare(a.status_changed_at || '');
 
 const SECTIONS: { key: Section; label: string; hint: string }[] = [
@@ -189,6 +203,8 @@ export default function DashboardPage() {
   const [primaryTab, setPrimaryTab] = useState<PrimaryTab>('DISCOVERY');
   // GHOST MODE (RADAR applies by itself) or MANUAL OVERRIDE (Indeed, LinkedIn, Workday, sites): one switch for every list.
   const [route, setRoute] = useState<Route>('auto');
+  // Long lists render in pages: thousands of animated cards at once froze the tab.
+  const [pageSize, setPageSize] = useState(PAGE);
   // A tab opens at its top, not wherever the last tab was scrolled to.
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
@@ -562,6 +578,8 @@ export default function DashboardPage() {
         m.score <= OVERCLOCK_MAX,
     )
     .sort(byScore);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- a new view starts at its first page
+  useEffect(() => setPageSize(PAGE), [primaryTab, activeTab, route]);
   const isAuto = (m: MatchedJob) => applyLane(m.job).lane === 'auto';
   const pile = (list: MatchedJob[]) => (route === 'all' ? list : list.filter((m) => isAuto(m) === (route === 'auto')));
   const piles = (list: MatchedJob[]) => {
@@ -1155,7 +1173,7 @@ export default function DashboardPage() {
                 ) : (
                   <div className="space-y-4">
                     <AnimatePresence>
-                      {discoveryShown.map((m) => (
+                      {discoveryShown.slice(0, pageSize).map((m) => (
                         <DiscoveryCard
                           key={m.id}
                           match={m}
@@ -1166,6 +1184,7 @@ export default function DashboardPage() {
                         />
                       ))}
                     </AnimatePresence>
+                    <ShowMore left={discoveryShown.length - pageSize} onMore={() => setPageSize((n) => n + PAGE)} />
                   </div>
                 )}
               </div>
@@ -1319,7 +1338,7 @@ export default function DashboardPage() {
                 ) : (
                   <div className="space-y-4">
                     <AnimatePresence>
-                      {savedShown.map((m) => (
+                      {savedShown.slice(0, pageSize).map((m) => (
                         <VaultCard
                           key={m.id}
                           match={m}
@@ -1331,6 +1350,7 @@ export default function DashboardPage() {
                         />
                       ))}
                     </AnimatePresence>
+                    <ShowMore left={savedShown.length - pageSize} onMore={() => setPageSize((n) => n + PAGE)} />
                   </div>
                 )}
               </div>
@@ -1420,7 +1440,7 @@ export default function DashboardPage() {
                 ) : (
                   <div className="space-y-4">
                     <AnimatePresence>
-                      {candidatesShown.map((m) => (
+                      {candidatesShown.slice(0, pageSize).map((m) => (
                         <OverclockCard
                           key={m.id}
                           match={m}
@@ -1433,6 +1453,7 @@ export default function DashboardPage() {
                         />
                       ))}
                     </AnimatePresence>
+                    <ShowMore left={candidatesShown.length - pageSize} onMore={() => setPageSize((n) => n + PAGE)} />
                   </div>
                 )}
                 <ResumeArchive
