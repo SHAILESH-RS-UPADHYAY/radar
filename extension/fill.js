@@ -877,7 +877,11 @@
   // field is marked invalid.
   const formGone = () =>
     fieldsBefore >= 3 && visibleFields().length === 0 && !deepAll(document, '[aria-invalid="true"]').some(visible);
-  const confirmed = () => confirmedPath() || confirmations() > textBefore || formGone();
+  // The employer turned the application away (Ramp's per-team limit, a duplicate): the form is gone, but nothing was sent.
+  const REFUSED =
+    /(couldn['’]?t|could not|unable to) submit your application|reached your application limit|already (applied|submitted an application)|not (eligible|able) to apply/i;
+  const refused = () => REFUSED.test(pageText());
+  const confirmed = () => !refused() && (confirmedPath() || confirmations() > textBefore || formGone());
 
   // =====================================================================================================
   // The panel (top frame only): shadow DOM, so the page's styles never touch it. Drag it by its header; ─ or a
@@ -1445,6 +1449,10 @@
     button.click();
     for (let i = 0; i < 60; i++) {
       await sleep(1000);
+      if (refused())
+        return park(hud, [
+          'the employer did not accept it: ' + (pageText().match(REFUSED) || [''])[0] + ' (not logged)',
+        ]);
       if (confirmed()) {
         const text = (pageText().match(CONFIRM) || [''])[0];
         const res = await ask({ type: 'submitted', confirmation: { url: location.href, text } });
