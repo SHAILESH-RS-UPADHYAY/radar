@@ -34,3 +34,17 @@ export function applyLane(job: Parameters<typeof applyUrl>[0]): { lane: Lane; vi
           : 'SITE';
   return { lane: 'you', via };
 }
+
+/** One posting however it is linked: host + path, no query, hash, trailing slash or "/apply" step. */
+export function postingKey(url: string | null | undefined): string | null {
+  try {
+    const u = new URL(url || '');
+    return (u.hostname.replace(/^www\./, '') + u.pathname.replace(/\/(apply|application)?\/?$/i, '')).toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+/** Every key a job is reachable by (its board link, its form, the employer posting it resolved to). */
+export const postingKeys = (job: { resolved_url?: string | null; form_url?: string | null; apply_url: string }) =>
+  [job.resolved_url, job.form_url, job.apply_url].map(postingKey).filter((k): k is string => !!k);
