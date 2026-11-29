@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { UserButton, useUser } from '@clerk/nextjs';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useApi } from '@/lib/use-api';
+import { isBoardUrl } from '@/lib/apply/employer';
 import { BootTrace } from '@/components/dashboard/BootTrace';
 import { onExtension, useExtension } from '@/lib/extension';
 import { adoptPage, answerPageQuestions, oneClickApply, rememberAnswer, reportLanded } from '@/lib/apply/client';
@@ -591,12 +592,26 @@ export default function DashboardPage() {
   // ↯ HACK (RADAR extension), one click: the form opens in a new tab at once while RADAR reads it and drafts the
   // answers; the extension fills it as soon as they arrive. You review it there and press the employer's Submit.
   const extension = useExtension();
-  const hackNow = (id: string) => {
+  const hackNow = async (id: string) => {
     const m = matches.find((x) => x.id === id);
     if (!m) return;
     const company = m.job.company.name;
+    let url = m.job.form_url || m.job.apply_url;
+    // A board job (Indeed, LinkedIn, 4dayweek…) applies through an account there: look for the same role on the
+    // employer's own ATS first, where RADAR can fill it.
+    if (isBoardUrl(url)) {
+      setNotice({ tone: 'info', text: `Looking for ${company}'s own careers page for this role…` });
+      const found = await api('/api/apply/resolve', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ matchId: id }),
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null);
+      if (found?.url) url = found.url;
+    }
     setNotice({ tone: 'info', text: `${company}'s form is opening in a new tab · your details fill in a second…` });
-    void oneClickApply(api, { matchId: id, url: m.job.form_url || m.job.apply_url, company });
+    void oneClickApply(api, { matchId: id, url, company });
   };
 
   // What the extension reports from the form tab: filled, then applied (the employer confirmed, or you pressed

@@ -70,6 +70,17 @@ window.addEventListener('message', (event) => {
 });
 
 chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
+  // A form tab needs the security code the employer emailed: RADAR's server reads it from your Gmail, using this
+  // tab's own signed-in session (same origin, so its cookie goes along). Only the code comes back.
+  if (msg && msg.type === 'security-code') {
+    fetch('/api/apply/security-code?since=' + encodeURIComponent(msg.since || 0), { credentials: 'same-origin' })
+      .then((r) => (r.ok ? r.json() : { code: null }))
+      .then(
+        (d) => reply({ code: (d && d.code) || null }),
+        () => reply({ code: null }),
+      );
+    return true;
+  }
   // The worker waits on this one: no reply would read as "no RADAR tab" and open another.
   if (msg && msg.type === 'adopt') {
     toPage(msg);
