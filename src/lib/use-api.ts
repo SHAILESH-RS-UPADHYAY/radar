@@ -4,6 +4,8 @@ import { useAuth } from '@clerk/nextjs';
 import { useCallback } from 'react';
 
 const TOKEN_MS = 6_000;
+// The retry after a 401 waits longer: a busy tab (several forms filling) can take a while to refresh the session.
+const RETRY_TOKEN_MS = 20_000;
 const GET_MS = 30_000;
 
 const within = <T>(p: Promise<T>, ms: number, fallback: T) =>
@@ -24,7 +26,7 @@ export function useApi() {
       const send = async (skipCache: boolean) => {
         const token = await within(
           getToken({ skipCache }).catch(() => null),
-          TOKEN_MS,
+          skipCache ? RETRY_TOKEN_MS : TOKEN_MS,
           null,
         );
         const headers = new Headers(init.headers);
