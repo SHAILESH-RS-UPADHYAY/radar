@@ -410,7 +410,7 @@ const REVIEW = `You are a hiring manager at the company in the posting, reading 
 
 Check, in this order:
 1. Truth: every employer, title, date, metric, link and skill must appear in <resume> or <profile>. Remove anything that does not.
-2. Shape: the draft must keep the resume's sections, entries, their order and the number of bullets under each. Put back anything that was moved, merged or cut; never reorder or rewrite whole bullets.
+2. Shape: the draft must keep the resume's sections, entries, their order and the number of bullets under each. Put back anything that was moved, merged or cut; never reorder or rewrite whole bullets. Keep the drafter's keyword swaps and added skills wherever they are true: they are the point of the pass, so do not revert wording back to the original just because it changed.
 3. Plain writing: cut buzzwords and keyword stuffing; keep the posting's wording only where it is true.
 4. The cover letter must stay 180 to 260 words and only use resume facts.
 
