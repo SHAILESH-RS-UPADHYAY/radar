@@ -39,11 +39,24 @@ export async function PATCH(req: NextRequest) {
 // GET — returns the exact stated experience strings read from each saved/applied job's JD,
 // extracted with statedExperience(). Lightweight ({ [jobId]: { text, min } }), called
 // in the background so the main dashboard payload stays small.
-export async function GET() {
+export async function GET(req: NextRequest) {
   const { userId } = await auth();
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   const supabase = createServerClient();
+  // ?dismissedSince=<ISO>: what you (or RADAR) dismissed since then, so a wrong dismissal can be undone (PATCH → new).
+  const since = req.nextUrl.searchParams.get('dismissedSince');
+  if (since && !Number.isNaN(Date.parse(since))) {
+    const { data, error } = await supabase
+      .from('match_scores')
+      .select('id, score, status_changed_at, retired_at, jobs!inner(title, employer, companies!inner(name))')
+      .eq('user_id', userId)
+      .eq('status', 'dismissed')
+      .gte('status_changed_at', new Date(since).toISOString())
+      .limit(200);
+    if (error) return serverError('API /vault dismissed', error);
+    return NextResponse.json({ dismissed: data || [] });
+  }
   const { data: rows, error } = await supabase
     .from('match_scores')
     .select('jobs!inner(id, title, experience_required, description)')
