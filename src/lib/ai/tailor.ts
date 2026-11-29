@@ -427,7 +427,11 @@ export async function reviewTailored(draft: TailorOutput, context: string): Prom
       context + '\n\n<draft>\n' + JSON.stringify(draft) + '\n</draft>',
     );
     const revised = parseTailored(text);
-    return sameShape(draft.resume, revised.resume) ? revised : draft;
+    // A reviewer that undoes the keyword pass (Flash-Lite reverts every swap "to match the original") loses: the
+    // revision is kept only when it keeps the shape and finds at least as many of the posting's skills.
+    const wanted = extractSkills(context.split('</posting>')[0]);
+    const pct = (r: TailoredResume) => atsCoverage(resumeToText(r), wanted).pct;
+    return sameShape(draft.resume, revised.resume) && pct(revised.resume) >= pct(draft.resume) ? revised : draft;
   } catch (err) {
     console.warn('[OVERCLOCK] review skipped:', err instanceof Error ? err.message : err);
     return draft;
