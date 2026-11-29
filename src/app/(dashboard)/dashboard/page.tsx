@@ -563,7 +563,7 @@ export default function DashboardPage() {
     )
     .sort(byScore);
   const isAuto = (m: MatchedJob) => applyLane(m.job).lane === 'auto';
-  const pile = (list: MatchedJob[]) => list.filter((m) => isAuto(m) === (route === 'auto'));
+  const pile = (list: MatchedJob[]) => (route === 'all' ? list : list.filter((m) => isAuto(m) === (route === 'auto')));
   const piles = (list: MatchedJob[]) => {
     const auto = list.filter(isAuto).length;
     return { auto, you: list.length - auto };
@@ -892,6 +892,7 @@ export default function DashboardPage() {
               className="grid items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)] xl:gap-8"
             >
               <aside className={SIDEBAR}>
+                <RouteSwitch value={route} onChange={setRoute} counts={piles(discovery)} />
                 <HudPanel label="LANES" status={available.length + ' NEW'} bodyClassName="p-0">
                   <div className="grid grid-cols-3 lg:grid-cols-1">
                     {SECTIONS.map((s) => {
@@ -1093,7 +1094,6 @@ export default function DashboardPage() {
                   New matches from the latest scan in the {SECTIONS.find((s) => s.key === activeTab)?.label} lane,
                   strongest first.
                 </PageTitle>
-                <RouteSwitch value={route} onChange={setRoute} counts={piles(discovery)} />
                 {!loading && inLane.length > 0 && (
                   <QueryBar
                     filters={discoveryFilters}
@@ -1170,6 +1170,7 @@ export default function DashboardPage() {
               className="grid items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)] xl:gap-8"
             >
               <aside className={'min-w-0 ' + SIDEBAR}>
+                <RouteSwitch value={route} onChange={setRoute} counts={piles(filteredSaved)} />
                 <HudPanel label="LANES" status={saved.length + ' SAVED'} bodyClassName="p-0">
                   <div className="grid grid-cols-3 lg:grid-cols-1">
                     {LANES.map((lane) => {
@@ -1271,7 +1272,6 @@ export default function DashboardPage() {
                     ? `Matches scoring ${minScore}%+ land here automatically after every scan.`
                     : 'Auto-vault is off. Save jobs from Discovery to keep them here.'}
                 </PageTitle>
-                <RouteSwitch value={route} onChange={setRoute} counts={piles(filteredSaved)} />
 
                 {saved.length > 0 && (
                   <QueryBar
@@ -1335,6 +1335,7 @@ export default function DashboardPage() {
               className="grid items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)] xl:gap-8"
             >
               <aside className={SIDEBAR}>
+                <RouteSwitch value={route} onChange={setRoute} counts={piles(candidates)} />
                 <HudPanel
                   label="OVERCLOCK://PROTOCOL"
                   status={
@@ -1389,7 +1390,6 @@ export default function DashboardPage() {
                   Jobs scoring {OVERCLOCK_MIN}–{OVERCLOCK_MAX}%. Tailor your resume to one, then INFILTRATE it from the
                   Vault.
                 </PageTitle>
-                <RouteSwitch value={route} onChange={setRoute} counts={piles(candidates)} />
                 {!overclockReady && (
                   <div className="mb-6">
                     <HudPanel label="OVERCLOCK://OFFLINE" status="MIGRATION NEEDED" tone="warn" bodyClassName="p-5">
