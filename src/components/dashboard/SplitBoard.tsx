@@ -178,6 +178,16 @@ export function SplitBoard({
                   <span className="hidden font-mono text-[9px] tracking-[0.2em] text-amber-300/60 sm:block">
                     {m.via}
                   </span>
+                  {/* Workday: you are signed in, so RADAR walks its steps; it stops at anything only you can answer. */}
+                  {m.via === 'WORKDAY' && onHack && (
+                    <button
+                      type="button"
+                      onClick={() => fire(m.id)}
+                      className={BTN + ' border-phosphor/60 text-phosphor hover:bg-phosphor hover:text-black'}
+                    >
+                      {fired.includes(m.id) ? 'FIRED' : '↯ HACK'}
+                    </button>
+                  )}
                   <a
                     href={applyUrl(m.job)}
                     target="_blank"
