@@ -26,6 +26,7 @@ const LANE_COLOR: Record<OpsLane, string> = {
 };
 import { RadarLogo } from '@/components/brand/RadarLogo';
 import { HudPanel, StatusLight } from '@/components/hud/Hud';
+import { SplitBoard } from '@/components/dashboard/SplitBoard';
 import { Toast, type Notice } from '@/components/hud/Toast';
 import { OpsCard } from '@/components/dashboard/OpsCard';
 import { FunnelStrip } from '@/components/dashboard/FunnelStrip';
@@ -68,7 +69,7 @@ import {
   type TailoredSummary,
 } from '@/components/dashboard/types';
 
-type PrimaryTab = 'DISCOVERY' | 'VAULT' | 'OVERCLOCK' | 'OPS' | 'UPSKILL';
+type PrimaryTab = 'DISCOVERY' | 'VAULT' | 'SPLIT' | 'OVERCLOCK' | 'OPS' | 'UPSKILL';
 type Section = 'dream' | 'recommended' | 'startup';
 
 interface VaultSettings {
@@ -596,7 +597,7 @@ export default function DashboardPage() {
     const m = matches.find((x) => x.id === id);
     if (!m) return;
     const company = m.job.company.name;
-    let url = m.job.form_url || m.job.apply_url;
+    let url = m.job.resolved_url || m.job.form_url || m.job.apply_url;
     // A board job (Indeed, LinkedIn, 4dayweek…) applies through an account there: look for the same role on the
     // employer's own ATS first, where RADAR can fill it.
     if (isBoardUrl(url)) {
@@ -678,14 +679,17 @@ export default function DashboardPage() {
   });
   useEffect(() => onExtension((e) => onExtensionEvent.current(e)), []);
 
+  const minScore = vaultSettings?.vault_min_score ?? 80;
+  // SPLIT: every open job you have not acted on, cut into RADAR-applies and you-apply.
+  const splitJobs = shown.filter((m) => (m.status === 'new' || m.status === 'saved') && !postingClosed(m.job));
   const TABS: { key: PrimaryTab; label: string; short: string; count: number | null }[] = [
     { key: 'DISCOVERY', label: 'DISCOVERY', short: 'DISCOVER', count: available.length },
     { key: 'VAULT', label: 'THE VAULT', short: 'VAULT', count: saved.length },
+    { key: 'SPLIT', label: 'SPLIT', short: 'SPLIT', count: splitJobs.filter((m) => m.score >= minScore).length },
     { key: 'OVERCLOCK', label: 'OVERCLOCK', short: 'BOOST', count: candidates.length },
     { key: 'OPS', label: 'C2 · OPS', short: 'OPS', count: activeOps.length },
     { key: 'UPSKILL', label: 'LEVEL UP', short: 'LEVEL', count: null },
   ];
-  const minScore = vaultSettings?.vault_min_score ?? 80;
   const autoVault = vaultSettings?.auto_vault !== false;
 
   const scanButton = (
@@ -1300,6 +1304,27 @@ export default function DashboardPage() {
                   </div>
                 )}
               </div>
+            </motion.section>
+          )}
+
+          {!loading && primaryTab === 'SPLIT' && (
+            <motion.section
+              key="SPLIT"
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -16 }}
+            >
+              <PageTitle kicker="// SPLIT" title="RADAR's pile · your pile">
+                Every open job at {minScore}%+, cut in two: the left side RADAR submits by itself, the right side needs
+                you (Indeed, LinkedIn, Workday, a careers site). No filters to set.
+              </PageTitle>
+              <SplitBoard
+                jobs={splitJobs}
+                bar={minScore}
+                onHack={extension ? hackNow : undefined}
+                onDone={(id) => void setStatus([id], 'applied')}
+                onSkip={(id) => void setStatus([id], 'dismissed')}
+              />
             </motion.section>
           )}
 
