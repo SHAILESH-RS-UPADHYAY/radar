@@ -27,7 +27,7 @@ const LANE_COLOR: Record<OpsLane, string> = {
 import { RadarLogo } from '@/components/brand/RadarLogo';
 import { HudPanel, StatusLight } from '@/components/hud/Hud';
 import { RouteSwitch, type Route } from '@/components/dashboard/RouteSwitch';
-import { applyLane } from '@/lib/apply/lane';
+import { applyLane, postingKey, postingKeys } from '@/lib/apply/lane';
 import { Toast, type Notice } from '@/components/hud/Toast';
 import { OpsCard } from '@/components/dashboard/OpsCard';
 import { FunnelStrip } from '@/components/dashboard/FunnelStrip';
@@ -622,6 +622,17 @@ export default function DashboardPage() {
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null);
       if (found?.url) url = found.url;
+    }
+    // The same posting already applied to (another lane, an alert that linked it differently): never open it twice.
+    const key = postingKey(url);
+    const twin = key && applied.find((a) => a.id !== id && postingKeys(a.job).includes(key));
+    if (twin) {
+      setNotice({
+        tone: 'info',
+        text: `Already applied to this posting (${twin.job.company.name} · ${twin.job.title}). Removed it from your list.`,
+      });
+      void setStatus([id], 'dismissed');
+      return;
     }
     setNotice({ tone: 'info', text: `${company}'s form is opening in a new tab · your details fill in a second…` });
     void oneClickApply(api, { matchId: id, url, company });
