@@ -1,10 +1,11 @@
-import { NextResponse, type NextRequest } from 'next/server';
+import { after, NextResponse, type NextRequest } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { createServerClient } from '@/lib/supabase/client';
 import { matchUser, MatchError } from '@/lib/pipeline/match';
 import { retireClosedMatches, reviveReopenedMatches } from '@/lib/pipeline/verify';
 import { explainVectorError } from '@/lib/ai/embeddings';
 import type { ScanEvent } from '@/lib/scan-events';
+import { runScrape } from '@/lib/pipeline/scrape';
 
 export const maxDuration = 60;
 export const dynamic = 'force-dynamic';
@@ -36,6 +37,25 @@ export async function POST(req: NextRequest) {
       { status: 429, headers: { 'retry-after': String(wait) } },
     );
   }
+
+  // Sources added since the last pipeline run (new seed companies) have never been read: read a few after the answer
+  // is sent, so the next scan already scores their jobs instead of waiting for the 6-hourly cron.
+  after(async () => {
+    const { data: fresh } = await supabase
+      .from('companies')
+      .select('id')
+      .eq('is_active', true)
+      .is('last_scraped_at', null)
+      .not('ats_provider', 'is', null)
+      .neq('ats_provider', 'custom')
+      .limit(12);
+    if (!fresh?.length) return;
+    const done = await runScrape(supabase, { budgetMs: 50_000, companyIds: fresh.map((c) => c.id) }).catch((e) => {
+      console.warn('[MATCH] new-source scrape failed:', e instanceof Error ? e.message : e);
+      return null;
+    });
+    if (done) console.log('[MATCH] read', done.scraped, 'new sources,', done.totalJobs, 'jobs');
+  });
 
   // Closed postings leave your lists first, and reopened ones come back, so the scan shows only live jobs.
   const run = async (report: (e: ScanEvent) => void) => {
