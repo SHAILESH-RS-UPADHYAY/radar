@@ -14,6 +14,7 @@ import { jobKey } from '@/lib/scraper/utils';
 import { splitList } from '@/lib/profile';
 import { isSchemaMissing } from '@/lib/supabase/errors';
 import { PER_COMPANY, isOpenApplication } from '@/types';
+import { postingKeys } from '@/lib/apply/lane';
 
 /** Consents you can pre-approve, one class at a time. Arbitration and anything else always stay yours. */
 export const CONSENTS = ['privacy', 'accurate', 'talent_pool'] as const;
@@ -99,6 +100,8 @@ export interface QueueCandidate {
   isActive: boolean;
   /** A tailored resume OVERCLOCK already made for this job. */
   tailored: boolean;
+  /** postingKey of each link to this job (board, form, employer posting): one posting reached two ways is one job. */
+  postings?: string[];
 }
 
 export interface PickOptions {
@@ -111,6 +114,8 @@ export interface PickOptions {
   applied: { company: string; title: string }[];
   /** Applications per company (lowercase name), all time: at PER_COMPANY a company is done. */
   appliedPerCompany: Map<string, number>;
+  /** postingKey of every posting ever applied to. */
+  appliedPostings?: Set<string>;
   limit: number;
 }
 
@@ -128,6 +133,7 @@ export function notEligible(c: QueueCandidate, o: Omit<PickOptions, 'limit'>): s
   if (c.score < o.bar && !(c.tailored && c.score >= 50)) return 'below your bar';
   const key = jobKey(c.company, c.title);
   if (o.applied.some((a) => jobKey(a.company, a.title) === key)) return 'applied in the last 60 days';
+  if (c.postings?.some((p) => o.appliedPostings?.has(p))) return 'already applied to this posting';
   if ((o.appliedPerCompany.get(companyOf(c)) || 0) >= PER_COMPANY) return `${PER_COMPANY} applications there already`;
   return null;
 }
@@ -147,9 +153,10 @@ export function pickQueue(candidates: QueueCandidate[], o: PickOptions): QueueCa
     const key = jobKey(c.company, c.title);
     const company = companyOf(c);
     const today = perCompany.get(company) || 0;
-    if (seen.has(key) || today >= o.settings.perCompany) continue;
+    if (seen.has(key) || c.postings?.some((p) => seen.has(p)) || today >= o.settings.perCompany) continue;
     if ((o.appliedPerCompany.get(company) || 0) + today >= PER_COMPANY) continue;
     seen.add(key);
+    c.postings?.forEach((p) => seen.add(p));
     perCompany.set(company, (perCompany.get(company) || 0) + 1);
     picks.push(c);
     if (picks.length >= o.limit) break;
@@ -206,6 +213,9 @@ export async function loadAutopilot(supabase: SupabaseClient, userId: string) {
       experience_required: string | null;
       posted_at: string | null;
       is_active: boolean;
+      apply_url: string;
+      form_url: string | null;
+      resolved_url: string | null;
       companies: { name: string; ats_provider: string | null };
     };
   };
@@ -214,7 +224,7 @@ export async function loadAutopilot(supabase: SupabaseClient, userId: string) {
     const { data, error: e } = await supabase
       .from('match_scores')
       .select(
-        'id, job_id, score, status, stage, applied_at, jobs!inner(title, employer, location, work_type, experience_required, posted_at, is_active, companies!inner(name, ats_provider))',
+        'id, job_id, score, status, stage, applied_at, jobs!inner(title, employer, location, work_type, experience_required, posted_at, is_active, apply_url, form_url, resolved_url, companies!inner(name, ats_provider))',
       )
       .eq('user_id', userId)
       .range(from, from + 999);
@@ -241,6 +251,7 @@ export async function loadAutopilot(supabase: SupabaseClient, userId: string) {
     postedAt: r.jobs.posted_at,
     isActive: r.jobs.is_active,
     tailored: tailoredByJob.has(r.job_id),
+    postings: postingKeys(r.jobs),
   }));
   const options: Omit<PickOptions, 'limit'> = {
     settings,
@@ -251,6 +262,7 @@ export async function loadAutopilot(supabase: SupabaseClient, userId: string) {
       .filter((r) => r.status === 'applied' && (!r.applied_at || Date.parse(r.applied_at) >= since))
       .map((r) => ({ company: company(r), title: r.jobs.title })),
     appliedPerCompany: new Map<string, number>(),
+    appliedPostings: new Set(rows.filter((r) => r.status === 'applied').flatMap((r) => postingKeys(r.jobs))),
   };
   for (const r of rows)
     if (r.status === 'applied' && isOpenApplication(r.stage)) {

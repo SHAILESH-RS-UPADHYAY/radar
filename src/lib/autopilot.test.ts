@@ -156,3 +156,11 @@ describe('runDate', () => {
     expect(runDate(new Date('2026-10-03T10:00:00Z'))).toBe('2026-10-03');
   });
 });
+
+describe('posting duplicates', () => {
+  it('a posting already applied to is never queued again, however it is linked', () => {
+    const o = { ...opts, appliedPostings: new Set(['jobs.lever.co/e/1']) };
+    expect(notEligible(job({ postings: ['jobs.lever.co/e/1'] }), o)).toBe('already applied to this posting');
+    expect(notEligible(job({ postings: ['jobs.lever.co/e/2'] }), o)).toBeNull();
+  });
+});
