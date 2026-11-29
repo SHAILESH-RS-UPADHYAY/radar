@@ -216,7 +216,12 @@
       else if (el.tagName === 'SELECT') {
         q = { kind: 'select', el, els: [el] };
         q.options = [...el.options].map((o) => o.textContent.trim()).filter((t) => t && !PLACEHOLDER.test(t));
-      } else if (el.getAttribute('role') === 'combobox' || el.closest('[data-automation-id="multiSelectContainer"]'))
+      } else if (
+        el.getAttribute('role') === 'combobox' ||
+        el.getAttribute('aria-autocomplete') === 'list' ||
+        /autocomplete/i.test((el.getRootNode().host || {}).tagName || '') ||
+        el.closest('[data-automation-id="multiSelectContainer"]')
+      )
         q = { kind: 'combo', el, els: [el] };
       else q = { kind: el.tagName === 'TEXTAREA' ? 'textarea' : 'text', el, els: [el] };
       [...q.els, ...(q.hidden || [])].forEach((e) => seen.add(e));
@@ -479,8 +484,10 @@
     const tokens = w.split(' ').filter((t) => t.length > 2);
     const optionsNow = () => {
       const listId = input.getAttribute('aria-controls') || input.getAttribute('aria-owns');
-      const list = (listId && document.getElementById(listId)) || document;
-      return [...list.querySelectorAll(OPTION_SEL)].filter(visible);
+      // SmartRecruiters' City box lists its suggestions inside the component's shadow root: look there too.
+      const root = input.getRootNode();
+      const list = listId && ((root.getElementById && root.getElementById(listId)) || document.getElementById(listId));
+      return (list ? [...list.querySelectorAll(OPTION_SEL)] : deepAll(document, OPTION_SEL)).filter(visible);
     };
     // Best option by meaning: exact, then whole word, then most of the answer's words ("Yes, I am authorized" ~ "Yes").
     const best = (options, i) => {
