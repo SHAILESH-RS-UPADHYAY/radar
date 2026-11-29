@@ -67,6 +67,31 @@ const pickOption = (options: string[] | undefined, wanted: string): string => {
     options.find((o) => o.toLowerCase().startsWith(w)) ||
     options.find((o) => o.toLowerCase().includes(w)) ||
     byWords(options, w) ||
+    sourceOption(options, w) ||
+    ''
+  );
+};
+/**
+ * Your taught answer for a question. A long question reads differently on the form and in the ATS's API (one adds a
+ * policy note in brackets), so after the exact key, a taught question sharing its first 60 characters counts.
+ */
+export function taughtFor(learned: Record<string, string> | undefined, label: string): string | undefined {
+  if (!learned) return undefined;
+  const key = learnKey(label);
+  if (learned[key]) return learned[key];
+  if (key.length < 60) return undefined;
+  const head = key.slice(0, 60);
+  const hit = Object.keys(learned).find((k) => k.length >= 60 && k.slice(0, 60) === head);
+  return hit ? learned[hit] : undefined;
+}
+
+/** "How did you hear about us?" taught as "Company website" on a form whose list says "Careers Page" (or only Other). */
+const sourceOption = (options: string[], w: string): string => {
+  if (!/\b(career|website|job board|online|internet|other|elsewhere|search)\b/.test(w)) return '';
+  const t = (o: string) => o.toLowerCase().trim();
+  return (
+    options.find((o) => /^(company website|careers? (page|site|website)|company careers?|website)\b/.test(t(o))) ||
+    options.find((o) => /^(other|elsewhere)\b/.test(t(o))) ||
     ''
   );
 };
@@ -152,7 +177,7 @@ export function fillFromProfile(
       : null;
   }
   // A question you answered on an earlier form: your own words, before any rule or the AI.
-  const taught = c.learned?.[learnKey(field.label)];
+  const taught = taughtFor(c.learned, field.label);
   // A bare country taught for "Location" ("india") loses to the city you live in: pickers turn it into Indianapolis.
   const bareCountry = taught && c.city && /^(india|bharat)$/i.test(taught.trim());
   // A pay figure taught for Indian forms (lakhs) never goes to a job abroad.
