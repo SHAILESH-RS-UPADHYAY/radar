@@ -701,14 +701,20 @@
     return ok;
   }
 
-  /** One packet answer, found by the form's own name or id, else by its label. Never overwrites an answer. */
+  // Controls you typed into yourself (trusted keystrokes): RADAR never replaces those.
+  const userTyped = new WeakSet();
+  document.addEventListener('input', (e) => e.isTrusted && userTyped.add(e.target), true);
+
+  /** One packet answer, found by the form's own name or id, else by its label. Never overwrites your own answer. */
   async function fillField(field) {
     const values = [].concat(field.value).filter(Boolean);
     if (!values.length || field.type === 'file') return { status: 'skip' };
     const el = byNameOrId(field.name) || byLabel(field.label);
     const q = el && questionOf(el);
     if (!q) return { status: 'missing' };
-    if (answered(q)) return { status: 'kept', q };
+    // A written answer already on the page that you did not type here is the site's saved draft (Workable restores one
+    // from another application, naming another company): RADAR's answer for this job replaces it.
+    if (answered(q) && !(q.kind === 'textarea' && !userTyped.has(q.el))) return { status: 'kept', q };
     // The packet's field landed on the wrong control: a phone number or an email never answers a written question.
     if (q.kind === 'textarea' && values.length === 1 && /^(\+?[\d\s()-]{7,}|\S+@\S+\.\S+)$/.test(values[0].trim()))
       return { status: 'missing', q };
@@ -1367,7 +1373,12 @@
         '[name="g-recaptcha-response"], [name="h-captcha-response"], [name="cf-turnstile-response"]',
       ),
     ].some((t) => t.value);
-    return radarPreflight.captchaIn({ frames, solved });
+    // Cloudflare Turnstile draws its checkbox inside a closed shadow root: its response field's box is what shows.
+    const turnstile =
+      [...document.querySelectorAll('[id^="turnstile-container"], .cf-turnstile')].some(
+        (b) => visible(b) && b.getBoundingClientRect().height > 30,
+      ) && ![...document.querySelectorAll('[name="cf-turnstile-response"]')].some((t) => t.value);
+    return turnstile || radarPreflight.captchaIn({ frames, solved });
   }
 
   const SUBMIT_TEXT = /^(submit( (my )?application)?|send( application)?|apply( now)?)$/i;
