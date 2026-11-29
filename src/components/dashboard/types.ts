@@ -30,6 +30,8 @@ export interface MatchedJob {
     apply_url: string;
     /** Where the application form itself is (Greenhouse embed, Lever /apply…): what one-click apply opens. */
     form_url: string;
+    /** The employer's own posting found for a board job (POST /api/apply/resolve). */
+    resolved_url?: string | null;
     department: string | null;
     posted_at: string | null;
     is_active: boolean;
