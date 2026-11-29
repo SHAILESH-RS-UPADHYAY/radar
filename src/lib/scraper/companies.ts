@@ -416,6 +416,14 @@ export const COMPANY_SEEDS: CompanySeed[] = [
   c('Outreach', 'https://jobs.lever.co/outreach', 'lever', 'outreach', 'Growth', 'Hyderabad', 'India'),
   c('Mixpanel', 'https://job-boards.greenhouse.io/mixpanel', 'greenhouse', 'mixpanel', 'Growth', 'Bangalore', 'India'),
   c('Demandbase', 'https://jobs.ashbyhq.com/demandbase', 'ashby', 'demandbase', 'Growth', 'Hyderabad', 'India'),
+  // ---------- Added 2026-11-30 (3): AI startups hiring in India ----------
+  c('Bolna', 'https://jobs.ashbyhq.com/bolna', 'ashby', 'bolna', 'Startup', 'Bangalore', 'India'),
+  c('Cognition', 'https://jobs.ashbyhq.com/cognition', 'ashby', 'cognition', 'Startup', 'Bangalore', 'India'),
+  c('Headout', 'https://jobs.ashbyhq.com/headout', 'ashby', 'headout', 'Growth', 'Bangalore', 'India'),
+  c('SpotDraft', 'https://jobs.ashbyhq.com/spotdraft', 'ashby', 'spotdraft', 'Startup', 'Bangalore', 'India'),
+  c('Stage', 'https://job-boards.greenhouse.io/stage', 'greenhouse', 'stage', 'MNC', 'Gurugram', 'India'),
+  c('Pocket FM', 'https://jobs.lever.co/pocketfm', 'lever', 'pocketfm', 'Growth', 'Bangalore', 'India'),
+  c('Smallest AI', 'https://jobs.ashbyhq.com/smallest', 'ashby', 'smallest', 'Startup', 'Bangalore', 'India'),
   // ---------- Job boards (many employers each) ----------
   c(
     'Hacker News: Who is hiring',
