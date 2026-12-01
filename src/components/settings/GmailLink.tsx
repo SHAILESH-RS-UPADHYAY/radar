@@ -117,8 +117,8 @@ export function GmailLink({ onNotice }: { onNotice: (n: Notice) => void }) {
       <p className="-mt-1 mb-5 text-sm leading-relaxed text-dim">
         Read-only. Every 6 hours RADAR reads two kinds of mail. Recruiter replies move your applications in C2 · OPS
         (rejection, assessment, interview, offer), and an application you sent elsewhere is added there from its
-        confirmation. Your Indeed, LinkedIn and Welcome to the Jungle job alerts become jobs in Discovery. It never
-        sends or deletes mail, and never stores an email body.
+        confirmation. Your Indeed, LinkedIn, Welcome to the Jungle and OpenTrain job alerts become jobs in Discovery. It
+        never sends or deletes mail, and never stores an email body.
       </p>
 
       {status && !status.configured && (

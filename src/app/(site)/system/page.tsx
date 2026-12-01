@@ -44,7 +44,7 @@ const LOOP_LOG = `[discover]  startupmap.one · robots.txt obeyed · sitemap eve
 [discover]  hiring pages, your cities first → startup page → ATS board (verified)
 [scrape]    least recently scraped first · the ATS feed is the source of truth
 [embed]     changed only · sha1(title, location, url, description)
-[alerts]    your Indeed, LinkedIn and Welcome to the Jungle alert emails → jobs
+[alerts]    your Indeed, LinkedIn, Welcome to the Jungle and OpenTrain alert emails → jobs
 [close]     gone from an ATS feed twice, or unseen on a board for days → inactive
 [match]     every user with a resume → match_scores · 2 roles per company at most
 [verify]    board postings: apply link opened before anything enters the Vault
