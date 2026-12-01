@@ -187,9 +187,20 @@ export function TailorPreview({ id }: { id: string }) {
       <aside className="space-y-4">
         <a
           href={`/api/overclock/${view.id}/pdf`}
-          className="flex items-center justify-center gap-2 bg-phosphor py-3 font-mono text-xs font-bold tracking-[0.25em] text-black shadow-[0_0_20px_rgb(var(--glow)/0.3)] transition-colors hover:bg-phosphor-hi"
+          className="btn-shine group flex items-stretch bg-phosphor text-black shadow-[0_0_28px_rgb(var(--glow)/0.35)] transition-shadow [clip-path:polygon(0_0,calc(100%-14px)_0,100%_14px,100%_100%,14px_100%,0_calc(100%-14px))] hover:shadow-[0_0_44px_rgb(var(--glow)/0.6)]"
         >
-          ⬇ DOWNLOAD PDF
+          <span className="grid w-14 place-items-center border-r border-black/20 bg-black/10 text-xl transition-transform group-hover:translate-y-0.5">
+            ⤓
+          </span>
+          <span className="flex flex-1 flex-col justify-center px-4 py-3">
+            <span className="font-mono text-sm font-black tracking-[0.3em]">DOWNLOAD PDF</span>
+            <span className="font-mono text-[10px] tracking-[0.15em] opacity-60">
+              ATS-SAFE · ONE PAGE · READY TO SEND
+            </span>
+          </span>
+          <span className="grid w-10 place-items-center font-mono text-xs opacity-60 transition-transform group-hover:translate-x-1">
+            ▶
+          </span>
         </a>
         {view.ats && (
           <Panel n={idx()} title="ATS SCAN">

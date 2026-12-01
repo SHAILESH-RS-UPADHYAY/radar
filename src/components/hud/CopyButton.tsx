@@ -18,9 +18,15 @@ export function CopyButton({ value, label = 'COPY' }: { value: string; label?: s
         }
         setTimeout(() => setState('idle'), 1500);
       }}
-      className="shrink-0 border border-phosphor/30 px-2 py-1 font-mono text-[10px] font-bold tracking-[0.2em] text-phosphor transition-colors hover:bg-phosphor/10 disabled:opacity-30"
+      className={
+        'inline-flex shrink-0 items-center gap-1.5 border px-2.5 py-1 font-mono text-[10px] font-bold tracking-[0.2em] transition-all disabled:opacity-30 ' +
+        (state === 'done'
+          ? 'border-phosphor bg-phosphor text-black shadow-[0_0_14px_rgb(var(--glow)/0.5)]'
+          : 'border-phosphor/30 text-phosphor hover:border-phosphor hover:bg-phosphor/10 hover:shadow-[0_0_12px_rgb(var(--glow)/0.3)]')
+      }
     >
-      {state === 'done' ? 'COPIED ✓' : state === 'failed' ? 'COPY FAILED' : label}
+      <span aria-hidden>{state === 'done' ? '✓' : '⧉'}</span>
+      {state === 'done' ? 'COPIED' : state === 'failed' ? 'COPY FAILED' : label}
     </button>
   );
 }
