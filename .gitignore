@@ -47,3 +47,4 @@ TRACKER.md
 
 # built from extension/ by scripts/zip-extension.mjs
 /public/radar-extension.zip
+.playwright-mcp/
