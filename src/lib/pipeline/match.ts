@@ -247,6 +247,15 @@ export async function matchUser(
     alsoScore((data || []).filter((j) => owns(j.external_id as string)).map((j) => j.id as string));
   }
 
+  // micro1's AI-training posts are short and niche, so they rarely reach the vector top-K; you asked for them (~80 jobs).
+  const { data: micro1 } = await supabase
+    .from('jobs')
+    .select('id, companies!inner(ats_provider)')
+    .eq('companies.ats_provider', 'micro1')
+    .eq('is_active', true)
+    .limit(500);
+  alsoScore((micro1 || []).map((j) => j.id as string));
+
   // Every match you can still see (Discovery, the Vault) is scored again on each scan. Before, only today's candidates
   // were: a match that had dropped out of them kept its old score for good. On 2026-11-10 that was 394 rows, 111 of them
   // at 70+ and the oldest from September, with "Senior Full-Stack Engineer" still at 100 from a scan a month earlier.
