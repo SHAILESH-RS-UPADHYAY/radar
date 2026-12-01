@@ -529,7 +529,10 @@ export default function DashboardPage() {
     .sort((a, b) => b[1] - a[1])
     .slice(0, 8);
   // Every city in your preferences gets its own chip, even with no jobs yet (Mohali and Bangalore count once each).
-  const yourCities = [...new Map(myCities.map((c) => [cityAliases(c)[0], c])).values()].map(
+  // "Remote" in your preferences is a work mode, not a city: the REMOTE button above covers it (as a chip it read 0).
+  const yourCities = [
+    ...new Map(myCities.filter((c) => !/^remote$/i.test(c.trim())).map((c) => [cityAliases(c)[0], c])).values(),
+  ].map(
     (city) =>
       [
         city,
