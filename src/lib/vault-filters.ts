@@ -78,13 +78,17 @@ export const DAYS: Day[] = [7, 6, 5, 4, 3, 2, 1, 0];
 // ---- Sources ----
 
 export const ORIGINS: { key: Origin; label: string; hint: string }[] = [
-  { key: 'alert', label: 'Your alerts', hint: 'Indeed, LinkedIn and Welcome to the Jungle emails in your Gmail' },
+  {
+    key: 'alert',
+    label: 'Your alerts',
+    hint: 'Indeed, LinkedIn, Welcome to the Jungle and OpenTrain emails in your Gmail',
+  },
   { key: 'ats', label: 'Company careers', hint: 'read from each employer’s own hiring system' },
   { key: 'board', label: 'Job boards', hint: 'search APIs and public feeds' },
   { key: 'yours', label: 'Your finds', hint: 'pages you opened with the extension, and mail RADAR filed' },
 ];
 
-const ALERT_SOURCES = new Set(['indeed_email', 'linkedin_email', 'wttj_email']);
+const ALERT_SOURCES = new Set(['indeed_email', 'linkedin_email', 'wttj_email', 'opentrain_email']);
 export const ALERT_SOURCE_KEYS = [...ALERT_SOURCES];
 
 /** The source a match was read from: its provider, or 'custom' for your own finds. */
@@ -100,6 +104,7 @@ const SHORT_NAMES: Record<string, string> = {
   indeed_email: 'Indeed',
   linkedin_email: 'LinkedIn',
   wttj_email: 'Welcome to the Jungle',
+  opentrain_email: 'OpenTrain AI',
   custom: 'Your finds',
 };
 

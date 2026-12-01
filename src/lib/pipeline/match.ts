@@ -229,7 +229,7 @@ export async function matchUser(
   const { data: alertSources } = await supabase
     .from('companies')
     .select('id')
-    .in('ats_provider', ['indeed_email', 'linkedin_email', 'wttj_email']);
+    .in('ats_provider', ['indeed_email', 'linkedin_email', 'wttj_email', 'opentrain_email']);
   if (alertSources?.length) {
     const [{ data }, owns] = await Promise.all([
       supabase

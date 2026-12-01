@@ -83,7 +83,15 @@ export function cleanAutopilot(raw: unknown): AutopilotSettings {
 /** Sites where applying needs an account and a password: never automated (they are left to you). */
 export const ACCOUNT_WALL = new Set(['workday', 'amazon']);
 /** Sources with no form RADAR may fill: LinkedIn and Indeed forbid it, a forum post has none. ↯ HACK opens them for you. */
-export const NO_FORM = new Set(['indeed_email', 'linkedin_email', 'wttj_email', 'hackernews']);
+// micro1 and OpenTrain apply inside their own signed-in apps, with an AI interview: always yours.
+export const NO_FORM = new Set([
+  'indeed_email',
+  'linkedin_email',
+  'wttj_email',
+  'opentrain_email',
+  'micro1',
+  'hackernews',
+]);
 
 export interface QueueCandidate {
   matchId: string;
