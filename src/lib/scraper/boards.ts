@@ -15,7 +15,7 @@
 //   jooble      jooble.org/api — official API, needs JOOBLE_API_KEY; descriptions are snippets
 //   weworkremotely  weworkremotely.com category RSS (robots.txt allows it); link back to the WWR listing
 //   workingnomads   workingnomads.com/api/exposed_jobs (robots.txt allows everything); link back to Working Nomads
-//   indeed_email / linkedin_email / wttj_email / opentrain_email   your own job-alert emails, through the read-only Gmail link
+//   indeed_email / linkedin_email / wttj_email / opentrain_email / iimjobs_email / shine_email   your own job-alert emails, through the read-only Gmail link
 
 import { createHash } from 'node:crypto';
 import { createServerClient } from '@/lib/supabase/client';
@@ -69,6 +69,8 @@ export async function scrapeBoard(provider: string): Promise<ScrapedJob[]> {
     case 'linkedin_email':
     case 'wttj_email':
     case 'opentrain_email':
+    case 'iimjobs_email':
+    case 'shine_email':
       return scrapeAlertEmails(provider);
     case 'jsearch':
       return scrapeJSearch();

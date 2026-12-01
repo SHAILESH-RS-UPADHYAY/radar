@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { scrapeCompany, type ScrapedJob } from '@/lib/scraper/adapters';
 import { jobKey, mapLimit } from '@/lib/scraper/utils';
-import { BOARD_PROVIDERS } from '@/types';
+import { ALERT_PROVIDERS, BOARD_PROVIDERS } from '@/types';
 import { ensureCompaniesSeeded } from '@/lib/scraper/seed';
 import { upsertJobVectors } from '@/lib/ai/embeddings';
 
@@ -49,7 +49,7 @@ const DAY = 24 * HOUR;
 
 // Read as a search window capped at RADAR_MAX_JOBS_PER_COMPANY, not as the full list.
 const WINDOWED_ATS = new Set(['workday', 'amazon', 'smartrecruiters']);
-const ALERTS = new Set(['indeed_email', 'linkedin_email', 'wttj_email', 'opentrain_email']);
+const ALERTS = new Set<string>(ALERT_PROVIDERS);
 
 /**
  * When a job missing from this run's results counts as closed.

@@ -6,7 +6,7 @@ export type Via = 'ATS' | 'INDEED' | 'LINKEDIN' | 'WORKDAY' | 'BOARD' | 'SITE';
 
 const AUTO_HOST = /(^|\.)(greenhouse\.io|lever\.co|ashbyhq\.com|workable\.com|smartrecruiters\.com)$/i;
 const BOARD =
-  /(^|\.)(naukri\.com|foundit\.in|instahyre\.com|cutshort\.io|jooble\.org|arbeitnow\.[a-z.]+|himalayas\.app|jobicy\.com|4dayweek\.io|themuse\.com|remoteok\.com|remotive\.com|weworkremotely\.com|workingnomads\.com|hasjob\.co|wellfound\.com|glassdoor\.[a-z.]+|ycombinator\.com)$/i;
+  /(^|\.)(naukri\.com|foundit\.in|instahyre\.com|cutshort\.io|jooble\.org|arbeitnow\.[a-z.]+|himalayas\.app|jobicy\.com|4dayweek\.io|themuse\.com|remoteok\.com|remotive\.com|weworkremotely\.com|workingnomads\.com|hasjob\.co|iimjobs\.com|shine\.com|wellfound\.com|glassdoor\.[a-z.]+|ycombinator\.com)$/i;
 
 const host = (u: string | null | undefined) => {
   try {

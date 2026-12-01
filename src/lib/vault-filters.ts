@@ -8,7 +8,7 @@
 
 import type { MatchedJob } from '@/components/dashboard/types';
 import { SOURCE_NAMES } from '@/lib/scraper/catalog';
-import { BOARD_PROVIDERS, PER_COMPANY } from '@/types';
+import { ALERT_PROVIDERS, BOARD_PROVIDERS, PER_COMPANY } from '@/types';
 
 export type VaultLane = 'all' | 'dream' | 'startup' | 'growth' | 'mnc' | 'board';
 export type PayFilter = 'any' | 'disclosed' | 'lpa5' | 'lpa10' | 'lpa20';
@@ -88,7 +88,7 @@ export const ORIGINS: { key: Origin; label: string; hint: string }[] = [
   { key: 'yours', label: 'Your finds', hint: 'pages you opened with the extension, and mail RADAR filed' },
 ];
 
-const ALERT_SOURCES = new Set(['indeed_email', 'linkedin_email', 'wttj_email', 'opentrain_email']);
+const ALERT_SOURCES = new Set<string>(ALERT_PROVIDERS);
 export const ALERT_SOURCE_KEYS = [...ALERT_SOURCES];
 
 /** The source a match was read from: its provider, or 'custom' for your own finds. */
@@ -105,6 +105,8 @@ const SHORT_NAMES: Record<string, string> = {
   linkedin_email: 'LinkedIn',
   wttj_email: 'Welcome to the Jungle',
   opentrain_email: 'OpenTrain AI',
+  iimjobs_email: 'iimjobs',
+  shine_email: 'Shine',
   custom: 'Your finds',
 };
 

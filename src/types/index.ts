@@ -36,10 +36,23 @@ export const BOARD_PROVIDERS = [
   'linkedin_email',
   'wttj_email',
   'opentrain_email',
+  'iimjobs_email',
+  'shine_email',
   'jsearch',
   'googlejobs',
 ] as const;
 export type BoardProvider = (typeof BOARD_PROVIDERS)[number];
+
+/** Boards read from your own job-alert emails (through the read-only Gmail link). */
+export const ALERT_PROVIDERS = [
+  'indeed_email',
+  'linkedin_email',
+  'wttj_email',
+  'opentrain_email',
+  'iimjobs_email',
+  'shine_email',
+] as const satisfies readonly BoardProvider[];
+export type AlertProvider = (typeof ALERT_PROVIDERS)[number];
 
 /**
  * Roles per company: your applications plus what RADAR holds for you there. At two, a company's other roles leave

@@ -466,6 +466,8 @@ export const COMPANY_SEEDS: CompanySeed[] = [
     null,
     'India',
   ),
+  c('iimjobs Email Alerts', 'https://www.iimjobs.com/', 'iimjobs_email', null, 'Board', null),
+  c('Shine Email Alerts', 'https://www.shine.com/', 'shine_email', null, 'Board', null),
   c('OpenTrain AI Email Alerts', 'https://www.opentrain.ai/', 'opentrain_email', null, 'Board', 'Remote', 'Global'),
   c('micro1', 'https://jobs.micro1.ai/', 'micro1', null, 'Startup', 'Remote', 'Global'),
   c('Google Jobs (Indeed & Direct)', 'https://serper.dev/', 'googlejobs', null, 'Board', null, 'India'),

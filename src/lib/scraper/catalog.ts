@@ -36,6 +36,8 @@ export const SOURCE_NAMES: Record<Exclude<Provider, 'custom'>, string> = {
   linkedin_email: 'LinkedIn alerts (Gmail)',
   wttj_email: 'Welcome to the Jungle alerts (Gmail)',
   opentrain_email: 'OpenTrain AI alerts (Gmail)',
+  iimjobs_email: 'iimjobs alerts (Gmail)',
+  shine_email: 'Shine alerts (Gmail)',
   jsearch: 'JSearch (Indeed & LinkedIn)',
   googlejobs: 'Google Jobs',
 };
