@@ -1,12 +1,59 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useApi } from '@/lib/use-api';
 import type { TailoredView } from '@/lib/overclock';
 import { CopyButton } from '@/components/hud/CopyButton';
 
+/** Resume section title: mono label with a hairline rule running to the edge. */
 function Heading({ children }: { children: string }) {
-  return <p className="mb-2 mt-6 font-mono text-[10px] tracking-[0.35em] text-phosphor/70 first:mt-0">{children}</p>;
+  return (
+    <div className="mb-3 mt-8 flex items-center gap-3 first:mt-0">
+      <p className="shrink-0 font-mono text-[10px] font-bold tracking-[0.35em] text-phosphor">{children}</p>
+      <span className="h-px flex-1 bg-gradient-to-r from-phosphor/30 to-transparent" />
+    </div>
+  );
+}
+
+/** Side card: a header strip with an index and title, an optional action on the right. */
+function Panel({
+  n,
+  title,
+  amber = false,
+  action,
+  children,
+}: {
+  n: string;
+  title: string;
+  amber?: boolean;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
+  const border = amber ? 'border-hud-amber/25' : 'border-phosphor/15';
+  return (
+    <section className={`border bg-black/50 ${border}`}>
+      <header className={`flex min-h-10 items-center justify-between gap-3 border-b px-4 py-2 ${border}`}>
+        <p className={`font-mono text-[10px] font-bold tracking-[0.3em] ${amber ? 'text-hud-amber' : 'text-phosphor'}`}>
+          <span className="opacity-40">{n + ' //'}</span> {title}
+        </p>
+        {action}
+      </header>
+      <div className="p-4">{children}</div>
+    </section>
+  );
+}
+
+function Bullets({ items }: { items: string[] }) {
+  return (
+    <ul className="mt-2 space-y-1.5">
+      {items.map((b, j) => (
+        <li key={j} className="relative pl-4 text-pretty text-ink/85">
+          <span className="absolute left-0 top-[0.6em] size-1 bg-phosphor/60" />
+          {b}
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 /** Review of one tailored resume: the document, what changed, what is still missing, and the cover note. */
@@ -32,151 +79,190 @@ export function TailorPreview({ id }: { id: string }) {
   if (error) return <p className="font-mono text-sm text-hud-red">{error}</p>;
   if (!view) return <div className="h-64 animate-pulse bg-phosphor/[0.04]" aria-busy="true" />;
   const r = view.resume;
+  const pct = view.ats?.pct ?? 0;
+  let n = 0;
+  const idx = () => String(++n).padStart(2, '0');
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-      <article className="border border-phosphor/15 bg-black/60 p-5 text-sm leading-relaxed text-ink/90">
-        <p className="text-xl font-bold text-white">{r.name}</p>
-        {r.headline && <p className="text-dim">{r.headline}</p>}
-        {r.contact.length > 0 && <p className="mt-1 font-mono text-[11px] text-dim">{r.contact.join(' · ')}</p>}
-        {r.summary && (
-          <>
-            <Heading>SUMMARY</Heading>
-            <p>{r.summary}</p>
-          </>
-        )}
-        {r.skills.length > 0 && (
-          <>
-            <Heading>SKILLS</Heading>
-            {r.skills.map((g) => (
-              <p key={g.group}>
-                <span className="font-semibold text-white">{g.group}:</span> {g.items.join(', ')}
-              </p>
-            ))}
-          </>
-        )}
-        {r.experience.length > 0 && (
-          <>
-            <Heading>EXPERIENCE</Heading>
-            {r.experience.map((e, i) => (
-              <div key={i} className="mb-3">
-                <p className="flex flex-wrap justify-between gap-2">
-                  <span className="font-semibold text-white">{[e.title, e.company].filter(Boolean).join(' - ')}</span>
-                  <span className="font-mono text-[11px] text-dim">{e.dates}</span>
-                </p>
-                <ul className="mt-1 list-disc space-y-1 pl-5">
-                  {e.bullets.map((b, j) => (
-                    <li key={j}>{b}</li>
-                  ))}
-                </ul>
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+      <article className="border border-phosphor/15 bg-black/60 text-[13.5px] leading-relaxed text-ink/90">
+        <header className="border-b border-phosphor/15 bg-phosphor/[0.03] px-6 py-5">
+          <h2 className="text-2xl font-bold tracking-tight text-white">{r.name}</h2>
+          {r.headline && <p className="mt-1 text-sm text-phosphor/80">{r.headline}</p>}
+          {r.contact.length > 0 && (
+            <ul className="mt-3 flex flex-wrap gap-1.5">
+              {r.contact.map((c) => (
+                <li
+                  key={c}
+                  className="border border-phosphor/15 bg-black/40 px-2 py-0.5 font-mono text-[10.5px] text-dim break-all"
+                >
+                  {c}
+                </li>
+              ))}
+            </ul>
+          )}
+        </header>
+
+        <div className="px-6 py-6">
+          {r.summary && (
+            <>
+              <Heading>SUMMARY</Heading>
+              <p className="text-pretty">{r.summary}</p>
+            </>
+          )}
+          {r.skills.length > 0 && (
+            <>
+              <Heading>SKILLS</Heading>
+              <dl className="grid gap-x-4 gap-y-2.5 sm:grid-cols-[7rem_minmax(0,1fr)]">
+                {r.skills.map((g) => (
+                  <div key={g.group} className="contents">
+                    <dt className="pt-0.5 font-mono text-[11px] font-bold uppercase tracking-wider text-white/80">
+                      {g.group}
+                    </dt>
+                    <dd className="flex flex-wrap gap-1">
+                      {g.items.map((s) => (
+                        <span key={s} className="border border-phosphor/10 bg-phosphor/[0.04] px-1.5 py-px text-[12px]">
+                          {s}
+                        </span>
+                      ))}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </>
+          )}
+          {r.experience.length > 0 && (
+            <>
+              <Heading>EXPERIENCE</Heading>
+              <div className="space-y-5 border-l border-phosphor/15 pl-5">
+                {r.experience.map((e, i) => (
+                  <div key={i} className="relative">
+                    <span className="absolute -left-[23.5px] top-1.5 size-2 border border-phosphor bg-black" />
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                      <p className="font-semibold text-white">
+                        {e.title}
+                        {e.company && <span className="font-normal text-phosphor/80"> @ {e.company}</span>}
+                      </p>
+                      <span className="font-mono text-[10.5px] tabular-nums text-dim">{e.dates}</span>
+                    </div>
+                    <Bullets items={e.bullets} />
+                  </div>
+                ))}
               </div>
-            ))}
-          </>
-        )}
-        {r.projects.length > 0 && (
-          <>
-            <Heading>PROJECTS</Heading>
-            {r.projects.map((p, i) => (
-              <div key={i} className="mb-3">
-                <p className="font-semibold text-white">
-                  {p.name}
-                  {p.stack && <span className="font-normal text-dim"> · {p.stack}</span>}
-                </p>
-                <ul className="mt-1 list-disc space-y-1 pl-5">
-                  {p.bullets.map((b, j) => (
-                    <li key={j}>{b}</li>
-                  ))}
-                </ul>
+            </>
+          )}
+          {r.projects.length > 0 && (
+            <>
+              <Heading>PROJECTS</Heading>
+              <div className="space-y-5">
+                {r.projects.map((p, i) => (
+                  <div key={i}>
+                    <p className="font-semibold text-white">{p.name}</p>
+                    {p.stack && <p className="font-mono text-[10.5px] text-dim">{p.stack}</p>}
+                    <Bullets items={p.bullets} />
+                  </div>
+                ))}
               </div>
-            ))}
-          </>
-        )}
-        {r.education.length > 0 && (
-          <>
-            <Heading>EDUCATION</Heading>
-            {r.education.map((e, i) => (
-              <p key={i}>
-                <span className="font-semibold text-white">{[e.degree, e.school].filter(Boolean).join(' - ')}</span>
-                {e.dates && <span className="font-mono text-[11px] text-dim"> · {e.dates}</span>}
-              </p>
-            ))}
-          </>
-        )}
+            </>
+          )}
+          {r.education.length > 0 && (
+            <>
+              <Heading>EDUCATION</Heading>
+              <div className="space-y-2">
+                {r.education.map((e, i) => (
+                  <div key={i} className="flex flex-wrap items-baseline justify-between gap-x-3">
+                    <p>
+                      <span className="font-semibold text-white">{e.degree}</span>
+                      {e.school && <span className="text-dim"> · {e.school}</span>}
+                    </p>
+                    {e.dates && <span className="font-mono text-[10.5px] tabular-nums text-dim">{e.dates}</span>}
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
       </article>
 
-      <aside className="space-y-6">
+      <aside className="space-y-4">
         <a
           href={`/api/overclock/${view.id}/pdf`}
-          className="block bg-phosphor py-3 text-center font-mono text-xs font-bold tracking-[0.25em] text-black shadow-[0_0_20px_rgb(var(--glow)/0.3)] transition-colors hover:bg-phosphor-hi"
+          className="flex items-center justify-center gap-2 bg-phosphor py-3 font-mono text-xs font-bold tracking-[0.25em] text-black shadow-[0_0_20px_rgb(var(--glow)/0.3)] transition-colors hover:bg-phosphor-hi"
         >
           ⬇ DOWNLOAD PDF
         </a>
         {view.ats && (
-          <section>
-            <Heading>{`ATS SCAN · ${view.ats.pct}% OF THE POSTING'S SKILLS FOUND`}</Heading>
-            <div className="h-1.5 bg-phosphor/10">
-              <div className="h-full bg-phosphor" style={{ width: view.ats.pct + '%' }} />
+          <Panel n={idx()} title="ATS SCAN">
+            <div className="flex items-end justify-between gap-3">
+              <p className="font-mono text-4xl font-bold tabular-nums leading-none text-phosphor">
+                {pct}
+                <span className="text-lg text-phosphor/60">%</span>
+              </p>
+              <p className="text-right font-mono text-[10px] uppercase leading-snug tracking-wider text-dim">
+                of the posting&apos;s
+                <br />
+                skills found
+              </p>
+            </div>
+            <div className="mt-3 h-1 bg-phosphor/10">
+              <div className="h-full bg-phosphor shadow-[0_0_8px_rgb(var(--glow)/0.6)]" style={{ width: pct + '%' }} />
             </div>
             {view.ats.missing.length > 0 && (
-              <p className="mt-2 font-mono text-[11px] text-dim">
-                not in text: <span className="text-hud-amber">{view.ats.missing.join(', ')}</span>
-              </p>
+              <div className="mt-3 flex flex-wrap gap-1">
+                <span className="font-mono text-[10px] text-dim">not in text:</span>
+                {view.ats.missing.map((m) => (
+                  <span key={m} className="border border-hud-amber/30 px-1.5 font-mono text-[10px] text-hud-amber">
+                    {m}
+                  </span>
+                ))}
+              </div>
             )}
-          </section>
+          </Panel>
         )}
         {!!view.flagged?.length && (
-          <section>
-            <Heading>⚠ POSTING TRIED TO INSTRUCT THE AI</Heading>
+          <Panel n={idx()} title="⚠ POSTING TRIED TO INSTRUCT THE AI" amber>
             <ul className="space-y-1 font-mono text-[11px] text-hud-amber">
               {view.flagged.map((f, i) => (
                 <li key={i}>- {f}</li>
               ))}
             </ul>
-          </section>
+          </Panel>
         )}
-        <section>
-          <Heading>WHAT CHANGED</Heading>
-          <ul className="space-y-1.5 text-sm text-dim">
-            {view.changes.map((c, i) => (
-              <li key={i}>
-                <span className="text-phosphor">+ </span>
-                {c}
-              </li>
-            ))}
-          </ul>
-        </section>
-        {view.gaps.length > 0 && (
-          <section>
-            <Heading>STILL MISSING (NOT ADDED)</Heading>
-            <ul className="space-y-2.5 text-sm">
-              {view.gaps.map((g, i) => (
-                <li key={i}>
-                  <p className="font-mono text-xs font-bold text-hud-amber">{g.requirement}</p>
-                  <p className="text-dim">{g.advice}</p>
+        {view.changes.length > 0 && (
+          <Panel n={idx()} title="WHAT CHANGED">
+            <ul className="space-y-2.5 text-[13px] leading-relaxed text-ink/80">
+              {view.changes.map((c, i) => (
+                <li key={i} className="flex gap-2.5">
+                  <span className="mt-px font-mono text-xs font-bold text-phosphor">+</span>
+                  <span className="text-pretty">{c}</span>
                 </li>
               ))}
             </ul>
-          </section>
+          </Panel>
+        )}
+        {view.gaps.length > 0 && (
+          <Panel n={idx()} title="STILL MISSING · NOT ADDED" amber>
+            <ul className="space-y-3">
+              {view.gaps.map((g, i) => (
+                <li key={i} className="border-l-2 border-hud-amber/50 pl-3">
+                  <p className="text-[13px] font-semibold text-hud-amber">{g.requirement}</p>
+                  <p className="mt-0.5 text-pretty text-[12.5px] leading-relaxed text-dim">{g.advice}</p>
+                </li>
+              ))}
+            </ul>
+          </Panel>
         )}
         {view.cover_note && (
-          <section>
-            <div className="mb-2 flex items-center justify-between gap-3">
-              <Heading>COVER NOTE</Heading>
-              <CopyButton value={view.cover_note} />
-            </div>
-            <p className="border-l-2 border-phosphor/40 pl-3 text-sm text-ink/90">{view.cover_note}</p>
-          </section>
+          <Panel n={idx()} title="COVER NOTE" action={<CopyButton value={view.cover_note} />}>
+            <p className="text-pretty text-[13px] leading-relaxed text-ink/90">{view.cover_note}</p>
+          </Panel>
         )}
         {view.cover_letter && (
-          <section>
-            <div className="mb-2 flex items-center justify-between gap-3">
-              <Heading>COVER LETTER</Heading>
-              <CopyButton value={view.cover_letter} />
-            </div>
-            <p className="whitespace-pre-line border-l-2 border-phosphor/40 pl-3 text-sm text-ink/90">
+          <Panel n={idx()} title="COVER LETTER" action={<CopyButton value={view.cover_letter} />}>
+            <p className="whitespace-pre-line text-pretty text-[13px] leading-relaxed text-ink/90">
               {view.cover_letter}
             </p>
-          </section>
+          </Panel>
         )}
       </aside>
     </div>
