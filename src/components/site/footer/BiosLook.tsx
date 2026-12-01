@@ -14,7 +14,7 @@ const BOOT: [ok: boolean, step: string, result: string][] = [
 
 const label = 'mb-3 font-mono text-[11px] tracking-[0.35em] opacity-65';
 const row =
-  'flex h-[34px] items-center gap-4 px-3.5 tracking-[0.18em] text-phosphor transition-colors hover:bg-phosphor hover:text-black hover:[text-shadow:none]';
+  'flex h-[34px] items-center gap-4 px-3.5 font-bold tracking-[0.18em] text-phosphor transition-colors hover:bg-phosphor hover:text-black hover:[text-shadow:none]';
 
 /** Footer look 1: a phosphor CRT showing RADAR's BIOS setup screen. */
 export function BiosLook() {
@@ -59,7 +59,7 @@ export function BiosLook() {
                   />
                   {SITE_LINKS.map((l, i) => (
                     <Link key={l.href} href={l.href} className={row}>
-                      <span className="opacity-60">F{i + 1}</span>
+                      <span className="font-normal">F{i + 1}</span>
                       {l.label}
                     </Link>
                   ))}
@@ -68,7 +68,7 @@ export function BiosLook() {
                 <nav aria-label="Access" className="grid grid-cols-2 border border-dashed border-phosphor/30 text-xs">
                   {ACCESS_LINKS.map((l, i) => (
                     <Link key={l.href} href={l.href} className={row}>
-                      <span className="opacity-60">F{i + 6}</span>
+                      <span className="font-normal">F{i + 6}</span>
                       {l.label === 'PREFERENCES' ? 'PREFS' : l.label}
                     </Link>
                   ))}
