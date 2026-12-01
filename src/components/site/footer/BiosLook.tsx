@@ -40,10 +40,12 @@ export function BiosLook() {
                       className="ft-boot flex items-baseline gap-2"
                       style={{ animationDelay: 0.2 + i * 0.5 + 's' }}
                     >
-                      <span className={ok ? 'text-phosphor-soft' : 'text-hud-amber'}>[ {ok ? 'OK' : '..'} ]</span>
+                      <span className={'shrink-0 whitespace-pre ' + (ok ? 'text-phosphor-soft' : 'text-hud-amber')}>
+                        [ {ok ? 'OK' : '..'} ]
+                      </span>
                       <span className="min-w-0">{step}</span>
                       <span aria-hidden="true" className="min-w-4 flex-1 border-b border-dotted border-phosphor/40" />
-                      <span>{result}</span>
+                      <span className="shrink-0">{result}</span>
                     </li>
                   ))}
                 </ul>
