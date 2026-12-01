@@ -23,7 +23,7 @@ import { cityAliases } from '@/lib/geo/city-companies';
 import { gateForVault } from './verify';
 import { gateJob } from '@/lib/posting-guard';
 import type { ScanEvent } from '@/lib/scan-events';
-import { PER_COMPANY, isOpenApplication } from '@/types';
+import { ALERT_PROVIDERS, PER_COMPANY, isOpenApplication } from '@/types';
 
 /** How many of the closest jobs the SCAN://LIVE console plots. */
 const SCOPE_SAMPLE = 160;
@@ -226,10 +226,7 @@ export async function matchUser(
 
   // Jobs from your own alert emails always get scored too: you asked for them, and their short cards rarely reach
   // the vector top-K.
-  const { data: alertSources } = await supabase
-    .from('companies')
-    .select('id')
-    .in('ats_provider', ['indeed_email', 'linkedin_email', 'wttj_email', 'opentrain_email']);
+  const { data: alertSources } = await supabase.from('companies').select('id').in('ats_provider', ALERT_PROVIDERS);
   if (alertSources?.length) {
     const [{ data }, owns] = await Promise.all([
       supabase

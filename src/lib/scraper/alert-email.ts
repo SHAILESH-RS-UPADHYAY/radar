@@ -1,5 +1,5 @@
 // ============================
-// RADAR — Job-alert emails: Indeed, LinkedIn, Welcome to the Jungle, OpenTrain AI
+// RADAR — Job-alert emails: Indeed, LinkedIn, Welcome to the Jungle, OpenTrain AI, iimjobs, Shine
 // ============================
 // The alerts you set up on those sites arrive in your inbox; every cycle RADAR reads the last three days of them
 // through the read-only Gmail link and turns each job card into a job. LinkedIn and Indeed forbid automated access
@@ -10,6 +10,7 @@
 // company and location. Tracking links that wrap the real one (a redirect parameter, a base64 or gzip token) are
 // unwrapped locally, never opened.
 
+import type { AlertProvider } from '@/types';
 import { recordAlertOwner } from '@/lib/alert-owner';
 import { gunzipSync } from 'node:zlib';
 import { accessTokenFor, getMessage, gmailConfig, messageBodies, messageDate, searchMessages } from '@/lib/gmail';
@@ -17,8 +18,7 @@ import { createServerClient } from '@/lib/supabase/client';
 import { isKnownCity } from '@/lib/geo/city-companies';
 import { decodeEntities, finalizeJob, isRelevantTitle, mapLimit, parseSalaryRange, type ScrapedJob } from './utils';
 
-export type AlertProvider = 'indeed_email' | 'linkedin_email' | 'wttj_email' | 'opentrain_email';
-export const ALERT_PROVIDERS: AlertProvider[] = ['indeed_email', 'linkedin_email', 'wttj_email', 'opentrain_email'];
+export { ALERT_PROVIDERS, type AlertProvider } from '@/types';
 
 interface JobLink {
   /** Stable across emails: the same job in tomorrow's alert is the same row. */
@@ -116,6 +116,30 @@ export const ALERT_SOURCES: Record<AlertProvider, AlertSource> = {
       const summary = rest.slice(1, pay < 0 ? 4 : pay);
       const facts = pay < 0 ? [] : rest.slice(pay, pay + 6).filter((l) => !/^view job$/i.test(l));
       return { title, snippet: [...summary, facts.join(' ')].filter(Boolean).join('\n') };
+    },
+  },
+  iimjobs_email: {
+    name: 'iimjobs',
+    // Its job pages load their details in the browser from a private API, so alerts are how its jobs reach RADAR.
+    query: 'from:(iimjobs.com) -subject:(application OR applied OR viewed OR shortlisted OR otp OR verify)',
+    // /j/<title-slug>-<id> on the site and in its mails.
+    job(url) {
+      if (!/(^|\.)iimjobs\.com$/.test(url.hostname)) return null;
+      const id = /^\/j\/[a-z0-9-]*?-?(\d{5,})\/?$/i.exec(url.pathname)?.[1];
+      return id ? { id: 'iimjobs:' + id, url: 'https://www.iimjobs.com' + url.pathname } : null;
+    },
+  },
+  shine_email: {
+    name: 'Shine',
+    // Shine's job API is closed to robots, so alerts are how its jobs reach RADAR.
+    query: 'from:(shine.com) -subject:(application OR applied OR viewed OR shortlisted OR otp OR verify)',
+    // /jobs/<title-slug>/<company-slug>/<id>
+    job(url) {
+      if (!/(^|\.)shine\.com$/.test(url.hostname)) return null;
+      const m = /^\/jobs\/([^/]+)\/([^/]+)\/(\d{5,})\/?$/.exec(url.pathname);
+      return m
+        ? { id: 'shine:' + m[3], url: `https://www.shine.com/jobs/${m[1]}/${m[2]}/${m[3]}`, company: titleCase(m[2]) }
+        : null;
     },
   },
 };
