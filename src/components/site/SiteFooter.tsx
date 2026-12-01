@@ -36,7 +36,7 @@ export function SiteFooter() {
               href={l.href}
               className="group relative flex items-center gap-2 overflow-hidden px-2 py-1 font-mono text-xs tracking-[0.2em] text-phosphor/70 transition-colors hover:text-black"
             >
-              <span className="absolute inset-0 -translate-x-full bg-phosphor transition-transform duration-300 ease-out group-hover:translate-x-0" />
+              <span className="absolute inset-0 origin-left scale-x-0 bg-phosphor transition-transform duration-300 ease-out group-hover:scale-x-100" />
               <span className="relative text-dim transition-colors group-hover:text-black">
                 <span className="group-hover:hidden">·</span>
                 <span className="hidden group-hover:inline">▶</span>

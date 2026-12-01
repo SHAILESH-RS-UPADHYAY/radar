@@ -356,7 +356,8 @@ body {
   }
 }
 .footer-word {
-  -webkit-text-stroke: 1px rgb(var(--glow) / 0.35);
+  -webkit-text-stroke: 1.5px rgb(var(--glow) / 0.6);
+  filter: drop-shadow(0 0 18px rgb(var(--glow) / 0.25));
   color: transparent;
   background: linear-gradient(90deg, transparent 0%, rgb(var(--glow) / 0.9) 50%, transparent 100%) no-repeat;
   background-size: 30% 100%;
