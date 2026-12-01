@@ -342,3 +342,39 @@ body {
     stroke-dashoffset: 0;
   }
 }
+
+/* ---- Site footer (components/site/SiteFooter.tsx) ---- */
+.footer-scan {
+  animation: footer-scan 4.5s linear infinite;
+}
+@keyframes footer-scan {
+  from {
+    transform: translateY(-100%);
+  }
+  to {
+    transform: translateY(400%);
+  }
+}
+.footer-word {
+  -webkit-text-stroke: 1px rgb(var(--glow) / 0.35);
+  color: transparent;
+  background: linear-gradient(90deg, transparent 0%, rgb(var(--glow) / 0.9) 50%, transparent 100%) no-repeat;
+  background-size: 30% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: footer-shine 6s ease-in-out infinite;
+}
+@keyframes footer-shine {
+  from {
+    background-position: -40% 0;
+  }
+  to {
+    background-position: 140% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .footer-scan,
+  .footer-word {
+    animation: none;
+  }
+}
