@@ -105,7 +105,11 @@ export async function GET() {
   // One employer never floods Discovery: each company keeps its best roles up to its share, fewer once you have
   // applied there, none after two open applications (a rejection frees its slot). What each company had beyond that
   // is counted for the cards.
-  const nameOf = (m: any) => companyKey(m.jobs.employer || m.jobs.companies.name);
+  // micro1 posts for many hidden clients: each of its jobs is its own employer, so the cap never hides all but two.
+  const nameOf = (m: any) =>
+    m.jobs.companies.ats_provider === 'micro1'
+      ? 'micro1:' + m.jobs.id
+      : companyKey(m.jobs.employer || m.jobs.companies.name);
   const appliedRows = ((tracked.data || []) as any[]).filter((m) => m.status === 'applied');
   const applications = new Map<string, number>();
   for (const m of appliedRows.filter((a) => isOpenApplication(a.stage)))
