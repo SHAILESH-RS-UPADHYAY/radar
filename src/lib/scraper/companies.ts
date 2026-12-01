@@ -77,6 +77,7 @@ export const COMPANY_SEEDS: CompanySeed[] = [
     'MNC',
     'Mumbai',
   ),
+  c('BCG', 'https://careers.bcg.com/', 'eightfold', 'experiencedtalent.bcg.com|bcg.com', 'MNC', 'Gurugram'),
   c('Uber', 'https://www.uber.com/careers/', 'custom', null, 'MNC', 'Bangalore'),
   c('Oracle', 'https://www.oracle.com/careers/', 'custom', null, 'MNC', 'Bangalore'),
   c('Goldman Sachs', 'https://www.goldmansachs.com/careers/', 'custom', null, 'MNC', 'Bangalore'),

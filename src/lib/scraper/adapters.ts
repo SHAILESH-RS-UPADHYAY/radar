@@ -95,13 +95,15 @@ async function scrapeEightfold(identifier: string): Promise<ScrapedJob[]> {
   const api = `https://${host}/api/apply/v2/jobs`;
   const listed = new Map<string, any>();
   for (const term of searchTerms()) {
-    for (let start = 0; start < 200 && listed.size < MAX_PER_COMPANY; start += 50) {
+    // Some tenants (BCG) return 10 per page whatever `num` asks, so pages advance by what came back.
+    for (let start = 0; start < 200 && listed.size < MAX_PER_COMPANY;) {
       const page = await fetchJson<any>(
         `${api}?domain=${encodeURIComponent(domain)}&start=${start}&num=50&query=${encodeURIComponent(term)}`,
       );
       const batch = page.positions || [];
       for (const p of batch) if (p.id && isRelevantTitle(p.name || '')) listed.set(String(p.id), p);
-      if (batch.length < 50) break;
+      start += batch.length;
+      if (!batch.length || start >= (page.count ?? 0)) break;
     }
   }
   // The list leaves the description empty; each posting's own endpoint has it.
