@@ -2,32 +2,32 @@ import Link from 'next/link';
 import { ACCESS_LINKS, LEGAL_LINKS, SITE_LINKS } from '../links';
 import { FooterChip } from './FooterChip';
 
-// The board, on a 1280×460 grid that scales with the page from 1024px up. The chip sits at (520, 105), so its
-// lead rows land on y = 140 + 15k: the left traces leave from 170..290 and the right ones from 155..305.
+// The board, on a 1280×480 grid that scales with the page from 1024px up. The chip is drawn at 4/3 scale
+// (320px) from (480, 63.33): its body spans x 507..773, y 90..357, and its side leads land on y = 110 + 20k,
+// so the left traces leave from 150..310 and the right ones from 130..330.
 const LEFT = [
-  { d: 'M540 170 H470 L390 90 H300', y: 90 },
-  { d: 'M540 200 H470 L430 160 H300', y: 160 },
-  { d: 'M540 230 H300', y: 230 },
-  { d: 'M540 260 H470 L430 300 H300', y: 300 },
-  { d: 'M540 290 H470 L390 370 H300', y: 370 },
+  { d: 'M507 150 H440 L380 90 H300', y: 90 },
+  { d: 'M507 190 H440 L410 160 H300', y: 160 },
+  { d: 'M507 230 H300', y: 230 },
+  { d: 'M507 270 H440 L410 300 H300', y: 300 },
+  { d: 'M507 310 H440 L380 370 H300', y: 370 },
 ];
 const RIGHT = [
-  { d: 'M740 155 H810 L895 70 H980', y: 70 },
-  { d: 'M740 185 H810 L865 130 H980', y: 130 },
-  { d: 'M740 215 H810 L835 190 H980', y: 190 },
-  { d: 'M740 245 H810 L815 250 H980', y: 250 },
-  { d: 'M740 275 H810 L865 330 H980', y: 330 },
-  { d: 'M740 305 H810 L895 390 H980', y: 390 },
+  { d: 'M773 130 H840 L900 70 H980', y: 70 },
+  { d: 'M773 170 H840 L880 130 H980', y: 130 },
+  { d: 'M773 210 H840 L860 190 H980', y: 190 },
+  { d: 'M773 250 H980', y: 250 },
+  { d: 'M773 290 H840 L880 330 H980', y: 330 },
+  { d: 'M773 330 H840 L900 390 H980', y: 390 },
 ];
 // Off-board traces from the chip's top and bottom leads (decoration only).
 const STUBS = [
-  'M580 125 V60 L540 20 V0',
-  'M620 125 V0',
-  'M660 125 V40 L700 0',
-  'M700 125 V70 L760 10 H900',
-  'M600 325 V380 L560 420 V460',
-  'M640 325 V460',
-  'M680 325 V380 L720 420 V460',
+  'M560 90 V50 L520 10 V0',
+  'M640 90 V0',
+  'M720 90 V40 L760 0 H900',
+  'M560 357 V400 L520 440 V480',
+  'M640 357 V480',
+  'M720 357 V400 L760 440 V480',
 ];
 const FLOW_DELAYS = ['-0.2s', '-1.1s', '-1.9s', '-0.7s', '-2.3s', '-1.5s', '-0.4s', '-2s', '-1.2s', '-0.1s', '-1.7s'];
 
@@ -70,7 +70,7 @@ export function CircuitLook() {
           </p>
         </div>
 
-        <svg viewBox="0 0 1280 460" className="mt-2 hidden h-auto w-full lg:block">
+        <svg viewBox="0 0 1280 480" className="mt-2 hidden h-auto w-full lg:block">
           {[...LEFT, ...RIGHT].map((t) => (
             <path key={t.d} className="ft-trace" d={t.d} />
           ))}
@@ -86,8 +86,8 @@ export function CircuitLook() {
               style={{ animationDelay: FLOW_DELAYS[i] }}
             />
           ))}
-          <path className="ft-flow opacity-50" pathLength={100} d="M620 125 V0" style={{ animationDelay: '-0.9s' }} />
-          <path className="ft-flow opacity-50" pathLength={100} d="M640 325 V460" style={{ animationDelay: '-1.4s' }} />
+          <path className="ft-flow opacity-50" pathLength={100} d="M640 90 V0" style={{ animationDelay: '-0.9s' }} />
+          <path className="ft-flow opacity-50" pathLength={100} d="M640 357 V480" style={{ animationDelay: '-1.4s' }} />
           {vias.map(([x, y]) => (
             <g key={x + '-' + y}>
               <circle cx={x} cy={y} r="6" fill="#010402" stroke="var(--color-phosphor)" strokeWidth="2" />
@@ -110,13 +110,13 @@ export function CircuitLook() {
             <text x="992" y="304">
               {'// LEGAL · BUS C'}
             </text>
-            <text x="500" y="122" letterSpacing="2" fill="rgba(220,255,227,0.45)">
+            <text x="470" y="84" letterSpacing="2" fill="rgba(220,255,227,0.45)">
               U1
             </text>
-            <text x="712" y="356" letterSpacing="2" fill="rgba(220,255,227,0.42)">
-              RADAR · JOB INTELLIGENCE ENGINE
+            <text x="98" y="440" letterSpacing="2" fill="rgba(220,255,227,0.42)">
+              RADAR-01 · JOB INTELLIGENCE ENGINE
             </text>
-            <text x="712" y="372" letterSpacing="2" fill="rgba(220,255,227,0.28)">
+            <text x="98" y="456" letterSpacing="2" fill="rgba(220,255,227,0.28)">
               MADE TO FIND YOU WORK
             </text>
           </g>
@@ -133,11 +133,11 @@ export function CircuitLook() {
             </Link>
           ))}
 
-          <FooterChip p="cd" className="ft-chip" x={520} y={105} width={240} height={240} />
+          <FooterChip p="cd" className="ft-chip" x={480} y={63.33} width={320} height={320} />
         </svg>
 
         <div className="py-8 lg:hidden">
-          <FooterChip p="cm" className="ft-chip mx-auto block h-auto w-52" />
+          <FooterChip p="cm" className="ft-chip mx-auto block h-auto w-64 max-w-full" />
           <div className="mt-10 grid gap-8 sm:grid-cols-3">
             {GROUPS.map((g) => (
               <nav key={g.title} aria-label={g.title}>
