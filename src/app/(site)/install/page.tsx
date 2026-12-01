@@ -14,6 +14,67 @@ const TOC = [
   { id: 'extension', label: 'THE_EXTENSION' },
 ];
 
+const STEPS: [string, string, string][] = [
+  ['DOWNLOAD', 'Press the green DOWNLOAD EXTENSION button above.', 'radar-extension.zip is in your Downloads folder'],
+  [
+    'UNZIP',
+    'Right-click radar-extension.zip → Extract All (Mac: double-click). Leave the folder where it is: Chrome reads the extension from it, so moving or deleting it switches the extension off.',
+    'A normal folder called radar-extension',
+  ],
+  [
+    'OPEN EXTENSIONS',
+    'Type chrome://extensions in the address bar and press Enter (Edge: edge://extensions).',
+    'A page titled Extensions',
+  ],
+  [
+    'DEVELOPER MODE',
+    'Turn on the Developer mode switch (top right in Chrome, left side in Edge). It only allows adding an extension from a folder.',
+    'Three new buttons appear',
+  ],
+  [
+    'LOAD IT',
+    'Click Load unpacked, select the radar-extension folder, press Select Folder.',
+    'A RADAR · Auto-Fill card appears',
+  ],
+  ['CHECK', 'Go back to the RADAR dashboard and press F5.', 'Every job card shows a ↯ HACK button'],
+  [
+    'ADD YOUR RESUME',
+    'Once: open Preferences and upload your resume PDF in this same browser. It stays on your computer.',
+    'Forms get your resume attached',
+  ],
+];
+
+const CARDS: [string, string[], 'ok' | 'info' | 'warn'][] = [
+  [
+    'HOW://TO_USE',
+    [
+      'Press ↯ HACK on a job: the form opens in a new tab, already filled.',
+      'Read it, fix anything, and press Submit yourself.',
+      'Keep the RADAR tab open while the form fills.',
+    ],
+    'ok',
+  ],
+  [
+    'FIX://NO_HACK_BUTTON',
+    [
+      'Refresh the dashboard once more.',
+      'Check the RADAR · Auto-Fill card is switched on (blue).',
+      'Check the radar-extension folder is still where you unzipped it.',
+      'Chrome says "Disable developer mode extensions"? Press Cancel.',
+    ],
+    'warn',
+  ],
+  [
+    'UPDATE',
+    [
+      'Download the new zip and unzip it over the old folder.',
+      'Press the round reload arrow on the RADAR · Auto-Fill card.',
+    ],
+    'info',
+  ],
+  ['REMOVE', ['Press Remove on the RADAR · Auto-Fill card. Nothing else on your computer changes.'], 'info'],
+];
+
 export default function InstallPage() {
   return (
     <>
@@ -75,59 +136,53 @@ export default function InstallPage() {
               ⤓ DOWNLOAD EXTENSION (.ZIP)
             </a>
           </HudPanel>
-          <p className="mt-8 text-sm leading-relaxed text-dim">
-            It takes about two minutes and you only do it once. You need a computer (Windows or Mac) with Chrome. It
-            does not work on a phone. Follow the steps in order; each one says what you should see.
+          <ul className="mt-8 grid grid-cols-3 border border-phosphor/15 font-mono text-[10px] tracking-[0.2em]">
+            {[
+              ['TIME', '~2 MIN'],
+              ['HOW OFTEN', 'ONCE'],
+              ['NEEDS', 'CHROME · PC/MAC'],
+            ].map(([k, v]) => (
+              <li key={k} className="border-r border-phosphor/15 px-4 py-3 last:border-r-0">
+                <p className="text-dim">{k}</p>
+                <p className="mt-1 text-sm font-bold text-phosphor">{v}</p>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 font-mono text-[11px] text-dim">
+            Not on phones. Follow the steps in order; each says what you should see.
           </p>
-          <div className="mt-6">
-            <Points
-              items={[
-                [
-                  '1 · DOWNLOAD',
-                  'Press the green DOWNLOAD EXTENSION button above. A file called radar-extension.zip lands in your Downloads folder.',
-                ],
-                [
-                  '2 · UNZIP',
-                  'Open your Downloads folder. Right-click radar-extension.zip and choose Extract All (on a Mac, double-click it). You now have a normal folder called radar-extension. Leave it where it is: Chrome reads the extension from this folder, so deleting or moving it later switches the extension off.',
-                ],
-                [
-                  '3 · OPEN THE PAGE',
-                  'In Chrome, click the address bar at the top, type chrome://extensions and press Enter. A page titled Extensions opens. (In Microsoft Edge the address is edge://extensions.)',
-                ],
-                [
-                  '4 · DEVELOPER MODE',
-                  'Find the switch named Developer mode (top right in Chrome, left side in Edge) and turn it on. Three new buttons appear. This switch only lets you add an extension from a folder; it changes nothing else.',
-                ],
-                [
-                  '5 · LOAD IT',
-                  'Click Load unpacked. A file window opens. Click the radar-extension folder once, then press Select Folder. A card named RADAR · Auto-Fill appears on the page. That means it is installed.',
-                ],
-                [
-                  '6 · CHECK IT WORKS',
-                  'Go back to your RADAR dashboard and refresh the page (press F5). Every job card now shows a ↯ HACK button. If you see it, you are done.',
-                ],
-                [
-                  '7 · ADD YOUR RESUME',
-                  'One time only: open Preferences in RADAR and upload your resume PDF in this same browser. RADAR keeps it on your computer and attaches it to forms for you.',
-                ],
-                [
-                  'HOW TO USE IT',
-                  'Press ↯ HACK on a job. The application form opens in a new tab with your details already typed in. Read it, fix anything you like, and press Submit yourself. Keep the RADAR tab open while the form fills.',
-                ],
-                [
-                  'NO ↯ HACK BUTTON?',
-                  'Refresh the dashboard once more. Check the RADAR · Auto-Fill card on the Extensions page is switched on (blue). Check the radar-extension folder is still where you unzipped it. If Chrome shows "Disable developer mode extensions", press Cancel or close that box.',
-                ],
-                [
-                  'UPDATING',
-                  'Download the new zip, unzip it over the old folder, then press the round reload arrow on the RADAR · Auto-Fill card.',
-                ],
-                [
-                  'REMOVING',
-                  'On the Extensions page press Remove on the RADAR · Auto-Fill card. Nothing else on your computer changes.',
-                ],
-              ]}
-            />
+
+          <ol className="relative mt-8 space-y-3 before:absolute before:bottom-6 before:left-[19px] before:top-6 before:w-px before:bg-phosphor/20">
+            {STEPS.map(([title, body, see], i) => (
+              <li key={title} className="relative flex gap-4">
+                <span className="z-10 grid size-10 shrink-0 place-items-center border border-phosphor/50 bg-black font-mono text-sm font-bold text-phosphor shadow-[0_0_12px_rgb(var(--glow)/0.25)]">
+                  {String(i + 1).padStart(2, '0')}
+                </span>
+                <div className="flex-1 border border-phosphor/15 bg-black/40 px-4 py-3">
+                  <p className="font-mono text-xs font-bold tracking-[0.25em] text-white">{title}</p>
+                  <p className="mt-1.5 text-pretty text-sm leading-relaxed text-ink/80">{body}</p>
+                  <p className="mt-2 flex gap-2 font-mono text-[11px] text-phosphor/80">
+                    <span className="text-phosphor">✓</span>
+                    {see}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ol>
+
+          <div className="mt-10 grid gap-4 md:grid-cols-2">
+            {CARDS.map(([label, items, tone]) => (
+              <HudPanel key={label} label={label} tone={tone} bodyClassName="p-5">
+                <ul className="space-y-2.5">
+                  {items.map((t) => (
+                    <li key={t} className="flex gap-2.5 text-pretty text-sm leading-relaxed text-ink/80">
+                      <span className="mt-[0.55em] size-1 shrink-0 bg-phosphor/60" />
+                      {t}
+                    </li>
+                  ))}
+                </ul>
+              </HudPanel>
+            ))}
           </div>
         </DocSection>
       </DocLayout>
