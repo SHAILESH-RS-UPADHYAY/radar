@@ -49,7 +49,7 @@ const DAY = 24 * HOUR;
 
 // Read as a search window capped at RADAR_MAX_JOBS_PER_COMPANY, not as the full list.
 const WINDOWED_ATS = new Set(['workday', 'amazon', 'smartrecruiters']);
-const ALERTS = new Set(['indeed_email', 'linkedin_email', 'wttj_email']);
+const ALERTS = new Set(['indeed_email', 'linkedin_email', 'wttj_email', 'opentrain_email']);
 
 /**
  * When a job missing from this run's results counts as closed.
@@ -221,7 +221,12 @@ async function scrapeOne(
     let unique = [...new Map(scraped.filter(withinExperience).map((j) => [j.external_id, j])).values()];
     if ((BOARD_PROVIDERS as readonly string[]).includes(company.ats_provider)) {
       const own = await atsKeys();
-      unique = unique.filter((j) => !own.has(jobKey(j.employer || '', j.title)));
+      // OpenTrain's alerts hide the client; most of its posts are micro1's, which RADAR reads from micro1 itself.
+      unique = unique.filter(
+        (j) =>
+          !own.has(jobKey(j.employer || '', j.title)) &&
+          !(company.ats_provider === 'opentrain_email' && own.has(jobKey('micro1', j.title))),
+      );
     }
 
     let embedded = 0;

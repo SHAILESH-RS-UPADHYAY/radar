@@ -19,6 +19,7 @@ export const SOURCE_NAMES: Record<Exclude<Provider, 'custom'>, string> = {
   eightfold: 'Eightfold',
   rippling: 'Rippling',
   bamboohr: 'BambooHR',
+  micro1: 'micro1',
   hackernews: 'Hacker News',
   remotive: 'Remotive',
   remoteok: 'Remote OK',
@@ -34,6 +35,7 @@ export const SOURCE_NAMES: Record<Exclude<Provider, 'custom'>, string> = {
   indeed_email: 'Indeed alerts (Gmail)',
   linkedin_email: 'LinkedIn alerts (Gmail)',
   wttj_email: 'Welcome to the Jungle alerts (Gmail)',
+  opentrain_email: 'OpenTrain AI alerts (Gmail)',
   jsearch: 'JSearch (Indeed & LinkedIn)',
   googlejobs: 'Google Jobs',
 };

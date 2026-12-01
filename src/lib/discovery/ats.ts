@@ -191,6 +191,8 @@ export function boardUrl({ provider, identifier: id }: AtsRef): string {
       return 'https://www.amazon.jobs/';
     case 'eightfold':
       return 'https://' + id.split('|')[0] + '/careers';
+    case 'micro1':
+      return 'https://jobs.micro1.ai/';
   }
 }
 

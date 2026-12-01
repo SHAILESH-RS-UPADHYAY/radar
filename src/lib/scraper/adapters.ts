@@ -22,6 +22,7 @@
 //   bamboohr         subdomain            e.g. "acme"
 
 import {
+  decodeEntities,
   fetchJson,
   fetchText,
   finalizeJob,
@@ -513,6 +514,80 @@ async function scrapeAmazon(countryCode: string): Promise<ScrapedJob[]> {
 
 // ---------- Dispatcher ----------
 
+// ---------- micro1 ----------
+// micro1's job board (jobs.micro1.ai) lists every post in its public sitemap; each post page carries a schema.org
+// JobPosting in its Next.js payload (robots.txt allows everything). Posts that exclude India are skipped.
+
+/** The JobPosting JSON-LD inside a micro1 post page, or null. Pure, for tests. */
+export function micro1Posting(html: string): any | null {
+  // The page streams its data as self.__next_f.push([1,"<json string>"]) chunks; the JSON-LD is one of them.
+  const flight = [...html.matchAll(/self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)/g)]
+    .map((m) => {
+      try {
+        return JSON.parse(m[1]) as string;
+      } catch {
+        return '';
+      }
+    })
+    .join('');
+  const at = flight.indexOf('{"@context":"https://schema.org/","@type":"JobPosting"');
+  if (at < 0) return null;
+  // The object's end: braces balanced outside strings.
+  let depth = 0;
+  let inString = false;
+  for (let i = at; i < flight.length; i++) {
+    const ch = flight[i];
+    if (inString) {
+      if (ch === '\\') i++;
+      else if (ch === '"') inString = false;
+    } else if (ch === '"') inString = true;
+    else if (ch === '{') depth++;
+    else if (ch === '}' && --depth === 0) {
+      try {
+        return JSON.parse(flight.slice(at, i + 1));
+      } catch {
+        return null;
+      }
+    }
+  }
+  return null;
+}
+
+const MICRO1_MAX_POSTS = 400;
+
+async function scrapeMicro1(): Promise<ScrapedJob[]> {
+  const sitemap = await fetchText('https://jobs.micro1.ai/sitemap.xml');
+  const ids = [
+    ...new Set([...sitemap.matchAll(/jobs\.micro1\.ai\/post\/([0-9a-f-]{36})/gi)].map((m) => m[1].toLowerCase())),
+  ];
+  // ponytail: every post page is read each cycle (~300 small pages); only read unseen ids if the run gets slow.
+  const jobs = await mapLimit(ids.slice(0, MICRO1_MAX_POSTS), 4, async (id) => {
+    const url = 'https://jobs.micro1.ai/post/' + id;
+    const post = micro1Posting(await fetchText(url, 15_000).catch(() => ''));
+    if (!post?.title) return null;
+    const countries: string[] = (post.applicantLocationRequirements || []).map((c: any) => String(c?.name || ''));
+    if (countries.length && !countries.some((c) => /^india$/i.test(c))) return null;
+    const skills: string[] = (post.skills || []).map(String).filter(Boolean);
+    return finalizeJob({
+      external_id: id,
+      title: decodeEntities(String(post.title)),
+      description: [htmlToText(post.description || ''), skills.length ? 'Skills: ' + skills.join(', ') : '']
+        .filter(Boolean)
+        .join('\n\n'),
+      location: post.jobLocationType === 'TELECOMMUTE' ? 'Remote' : 'Not specified',
+      apply_url: url,
+      department: null,
+      work_type: post.jobLocationType === 'TELECOMMUTE' ? 'remote' : null,
+      salary_min: null,
+      salary_max: null,
+      salary_currency: null,
+      posted_at: toIso(post.datePosted),
+      employer: null,
+    });
+  });
+  return jobs.filter((j): j is ScrapedJob => !!j);
+}
+
 export async function scrapeCompany(provider: string | null, identifier: string | null): Promise<ScrapedJob[]> {
   if (!provider) return [];
   let jobs: ScrapedJob[];
@@ -558,6 +633,9 @@ export async function scrapeCompany(provider: string | null, identifier: string 
       break;
     case 'bamboohr':
       jobs = await scrapeBambooHR(identifier!);
+      break;
+    case 'micro1':
+      jobs = await scrapeMicro1();
       break;
     default:
       if ((BOARD_PROVIDERS as readonly string[]).includes(provider)) {

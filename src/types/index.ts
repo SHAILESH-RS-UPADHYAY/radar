@@ -16,7 +16,8 @@ export type AtsProvider =
   | 'amazon'
   | 'eightfold'
   | 'rippling'
-  | 'bamboohr';
+  | 'bamboohr'
+  | 'micro1';
 /** Sources that list many employers each; the real employer is stored on the job. */
 export const BOARD_PROVIDERS = [
   'hackernews',
@@ -34,6 +35,7 @@ export const BOARD_PROVIDERS = [
   'indeed_email',
   'linkedin_email',
   'wttj_email',
+  'opentrain_email',
   'jsearch',
   'googlejobs',
 ] as const;

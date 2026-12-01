@@ -1,5 +1,5 @@
 // ============================
-// RADAR — Job-alert emails: Indeed, LinkedIn, Welcome to the Jungle
+// RADAR — Job-alert emails: Indeed, LinkedIn, Welcome to the Jungle, OpenTrain AI
 // ============================
 // The alerts you set up on those sites arrive in your inbox; every cycle RADAR reads the last three days of them
 // through the read-only Gmail link and turns each job card into a job. LinkedIn and Indeed forbid automated access
@@ -17,8 +17,8 @@ import { createServerClient } from '@/lib/supabase/client';
 import { isKnownCity } from '@/lib/geo/city-companies';
 import { decodeEntities, finalizeJob, isRelevantTitle, mapLimit, parseSalaryRange, type ScrapedJob } from './utils';
 
-export type AlertProvider = 'indeed_email' | 'linkedin_email' | 'wttj_email';
-export const ALERT_PROVIDERS: AlertProvider[] = ['indeed_email', 'linkedin_email', 'wttj_email'];
+export type AlertProvider = 'indeed_email' | 'linkedin_email' | 'wttj_email' | 'opentrain_email';
+export const ALERT_PROVIDERS: AlertProvider[] = ['indeed_email', 'linkedin_email', 'wttj_email', 'opentrain_email'];
 
 interface JobLink {
   /** Stable across emails: the same job in tomorrow's alert is the same row. */
@@ -38,6 +38,8 @@ interface AlertSource {
   readCard?(lines: string[]): { title: string; company: string; location: string } | null;
   /** Click-tracking hosts whose links are opaque: RADAR reads where they redirect (never the page itself). */
   tracker?: RegExp;
+  /** A source that mails one job per email reads the card from the whole email's lines. */
+  readMail?(lines: string[]): { title: string; snippet: string } | null;
 }
 
 const titleCase = (slug: string) => slug.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
@@ -93,6 +95,26 @@ export const ALERT_SOURCES: Record<AlertProvider, AlertSource> = {
         url: `https://www.welcometothejungle.com/en/companies/${company}/jobs/${slug}`,
         company: titleCase(company),
       };
+    },
+  },
+  opentrain_email: {
+    name: 'OpenTrain AI',
+    query: 'from:(mail.opentrain.ai) subject:("New job")',
+    job(url) {
+      if (!/(^|\.)opentrain\.ai$/.test(url.hostname)) return null;
+      const id = /\/app\/job-detail\/([a-z0-9]{10,})\/?$/i.exec(url.pathname)?.[1]?.toLowerCase();
+      return id ? { id: 'opentrain:' + id, url: 'https://www.opentrain.ai/app/job-detail/' + id } : null;
+    },
+    // "Job overview / OpenTrain AI / Fullstack Engineer / <summary…> / Pay / $30-$80/hr / Project type / Code …"
+    readMail(lines) {
+      const at = lines.findIndex((l) => /^job overview$/i.test(l));
+      const rest = lines.slice(at + 1).filter((l) => !/^opentrain ai$/i.test(l));
+      const title = rest[0];
+      if (at < 0 || !title) return null;
+      const pay = rest.findIndex((l) => /^pay\b/i.test(l));
+      const summary = rest.slice(1, pay < 0 ? 4 : pay);
+      const facts = pay < 0 ? [] : rest.slice(pay, pay + 6).filter((l) => !/^view job$/i.test(l));
+      return { title, snippet: [...summary, facts.join(' ')].filter(Boolean).join('\n') };
     },
   },
 };
@@ -297,7 +319,20 @@ export function parseAlertEmail(
 ): ScrapedJob[] {
   const source = ALERT_SOURCES[provider];
   const cards = new Map<string, Card>();
-  for (const c of [...htmlCards(mail.html, source, resolved), ...textCards(mail.text, source)]) {
+  if (source.readMail) {
+    const hrefs = [...[...mail.html.matchAll(ANCHOR)].map((m) => m[2]), ...(mail.text.match(URL_IN_TEXT) || [])];
+    const link = hrefs.reduce<JobLink | null>((found, h) => found ?? jobLinkOf(h, source, resolved), null);
+    const lines = mail.html
+      ? textLines(mail.html)
+      : mail.text
+          .split(/\r?\n/)
+          .map((l) => l.trim())
+          .filter(Boolean);
+    const read = link && source.readMail(lines);
+    if (link && read)
+      cards.set(link.id, { link, title: read.title, company: '', location: 'Remote', snippet: read.snippet });
+  }
+  for (const c of source.readMail ? [] : [...htmlCards(mail.html, source, resolved), ...textCards(mail.text, source)]) {
     const had = cards.get(c.link.id);
     cards.set(
       c.link.id,
@@ -315,7 +350,8 @@ export function parseAlertEmail(
   return [...cards.values()]
     .filter((c) => c.title && isRelevantTitle(c.title))
     .map((c) => {
-      const pay = parseSalaryRange(SALARY.exec(c.snippet)?.[0]);
+      // OpenTrain pays by the hour ($30-$80/hr): kept in the description, never read as a yearly salary.
+      const pay = parseSalaryRange(source.readMail ? null : SALARY.exec(c.snippet)?.[0]);
       return finalizeJob({
         external_id: c.link.id,
         title: c.title.slice(0, 300),
