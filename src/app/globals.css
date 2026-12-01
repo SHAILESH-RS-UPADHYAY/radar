@@ -343,39 +343,474 @@ body {
   }
 }
 
-/* ---- Site footer (components/site/SiteFooter.tsx) ---- */
-.footer-scan {
-  animation: footer-scan 4.5s linear infinite;
+/* ---- Site footer (components/site/footer): three looks, one per hour ---- */
+.ft-blink {
+  animation: blink 1.2s step-end infinite;
 }
-@keyframes footer-scan {
+.ft-spin {
+  animation: radar-spin 3.6s linear infinite;
+}
+.ft-spin-rev {
+  animation: radar-spin 40s linear infinite reverse;
+}
+.ft-scanlines {
+  background: repeating-linear-gradient(0deg, rgb(0 0 0 / 0.32) 0 1px, transparent 1px 3px);
+}
+
+/* Look 1 · CRT BIOS */
+.ft-crt {
+  background: radial-gradient(ellipse 75% 85% at 50% 50%, #07301a 0%, #031a0c 55%, #010703 100%);
+  box-shadow:
+    inset 0 0 140px rgb(0 0 0 / 0.95),
+    inset 0 0 30px rgb(var(--glow) / 0.08),
+    0 0 0 10px #0a0d0a,
+    0 0 0 11px rgb(var(--glow) / 0.12),
+    0 0 70px rgb(var(--glow) / 0.1);
+}
+.ft-glow {
+  text-shadow:
+    0 0 6px rgb(var(--glow) / 0.75),
+    0 0 18px rgb(var(--glow) / 0.25);
+}
+.ft-flicker {
+  animation: ft-flicker 4s steps(1) infinite;
+}
+@keyframes ft-flicker {
+  0% {
+    opacity: 0.97;
+  }
+  7% {
+    opacity: 0.92;
+  }
+  8% {
+    opacity: 1;
+  }
+  41% {
+    opacity: 0.96;
+  }
+  42% {
+    opacity: 1;
+  }
+  77% {
+    opacity: 0.94;
+  }
+  78% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.98;
+  }
+}
+.ft-band {
+  background: linear-gradient(180deg, transparent, rgb(var(--glow) / 0.07), transparent);
+  animation: ft-band 6s linear infinite;
+}
+@keyframes ft-band {
   from {
-    transform: translateY(-100%);
+    transform: translateY(-160px);
   }
   to {
-    transform: translateY(400%);
+    transform: translateY(1100px);
   }
 }
-.footer-word {
-  -webkit-text-stroke: 1.5px rgb(var(--glow) / 0.6);
-  filter: drop-shadow(0 0 18px rgb(var(--glow) / 0.25));
-  color: transparent;
-  background: linear-gradient(90deg, transparent 0%, rgb(var(--glow) / 0.9) 50%, transparent 100%) no-repeat;
-  background-size: 30% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  animation: footer-shine 6s ease-in-out infinite;
+.ft-boot {
+  animation: ft-boot 12s linear infinite both;
 }
-@keyframes footer-shine {
+@keyframes ft-boot {
+  0% {
+    opacity: 0;
+  }
+  2% {
+    opacity: 1;
+  }
+  92% {
+    opacity: 1;
+  }
+  94%,
+  100% {
+    opacity: 0;
+  }
+}
+/* Walks the five sitemap rows (34px each). */
+.ft-sel {
+  animation: ft-sel 6s steps(1) infinite;
+}
+@keyframes ft-sel {
+  0% {
+    transform: translateY(0);
+  }
+  20% {
+    transform: translateY(34px);
+  }
+  40% {
+    transform: translateY(68px);
+  }
+  60% {
+    transform: translateY(102px);
+  }
+  80% {
+    transform: translateY(136px);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+.ft-type {
+  display: inline-block;
+  overflow: hidden;
+  white-space: nowrap;
+  vertical-align: bottom;
+  animation: ft-type 8s infinite;
+}
+@keyframes ft-type {
+  0% {
+    width: 0;
+    animation-timing-function: steps(26, end);
+  }
+  40% {
+    width: 26ch;
+  }
+  88% {
+    width: 26ch;
+    animation-timing-function: steps(26, end);
+  }
+  100% {
+    width: 0;
+  }
+}
+.ft-fill {
+  animation: ft-fill 6s steps(20) infinite;
+}
+@keyframes ft-fill {
   from {
-    background-position: -40% 0;
+    width: 0;
   }
   to {
-    background-position: 140% 0;
+    width: 100%;
   }
 }
+.ft-led {
+  animation: ft-led 2.4s ease-in-out infinite;
+}
+@keyframes ft-led {
+  50% {
+    opacity: 0.45;
+    box-shadow: 0 0 4px var(--color-phosphor);
+  }
+}
+
+/* Look 2 · Cockpit */
+.ft-tape {
+  animation: ft-tape 18s linear infinite;
+}
+@keyframes ft-tape {
+  to {
+    transform: translateX(-864px);
+  }
+}
+.ft-cut-l {
+  clip-path: polygon(22px 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%, 0 22px);
+}
+.ft-cut-r {
+  clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 22px 100%, 0 calc(100% - 22px));
+}
+.ft-lvl {
+  animation: ft-lvl 2.6s ease-in-out infinite alternate;
+}
+@keyframes ft-lvl {
+  from {
+    width: 52%;
+  }
+  to {
+    width: 96%;
+  }
+}
+.ft-ticks {
+  background: repeating-conic-gradient(rgb(var(--glow) / 0.7) 0deg 0.7deg, transparent 0.7deg 10deg);
+  -webkit-mask: radial-gradient(closest-side, transparent 93%, #000 93.5%, #000 97%, transparent 97.5%);
+  mask: radial-gradient(closest-side, transparent 93%, #000 93.5%, #000 97%, transparent 97.5%);
+}
+.ft-scope {
+  background: radial-gradient(circle, #0a3317 0%, #031409 60%, #000 100%);
+  box-shadow:
+    0 0 40px rgb(var(--glow) / 0.15),
+    inset 0 0 50px rgb(0 0 0 / 0.9);
+}
+.ft-beam {
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 230deg,
+    rgb(var(--glow) / 0.08) 290deg,
+    rgb(var(--glow) / 0.3) 345deg,
+    rgb(var(--glow) / 0.6) 359deg,
+    transparent 360deg
+  );
+}
+.ft-beam-edge {
+  background: linear-gradient(to bottom, #e0ffe7, rgb(var(--glow) / 0.1));
+  box-shadow:
+    0 0 12px var(--color-phosphor),
+    0 0 28px rgb(var(--glow) / 0.7);
+}
+/* A target flares as the beam crosses it; its inline delay is its bearing as a share of the 3.6s turn. */
+.ft-tgt {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--color-hud-amber);
+  box-shadow:
+    0 0 10px var(--color-hud-amber),
+    0 0 22px rgb(250 204 21 / 0.6);
+  transform: translate(-50%, -50%);
+  animation: ft-tgt 3.6s linear infinite;
+}
+.ft-tgt::after {
+  content: '';
+  position: absolute;
+  inset: -7px;
+  border: 1px solid rgb(250 204 21 / 0.8);
+  opacity: 0;
+  animation: ft-tgt-box 3.6s linear infinite;
+  animation-delay: inherit;
+}
+@keyframes ft-tgt {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.7);
+  }
+  12% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  75%,
+  100% {
+    opacity: 0.2;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+@keyframes ft-tgt-box {
+  0% {
+    opacity: 1;
+    transform: scale(1.6);
+  }
+  20% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  45%,
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+.ft-key {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 64px;
+  padding: 8px 10px 9px;
+  border-radius: 7px;
+  background: linear-gradient(180deg, #0f1a12 0%, #070c08 100%);
+  border: 1px solid rgb(var(--glow) / 0.22);
+  border-bottom: 4px solid rgb(var(--glow) / 0.32);
+  box-shadow:
+    0 6px 14px rgb(0 0 0 / 0.6),
+    inset 0 1px 0 rgb(182 255 198 / 0.08);
+  font-family: var(--font-jetbrains), monospace;
+  color: var(--color-phosphor);
+  transition:
+    transform 0.12s,
+    border-bottom-width 0.12s,
+    box-shadow 0.2s,
+    color 0.2s;
+}
+.ft-key:hover,
+.ft-key:focus-visible {
+  transform: translateY(3px);
+  border-bottom-width: 1px;
+  box-shadow:
+    0 0 22px rgb(var(--glow) / 0.35),
+    inset 0 0 18px rgb(var(--glow) / 0.12);
+  color: var(--color-phosphor-soft);
+}
+.ft-key-amber {
+  border-color: rgb(250 204 21 / 0.4);
+  border-bottom-color: rgb(250 204 21 / 0.55);
+  color: var(--color-hud-amber);
+}
+.ft-key-led {
+  position: absolute;
+  right: 9px;
+  top: 9px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #1b3a22;
+  transition:
+    background 0.2s,
+    box-shadow 0.2s;
+}
+.ft-key:hover .ft-key-led,
+.ft-key:focus-visible .ft-key-led {
+  background: var(--color-phosphor);
+  box-shadow: 0 0 8px var(--color-phosphor);
+}
+.ft-hazard {
+  background: repeating-linear-gradient(-45deg, var(--color-hud-amber) 0 12px, #000 12px 24px);
+  background-size: 34px 10px;
+  animation: ft-hazard 1.6s linear infinite;
+}
+@keyframes ft-hazard {
+  to {
+    background-position: 34px 0;
+  }
+}
+
+/* Look 3 · Circuit board */
+.ft-dots {
+  background-color: #010402;
+  background-image: radial-gradient(rgb(var(--glow) / 0.13) 1px, transparent 1.6px);
+  background-size: 22px 22px;
+}
+.ft-trace {
+  fill: none;
+  stroke: rgb(var(--glow) / 0.28);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.ft-flow {
+  fill: none;
+  stroke: #c8ffd4;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 7 93;
+  filter: drop-shadow(0 0 4px var(--color-phosphor));
+  animation: ft-flow 2.6s linear infinite;
+}
+@keyframes ft-flow {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.ft-pad rect {
+  fill: rgb(0 10 4 / 0.85);
+  stroke: rgb(var(--glow) / 0.35);
+  transition:
+    fill 0.2s,
+    stroke 0.2s;
+}
+.ft-pad text {
+  fill: var(--color-phosphor);
+  font-family: var(--font-jetbrains), monospace;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  transition: fill 0.2s;
+}
+.ft-pad .ft-hx {
+  fill: var(--color-dim);
+  font-size: 9px;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+}
+.ft-pad:hover rect,
+.ft-pad:focus-visible rect {
+  fill: var(--color-phosphor);
+  stroke: var(--color-phosphor);
+}
+.ft-pad:hover text,
+.ft-pad:focus-visible text {
+  fill: #000;
+}
+.ft-pad:focus {
+  outline: none;
+}
+.ft-chip {
+  filter: drop-shadow(0 0 16px rgb(var(--glow) / 0.16));
+  animation: ft-breathe 3.6s ease-in-out infinite;
+}
+@keyframes ft-breathe {
+  50% {
+    filter: drop-shadow(0 0 30px rgb(var(--glow) / 0.34));
+  }
+}
+/* The core's beam turns about its centre on the chip's own 240-unit grid. */
+.ft-core {
+  transform-box: view-box;
+  transform-origin: 120px 114px;
+  animation: radar-spin 3.6s linear infinite;
+}
+.ft-act {
+  opacity: 0;
+  mix-blend-mode: screen;
+  animation: ft-act 3.6s ease-out infinite;
+}
+@keyframes ft-act {
+  0% {
+    opacity: 0;
+  }
+  6% {
+    opacity: 0.4;
+  }
+  30%,
+  100% {
+    opacity: 0;
+  }
+}
+.ft-cblip {
+  animation: ft-cblip 3.6s linear infinite;
+}
+@keyframes ft-cblip {
+  0% {
+    opacity: 1;
+  }
+  60%,
+  100% {
+    opacity: 0.15;
+  }
+}
+.ft-sheen {
+  transform-box: fill-box;
+  animation: ft-sheen 5s ease-in-out infinite;
+}
+@keyframes ft-sheen {
+  0% {
+    transform: translateX(0);
+  }
+  60%,
+  100% {
+    transform: translateX(140px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .footer-scan,
-  .footer-word {
+  .ft-blink,
+  .ft-spin,
+  .ft-spin-rev,
+  .ft-flicker,
+  .ft-band,
+  .ft-boot,
+  .ft-sel,
+  .ft-type,
+  .ft-fill,
+  .ft-led,
+  .ft-tape,
+  .ft-lvl,
+  .ft-tgt,
+  .ft-tgt::after,
+  .ft-hazard,
+  .ft-flow,
+  .ft-chip,
+  .ft-core,
+  .ft-act,
+  .ft-cblip,
+  .ft-sheen {
     animation: none;
   }
 }

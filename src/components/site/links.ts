@@ -6,3 +6,15 @@ export const SITE_LINKS = [
   { href: '/architecture', label: 'ARCHITECTURE' },
   { href: '/install', label: 'INSTALL' },
 ];
+
+export const ACCESS_LINKS = [
+  { href: '/dashboard', label: 'DASHBOARD' },
+  { href: '/settings', label: 'PREFERENCES' },
+  { href: '/sign-in', label: 'LOG IN' },
+  { href: '/sign-up', label: 'SIGN UP' },
+];
+
+export const LEGAL_LINKS = [
+  { href: '/privacy', label: 'PRIVACY' },
+  { href: '/terms', label: 'TERMS' },
+];
