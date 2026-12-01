@@ -387,8 +387,8 @@ export function FilterRail({
                       href="/settings#gmail"
                       className="ml-[22px] mt-1 block text-[11.5px] leading-relaxed text-hud-amber/80 transition-colors hover:text-hud-amber"
                     >
-                      No alert jobs here yet. Link Gmail in Settings and your Indeed, LinkedIn, Welcome to the Jungle
-                      and OpenTrain alerts flow in every 6 hours.
+                      No alert jobs in this list. Your Indeed, LinkedIn, Welcome to the Jungle and OpenTrain alerts
+                      arrive every 6 hours once Gmail is linked in Settings.
                     </a>
                   )}
                 </div>
