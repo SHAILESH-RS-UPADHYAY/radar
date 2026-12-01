@@ -29,7 +29,7 @@ describe('OpenTrain alert email', () => {
     <div>OpenTrain AI</div><div>OpenTrain AI</div><h2>Fullstack Engineer</h2>
     <p>Build, test, and deploy scalable frontend and backend solutions.</p>
     <div>Pay</div><div>$30-$80/hr</div><div>Project type</div><div>Code</div>
-    <a href="${link}">View job</a><div>Unsubscribe</div>`;
+    <a href="https://www.opentrain.ai/app/api/out/cmr0f6bpa002vgf3l5zjkmtgi">View job</a><div>Unsubscribe</div>`;
 
   it('turns the one job in the mail into a job, pay kept out of salary', () => {
     const [job] = parseAlertEmail('opentrain_email', { html, text: '', date: '2026-12-01T00:30:00.000Z' });
