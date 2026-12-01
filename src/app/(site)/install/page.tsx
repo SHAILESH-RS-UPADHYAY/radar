@@ -44,6 +44,58 @@ const STEPS: [string, string, string][] = [
   ],
 ];
 
+const chip = 'border border-phosphor/30 bg-black px-3 py-1.5 font-mono text-[11px] text-phosphor';
+/** Tiny mock of what each step looks like on screen. */
+const VISUALS = [
+  <div key="dl" className="flex items-center gap-3">
+    <span className="grid size-12 place-items-center border border-phosphor/40 font-mono text-[10px] font-bold text-phosphor">
+      ZIP
+    </span>
+    <span className="font-mono text-[11px] text-dim">radar-extension.zip</span>
+    <span className="animate-bounce text-phosphor">⤓</span>
+  </div>,
+  <div key="unzip" className="flex items-center gap-3 font-mono text-[11px]">
+    <span className="border border-phosphor/20 px-2 py-1 text-dim">.zip</span>
+    <span className="text-phosphor">→</span>
+    <span className="border border-phosphor/50 bg-phosphor/10 px-2 py-1 text-phosphor">▤ radar-extension/</span>
+  </div>,
+  <div
+    key="addr"
+    className="flex w-64 items-center gap-2 rounded-full border border-phosphor/25 bg-black px-3 py-1.5 font-mono text-[11px]"
+  >
+    <span className="text-dim">⌕</span>
+    <span className="text-white">chrome://extensions</span>
+    <span className="h-3.5 w-px animate-pulse bg-phosphor" />
+  </div>,
+  <div key="dev" className="flex items-center gap-3 font-mono text-[11px] text-white">
+    Developer mode
+    <span className="relative h-5 w-9 rounded-full bg-phosphor shadow-[0_0_12px_rgb(var(--glow)/0.5)]">
+      <span className="absolute right-0.5 top-0.5 size-4 rounded-full bg-black" />
+    </span>
+  </div>,
+  <div key="load" className="flex items-center gap-3">
+    <span className={chip}>Load unpacked</span>
+    <span className="text-phosphor">→</span>
+    <span className="border border-phosphor/40 bg-phosphor/[0.06] px-3 py-1.5 font-mono text-[11px] text-white">
+      RADAR · Auto-Fill
+    </span>
+  </div>,
+  <span
+    key="hack"
+    className="bg-phosphor px-4 py-2 font-mono text-xs font-bold tracking-[0.25em] text-black shadow-[0_0_24px_rgb(var(--glow)/0.55)]"
+  >
+    ↯ HACK
+  </span>,
+  <div key="pdf" className="flex items-center gap-3 font-mono text-[11px]">
+    <span className="grid size-12 place-items-center border border-phosphor/40 text-[10px] font-bold text-phosphor">
+      PDF
+    </span>
+    <span className="text-phosphor">→</span>
+    <span className="text-dim">Preferences · resume.pdf</span>
+    <span className="text-phosphor">✓</span>
+  </div>,
+];
+
 const CARDS: [string, string[], 'ok' | 'info' | 'warn'][] = [
   [
     'HOW://TO_USE',
@@ -152,17 +204,29 @@ export default function InstallPage() {
             Not on phones. Follow the steps in order; each says what you should see.
           </p>
 
-          <ol className="relative mt-8 space-y-3 before:absolute before:bottom-6 before:left-[19px] before:top-6 before:w-px before:bg-phosphor/20">
+          <ol className="mt-8 grid gap-3 md:grid-cols-2">
             {STEPS.map(([title, body, see], i) => (
-              <li key={title} className="relative flex gap-4">
-                <span className="z-10 grid size-10 shrink-0 place-items-center border border-phosphor/50 bg-black font-mono text-sm font-bold text-phosphor shadow-[0_0_12px_rgb(var(--glow)/0.25)]">
+              <li
+                key={title}
+                className={
+                  'group relative overflow-hidden border border-phosphor/15 bg-gradient-to-b from-phosphor/[0.04] to-black transition-colors hover:border-phosphor/45 ' +
+                  (i === STEPS.length - 1 ? 'md:col-span-2' : '')
+                }
+              >
+                <span className="pointer-events-none absolute -right-2 -top-6 select-none font-mono text-[96px] font-black leading-none text-transparent [-webkit-text-stroke:1px_rgb(var(--glow)/0.14)] transition-[-webkit-text-stroke] group-hover:[-webkit-text-stroke:1px_rgb(var(--glow)/0.35)]">
                   {String(i + 1).padStart(2, '0')}
                 </span>
-                <div className="flex-1 border border-phosphor/15 bg-black/40 px-4 py-3">
-                  <p className="font-mono text-xs font-bold tracking-[0.25em] text-white">{title}</p>
-                  <p className="mt-1.5 text-pretty text-sm leading-relaxed text-ink/80">{body}</p>
-                  <p className="mt-2 flex gap-2 font-mono text-[11px] text-phosphor/80">
-                    <span className="text-phosphor">✓</span>
+                <div className="grid h-28 place-items-center border-b border-phosphor/10 bg-[radial-gradient(circle_at_50%_120%,rgb(var(--glow)/0.12),transparent_70%)] bg-black/60">
+                  {VISUALS[i]}
+                </div>
+                <div className="relative p-5">
+                  <p className="font-mono text-[10px] tracking-[0.3em] text-phosphor/60">
+                    {'STEP ' + String(i + 1).padStart(2, '0') + ' / ' + String(STEPS.length).padStart(2, '0')}
+                  </p>
+                  <p className="mt-1 font-mono text-sm font-bold tracking-[0.2em] text-white">{title}</p>
+                  <p className="mt-2 text-pretty text-sm leading-relaxed text-ink/75">{body}</p>
+                  <p className="mt-3 inline-flex items-center gap-2 border border-phosphor/20 bg-phosphor/[0.06] px-2 py-1 font-mono text-[10.5px] text-phosphor">
+                    <span>✓</span>
                     {see}
                   </p>
                 </div>
