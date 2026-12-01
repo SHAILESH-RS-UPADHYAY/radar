@@ -100,9 +100,10 @@ export const ALERT_SOURCES: Record<AlertProvider, AlertSource> = {
   opentrain_email: {
     name: 'OpenTrain AI',
     query: 'from:(mail.opentrain.ai) subject:("New job")',
+    // Its mails link /app/api/out/<id> (a redirect to the job); the site itself shows /app/job-detail/<id>.
     job(url) {
       if (!/(^|\.)opentrain\.ai$/.test(url.hostname)) return null;
-      const id = /\/app\/job-detail\/([a-z0-9]{10,})\/?$/i.exec(url.pathname)?.[1]?.toLowerCase();
+      const id = /\/app\/(?:job-detail|api\/out)\/([a-z0-9]{10,})\/?$/i.exec(url.pathname)?.[1]?.toLowerCase();
       return id ? { id: 'opentrain:' + id, url: 'https://www.opentrain.ai/app/job-detail/' + id } : null;
     },
     // "Job overview / OpenTrain AI / Fullstack Engineer / <summary…> / Pay / $30-$80/hr / Project type / Code …"
