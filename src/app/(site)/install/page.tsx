@@ -213,7 +213,7 @@ export default function InstallPage() {
                   (i === STEPS.length - 1 ? 'md:col-span-2' : '')
                 }
               >
-                <span className="pointer-events-none absolute -right-2 -top-6 select-none font-mono text-[96px] font-black leading-none text-transparent [-webkit-text-stroke:1px_rgb(var(--glow)/0.14)] transition-[-webkit-text-stroke] group-hover:[-webkit-text-stroke:1px_rgb(var(--glow)/0.35)]">
+                <span className="pointer-events-none absolute right-3 top-2 select-none font-mono text-[96px] font-black leading-none text-transparent [-webkit-text-stroke:1px_rgb(var(--glow)/0.14)] transition-[-webkit-text-stroke] group-hover:[-webkit-text-stroke:1px_rgb(var(--glow)/0.35)]">
                   {String(i + 1).padStart(2, '0')}
                 </span>
                 <div className="grid h-28 place-items-center border-b border-phosphor/10 bg-[radial-gradient(circle_at_50%_120%,rgb(var(--glow)/0.12),transparent_70%)] bg-black/60">
