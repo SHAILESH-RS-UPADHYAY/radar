@@ -34,7 +34,7 @@ export function BriefingButton({ onOpen }: { onOpen: () => void }) {
     <button
       type="button"
       onClick={onOpen}
-      className="mt-4 font-mono text-[10px] font-bold tracking-[0.25em] text-phosphor/80 transition-colors hover:text-phosphor"
+      className="mt-4 font-mono text-[10px] font-bold tracking-[0.25em] text-phosphor/80 transition-colors relative hover:text-phosphor after:absolute after:-inset-3 after:content-['']"
     >
       [&gt;_] OPEN BRIEFING
     </button>

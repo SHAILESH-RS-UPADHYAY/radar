@@ -170,7 +170,7 @@ export function PortfolioSection({
                         type="button"
                         aria-label={'Remove ' + p.name}
                         onClick={() => onSave({ ...portfolio, projects: portfolio.projects.filter((_, j) => j !== i) })}
-                        className="font-mono text-sm text-phosphor/50 transition-colors hover:text-hud-red"
+                        className="relative font-mono text-sm text-phosphor/50 transition-colors after:absolute after:-inset-3 after:content-[''] hover:text-hud-red"
                       >
                         ×
                       </button>

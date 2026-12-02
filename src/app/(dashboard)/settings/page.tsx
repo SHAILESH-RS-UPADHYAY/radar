@@ -118,7 +118,7 @@ function ChipInput({
                 onChange(values.filter((x) => x !== v));
               }}
               aria-label={'Remove ' + v}
-              className="text-phosphor/60 transition-colors hover:text-hud-red"
+              className="relative text-phosphor/60 transition-colors after:absolute after:-inset-3 after:content-[''] hover:text-hud-red"
             >
               ×
             </button>
@@ -515,9 +515,14 @@ export default function SettingsPage() {
               href="/dashboard"
               aria-keyshortcuts="Escape"
               title="Back to the dashboard (Esc)"
-              className="border border-phosphor/30 px-3 py-2 font-mono text-[11px] font-bold tracking-[0.2em] text-phosphor transition-colors hover:bg-phosphor/10"
+              className="whitespace-nowrap border border-phosphor/30 px-3 py-2 font-mono text-[11px] font-bold tracking-[0.2em] text-phosphor transition-colors hover:bg-phosphor/10"
             >
-              <kbd className="font-mono">[ESC]</kbd> DASHBOARD
+              {/* A phone has no Esc key, so it shows a back arrow. */}
+              <span className="sm:hidden" aria-hidden="true">
+                ←{' '}
+              </span>
+              <kbd className="font-mono max-sm:hidden">[ESC] </kbd>
+              DASHBOARD
             </Link>
             <UserButton
               appearance={{ elements: { userButtonAvatarBox: 'h-8 w-8 rounded-none border border-phosphor/40' } }}
@@ -594,13 +599,13 @@ export default function SettingsPage() {
                     style={{ width: strength + '%' }}
                   />
                 </div>
-                <ul className="mt-5 space-y-2.5 font-mono text-xs">
+                <ul className="mt-5 space-y-2.5 font-mono text-xs max-sm:space-y-0">
                   {checks.map((c) => (
                     <li key={c.id}>
                       <a
                         href={'#' + c.id}
                         className={
-                          'flex items-center justify-between gap-3 transition-colors ' +
+                          'flex items-center justify-between gap-3 transition-colors max-sm:py-2 ' +
                           (c.done ? 'text-phosphor/75' : 'text-hud-amber hover:text-white')
                         }
                       >
@@ -957,7 +962,12 @@ export default function SettingsPage() {
                         className="flex items-center gap-2 bg-phosphor px-2 py-1 font-mono text-[11px] font-bold tracking-wider text-black"
                       >
                         {d.toUpperCase()}
-                        <button type="button" onClick={() => toggleDream(d)} aria-label={'Remove ' + d}>
+                        <button
+                          type="button"
+                          onClick={() => toggleDream(d)}
+                          aria-label={'Remove ' + d}
+                          className="relative after:absolute after:-inset-3 after:content-['']"
+                        >
                           ×
                         </button>
                       </span>

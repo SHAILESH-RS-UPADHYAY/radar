@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from 'react';
 
-// While a dashboard tab loads, a sheet of liquid glass lies over the page (the grid and colour still show through)
-// and the request travels down it: your session, the API route, the tables it reads, the gates and the ranking,
-// one hop at a time. The steps are the real path of GET /api/dashboard.
+// While a dashboard tab loads, the request travels down the page: your session, the API route, the tables it reads,
+// the gates and the ranking, one hop at a time. The steps are the real path of GET /api/dashboard.
+// It sits in the page flow, under the header and the status strip, so it starts below them on every screen size.
 
 type Tab = 'DISCOVERY' | 'VAULT' | 'OVERCLOCK' | 'OPS' | 'UPSKILL';
 
@@ -59,18 +59,12 @@ export function BootTrace({ tab }: { tab: Tab }) {
   }, [tab, steps.length]);
 
   return (
-    <div className="lg-boot pointer-events-none fixed inset-0 z-30" aria-busy="true" aria-live="polite">
+    <div className="lg-boot pointer-events-none relative min-h-[60vh]" role="status" aria-label={'Loading ' + tab}>
       <style>{`
         .lg-boot{animation:lg-in .35s ease both}
-        .lg-boot .sheet{position:absolute;inset:0;
-          background:linear-gradient(160deg,rgb(var(--glow)/.07),transparent 40%,rgb(34 211 238/.05) 75%,transparent);
-          backdrop-filter:blur(14px) saturate(1.6) brightness(.85);-webkit-backdrop-filter:blur(14px) saturate(1.6) brightness(.85)}
-        .lg-boot .blob{position:absolute;border-radius:50%;filter:blur(60px);opacity:.35;mix-blend-mode:screen}
+        .lg-boot .blob{position:fixed;border-radius:50%;filter:blur(60px);opacity:.35;mix-blend-mode:screen}
         .lg-boot .b1{width:38vw;height:38vw;left:-6vw;top:8vh;background:rgb(var(--glow)/.55);animation:lg-drift1 9s ease-in-out infinite}
         .lg-boot .b2{width:30vw;height:30vw;right:-4vw;top:40vh;background:rgb(34 211 238/.45);animation:lg-drift2 11s ease-in-out infinite}
-        .lg-boot .caustic{position:absolute;inset:-20%;opacity:.07;
-          background:repeating-radial-gradient(circle at 30% 40%,rgb(255 255 255/.9) 0 1px,transparent 1px 22px);
-          animation:lg-caustic 14s linear infinite}
         .lg-boot .pill{position:relative;border-radius:14px;overflow:hidden;
           background:linear-gradient(180deg,rgb(255 255 255/.10),rgb(255 255 255/.03));
           border:1px solid rgb(255 255 255/.14);
@@ -94,21 +88,18 @@ export function BootTrace({ tab }: { tab: Tab }) {
         @keyframes lg-in{from{opacity:0}}
         @keyframes lg-drift1{50%{transform:translate(8vw,6vh) scale(1.15)}}
         @keyframes lg-drift2{50%{transform:translate(-10vw,-8vh) scale(.9)}}
-        @keyframes lg-caustic{to{transform:rotate(360deg)}}
         @keyframes lg-shine{to{transform:translateX(120%)}}
         @keyframes lg-fall{from{top:-4px}to{top:calc(100% - 4px)}}
         @keyframes lg-blink{50%{opacity:0}}
         @media (prefers-reduced-motion: reduce){.lg-boot *{animation:none!important;transition:none!important}}
       `}</style>
 
-      {/* The glass itself: the page shows through, blurred, with slow light moving under it. */}
-      <div className="sheet" />
+      {/* Slow light moving behind the cards. */}
       <div className="blob b1" aria-hidden="true" />
       <div className="blob b2" aria-hidden="true" />
-      <div className="caustic" aria-hidden="true" />
 
       {/* The request, travelling down the glass. */}
-      <div className="relative mx-auto mt-24 w-[min(520px,92vw)] font-mono">
+      <div className="relative mx-auto w-full max-w-[520px] font-mono" aria-hidden="true">
         <div className="mb-4 flex items-baseline justify-between text-[10px] tracking-[0.3em] text-phosphor/80">
           <span>
             UPLINK://{tab} <span className="live">▌</span>
@@ -121,10 +112,14 @@ export function BootTrace({ tab }: { tab: Tab }) {
           <div key={node + i}>
             <div className={'pill px-4 py-2.5 ' + (i === at ? 'now' : i > at ? 'wait' : '')}>
               <div className="flex items-center justify-between gap-3">
-                <span className={'text-[10px] tracking-[0.25em] ' + (i <= at ? 'text-phosphor' : 'text-phosphor/50')}>
+                <span
+                  className={
+                    'shrink-0 text-[10px] tracking-[0.25em] ' + (i <= at ? 'text-phosphor' : 'text-phosphor/50')
+                  }
+                >
                   {String(i + 1).padStart(2, '0')} · {node}
                 </span>
-                <span className="text-[10px] text-white/50">
+                <span className="min-w-0 truncate text-[10px] text-white/50">
                   {i < at ? '✓ ' + result : i === at ? 'in flight…' : 'queued'}
                 </span>
               </div>
