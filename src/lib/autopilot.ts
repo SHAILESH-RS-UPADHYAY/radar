@@ -231,7 +231,6 @@ export async function loadAutopilot(supabase: SupabaseClient, userId: string) {
       posted_at: string | null;
       is_active: boolean;
       apply_url: string;
-      form_url: string | null;
       resolved_url: string | null;
       companies: { name: string; ats_provider: string | null };
     };
@@ -241,7 +240,7 @@ export async function loadAutopilot(supabase: SupabaseClient, userId: string) {
     const { data, error: e } = await supabase
       .from('match_scores')
       .select(
-        'id, job_id, score, status, stage, applied_at, jobs!inner(title, employer, location, work_type, experience_required, posted_at, is_active, apply_url, form_url, resolved_url, companies!inner(name, ats_provider))',
+        'id, job_id, score, status, stage, applied_at, jobs!inner(title, employer, location, work_type, experience_required, posted_at, is_active, apply_url, resolved_url, companies!inner(name, ats_provider))',
       )
       .eq('user_id', userId)
       .range(from, from + 999);
