@@ -49,7 +49,8 @@ function metric(got: Got, stage: ScanStage): string {
 
 /**
  * SCAN://LIVE — a scan as it happens. POST /api/match?stream=1 reports each backend stage (closed postings retired,
- * resume vector, Pinecone top-K, the jobs from Supabase, scoring, the verify gate, the Vault), and this draws them:
+ * resume vector, its similarity to every open job, the jobs from Supabase, scoring, the verify gate, the Vault), and
+ * this draws them:
  * a radar scope with one blip per candidate (closer = more alike), the pipeline with real numbers, and a log.
  */
 export function ScanConsole({

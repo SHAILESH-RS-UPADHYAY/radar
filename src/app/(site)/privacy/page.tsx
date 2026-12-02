@@ -64,8 +64,8 @@ export default function PrivacyPage() {
               ['CLERK', 'Sign-in and sessions.'],
               ['SUPABASE', 'The database that holds your profile and matches.'],
               [
-                'PINECONE',
-                'Turns resume and job text into vectors for similarity search; your resume text is sent to it for that.',
+                'GOOGLE GEMINI',
+                'Turns resume and job text into vectors for matching; your resume text is sent to it for that.',
               ],
               ['VERCEL', 'Hosts the app and runs the scheduled scans.'],
             ]}

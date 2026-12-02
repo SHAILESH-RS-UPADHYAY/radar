@@ -1,13 +1,13 @@
 <div align="center">
 <img src=".github/logo.svg" width="88" height="88" alt="RADAR logo">
 
-<img src="docs/readme/00-boot.svg" width="100%" alt="RADAR boot sequence: clerk, supabase, pinecone, crawler, AI and 20 sources come online" />
+<img src="docs/readme/00-boot.svg" width="100%" alt="RADAR boot sequence: clerk, supabase, pgvector, crawler, AI and 20 sources come online" />
 
 ![Next.js](https://img.shields.io/badge/Next.js-16-00FF41?style=for-the-badge&logo=nextdotjs&logoColor=black&labelColor=000000)
 ![React](https://img.shields.io/badge/React-19-00FF41?style=for-the-badge&logo=react&logoColor=00FF41&labelColor=000000)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-00FF41?style=for-the-badge&logo=typescript&logoColor=00FF41&labelColor=000000)
 ![Supabase](https://img.shields.io/badge/Supabase-Postgres-00FF41?style=for-the-badge&logo=supabase&logoColor=00FF41&labelColor=000000)
-![Pinecone](https://img.shields.io/badge/Pinecone-vectors-00FF41?style=for-the-badge&labelColor=000000)
+![pgvector](https://img.shields.io/badge/pgvector-vectors-00FF41?style=for-the-badge&labelColor=000000)
 ![AI](https://img.shields.io/badge/AI-Anthropic%20·%20Gemini%20·%20Grok-00FF41?style=for-the-badge&labelColor=000000)
 ![Vercel](https://img.shields.io/badge/Vercel-3%20crons-00FF41?style=for-the-badge&logo=vercel&logoColor=00FF41&labelColor=000000)
 
@@ -56,7 +56,7 @@ src/lib/discovery/targets.ts      your imports: a CSV (e.g. FundedStartupsDaily'
 
 ## `▌SYSTEM://02` — INGEST · jobs through public APIs
 
-<img src="docs/readme/02-ingest.svg" width="100%" alt="Ingest: ATS and job-board APIs feed jobs into Postgres and Pinecone" />
+<img src="docs/readme/02-ingest.svg" width="100%" alt="Ingest: ATS and job-board APIs feed jobs into Postgres, with a vector for each job" />
 
 Every company is read from the feed its own careers page is built on, so the list is complete and a missing job means a
 closed job. Only tech titles are kept. Unchanged jobs are never re-embedded, and no single company can hold the run
@@ -85,6 +85,13 @@ src/lib/pipeline/scrape.ts    least recently scraped first · upsert · embed ch
 + 007      Teamtailor, discovery queue, jobs.verified_at, Vault bar 80, auto-OVERCLOCK
 + 008      portfolio: your links and the projects you built
 + 009      Eightfold, We Work Remotely, Working Nomads; the Application Kit (answers forms ask for)
++ 010      ZERO-DAY: the daily queue of applications the extension fills
++ 011      Hasjob, Indeed alert emails, JSearch, Google Jobs
++ 012      LinkedIn and Welcome to the Jungle alert emails; reopened jobs come back
++ 013–014  job search moves into Postgres (pgvector); Gemini vectors, 768-d
++ 015–016  COACH answers
++ 017–020  Rippling, BambooHR, 4 Day Week, micro1, OpenTrain, iimjobs, Shine
++ 021      job_vectors: one vector table; the older vector columns are dropped
 ```
 
 Run them **in order** in the Supabase SQL editor. Each is safe to re-run, and a feature whose migration is missing
@@ -97,8 +104,8 @@ degrades gracefully. Every table: [`docs/database.md`](docs/database.md).
 <img src="docs/readme/04-match.svg" width="100%" alt="Match: scoring jobs against your resume" />
 
 ```text
-similarity = cos(resume, job)                     # multilingual-e5-large · 1024-d · Pinecone
-meaning    = clamp((similarity - 0.72) / 0.16) × 100
+similarity = cos(resume, job)                     # gemini-embedding-001 · 768-d · pgvector, every open job
+meaning    = clamp((similarity + shift - 0.59) / 0.17) × 100   # shift fits the band to your resume, ±0.03 at most
 skills     = |yours ∩ job's| / |job's| × 100
 
 score  = 0.6 × meaning + 0.4 × skills             # meaning alone if either side lists no skills
@@ -106,8 +113,9 @@ score += 10   the title contains one of your target roles
 score -= 30   the role asks 5+ years and you have fewer than 4
 score -= 15   the role asks 3–5 years and you have fewer than 2
 score +=  5   entry-level role and you have 2 years or less
+score -= 25   entry-level role and you have 3+ years   |   −40 with 5+
 score +=  5   in one of your cities   |   +3 remote, and you want remote
-score -= 10   remote you did not ask for   |   −25 anywhere else
+score -= 10   remote you did not ask for   |   −25 anywhere else (never with Worldwide among your places)
 score +=  5   posted in the last 4 days   |   −5 after 45 days   |   −10 after 90
 score  = round(clamp(score, 0, 100))              # ≥ 80 → Vault · 50–79 → OVERCLOCK
                                                   # a role that asks clearly more years never auto-vaults
@@ -231,7 +239,7 @@ curl -X POST http://localhost:3000/api/cron/discover     # first fill (locally n
 curl -X POST http://localhost:3000/api/cron
 ```
 
-Then run migrations **001 → 009** in Supabase and create a Pinecone index `radar-jobs` (1024-d, cosine). Sign up,
+Then run migrations **001 → 021** in Supabase. Sign up,
 upload your resume, pick roles and cities, and press **SCAN NOW**.
 
 ## `▌DEPLOY` (Vercel)
@@ -242,9 +250,9 @@ In **Vercel → Settings → Environment Variables** (Production), paste values 
 | ------------------------------------------------------------------------------------------ | ----------- | -------------------------------------------------------------------------------- |
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` · `CLERK_SECRET_KEY` · `CLERK_WEBHOOK_SIGNING_SECRET`  | ✅          | Clerk dashboard (webhook: `https://<domain>/api/webhook/clerk`)                  |
 | `NEXT_PUBLIC_SUPABASE_URL` · `NEXT_PUBLIC_SUPABASE_ANON_KEY` · `SUPABASE_SERVICE_ROLE_KEY` | ✅          | Supabase → Project Settings → API                                                |
-| `PINECONE_API_KEY`                                                                         | ✅          | app.pinecone.io (the same key that works locally)                                |
+| `GEMINI_API_KEY`                                                                           | ✅          | aistudio.google.com: vectors for every job and resume, and OVERCLOCK by default  |
 | `CRON_SECRET`                                                                              | ✅          | any long random string (`openssl rand -hex 32`); without it every run is refused |
-| `AI_PROVIDER` + `GEMINI_API_KEY` / `GROQ_API_KEY` / `ANTHROPIC_API_KEY` / `XAI_API_KEY`    | AI          | at least one key (Gemini Flash and Groq are free); the others become fallbacks   |
+| `AI_PROVIDER` + `GROQ_API_KEY` / `ANTHROPIC_API_KEY` / `XAI_API_KEY`                       | AI          | optional: who writes OVERCLOCK first (Groq is free); the others become fallbacks |
 | `GOOGLE_CLIENT_ID` · `GOOGLE_CLIENT_SECRET` · `GMAIL_TOKEN_KEY`                            | Gmail link  | Google Cloud OAuth (redirect `https://<domain>/api/gmail/callback`)              |
 | `NEXT_PUBLIC_SITE_URL`                                                                     | recommended | your public URL                                                                  |
 | `JOOBLE_API_KEY`                                                                           | optional    | more job-board reach                                                             |
