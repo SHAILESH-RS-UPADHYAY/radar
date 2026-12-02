@@ -52,8 +52,11 @@ const LOOP_LOG = `[discover]  startupmap.one · robots.txt obeyed · sitemap eve
 [autopilot] Vault + Discovery re-check · reopened jobs back · Gmail → C2 · OPS`;
 
 const STEPS: [string, string][] = [
-  ['EMBED', 'Your resume and every job become 1024-dimension vectors (multilingual-e5-large on Pinecone).'],
-  ['RETRIEVE', 'Pinecone returns the 400 jobs whose vectors sit closest to yours, by cosine similarity.'],
+  ['EMBED', 'Your resume and every job become 768-dimension vectors (gemini-embedding-001), kept in Postgres.'],
+  [
+    'RETRIEVE',
+    'Postgres compares your vector with every open job by cosine similarity, so no job is dropped before it is scored.',
+  ],
   ['SCORE', 'Each one gets a 0-100 score: meaning and skills first, then target role, seniority and location.'],
   ['EXPLAIN', 'Every card shows why: matched and missing skills, how well it aligns, and any penalty applied.'],
 ];

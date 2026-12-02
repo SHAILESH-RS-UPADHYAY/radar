@@ -242,9 +242,9 @@ const PANELS = [
       {
         segs: [
           t('[ OK ] ', 'fn'),
-          t('pinecone  '),
+          t('pgvector  '),
           t('······ ', 'dim'),
-          t('multilingual-e5-large · 1024-d · cosine', 'str'),
+          t('gemini-embedding-001 · 768-d · cosine', 'str'),
         ],
       },
       {
@@ -384,8 +384,8 @@ const PANELS = [
         segs: [
           t('163', 'num', true),
           t(' new/changed  → '),
-          t('Pinecone', 'fn'),
-          t(' e5-large · sha1 hash skips the rest', 'dim'),
+          t('pgvector', 'fn'),
+          t(' gemini-embedding-001 · sha1 hash skips the rest', 'dim'),
         ],
       },
       {
@@ -456,18 +456,18 @@ const PANELS = [
         ],
       },
       { segs: [t('};')] },
-      { sec: [t('Pinecone '), t('(one vector per open job, keyed by jobs.id)', 'dim')] },
+      { sec: [t('job_vectors '), t('(one vector per open job, keyed by jobs.id)', 'dim')] },
     ],
     footer: ['Syncing state', 'migrations 001 → 007 · each safe to re-run'],
   },
   {
     name: '04-match',
     title: 'MATCH: how every job gets its score',
-    prompt: 'radar match --user you --top-k 400',
+    prompt: 'radar match --user you --all-open-jobs',
     status: 'MATCH',
     statusTone: 'num',
     lines: [
-      { sec: [t('Embedding your resume '), t('(nearest 400 jobs by cosine, + every dream-company job)', 'dim')] },
+      { sec: [t('Embedding your resume '), t('(cosine against every open job)', 'dim')] },
       {
         segs: [
           t('score  ', 'fn'),

@@ -6,7 +6,7 @@ import { CATALOG, SOURCE_NAMES } from '@/lib/scraper/catalog';
 
 export const metadata: Metadata = {
   title: 'Architecture',
-  description: 'The serverless pipeline behind RADAR: Vercel, Supabase Postgres, Pinecone and Clerk.',
+  description: 'The serverless pipeline behind RADAR: Vercel, Supabase Postgres with pgvector, and Clerk.',
 };
 
 const TOC = [
@@ -41,10 +41,10 @@ function Flow({ label }: { label: string }) {
 }
 
 const PIPELINE: [string, string][] = [
-  ['01 DISCOVER', 'StartupMap every 48h + your imports → ATS boards'],
+  ['01 DISCOVER', 'startup lists every 48h + your imports → ATS boards'],
   ['02 SCRAPE', `${CATALOG.sources} adapters, least recently scraped first`],
-  ['03 EMBED', 'new or changed jobs → Pinecone'],
-  ['04 CLOSE', 'missing postings → inactive, vectors deleted'],
+  ['03 EMBED', 'new or changed jobs → vectors in Postgres'],
+  ['04 CLOSE', 'missing postings → inactive, vector dropped a week later'],
   ['05 MATCH', 'every user with a resume → match_scores'],
   ['06 GATE', 'deal-breakers and languages you do not speak → capped below the Vault'],
   ['07 VERIFY', 'board postings opened before the Vault'],
@@ -60,11 +60,11 @@ export default function ArchitecturePage() {
       <PageHero
         command="radar --graph"
         title="ARCHITECTURE"
-        lead="A serverless pipeline on Vercel. Scheduled runs scrape the sources, Pinecone turns jobs into vectors, Postgres keeps the state, and the dashboard reads it back through authenticated API routes."
+        lead="A serverless pipeline on Vercel. Scheduled runs scrape the sources, Gemini turns jobs into vectors, Postgres keeps the vectors and the state, and the dashboard reads it back through authenticated API routes."
         meta={[
           ['RUNTIME', 'VERCEL'],
           ['DATABASE', 'POSTGRES'],
-          ['VECTORS', 'PINECONE'],
+          ['VECTORS', 'PGVECTOR'],
           ['AUTH', 'CLERK'],
         ]}
       />
@@ -101,7 +101,7 @@ export default function ArchitecturePage() {
                   sub="companies · jobs · match_scores · discovery queue · ops events"
                   tone="text-hud-cyan"
                 />
-                <Node title="PINECONE" sub="e5-large inference · 1024-d cosine index" tone="text-hud-cyan" />
+                <Node title="PGVECTOR" sub="job_vectors · 768-d halfvec · cosine" tone="text-hud-cyan" />
               </div>
             </div>
             <div className="mt-6 border-t border-dashed border-phosphor/15 pt-5">
@@ -129,7 +129,7 @@ export default function ArchitecturePage() {
               />
               <Flow label="SERVER ONLY" />
               <Node
-                title="POSTGRES + PINECONE"
+                title="POSTGRES + PGVECTOR"
                 sub="read matches · write status · rescore on demand"
                 tone="text-hud-cyan"
               />
@@ -155,7 +155,7 @@ export default function ArchitecturePage() {
               ['end', 'pipeline_runs is updated with counts and any per-company failures.'],
               [
                 'before',
-                '/api/cron/discover reads StartupMap (robots.txt obeyed, 1 request / 1.5s) and your imports, and adds each company whose ATS board it can verify.',
+                '/api/cron/discover reads the startup lists (robots.txt obeyed, 1 request / 1.5s per site) and your imports, and adds each company whose ATS board it can verify.',
               ],
               [
                 'after',
@@ -172,6 +172,7 @@ export default function ArchitecturePage() {
             rows={[
               ['companies', 'Seeded from the source list; ATS provider and token', 'name'],
               ['jobs', 'Every posting, its skills, content hash and open/closed state', '(company_id, external_id)'],
+              ['job_vectors', 'One 768-dimension vector per open job', 'job_id'],
               [
                 'user_profiles',
                 'Resume text and vector, skills, target roles, cities, vault settings',
@@ -183,7 +184,7 @@ export default function ArchitecturePage() {
               ['pipeline_runs', 'One row per pipeline run, with counts and failures', 'id'],
               [
                 'discovered_companies',
-                'Startups from StartupMap or your imports, waiting for their ATS feed',
+                'Startups from the lists or your imports, waiting for their ATS feed',
                 '(source, source_ref)',
               ],
               ['source_state', 'Per-directory crawl state: last sync, resume cursor, pause', 'source'],
@@ -193,8 +194,8 @@ export default function ArchitecturePage() {
             ]}
           />
           <p>
-            Pinecone holds one vector per open job in the <span className="font-mono text-phosphor">radar-jobs</span>{' '}
-            index (1024 dimensions, cosine), keyed by the job id, so a search hit maps straight back to Postgres.
+            The <span className="font-mono text-phosphor">job_vectors</span> table holds one vector per open job (768
+            dimensions, cosine), keyed by the job id, so one query compares your resume with every open job.
           </p>
         </DocSection>
 
@@ -205,9 +206,9 @@ export default function ArchitecturePage() {
               ['REACT 19', 'Client islands for the dashboard, settings and hero'],
               ['CLERK', 'Sign-in, sessions and a fresh JWT on every API call'],
               ['SUPABASE', 'Managed Postgres for all state'],
-              ['PINECONE', 'Serverless vector index and e5-large embeddings'],
-              ['VERCEL', 'Hosting, functions and the daily cron'],
-              ['GITHUB ACTIONS', '6-hourly pipeline trigger and CI'],
+              ['PGVECTOR · GEMINI', 'Job and resume vectors in Postgres, made by gemini-embedding-001'],
+              ['VERCEL', 'Hosting, functions and the scheduled runs'],
+              ['GITHUB ACTIONS', 'CI on every push and a manual pipeline trigger'],
               ['TAILWIND 4 · MOTION', 'HUD design tokens and animation'],
               [
                 'GROQ · GEMINI · ANTHROPIC · GROK',
@@ -230,8 +231,8 @@ export default function ArchitecturePage() {
                 'A broken source is logged and its timestamp still advances, so it can never block the queue.',
               ],
               [
-                'CONFIRMED WRITES',
-                'A job keeps an empty content hash until Pinecone confirms its vector, so a failed embed retries next run.',
+                'RETRIED EMBEDS',
+                'A job with no vector is picked up by the next embed run, so a failed embed retries on its own.',
               ],
               ['NON-BLOCKING', 'The sign-up scrape runs after the response, so a slow ATS cannot fail onboarding.'],
               ['CI', 'Every push runs typecheck, lint, tests and a production build.'],
