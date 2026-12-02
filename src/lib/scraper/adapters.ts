@@ -172,7 +172,7 @@ export async function scrapeLever(slug: string): Promise<ScrapedJob[]> {
 // ---------- Ashby ----------
 export async function scrapeAshby(board: string): Promise<ScrapedJob[]> {
   const data = await fetchJson<any>(
-    'https://api.ashbyhq.com/posting-api/job-board/' + board + '?includeCompensation=true',
+    'https://api.ashbyhq.com/posting-api/job-board/' + encodeURIComponent(board) + '?includeCompensation=true',
   );
   return (data.jobs || [])
     .filter((job: any) => job.isListed !== false)

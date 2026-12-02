@@ -28,6 +28,8 @@ describe('atsFromUrl', () => {
         'https://nvidia.wd5.myworkdayjobs.com/en-US/NVIDIAExternalCareerSite/job/x',
         'workday:nvidia/wd5/NVIDIAExternalCareerSite',
       ],
+      ['https://jobs.ashbyhq.com/Applied%20Compute/cf3dba8d-d06a-48e1-8e91-2f11e0a463bd', 'ashby:applied compute'],
+      ['https://api.ashbyhq.com/posting-api/job-board/Applied%20Compute', 'ashby:applied compute'],
       ['https://www.linkedin.com/company/pleo', null],
       ['https://helsing.ai/jobs/4982899101?gh_jid=4982899101', null],
       ['not a url', null],
@@ -82,9 +84,27 @@ describe('boardUrl / extractLinks', () => {
   it('builds public board links', () => {
     expect(boardUrl({ provider: 'lever', identifier: 'eu:qonto' })).toBe('https://jobs.eu.lever.co/qonto');
     expect(boardUrl({ provider: 'teamtailor', identifier: 'careers.neat.no' })).toBe('https://careers.neat.no/jobs');
+    expect(boardUrl({ provider: 'ashby', identifier: 'applied compute' })).toBe(
+      'https://jobs.ashbyhq.com/applied%20compute',
+    );
     expect(boardUrl({ provider: 'workday', identifier: 'nvidia/wd5/Site' })).toBe(
       'https://nvidia.wd5.myworkdayjobs.com/Site',
     );
+  });
+
+  it('finds boards named only inside a script or embedded JSON', () => {
+    const html = [
+      '<a href="/about">About</a>',
+      // JSON inside a script: slashes escaped, the closing quote escaped too
+      '<script>self.__next_f.push([1,"\\"url\\":\\"https:\\/\\/jobs.ashbyhq.com\\/heidihealth.com.au\\/a1fb51c2\\"}"])</script>',
+      '<script>fetch("https://boards-api.greenhouse.io/v1/boards/bitbio/departments?render_as=tree")</script>',
+      '<script>const docs = "https://example.com/not-a-board";</script>',
+    ].join('');
+    expect(extractLinks(html, 'https://www.acme.com/careers')).toEqual([
+      'https://www.acme.com/about',
+      'https://jobs.ashbyhq.com/heidihealth.com.au/a1fb51c2',
+      'https://boards-api.greenhouse.io/v1/boards/bitbio/departments?render_as=tree',
+    ]);
   });
 
   it('resolves relative links and decodes entities', () => {
