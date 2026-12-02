@@ -22,6 +22,8 @@ describe('atsFromUrl', () => {
       ['https://bunq.recruitee.com/o/backend', 'recruitee:bunq'],
       ['https://acme.jobs.personio.de/job/123', 'personio:acme'],
       ['https://ats.rippling.com/rippling/jobs/ef0b7266', 'rippling:rippling'],
+      ['https://ats.rippling.com/en-GB/hyperlayer/jobs/ef0b7266', 'rippling:hyperlayer'],
+      ['https://ats.rippling.com/en-US/jobs', null],
       ['https://acme.bamboohr.com/careers/42', 'bamboohr:acme'],
       ['https://chip.teamtailor.com/jobs/8429681-senior-data-analyst', 'teamtailor:chip.teamtailor.com'],
       [
