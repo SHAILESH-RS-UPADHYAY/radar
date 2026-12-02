@@ -65,8 +65,9 @@ past 60 seconds.
 ```text
 src/lib/scraper/adapters.ts   11 ATS adapters (Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Recruitee,
                               Personio, Breezy, Teamtailor, Workday, Amazon)
-src/lib/scraper/boards.ts     9 boards (HN Who is hiring, Remotive, Remote OK, Arbeitnow, Himalayas, Jobicy,
-                              The Muse, Jooble)
+src/lib/scraper/boards.ts     11 boards (HN Who is hiring, Remotive, Remote OK, Arbeitnow, Himalayas, Jobicy,
+                              4 Day Week, Jooble, We Work Remotely, Working Nomads, Hasjob), your job-alert
+                              emails, two search APIs
 src/lib/pipeline/scrape.ts    least recently scraped first · upsert · embed changed · close missing · time caps
 ```
 

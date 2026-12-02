@@ -359,7 +359,7 @@ const PANELS = [
       { segs: [t('lever       ', 'decl'), t('api.lever.co/v0/postings/<site>?mode=json', 'str'), t('       ✓', 'fn')] },
       { segs: [t('teamtailor  ', 'decl'), t('<careers-host>/jobs.json', 'str'), t('                        ✓', 'fn')] },
       {
-        segs: [t('boards      ', 'decl'), t('adzuna · jooble · remotive · the muse · jobicy …', 'str'), t(' ✓', 'fn')],
+        segs: [t('boards      ', 'decl'), t('hn · remotive · jooble · jobicy · arbeitnow …', 'str'), t('    ✓', 'fn')],
       },
       {
         segs: [

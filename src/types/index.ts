@@ -27,7 +27,6 @@ export const BOARD_PROVIDERS = [
   'himalayas',
   'jobicy',
   'fourdayweek',
-  'themuse',
   'jooble',
   'weworkremotely',
   'workingnomads',
