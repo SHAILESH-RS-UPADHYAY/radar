@@ -19,7 +19,7 @@ export function PageHero({
     <header className="relative mx-auto max-w-[1280px] px-4 pb-16 pt-16 sm:px-6 sm:pt-24">
       <Prompt>{command}</Prompt>
       <h1
-        className="glitch mt-6 font-mono text-5xl font-extrabold tracking-tight text-white sm:text-7xl"
+        className="glitch mt-6 font-mono text-[2.5rem] font-extrabold tracking-tight break-words text-white min-[400px]:text-5xl sm:text-7xl"
         data-text={title}
       >
         {title}
