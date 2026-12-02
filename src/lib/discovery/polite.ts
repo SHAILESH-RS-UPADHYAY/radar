@@ -100,7 +100,15 @@ export function politeFetcher({ minIntervalMs = 1500, timeoutMs = 20_000 } = {})
 
   const request = (url: string, accept: string) =>
     fetch(url, {
-      headers: { 'user-agent': BOT_UA, accept },
+      // A site that lets RADAR through its firewall by a shared key (StartupMap's Cloudflare challenges every
+      // datacenter IP, Vercel's and GitHub's included) gets that key on each request, and no other site sees it.
+      headers: {
+        'user-agent': BOT_UA,
+        accept,
+        ...(process.env.STARTUPMAP_KEY && new URL(url).hostname === 'startupmap.one'
+          ? { 'x-radar-key': process.env.STARTUPMAP_KEY }
+          : {}),
+      },
       redirect: 'follow',
       signal: AbortSignal.timeout(timeoutMs),
       cache: 'no-store',
