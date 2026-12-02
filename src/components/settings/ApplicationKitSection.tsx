@@ -25,6 +25,8 @@ const GROUPS: { title: string; fields: [TextKey, string, string][] }[] = [
       ['current_ctc', 'CURRENT CTC', '24 LPA'],
       ['expected_ctc', 'EXPECTED CTC', '32 LPA'],
       ['currency', 'CURRENCY', 'INR'],
+      ['expected_eur', 'EXPECTED · JOBS IN EUROS', '35000'],
+      ['expected_usd', 'EXPECTED · JOBS IN DOLLARS', '40000'],
       ['work_authorization', 'WORK AUTHORIZATION', 'Authorized to work in India'],
     ],
   },

@@ -107,6 +107,8 @@ export async function POST(req: NextRequest) {
     currentCtc: kit?.current_ctc || '',
     expectedCtc: kit?.expected_ctc || '',
     currency: kit?.currency || '',
+    expectedEur: kit?.expected_eur || '',
+    expectedUsd: kit?.expected_usd || '',
     workAuthorization: kit?.work_authorization || '',
     needsSponsorship: kit?.needs_sponsorship || '',
     willingToRelocate: kit?.willing_to_relocate || '',
