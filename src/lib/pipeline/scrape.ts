@@ -376,7 +376,7 @@ export async function runScrape(
     });
     if (pruneErr) console.error('[SCRAPE] closed-job pruning failed:', pruneErr.message);
     else console.log('[SCRAPE] pruned closed jobs:', JSON.stringify(pruned));
-    // A board that answered 404 on every read for a week is gone: stop reading it (retire_dead_boards, 021).
+    // A board that answered 404 on every read for a week is gone: stop reading it (retire_dead_boards, 022).
     const { data: retired, error: deadErr } = await supabase.rpc('retire_dead_boards');
     if (deadErr) console.error('[SCRAPE] dead boards:', deadErr.message);
     else if (retired) console.log('[SCRAPE] stopped reading', retired, 'boards that answered 404 for a week');

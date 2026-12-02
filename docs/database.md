@@ -1,6 +1,6 @@
 # Database
 
-Postgres on Supabase. Migrations live in `supabase/migrations/` and are applied **in order** (001 → 021) in the
+Postgres on Supabase. Migrations live in `supabase/migrations/` and are applied **in order** (001 → 022) in the
 Supabase SQL editor. Every migration is safe to re-run. Never edit an applied migration; add a new numbered file.
 
 | Migration  | Adds                                                                                                                                |
@@ -21,6 +21,7 @@ Supabase SQL editor. Every migration is safe to re-run. Never edit an applied mi
 | 015, 016   | COACH answers (`coach_notes`), then two more kinds                                                                                  |
 | 017 to 020 | Rippling, BambooHR, 4 Day Week, micro1, OpenTrain, iimjobs and Shine providers                                                      |
 | 021        | `job_vectors` (one 768-d `halfvec` per open job) and its functions; the older vector columns and functions are dropped              |
+| 022        | `retire_dead_boards()` corrected: a board that answers 404 for a week is retired and its company goes back to the discovery queue   |
 
 | Table                  | Key columns                                                                                                                                                                                                    | Notes                                                                                                                                                       |
 | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
