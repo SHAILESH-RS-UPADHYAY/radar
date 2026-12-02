@@ -441,7 +441,6 @@ export const COMPANY_SEEDS: CompanySeed[] = [
   c('Himalayas', 'https://himalayas.app/', 'himalayas', null, 'Board', 'Remote', 'Global'),
   c('4 Day Week', 'https://4dayweek.io/', 'fourdayweek', null, 'Board', 'Remote', 'Global'),
   c('Jobicy', 'https://jobicy.com/', 'jobicy', null, 'Board', 'Remote', 'Global'),
-  c('The Muse', 'https://www.themuse.com/', 'themuse', null, 'Board', null, 'Global'),
   c('Jooble', 'https://jooble.org/', 'jooble', null, 'Board', null, 'Global'),
   c('We Work Remotely', 'https://weworkremotely.com/', 'weworkremotely', null, 'Board', 'Remote', 'Global'),
   c('Working Nomads', 'https://www.workingnomads.com/', 'workingnomads', null, 'Board', 'Remote', 'Global'),

@@ -108,6 +108,8 @@ const SHORT_NAMES: Record<string, string> = {
   iimjobs_email: 'iimjobs',
   shine_email: 'Shine',
   custom: 'Your finds',
+  // The Muse closed its public API in November 2026. Jobs stored from it keep the name.
+  themuse: 'The Muse',
 };
 
 /** A source's display name: "LinkedIn" for its alert emails, "Greenhouse", "Adzuna". */

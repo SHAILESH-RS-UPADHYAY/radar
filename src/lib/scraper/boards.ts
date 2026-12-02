@@ -11,7 +11,6 @@
 //   himalayas   himalayas.app/jobs/api
 //   fourdayweek  4dayweek.io/api/v2 — free, public, no key; asks for a link back: every job links to its page there
 //   jobicy      jobicy.com/api/v2 — ToS: keep Jobicy as the source, link its canonical job URL, at most hourly
-//   themuse     themuse.com/api/public/jobs — public, 500 requests/hour without a key; link back to The Muse
 //   jooble      jooble.org/api — official API, needs JOOBLE_API_KEY; descriptions are snippets
 //   weworkremotely  weworkremotely.com category RSS (robots.txt allows it); link back to the WWR listing
 //   workingnomads   workingnomads.com/api/exposed_jobs (robots.txt allows everything); link back to Working Nomads
@@ -55,8 +54,6 @@ export async function scrapeBoard(provider: string): Promise<ScrapedJob[]> {
       return scrapeJobicy();
     case 'fourdayweek':
       return scrapeFourDayWeek();
-    case 'themuse':
-      return scrapeTheMuse();
     case 'jooble':
       return scrapeJooble();
     case 'weworkremotely':
@@ -407,50 +404,6 @@ async function scrapeJobicy(): Promise<ScrapedJob[]> {
           employer: job.companyName || null,
         }),
       );
-    }
-  }
-  return [...jobs.values()];
-}
-
-// ---------- The Muse (software engineering, by location) ----------
-// Location names contain commas, so RADAR_MUSE_LOCATIONS is pipe-separated.
-async function scrapeTheMuse(): Promise<ScrapedJob[]> {
-  const locations = splitEnvList(
-    process.env.RADAR_MUSE_LOCATIONS ||
-      'Flexible / Remote|Bengaluru, India|London, United Kingdom|Berlin, Germany|Amsterdam, Netherlands',
-    '|',
-  );
-  const pages = Math.max(1, Number(process.env.RADAR_MUSE_PAGES) || 3);
-  const jobs = new Map<string, ScrapedJob>();
-  for (const location of locations) {
-    for (let page = 1; page <= pages; page++) {
-      const data = await fetchJson<any>(
-        'https://www.themuse.com/api/public/jobs?category=Software%20Engineering&page=' +
-          page +
-          '&location=' +
-          encodeURIComponent(location),
-      );
-      for (const job of data.results || []) {
-        if (!job.id || !job.refs?.landing_page) continue;
-        const places: string[] = (job.locations || []).map((l: any) => l.name).filter(Boolean);
-        jobs.set(
-          String(job.id),
-          finalizeJob({
-            external_id: String(job.id),
-            title: decodeEntities(job.name || ''),
-            description: htmlToText(job.contents) + '\n\nSource: The Muse',
-            location: places.join(' / ') || location,
-            apply_url: job.refs.landing_page,
-            department: job.categories?.[0]?.name || null,
-            salary_min: null,
-            salary_max: null,
-            salary_currency: null,
-            posted_at: toIso(job.publication_date),
-            employer: job.company?.name || null,
-          }),
-        );
-      }
-      if (page >= (data.page_count || 0)) break;
     }
   }
   return [...jobs.values()];
