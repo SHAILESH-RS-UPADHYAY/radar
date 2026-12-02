@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { feedFromWebsite, nameFromSlug, ycRows, type YcCompany } from './run';
+import { feedFromWebsite, mayRetarget, nameFromSlug, ycRows, type YcCompany } from './run';
 
 const yc = (slug: string, all_locations: string, extra: Partial<YcCompany> = {}): YcCompany => ({
   slug,
@@ -30,6 +30,15 @@ describe('ycRows', () => {
       ['sf', 0],
     ]);
     expect(rows[0]).toMatchObject({ source: 'yc', name: 'BLR', website: 'https://blr.com' });
+  });
+});
+
+describe('mayRetarget', () => {
+  it('lets a found board replace an untracked or a retired one, never a live one or a seed', () => {
+    expect(mayRetarget({ ats_provider: 'custom', is_active: true }, false)).toBe(true);
+    expect(mayRetarget({ ats_provider: 'greenhouse', is_active: false }, false)).toBe(true);
+    expect(mayRetarget({ ats_provider: 'greenhouse', is_active: true }, false)).toBe(false);
+    expect(mayRetarget({ ats_provider: 'lever', is_active: false }, true)).toBe(false);
   });
 });
 

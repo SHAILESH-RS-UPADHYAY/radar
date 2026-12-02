@@ -587,6 +587,14 @@ async function settle(supabase: SupabaseClient, row: QueueRow, found: Found, sum
 }
 
 /** The company row for this board: an existing one, an upgraded untracked one, or a new one. */
+/**
+ * Whether the board discovery just found may replace the one on an existing company row of the same name. Yes for
+ * a dream company you typed in (untracked until now) and for a company whose old board died (retire_dead_boards,
+ * migration 022): its website names the board it moved to. Curated seeds keep their own settings. Pure, for tests.
+ */
+export const mayRetarget = (company: { ats_provider: string; is_active: boolean }, isSeed: boolean) =>
+  !isSeed && (company.ats_provider === 'custom' || !company.is_active);
+
 async function linkCompany(
   supabase: SupabaseClient,
   row: QueueRow,
@@ -613,12 +621,11 @@ async function linkCompany(
   };
   const { data: clash } = await supabase
     .from('companies')
-    .select('id, ats_provider')
+    .select('id, ats_provider, is_active')
     .ilike('name', escLike(name))
     .limit(1);
   if (clash?.[0]) {
-    // A dream company you typed in (untracked) now has a feed: track it. Curated seeds keep their own settings.
-    if (clash[0].ats_provider !== 'custom' || SEED_NAMES.has(name.toLowerCase()))
+    if (!mayRetarget(clash[0], SEED_NAMES.has(name.toLowerCase())))
       return { note: `another company named "${name}" is already tracked` };
     const { error } = await supabase.from('companies').update(found).eq('id', clash[0].id);
     if (error) throw new Error('Tracking company failed: ' + error.message);

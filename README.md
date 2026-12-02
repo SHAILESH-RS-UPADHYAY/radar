@@ -92,6 +92,7 @@ src/lib/pipeline/scrape.ts    least recently scraped first · upsert · embed ch
 + 015–016  COACH answers
 + 017–020  Rippling, BambooHR, 4 Day Week, micro1, OpenTrain, iimjobs, Shine
 + 021      job_vectors: one vector table; the older vector columns are dropped
++ 022      a board that answers 404 for a week is retired, and the company is looked up again
 ```
 
 Run them **in order** in the Supabase SQL editor. Each is safe to re-run, and a feature whose migration is missing
@@ -239,7 +240,7 @@ curl -X POST http://localhost:3000/api/cron/discover     # first fill (locally n
 curl -X POST http://localhost:3000/api/cron
 ```
 
-Then run migrations **001 → 021** in Supabase. Sign up,
+Then run migrations **001 → 022** in Supabase. Sign up,
 upload your resume, pick roles and cities, and press **SCAN NOW**.
 
 ## `▌DEPLOY` (Vercel)
