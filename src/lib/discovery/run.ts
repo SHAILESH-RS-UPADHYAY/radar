@@ -175,7 +175,9 @@ export async function runDiscovery(supabase: SupabaseClient, deadline: number): 
     try {
       summary[source].queued = await syncList(supabase, source, load);
     } catch (err) {
-      summary[source].error = (err as Error).message.slice(0, 300);
+      const lastError = (summary[source].error = (err as Error).message.slice(0, 300));
+      // Kept in the database too. StartupMap turned RADAR away for two months and only the run's log said so.
+      await supabase.from('source_state').upsert({ source, notes: { lastError, at: now() } });
     }
   }
 
@@ -291,7 +293,7 @@ async function syncList(supabase: SupabaseClient, source: string, load: () => Pr
       .upsert(rows.slice(i, i + 500), { onConflict: 'source,source_ref', ignoreDuplicates: true });
     if (error) throw new Error(`Queueing ${source} companies failed: ` + error.message);
   }
-  await supabase.from('source_state').upsert({ source, synced_at: now() });
+  await supabase.from('source_state').upsert({ source, synced_at: now(), notes: {} });
   return rows.length;
 }
 
