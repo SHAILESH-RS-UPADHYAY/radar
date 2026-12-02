@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { createServerClient } from '@/lib/supabase/client';
-import { embedText, toVectorLiteral } from '@/lib/ai/embeddings';
 import { extractSkills, normalizeSkill } from '@/lib/scraper/utils';
 import { extractPdfText } from '@/lib/resume';
 import { loadSettingsProfile, splitList } from '@/lib/profile';
@@ -12,7 +11,7 @@ export const dynamic = 'force-dynamic';
 
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
 
-// POST multipart { resume: File } — replace the resume, merge the skills it mentions, refresh the embedding.
+// POST multipart { resume: File } — replace the resume, merge the skills it mentions, clear the vector (the next match rebuilds it).
 export async function POST(req: NextRequest) {
   const { userId } = await auth();
   if (!userId) return fail('Unauthorized', 401);
@@ -45,29 +44,11 @@ export async function POST(req: NextRequest) {
     const skills = [...new Set([...(current.skills || []), ...extractSkills(text)].map(normalizeSkill))].slice(0, 100);
     const roles = splitList(current.current_role);
 
-    let embedding: number[] | null = null;
-    try {
-      embedding = await embedText(
-        [
-          roles.length ? 'Target roles: ' + roles.join(', ') : '',
-          'Skills: ' + skills.join(', '),
-          current.location ? 'Location: ' + current.location : '',
-          text,
-        ]
-          .filter(Boolean)
-          .join('\n'),
-      );
-    } catch (embedErr) {
-      // Saved without a vector; the next match rebuilds it from resume_text.
-      console.warn('[RESUME] Embedding skipped:', embedErr instanceof Error ? embedErr.message : embedErr);
-    }
-
     const { error: updateErr } = await supabase
       .from('user_profiles')
       .update({
         resume_text: text,
         skills,
-        resume_embedding: embedding ? toVectorLiteral(embedding) : null,
         resume_embedding_v2: null, // rebuilt from the new resume by the next match
       })
       .eq('id', userId);

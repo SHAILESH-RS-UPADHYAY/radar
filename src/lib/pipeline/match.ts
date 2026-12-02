@@ -8,22 +8,16 @@
 
 import { alertOwnership } from '@/lib/alert-owner';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import {
-  activeSpace,
-  embedText,
-  parseEmbedding,
-  similarityAll,
-  spaceColumns,
-  toVectorLiteral,
-} from '@/lib/ai/embeddings';
+import { calibrate, embedText, parseEmbedding, resumeShift, similarityAll, toVectorLiteral } from '@/lib/ai/embeddings';
 import { computeMatchScore, type MatchInput } from '@/lib/ai/matcher';
 import { extractSkills, jobKey, mapLimit } from '@/lib/scraper/utils';
 import { splitList } from '@/lib/profile';
-import { cityAliases } from '@/lib/geo/city-companies';
 import { gateForVault } from './verify';
 import { gateJob } from '@/lib/posting-guard';
 import type { ScanEvent } from '@/lib/scan-events';
 import { ALERT_PROVIDERS, PER_COMPANY, isOpenApplication } from '@/types';
+
+const ALERTS = new Set<string>(ALERT_PROVIDERS);
 
 /** How many of the closest jobs the SCAN://LIVE console plots. */
 const SCOPE_SAMPLE = 160;
@@ -39,7 +33,47 @@ export interface UserMatchSummary {
   message?: string;
 }
 
-const TOP_K = Number(process.env.RADAR_MATCH_TOP_K || 400);
+/**
+ * How many of a scan's best-scoring jobs are kept as matches. Discovery shows 300 after each company is held to its
+ * share, so this leaves room for the cap; the rest of the open jobs are scored in memory and dropped.
+ */
+const KEEP = Number(process.env.RADAR_MATCH_KEEP || 1000);
+
+/** An open job as scoring reads it. */
+export interface PoolJob extends ScoringJob {
+  id: string;
+  external_id: string;
+  employer: string | null;
+  company_id: string;
+  companies: { category: string; name: string; ats_provider: string | null };
+}
+
+/**
+ * Every open job, read once (1,000 rows a request, PostgREST's cap). A cron run reads it once for all users.
+ * ponytail: the whole list in memory, about 300 bytes a job; past ~100k open jobs, score inside Postgres instead.
+ */
+export async function loadOpenJobs(supabase: SupabaseClient): Promise<PoolJob[]> {
+  const { count, error } = await supabase
+    .from('jobs')
+    .select('id', { count: 'exact', head: true })
+    .eq('is_active', true);
+  if (error) throw new MatchError('Counting open jobs failed: ' + error.message, 500);
+  const pages = Array.from({ length: Math.ceil((count || 0) / 1000) }, (_, i) => i * 1000);
+  const rows = await mapLimit(pages, 4, async (from) => {
+    const { data, error: e } = await supabase
+      .from('jobs')
+      .select(
+        'id, external_id, title, skills, experience_required, location, work_type, posted_at, employer, company_id, companies!inner(category, name, ats_provider)',
+      )
+      .eq('is_active', true)
+      .order('id')
+      .range(from, from + 999);
+    if (e) throw new MatchError('Loading jobs failed: ' + e.message, 500);
+    return (data || []) as unknown as PoolJob[];
+  });
+  // A job that opened or closed between two pages can show twice or not at all; twice is dropped here.
+  return [...new Map(rows.flat().map((j) => [j.id, j])).values()];
+}
 
 /**
  * Which strong matches RADAR may auto-save: best first, while the company holds fewer than `cap` of your roles,
@@ -134,6 +168,8 @@ export async function matchUser(
   userId: string,
   /** Progress for the SCAN://LIVE console; the cron runs without it. */
   report: (e: ScanEvent) => void = () => {},
+  /** The open jobs, when the caller already read them (a cron run scores every user against one read). */
+  pool?: PoolJob[],
 ): Promise<UserMatchSummary> {
   const { data: profile, error: profileErr } = await supabase
     .from('user_profiles')
@@ -148,114 +184,46 @@ export async function matchUser(
     cities: splitList(profile.location).length,
   });
 
-  // The resume's vector in the space the jobs are searched in (Gemini once it covers the open jobs).
-  const space = await activeSpace();
-  const resumeColumn = spaceColumns(space).resume;
-  let embedding = parseEmbedding(profile[resumeColumn]);
+  let embedding = parseEmbedding(profile.resume_embedding_v2);
   const cached = !!embedding;
   if (!embedding) {
     const source =
       (profile.resume_text as string) || [profile.skills, profile.location].flat().filter(Boolean).join(' ');
     if (!source.trim()) throw new MatchError('No resume uploaded. Upload your resume first.', 400);
-    embedding = await embedText(source, space);
+    embedding = await embedText(source);
     await supabase
       .from('user_profiles')
-      .update({ [resumeColumn]: toVectorLiteral(embedding) })
+      .update({ resume_embedding_v2: toVectorLiteral(embedding) })
       .eq('id', userId);
   }
   report({ stage: 'vector', cached, dims: embedding.length });
 
-  const { data: dreamRows } = await supabase.from('user_dream_companies').select('company_id').eq('user_id', userId);
-  const dreamIds = new Set((dreamRows || []).map((d: { company_id: string }) => d.company_id));
-
   const empty = { userId, total: 0, vaulted: 0, sections: { dream: 0, recommended: 0, startup: 0 } };
-  // Every open job's similarity to the resume, once. The closest TOP_K are the candidates; the groups below (dream
-  // companies, your cities, your alerts, the matches you already see) are scored with their real value from it.
-  const sims = await similarityAll(embedding, space);
-  const vectorMatches = [...sims]
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, TOP_K)
-    .map(([id, score]) => ({ id, score }));
-  if (vectorMatches.length === 0) return { ...empty, message: 'No jobs indexed yet. Run a scrape first.' };
+  // Every open job is scored, in memory: its similarity to the resume (one call), then the full formula. Before
+  // 2026-12-02 only the 400 closest by vector were, plus "your cities" and "your alerts" queries that PostgREST cut
+  // at 1,000 rows of 4,711 and 4,275, so which local jobs got a score was down to chance.
+  const [sims, jobsOpen, { data: dreamRows }, owns] = await Promise.all([
+    similarityAll(embedding),
+    pool ?? loadOpenJobs(supabase),
+    supabase.from('user_dream_companies').select('company_id').eq('user_id', userId),
+    alertOwnership(supabase, userId),
+  ]);
+  if (sims.size === 0) return { ...empty, message: 'No jobs indexed yet. Run a scrape first.' };
+  const dreamIds = new Set((dreamRows || []).map((d: { company_id: string }) => d.company_id));
+  const shift = resumeShift(sims.values());
 
-  const simById = new Map(vectorMatches.map((m) => [m.id, m.score]));
-  const sample = vectorMatches.slice(0, SCOPE_SAMPLE);
+  const closest = [...sims.values()].sort((a, b) => b - a);
+  const sample = closest.slice(0, SCOPE_SAMPLE);
   report({
     stage: 'search',
-    candidates: vectorMatches.length,
-    min: Math.min(...simById.values()),
-    max: Math.max(...simById.values()),
-    sims: sample.map((m) => Math.round(m.score * 1000) / 1000),
+    candidates: sims.size,
+    min: closest[closest.length - 1],
+    max: closest[0],
+    sims: sample.map((x) => Math.round(calibrate(x, shift) * 1000) / 1000),
   });
-  /** Score these jobs too. One without a vector yet is skipped: it has nothing to be compared by. */
-  const alsoScore = (jobIds: string[]) => {
-    for (const id of jobIds) {
-      const sim = sims.get(id);
-      if (sim !== undefined) simById.set(id, sim);
-    }
-  };
 
-  // Dream-company jobs always get scored, even if they fell outside the vector top-K; one not embedded yet still
-  // shows, at the floor (see floorSim).
-  const dreamJobIds: string[] = [];
-  if (dreamIds.size) {
-    const { data } = await supabase
-      .from('jobs')
-      .select('id')
-      .in('company_id', [...dreamIds])
-      .eq('is_active', true)
-      .limit(1000);
-    for (const j of data || []) if (!simById.has(j.id)) dreamJobIds.push(j.id);
-    alsoScore(dreamJobIds);
-  }
-
-  // Jobs in your cities always get scored too: local listings (short snippets) rarely reach the vector top-K, which
-  // is why Mohali showed nothing.
-  const aliases = [...new Set(splitList(profile.location).flatMap((c) => cityAliases(c)))].filter(
-    (a) => a.length > 2 && !/[,()%]/.test(a),
-  );
-  if (aliases.length) {
-    const { data } = await supabase
-      .from('jobs')
-      .select('id')
-      .eq('is_active', true)
-      .or(aliases.map((a) => `location.ilike.%${a}%`).join(','))
-      .limit(2000);
-    alsoScore((data || []).map((j) => j.id as string));
-  }
-
-  // Jobs from your own alert emails always get scored too: you asked for them, and their short cards rarely reach
-  // the vector top-K.
-  const { data: alertSources } = await supabase.from('companies').select('id').in('ats_provider', ALERT_PROVIDERS);
-  if (alertSources?.length) {
-    const [{ data }, owns] = await Promise.all([
-      supabase
-        .from('jobs')
-        .select('id, external_id')
-        .in(
-          'company_id',
-          alertSources.map((c) => c.id),
-        )
-        .eq('is_active', true)
-        .limit(2000),
-      alertOwnership(supabase, userId),
-    ]);
-    // Only the alerts from your own inbox: another account's alerts are not yours to be shown.
-    alsoScore((data || []).filter((j) => owns(j.external_id as string)).map((j) => j.id as string));
-  }
-
-  // micro1's AI-training posts are short and niche, so they rarely reach the vector top-K; you asked for them (~80 jobs).
-  const { data: micro1 } = await supabase
-    .from('jobs')
-    .select('id, companies!inner(ats_provider)')
-    .eq('companies.ats_provider', 'micro1')
-    .eq('is_active', true)
-    .limit(500);
-  alsoScore((micro1 || []).map((j) => j.id as string));
-
-  // Every match you can still see (Discovery, the Vault) is scored again on each scan. Before, only today's candidates
-  // were: a match that had dropped out of them kept its old score for good. On 2026-11-10 that was 394 rows, 111 of them
-  // at 70+ and the oldest from September, with "Senior Full-Stack Engineer" still at 100 from a scan a month earlier.
+  // Every match you can still see (Discovery, the Vault) is scored again on each scan, so none keeps a stale score.
+  const seen = new Set<string>();
   for (let from = 0; ; from += 1000) {
     const { data, error } = await supabase
       .from('match_scores')
@@ -265,54 +233,31 @@ export async function matchUser(
       .order('job_id')
       .range(from, from + 999);
     if (error) throw new MatchError('Reading your matches failed: ' + error.message, 500);
-    alsoScore((data || []).map((m) => m.job_id as string));
+    for (const m of data || []) seen.add(m.job_id as string);
     if (!data || data.length < 1000) break;
   }
 
-  type JobRow = {
-    id: string;
-    title: string;
-    skills: string[] | null;
-    experience_required: string | null;
-    location: string | null;
-    work_type: string | null;
-    posted_at: string | null;
-    employer: string | null;
-    company_id: string;
-    companies: { category: string; name: string } | { category: string; name: string }[];
-  };
-  const allIds = [...new Set([...simById.keys(), ...dreamJobIds])];
-  const batches = Array.from({ length: Math.ceil(allIds.length / 100) }, (_, i) =>
-    allIds.slice(i * 100, (i + 1) * 100),
-  );
-  // Four requests at once (100 ids each keeps the URL short): one after another this took about 10 s of a scan.
-  const jobs = (
-    await mapLimit(batches, 4, async (batch) => {
-      const { data, error } = await supabase
-        .from('jobs')
-        .select(
-          'id, title, skills, experience_required, location, work_type, posted_at, employer, company_id, companies!inner(category, name)',
-        )
-        .in('id', batch)
-        .eq('is_active', true);
-      if (error) throw new MatchError('Loading jobs failed: ' + error.message, 500);
-      return (data || []) as JobRow[];
-    })
-  ).flat();
-  if (jobs.length === 0) return { ...empty, message: 'No active jobs found.' };
-  report({ stage: 'load', jobs: jobs.length, dream: dreamJobIds.length });
-
-  // A dream-company job with no vector yet gets the lowest similarity among the candidates as a stand-in.
-  const floorSim = Math.min(...vectorMatches.map((m) => m.score));
+  // A dream-company job with no vector yet still shows, at the similarity of the 400th closest job.
+  const floorSim = closest[Math.min(closest.length, 400) - 1];
   const userSkills = profileSkills(profile);
   const now = new Date().toISOString();
   const tooSenior = new Set<string>();
-  const rows = jobs.map((job) => {
-    const company = Array.isArray(job.companies) ? job.companies[0] : job.companies;
+  const always = new Set<string>();
+  const scored = jobsOpen.flatMap((job) => {
+    const provider = job.companies?.ats_provider || '';
+    const fromAlert = ALERTS.has(provider);
+    // Alert emails belong to the inbox they came from: another account's are not yours to be shown.
+    if (fromAlert && !owns(job.external_id)) return [];
+    const dream = dreamIds.has(job.company_id);
+    const sim = sims.get(job.id) ?? (dream ? floorSim : undefined);
+    if (sim === undefined) return []; // no vector yet: nothing to compare it by
+    // Kept whatever they score: your dream companies, your own alerts, micro1's short posts (you asked for all
+    // three), and what you already see.
+    if (dream || fromAlert || provider === 'micro1' || seen.has(job.id)) always.add(job.id);
     const result = computeMatchScore(
-      matchInput(profile, job, simById.get(job.id) ?? floorSim, {
-        isDreamCompany: dreamIds.has(job.company_id),
-        companyCategory: company?.category || '',
+      matchInput(profile, job, calibrate(sim, shift), {
+        isDreamCompany: dream,
+        companyCategory: job.companies?.category || '',
         userSkills,
       }),
     );
@@ -320,17 +265,33 @@ export async function matchUser(
     // A deal-breaker or a language you do not speak caps the score below the Vault, whatever the vector says.
     // ponytail: checks title/employer/location only (descriptions are not loaded here); OVERCLOCK checks the full JD.
     const blocked = gateJob(job, profile.application_kit);
-    return {
-      user_id: userId,
-      job_id: job.id,
-      score: blocked ? Math.min(result.score, GATED_SCORE) : result.score,
-      reasoning: blocked ? blocked + ' · ' + result.reasoning : result.reasoning,
-      matching_skills: result.matchingSkills,
-      missing_skills: result.missingSkills,
-      section: result.section,
-      computed_at: now,
-    };
+    return [
+      {
+        job,
+        row: {
+          user_id: userId,
+          job_id: job.id,
+          score: blocked ? Math.min(result.score, GATED_SCORE) : result.score,
+          reasoning: blocked ? blocked + ' · ' + result.reasoning : result.reasoning,
+          matching_skills: result.matchingSkills,
+          missing_skills: result.missingSkills,
+          section: result.section,
+          computed_at: now,
+        },
+      },
+    ];
   });
+  if (scored.length === 0) return { ...empty, message: 'No active jobs found.' };
+  const best = new Set(
+    [...scored]
+      .sort((a, b) => b.row.score - a.row.score)
+      .slice(0, KEEP)
+      .map((x) => x.row.job_id),
+  );
+  const kept = scored.filter((x) => best.has(x.row.job_id) || always.has(x.row.job_id));
+  const jobs = kept.map((x) => x.job);
+  const rows = kept.map((x) => x.row);
+  report({ stage: 'load', jobs: scored.length, dream: scored.filter((x) => dreamIds.has(x.job.company_id)).length });
 
   const bar = profile.vault_min_score ?? 80;
   const scoreOf = new Map(rows.map((r) => [r.job_id, r.score]));
@@ -347,7 +308,10 @@ export async function matchUser(
       rows.filter((r) => r.score >= 50 && r.score < bar).length,
       rows.filter((r) => r.score < 50).length,
     ],
-    scores: sample.map((m) => scoreOf.get(m.id) ?? 0),
+    scores: [...rows]
+      .sort((a, b) => b.score - a.score)
+      .slice(0, SCOPE_SAMPLE)
+      .map((r) => r.score),
     top: [...rows]
       .sort((a, b) => b.score - a.score)
       .slice(0, 3)
@@ -483,12 +447,16 @@ export async function matchUser(
     '[MATCH]',
     userId,
     rows.length,
-    'scored,',
+    'kept of',
+    scored.length,
+    'scored;',
     vaulted,
-    'new in vault; similarity range',
-    vectorMatches.at(-1)!.score.toFixed(3),
+    'new in vault; similarity',
+    closest[closest.length - 1].toFixed(3),
     '-',
-    vectorMatches[0].score.toFixed(3),
+    closest[0].toFixed(3),
+    'shift',
+    shift.toFixed(3),
   );
 
   return {
@@ -507,15 +475,17 @@ export async function matchAllUsers(supabase: SupabaseClient, deadline: number):
   const { data: users, error } = await supabase
     .from('user_profiles')
     .select('id')
-    .or('resume_text.not.is.null,resume_embedding.not.is.null')
+    .or('resume_text.not.is.null,resume_embedding_v2.not.is.null')
     .order('last_matched_at', { ascending: true, nullsFirst: true });
   if (error) throw new Error('Loading users failed: ' + error.message);
 
   const out: UserMatchSummary[] = [];
-  for (const u of users || []) {
+  if (!users?.length) return out;
+  const pool = await loadOpenJobs(supabase);
+  for (const u of users) {
     if (Date.now() > deadline - 15_000) break;
     try {
-      out.push(await matchUser(supabase, u.id));
+      out.push(await matchUser(supabase, u.id, undefined, pool));
     } catch (err) {
       console.error('[MATCH]', u.id, 'failed:', err instanceof Error ? err.message : err);
     }

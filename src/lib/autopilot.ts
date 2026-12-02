@@ -180,7 +180,14 @@ export function supplyByCity(candidates: QueueCandidate[], o: Omit<PickOptions, 
   for (const c of candidates) {
     if (notEligible(c, o)) continue;
     const fit = placeFit(o.cities, c.location, c.workType);
-    const city = fit.kind === 'city' ? fit.city : fit.kind === 'remote' ? 'Remote' : 'Country-wide';
+    const city =
+      fit.kind === 'city'
+        ? fit.city
+        : fit.kind === 'remote'
+          ? 'Remote'
+          : fit.kind === 'any'
+            ? 'Anywhere'
+            : 'Country-wide';
     const age = c.postedAt ? (now - Date.parse(c.postedAt)) / 86_400_000 : Infinity;
     const row = (out[city] ||= { open: 0, today: 0, week: 0 });
     row.open++;

@@ -46,31 +46,52 @@ const hasPlace = (location: string, alias: string) => new RegExp(`(^|[^a-z])${es
 export type PlaceFit =
   { kind: 'any' } | { kind: 'city'; city: string } | { kind: 'remote'; wanted: boolean } | { kind: 'elsewhere' };
 
+/** "Worldwide" in your places means anywhere at all: no job is outside it. */
+export const isAnywhere = (place: string) => /^(worldwide|anywhere|global)$/i.test(place.trim());
+
 /**
- * Where a job sits relative to the user's cities ('Remote' among them means remote roles are wanted).
- * Shared by scoring and the dashboard's location filter so both read locations the same way.
+ * Where a job sits relative to your places: cities, onboarding's regions ("India", "Europe"), "Worldwide" for
+ * anywhere at all, and "Remote" for remote roles being wanted. Shared by scoring and the dashboard's location
+ * filter so both read locations the same way.
  */
 export function placeFit(cities: string[], location: string | null | undefined, workType?: string | null): PlaceFit {
   const wanted = cities.map((c) => c.trim()).filter(Boolean);
   if (!wanted.length) return { kind: 'any' };
   const loc = (location || '').toLowerCase();
-  const city = wanted
-    .filter((c) => c.toLowerCase() !== 'remote')
-    .find((c) => cityAliases(c).some((alias) => hasPlace(loc, alias)));
+  const places = wanted.filter((c) => c.toLowerCase() !== 'remote' && !isAnywhere(c));
+  const city = places.find((c) => {
+    const region = regionOf(c);
+    return region ? REGIONS[region](loc) : cityAliases(c).some((alias) => hasPlace(loc, alias));
+  });
   if (city) return { kind: 'city', city };
+  if (wanted.some(isAnywhere)) return { kind: 'any' };
   if (workType === 'remote' || hasPlace(loc, 'remote')) {
+    const open = /\b(worldwide|global|anywhere|international)\b/.test(loc);
     // Remote, but only for people in places abroad ("Remote (United States)", "Remote (Germany, Portugal)") while every
-    // city of yours is in India: not a job you can take from home, so it counts as elsewhere.
+    // place of yours is in India: not a job you can take from home, so it counts as elsewhere.
     // A list that includes a region India is part of ("Remote (Europe, LATAM, APAC)") is still open to you.
-    const home = wanted.filter((c) => c.toLowerCase() !== 'remote');
     if (
-      home.length &&
+      places.length &&
       locatedInIndia(location) === false &&
-      !/\b(apac|asia|worldwide|global|anywhere|international)\b/.test(loc) &&
-      home.every((c) => locatedInIndia(c) === true)
+      !open &&
+      !/\b(apac|asia)\b/.test(loc) &&
+      places.every((c) => locatedInIndia(c) === true)
     )
       return { kind: 'elsewhere' };
-    return { kind: 'remote', wanted: wanted.some((c) => c.toLowerCase() === 'remote') };
+    // The same for the regions you picked: "Remote (Germany)" is not yours when you chose USA and UK. Your cities
+    // count through their country, so "Remote (India)" stays open to someone with Pune beside USA, and a role open
+    // to a whole region ("Remote (Europe)") is open to every country in it.
+    const picked = places.some((c) => regionOf(c));
+    if (picked && !open) {
+      const here = (r: string) => places.some((c) => REGIONS[r](c.toLowerCase()));
+      const known = places.every((c) => regionOf(c) || COUNTRIES.some((r) => REGIONS[r](c.toLowerCase())));
+      const yours =
+        COUNTRIES.some((r) => REGIONS[r](loc) && here(r)) ||
+        Object.keys(WHOLE_REGION).some((r) => WHOLE_REGION[r].test(loc) && here(r));
+      if (known && !yours && REGION_KEYS.some((r) => REGIONS[r](loc))) return { kind: 'elsewhere' };
+    }
+    // Regions come from onboarding's remote and anywhere work models: remote roles are what you asked for.
+    return { kind: 'remote', wanted: picked || wanted.some((c) => c.toLowerCase() === 'remote') };
   }
   return { kind: 'elsewhere' };
 }
@@ -78,8 +99,9 @@ export function placeFit(cities: string[], location: string | null | undefined, 
 const COUNTRY_ONLY = /^\s*(india|in|ind|pan[ -]india|anywhere in india)\s*$/i;
 
 /**
- * Autopilot's strict city: a job counts only in one of your cities, as a remote role (if you allow remote) or, when
- * you allow it, a posting that names only the country ("India"). Unlike placeFit, nothing else gets through.
+ * Autopilot's strict city: a job counts only in one of your cities or regions, as a remote role (if you allow remote)
+ * or, when you allow it, a posting that names only the country ("India"). Unlike placeFit, nothing else gets through,
+ * except that "Worldwide" takes a job anywhere.
  */
 export function inStrictCity(
   cities: string[],
@@ -87,6 +109,7 @@ export function inStrictCity(
   workType: string | null | undefined,
   opts: { remote: boolean; countryOnly: boolean },
 ): boolean {
+  if (cities.some(isAnywhere)) return true;
   const fit = placeFit(cities, location, workType);
   if (fit.kind === 'city') return true;
   if (fit.kind === 'remote') return opts.remote;
@@ -129,6 +152,93 @@ export function locatedInIndia(location: string | null | undefined): boolean | n
     .map((p) => p.replace(/^[\s\-–—:]+|[\s\-–—:]+$/g, ''))
     .filter(Boolean);
   return rest.length ? false : null;
+}
+
+// ---- Regions ----
+// Onboarding's remote regions (REMOTE_REGIONS) are wider than a city, and a job location names them in many ways:
+// "Hawthorne, CA", "US-CA-Menlo Park", "London, , United Kingdom", "Remote - EMEA". Each region is the countries,
+// states and largest cities that say a job is there.
+// ponytail: a hand list. A small town with no country beside it ("Espoo" is here, "Tampere" is not) reads as nowhere
+// known, so the job counts as outside the region. Add names as they show up; past a few hundred, use a gazetteer.
+const words = (alternatives: string) => new RegExp(`(^|[^a-z])(${alternatives})($|[^a-z])`);
+const USA = words(
+  'united states|usa|u\\.s\\.a?\\.?|us|north america|alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|hawaii|idaho|illinois|indiana|iowa|kansas|kentucky|louisiana|maine|maryland|massachusetts|michigan|minnesota|mississippi|missouri|montana|nebraska|nevada|new hampshire|new jersey|new mexico|new york|north carolina|north dakota|ohio|oklahoma|oregon|pennsylvania|rhode island|south carolina|south dakota|tennessee|texas|utah|vermont|virginia|washington|wisconsin|wyoming|nyc|san francisco|sf|bay area|los angeles|seattle|boston|austin|chicago|denver|atlanta|dallas|houston|miami|san diego|san jose|palo alto|mountain view|sunnyvale|menlo park|santa clara|redmond|portland|phoenix|philadelphia|pittsburgh|detroit|minneapolis|salt lake city|raleigh|nashville|las vegas',
+);
+// Two-letter states only after a comma or dash ("Austin, TX", "US-CA-Menlo Park"). DE, IN, LA, ME and OR are left
+// out: they are also Germany, India and plain words.
+const US_STATE =
+  /[,-]\s*(al|ak|az|ar|ca|co|ct|fl|ga|hi|ia|id|il|ks|ky|ma|md|mi|mn|mo|ms|mt|nc|nd|ne|nh|nj|nm|nv|ny|oh|ok|pa|ri|sc|sd|tn|tx|ut|va|vt|wa|wi|wv|wy|dc)($|[^a-z])/;
+const UK = words(
+  'united kingdom|uk|u\\.k\\.?|great britain|britain|england|scotland|wales|northern ireland|london|manchester|edinburgh|glasgow|cambridge|oxford|bristol|leeds|birmingham|belfast|cardiff|liverpool|sheffield|nottingham',
+);
+const CANADA = words(
+  'canada|north america|ontario|quebec|québec|british columbia|alberta|manitoba|nova scotia|toronto|vancouver|montreal|montréal|ottawa|calgary|edmonton|waterloo|kitchener|winnipeg|halifax',
+);
+const AUSTRALIA = words('australia|new south wales|nsw|queensland|sydney|melbourne|brisbane|perth|adelaide|canberra');
+const NEW_ZEALAND = words('new zealand|nz|auckland|wellington|christchurch');
+const GERMANY = words(
+  'germany|deutschland|berlin|munich|münchen|muenchen|hamburg|frankfurt|cologne|köln|stuttgart|düsseldorf|dusseldorf|leipzig|dresden|nuremberg|karlsruhe|bonn|heidelberg|potsdam',
+);
+const SINGAPORE = words('singapore');
+const UAE = words('uae|u\\.a\\.e\\.?|united arab emirates|dubai|abu dhabi|sharjah');
+const EUROPE = words(
+  'europe|european union|eu|emea|eea|dach|nordics|france|paris|lyon|toulouse|netherlands|holland|amsterdam|rotterdam|utrecht|eindhoven|the hague|spain|madrid|barcelona|valencia|portugal|lisbon|porto|italy|milan|rome|turin|ireland|dublin|sweden|stockholm|gothenburg|malmö|malmo|denmark|copenhagen|aarhus|norway|oslo|finland|helsinki|espoo|poland|warsaw|krakow|kraków|wroclaw|wrocław|gdansk|gdańsk|switzerland|zurich|zürich|geneva|lausanne|bern|basel|austria|vienna|belgium|brussels|antwerp|ghent|czechia|czech republic|prague|brno|estonia|tallinn|latvia|riga|lithuania|vilnius|greece|athens|romania|bucharest|hungary|budapest|bulgaria|sofia|serbia|belgrade|croatia|zagreb|slovenia|ljubljana|slovakia|bratislava|ukraine|kyiv|luxembourg|iceland|reykjavik|malta|cyprus',
+);
+const APAC = words(
+  'apac|asia|japan|tokyo|osaka|china|shanghai|beijing|shenzhen|hong kong|taiwan|taipei|south korea|korea|seoul|thailand|bangkok|vietnam|hanoi|ho chi minh|indonesia|jakarta|malaysia|kuala lumpur|philippines|manila|pakistan|karachi|lahore|bangladesh|dhaka|sri lanka|colombo|nepal|kathmandu',
+);
+const LATAM = words(
+  'latam|latin america|south america|central america|brazil|brasil|são paulo|sao paulo|rio de janeiro|belo horizonte|mexico|méxico|guadalajara|monterrey|argentina|buenos aires|colombia|bogotá|bogota|medellín|medellin|chile|santiago|peru|lima|uruguay|montevideo|costa rica|ecuador|bolivia|paraguay|venezuela|panama|guatemala|dominican republic',
+);
+const inIndia = (loc: string) => locatedInIndia(loc) === true;
+const inUk = (loc: string) => UK.test(loc);
+const inGermany = (loc: string) => GERMANY.test(loc);
+const inSingapore = (loc: string) => SINGAPORE.test(loc);
+const inAustralia = (loc: string) => AUSTRALIA.test(loc);
+const inNewZealand = (loc: string) => NEW_ZEALAND.test(loc);
+/** Whether a lowercase location is inside each region; a country is also inside the region it belongs to. */
+const REGIONS: Record<string, (loc: string) => boolean> = {
+  india: inIndia,
+  usa: (loc) => USA.test(loc) || US_STATE.test(loc),
+  uk: inUk,
+  canada: (loc) => CANADA.test(loc),
+  australia: inAustralia,
+  'new zealand': inNewZealand,
+  germany: inGermany,
+  singapore: inSingapore,
+  uae: (loc) => UAE.test(loc),
+  europe: (loc) => EUROPE.test(loc) || inUk(loc) || inGermany(loc),
+  'asia & pacific': (loc) =>
+    APAC.test(loc) || inIndia(loc) || inSingapore(loc) || inAustralia(loc) || inNewZealand(loc),
+  'latin america': (loc) => LATAM.test(loc),
+};
+const REGION_KEYS = Object.keys(REGIONS);
+const COUNTRIES = ['india', 'usa', 'uk', 'canada', 'australia', 'new zealand', 'germany', 'singapore', 'uae'];
+// A location that names the region itself, not one country in it: "Remote (EMEA)" is open to all of Europe.
+const WHOLE_REGION: Record<string, RegExp> = {
+  europe: /\b(europe|european union|eu|emea|eea)\b/,
+  'asia & pacific': /\b(apac|asia)\b/,
+  'latin america': /\b(latam|latin america|south america|central america)\b/,
+};
+// Other ways people type a region in Settings.
+const REGION_NAMES: Record<string, string> = {
+  us: 'usa',
+  'united states': 'usa',
+  'united kingdom': 'uk',
+  britain: 'uk',
+  'united arab emirates': 'uae',
+  eu: 'europe',
+  apac: 'asia & pacific',
+  asia: 'asia & pacific',
+  'asia pacific': 'asia & pacific',
+  latam: 'latin america',
+};
+
+/** The region one of your places names ("India", "Asia & Pacific", "US"), or null for a city. */
+export function regionOf(place: string): string | null {
+  const name = place.trim().toLowerCase();
+  const key = REGION_NAMES[name] ?? name;
+  return key in REGIONS ? key : null;
 }
 
 export function canonicalCity(city: string): string {

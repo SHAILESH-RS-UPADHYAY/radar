@@ -180,3 +180,64 @@ describe('seniority after the cap', () => {
     expect(plain.tooSenior).toBe(false);
   });
 });
+
+describe('matchedRole: onboarding presets against real titles', () => {
+  it('reads a slash as "either"', () => {
+    for (const title of ['ML Engineer', 'Senior AI Engineer', 'Machine Learning Engineer II', 'Applied AI Engineer'])
+      expect(matchedRole(['AI / ML Engineer'], title), title).toBe('AI / ML Engineer');
+    expect(matchedRole(['DevOps / SRE'], 'DevOps Engineer')).toBe('DevOps / SRE');
+    expect(matchedRole(['DevOps / SRE'], 'Site Reliability Engineer')).toBe('DevOps / SRE');
+    expect(matchedRole(['QA / Test Engineer'], 'QA Engineer')).toBe('QA / Test Engineer');
+    expect(matchedRole(['QA / Test Engineer'], 'Software Test Engineer')).toBe('QA / Test Engineer');
+    expect(matchedRole(['UI / UX Designer'], 'Senior UX Designer')).toBe('UI / UX Designer');
+    expect(matchedRole(['HR & Recruiting'], 'HR Manager')).toBe('HR & Recruiting');
+  });
+
+  it('treats one role spelled two ways as the same role', () => {
+    expect(matchedRole(['Fullstack Engineer'], 'Senior Full Stack Engineer')).toBe('Fullstack Engineer');
+    expect(matchedRole(['Fullstack Engineer'], 'Full-Stack Developer')).toBe('Fullstack Engineer');
+    expect(matchedRole(['Frontend Engineer'], 'Front End Developer (React)')).toBe('Frontend Engineer');
+    expect(matchedRole(['Backend Engineer'], 'Back-end Engineer, Payments')).toBe('Backend Engineer');
+    expect(matchedRole(['Software Engineer'], 'Software Developer')).toBe('Software Engineer');
+    expect(matchedRole(['Full Stack Developer'], 'Fullstack Engineer')).toBe('Full Stack Developer');
+  });
+
+  it('still tells different roles apart', () => {
+    expect(matchedRole(['AI / ML Engineer'], 'Sales Engineer')).toBeNull();
+    expect(matchedRole(['Frontend Engineer'], 'Backend Engineer')).toBeNull();
+    expect(matchedRole(['Data Scientist'], 'Data Engineer')).toBeNull();
+    expect(matchedRole(['Product Manager'], 'Engineering Manager')).toBeNull();
+    expect(matchedRole(['DevOps / SRE'], 'Software Engineer')).toBeNull();
+  });
+});
+
+describe('seniority works both ways', () => {
+  const senior: MatchInput = { ...base, userIsFresher: false, userExperienceYears: 7 };
+
+  it('pushes internships and entry-level roles down for someone years past them', () => {
+    const plain = computeMatchScore({ ...senior, jobTitle: 'Software Engineer' });
+    for (const job of [
+      { jobTitle: 'Software Engineering Intern' },
+      { jobTitle: 'Junior Backend Developer' },
+      { jobTitle: 'Graduate Engineer Trainee' },
+      { jobTitle: 'Software Engineer', jobExperience: 'fresher' },
+      { jobTitle: 'Software Engineer', jobExperience: '0-1' },
+    ]) {
+      const r = computeMatchScore({ ...senior, ...job });
+      expect(plain.score - r.score, JSON.stringify(job)).toBeGreaterThanOrEqual(25);
+      expect(r.score).toBeLessThan(80);
+      expect(r.reasoning).toContain('Entry-level role');
+    }
+  });
+
+  it('leaves senior and unstated roles alone for a senior, and entry roles alone for a fresher', () => {
+    const plain = computeMatchScore({ ...senior, jobTitle: 'Software Engineer' });
+    expect(computeMatchScore({ ...senior, jobTitle: 'Senior Software Engineer', jobExperience: '5+' }).score).toBe(
+      plain.score,
+    );
+    expect(computeMatchScore({ ...senior, jobTitle: 'Staff Engineer' }).score).toBe(plain.score);
+    const fresher = computeMatchScore({ ...base, jobTitle: 'Software Engineering Intern', jobExperience: 'fresher' });
+    expect(fresher.reasoning).toContain('Entry-level friendly');
+    expect(fresher.reasoning).not.toContain('Entry-level role');
+  });
+});

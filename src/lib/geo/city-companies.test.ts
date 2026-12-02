@@ -3,6 +3,7 @@ import {
   canonicalCity,
   cityAliases,
   inStrictCity,
+  isAnywhere,
   isKnownCity,
   knownCompaniesIn,
   locatedInIndia,
@@ -78,6 +79,77 @@ describe('placeFit: whole words, every segment', () => {
   });
 });
 
+describe('placeFit: Worldwide and regions (onboarding)', () => {
+  it('reads Worldwide as anywhere: no job is outside it', () => {
+    for (const [loc, type] of [
+      ['Berlin, Germany', null],
+      ['Hawthorne, CA', 'in-office'],
+      ['Remote (United States)', 'remote'],
+      ['Bengaluru, Karnataka', null],
+      [null, null],
+    ] as const)
+      expect(placeFit(['Worldwide'], loc, type)).toEqual({ kind: 'any' });
+    expect(isAnywhere(' worldwide ')).toBe(true);
+    expect(isAnywhere('Pune')).toBe(false);
+  });
+
+  it('still names your own city when Worldwide sits beside cities', () => {
+    const mine = ['Worldwide', 'Pune', 'Remote'];
+    expect(placeFit(mine, 'Pune, Maharashtra', null)).toEqual({ kind: 'city', city: 'Pune' });
+    expect(placeFit(mine, 'London', null)).toEqual({ kind: 'any' });
+    expect(placeFit(mine, 'Remote', 'remote')).toEqual({ kind: 'any' });
+  });
+
+  it('finds a job inside a country or region by what its location says', () => {
+    const inside: [string, string][] = [
+      ['India', 'Bengaluru, Karnataka'],
+      ['India', 'Mohali, Punjab'],
+      ['USA', 'Hawthorne, CA'],
+      ['USA', 'Redmond, WA'],
+      ['USA', 'US-CA-Menlo Park'],
+      ['USA', 'New York City'],
+      ['USA', 'Remote (United States)'],
+      ['UK', 'London, , United Kingdom'],
+      ['Canada', 'Toronto, Ontario, Canada'],
+      ['Australia', 'Melbourne'],
+      ['New Zealand', 'New Zealand (Remote)'],
+      ['Germany', 'Munich'],
+      ['Singapore', 'Singapore'],
+      ['UAE', 'Dubai'],
+      ['Europe', 'Paris, France'],
+      ['Europe', 'London, UK'],
+      ['Europe', 'Remote - EMEA'],
+      ['Asia & Pacific', 'Tokyo, Japan'],
+      ['Asia & Pacific', 'Pune, India'],
+      ['Latin America', 'Remote (Brazil)'],
+      ['united states', 'Austin, TX'],
+    ];
+    for (const [region, loc] of inside)
+      expect(placeFit([region], loc, null), `${region} ← ${loc}`).toEqual({ kind: 'city', city: region });
+  });
+
+  it('keeps a job in another country out', () => {
+    expect(placeFit(['India'], 'San Francisco', null).kind).toBe('elsewhere');
+    expect(placeFit(['India'], 'Indianapolis, Indiana', null).kind).toBe('elsewhere');
+    expect(placeFit(['USA'], 'London', null).kind).toBe('elsewhere');
+    expect(placeFit(['Germany'], 'Paris, France', null).kind).toBe('elsewhere');
+    expect(placeFit(['UK', 'Canada'], 'Latin America', null).kind).toBe('elsewhere');
+  });
+
+  it('treats remote roles as wanted when you picked regions, unless they are tied to a place that is not yours', () => {
+    expect(placeFit(['India'], 'Remote', 'remote')).toEqual({ kind: 'remote', wanted: true });
+    expect(placeFit(['USA', 'UK'], null, 'remote')).toEqual({ kind: 'remote', wanted: true });
+    expect(placeFit(['India'], 'Remote (United States)', 'remote').kind).toBe('elsewhere');
+    expect(placeFit(['USA', 'UK'], 'Remote (Germany)', 'remote').kind).toBe('elsewhere');
+    expect(placeFit(['USA', 'Pune'], 'Remote (India)', 'remote')).toEqual({ kind: 'remote', wanted: true });
+    expect(placeFit(['USA'], 'Remote (Worldwide)', 'remote')).toEqual({ kind: 'remote', wanted: true });
+    // A role open to a whole region is open to each country in it; one tied to another region is not.
+    expect(placeFit(['UK'], 'Remote (Europe)', 'remote')).toEqual({ kind: 'remote', wanted: true });
+    expect(placeFit(['India'], 'Remote (APAC)', 'remote')).toEqual({ kind: 'remote', wanted: true });
+    expect(placeFit(['USA'], 'Remote - EMEA', 'remote').kind).toBe('elsewhere');
+  });
+});
+
 describe('inStrictCity (autopilot)', () => {
   const off = { remote: false, countryOnly: false };
   it('takes only your cities by default', () => {
@@ -85,6 +157,11 @@ describe('inStrictCity (autopilot)', () => {
     expect(inStrictCity(['Pune'], 'Mumbai', null, off)).toBe(false);
     expect(inStrictCity(['Pune'], 'Remote', 'remote', off)).toBe(false);
     expect(inStrictCity(['Pune'], 'India', null, off)).toBe(false);
+  });
+  it('takes a job anywhere once you chose Worldwide', () => {
+    expect(inStrictCity(['Worldwide'], 'Berlin', null, off)).toBe(true);
+    expect(inStrictCity(['Worldwide', 'Pune'], 'Remote', 'remote', off)).toBe(true);
+    expect(inStrictCity([], 'Berlin', null, off)).toBe(false);
   });
   it('adds remote roles and country-only postings only when you allow them', () => {
     expect(inStrictCity(['Pune'], 'Remote', 'remote', { remote: true, countryOnly: false })).toBe(true);

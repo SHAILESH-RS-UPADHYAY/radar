@@ -61,6 +61,8 @@ interface StartupMapState {
   slugs?: number;
   pausedUntil?: string;
   lastError?: string;
+  /** The HTTP status that last made RADAR back off (0 = no answer), and when. */
+  lastBlock?: { status: number; at: string };
 }
 
 interface QueueRow {
@@ -141,6 +143,7 @@ export async function runDiscovery(supabase: SupabaseClient, deadline: number): 
       delete notes.lastError;
     } catch (err) {
       if (err instanceof SiteBlockedError) {
+        notes.lastBlock = { status: err.status, at: now() };
         notes.pausedUntil = new Date(Date.now() + PAUSE_MS).toISOString();
         summary.startupmap.pausedUntil = notes.pausedUntil;
         startupMapOpen = false;
@@ -319,15 +322,13 @@ async function workQueue(
   startupMapOpen: boolean,
 ): Promise<boolean> {
   const recheck = new Date(Date.now() - RECHECK_NO_FEED_MS).toISOString();
-  let query = supabase
+  const query = supabase
     .from('discovered_companies')
     .select('id, source, source_ref, name, website, attempts')
     .or(
       `status.eq.pending,status.eq.failed,and(status.eq.no_feed,checked_at.lt."${recheck}"),` +
         `and(status.eq.no_feed,note.in.("${NO_SITE_FEED}","${SITE_REFUSES}"),checked_at.lt."${GUESS_SINCE}")`,
     );
-  // While StartupMap is paused its rows would only fill the batch and be skipped, starving every other source.
-  if (!startupMapOpen) query = query.neq('source', 'startupmap');
   const { data: rows, error } = await query
     .order('priority', { ascending: false })
     .order('created_at', { ascending: true })
@@ -338,16 +339,18 @@ async function workQueue(
   // Different companies' sites run side by side; StartupMap requests still queue one gap apart in the fetcher.
   await mapLimit((rows || []) as QueueRow[], 4, async (row) => {
     if (Date.now() > deadline - 15_000) return;
-    if (row.source === 'startupmap' && (blocked || !startupMapOpen)) return;
     try {
-      const found = await resolveRow(http, row);
+      // StartupMap's pages turn Vercel away (every hiring page since 2026-10-05, so 4,918 startups sat unchecked).
+      // The sitemap still gives each startup's name: with the page closed, the board is looked for by name alone.
+      const byName = row.source === 'startupmap' && (blocked || !startupMapOpen);
+      const found = await resolveRow(http, row, byName).catch((err) => {
+        if (!(err instanceof SiteBlockedError && err.origin === STARTUPMAP)) throw err;
+        blocked = true;
+        return resolveRow(http, row, true);
+      });
       summary.processed += 1;
       await settle(supabase, row, found, summary);
     } catch (err) {
-      if (err instanceof SiteBlockedError && err.origin === STARTUPMAP) {
-        blocked = true;
-        return;
-      }
       summary.processed += 1;
       summary.failed += 1;
       const attempts = row.attempts + 1;
@@ -371,7 +374,22 @@ interface Found {
   note: string | null;
 }
 
-async function resolveRow(http: PoliteFetcher, row: QueueRow): Promise<Found> {
+const PAGE_CLOSED = 'StartupMap page closed to RADAR; no board found by name';
+/** "condor_energy_fr" → "Condor Energy": the name a StartupMap slug stands for (the last part is its country). */
+export const nameFromSlug = (slug: string) =>
+  decodeURIComponent(slug)
+    .replace(/_[a-z]{2}$/i, '')
+    .split(/[-_]+/)
+    .filter(Boolean)
+    .map((w) => w[0].toUpperCase() + w.slice(1))
+    .join(' ');
+
+async function resolveRow(http: PoliteFetcher, row: QueueRow, byName = false): Promise<Found> {
+  if (row.source === 'startupmap' && byName) {
+    const name = nameFromSlug(row.source_ref);
+    const ref = await guessFeed(http, name, null);
+    return { ref, info: ref ? { name } : {}, note: ref ? null : PAGE_CLOSED };
+  }
   if (row.source === 'startupmap') {
     const res = await http.get(`${STARTUPMAP}/startup/${encodeURIComponent(row.source_ref)}`);
     if (res.status === 0) return { ref: null, info: {}, note: 'robots.txt disallows this page' };

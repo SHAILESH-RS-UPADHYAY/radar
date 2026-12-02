@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ycRows, type YcCompany } from './run';
+import { nameFromSlug, ycRows, type YcCompany } from './run';
 
 const yc = (slug: string, all_locations: string, extra: Partial<YcCompany> = {}): YcCompany => ({
   slug,
@@ -30,5 +30,13 @@ describe('ycRows', () => {
       ['sf', 0],
     ]);
     expect(rows[0]).toMatchObject({ source: 'yc', name: 'BLR', website: 'https://blr.com' });
+  });
+});
+
+describe('nameFromSlug', () => {
+  it('turns a StartupMap slug into the name to look a board up by', () => {
+    expect(nameFromSlug('condor_energy_fr')).toBe('Condor Energy');
+    expect(nameFromSlug('Combinely_gb')).toBe('Combinely');
+    expect(nameFromSlug('mistral-ai')).toBe('Mistral Ai');
   });
 });

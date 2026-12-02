@@ -8,7 +8,7 @@ const WHERE: Record<string, string> = {
   NEXT_PUBLIC_SUPABASE_URL: 'Supabase → Project Settings → API',
   NEXT_PUBLIC_SUPABASE_ANON_KEY: 'Supabase → Project Settings → API Keys (publishable key)',
   SUPABASE_SERVICE_ROLE_KEY: 'Supabase → Project Settings → API Keys (secret key)',
-  PINECONE_API_KEY: 'app.pinecone.io → API Keys',
+  GEMINI_API_KEY: 'aistudio.google.com → Get API key',
 };
 
 class MissingEnvError extends Error {
@@ -44,14 +44,12 @@ export const env = {
   supabaseUrl: () => required('NEXT_PUBLIC_SUPABASE_URL', process.env.NEXT_PUBLIC_SUPABASE_URL),
   supabaseAnonKey: () => required('NEXT_PUBLIC_SUPABASE_ANON_KEY', process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY),
   supabaseServiceKey: () => required('SUPABASE_SERVICE_ROLE_KEY', process.env.SUPABASE_SERVICE_ROLE_KEY),
-  pineconeApiKey: () => required('PINECONE_API_KEY', process.env.PINECONE_API_KEY),
-  pineconeIndex: () => clean(process.env.PINECONE_INDEX_NAME || '') || 'radar-jobs',
   cronSecret: () => clean(process.env.CRON_SECRET || '') || null,
 };
 
 /** Names of server keys that are not set — for health checks and startup logs. */
 export function missingServerEnv(): string[] {
-  return ['NEXT_PUBLIC_SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'PINECONE_API_KEY'].filter(
+  return ['NEXT_PUBLIC_SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'GEMINI_API_KEY'].filter(
     (n) => !process.env[n]?.trim(),
   );
 }
