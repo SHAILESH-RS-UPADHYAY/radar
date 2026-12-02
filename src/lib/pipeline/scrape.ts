@@ -115,52 +115,13 @@ function hashJob(j: ScrapedJob): string {
     .digest('hex');
 }
 
-/**
- * RADAR keeps only jobs whose JD asks for at most 3 years: '3-5' (4-5 years) and '5+' are never stored. The title
- * ("Senior", "Lead") does not decide it, and a job that states no years is kept (most startup postings say nothing).
- */
-export const TOO_SENIOR: readonly string[] = ['3-5', '5+'];
-export const withinExperience = (j: { experience_required: string | null }) =>
-  !TOO_SENIOR.includes(j.experience_required ?? '');
+// Every job is stored whatever experience it asks for; whether it suits someone is decided per user when scoring
+// (matcher.ts). Until 2026-12-02 jobs asking for more than 3 years were dropped here and deleted from the database,
+// which was right for one fresher and left a 7-year engineer with one job in the Vault: of 3,772 engineering
+// postings on 79 boards, 2,323 never reached the database.
 
-/**
- * Delete stored jobs that ask for more than 3 years, with their vectors. Jobs you applied to stay, so C2 · OPS keeps
- * its history. Returns how many went.
- */
-export async function purgeSenior(supabase: SupabaseClient): Promise<number> {
-  const ids: string[] = [];
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await supabase
-      .from('jobs')
-      .select('id')
-      .in('experience_required', [...TOO_SENIOR])
-      .order('id')
-      .range(from, from + 999);
-    if (error) throw new Error('Reading senior jobs failed: ' + error.message);
-    ids.push(...(data || []).map((d) => d.id as string));
-    if ((data || []).length < 1000) break;
-  }
-  if (!ids.length) return 0;
-  const kept = new Set<string>();
-  for (let i = 0; i < ids.length; i += 200) {
-    const { data, error } = await supabase
-      .from('match_scores')
-      .select('job_id')
-      .eq('status', 'applied')
-      .in('job_id', ids.slice(i, i + 200));
-    if (error) throw new Error('Reading applications failed: ' + error.message);
-    for (const d of data || []) kept.add(d.job_id as string);
-  }
-  const gone = ids.filter((id) => !kept.has(id));
-  for (let i = 0; i < gone.length; i += 200) {
-    const { error } = await supabase
-      .from('jobs')
-      .delete()
-      .in('id', gone.slice(i, i + 200));
-    if (error) throw new Error('Deleting senior jobs failed: ' + error.message);
-  }
-  return gone.length;
-}
+/** Money columns are integers; some boards send decimals (Himalayas: 191276.23), which failed the whole batch. */
+const whole = (n: number | null | undefined) => (n == null || !Number.isFinite(n) ? null : Math.round(n));
 
 async function existingHashes(supabase: SupabaseClient, companyId: string): Promise<Map<string, string | null>> {
   const map = new Map<string, string | null>();
@@ -218,7 +179,7 @@ async function scrapeOne(
 
   try {
     const scraped = await scrapeCompany(company.ats_provider, company.ats_identifier);
-    let unique = [...new Map(scraped.filter(withinExperience).map((j) => [j.external_id, j])).values()];
+    let unique = [...new Map(scraped.map((j) => [j.external_id, j])).values()];
     if ((BOARD_PROVIDERS as readonly string[]).includes(company.ats_provider)) {
       const own = await atsKeys();
       // OpenTrain's alerts hide the client; most of its posts are micro1's, which RADAR reads from micro1 itself.
@@ -248,8 +209,8 @@ async function scrapeOne(
             description: j.description || null,
             location: j.location,
             work_type: j.work_type,
-            salary_min: j.salary_min,
-            salary_max: j.salary_max,
+            salary_min: whole(j.salary_min),
+            salary_max: whole(j.salary_max),
             salary_currency: j.salary_currency,
             experience_required: j.experience_required,
             skills: j.skills,
@@ -259,8 +220,7 @@ async function scrapeOne(
             posted_at: j.posted_at,
             is_active: true,
             scraped_at: runStartedAt,
-            // Only unchanged jobs keep their hash now; changed/new ones get it after embedding succeeds.
-            content_hash: unchanged ? hash : null,
+            content_hash: hash,
           },
         };
       });
@@ -286,23 +246,35 @@ async function scrapeOne(
               .slice(0, Math.max(0, embedBudget.left));
       embedBudget.left -= needsEmbedding.length;
 
-      if (needsEmbedding.length) {
-        await upsertJobVectors(
-          needsEmbedding.map((r) => ({
-            id: idByExternal.get(r.job.external_id)!,
-            title: r.job.title,
-            description: r.job.description,
-            company_name: r.job.employer || company.name,
-            skills: r.job.skills,
-            location: r.job.location,
-          })),
-        );
-        embedded = needsEmbedding.length;
-        for (let i = 0; i < needsEmbedding.length; i += UPSERT_CHUNK) {
-          const chunk = needsEmbedding.slice(i, i + UPSERT_CHUNK).map((r) => ({ ...r.row, content_hash: r.hash }));
-          const { error } = await supabase.from('jobs').upsert(chunk, { onConflict: 'company_id,external_id' });
-          if (error) console.error('[SCRAPE]', company.name, 'hash update failed:', error.message);
-        }
+      const vectorOf = (r: (typeof rows)[number]) => idByExternal.get(r.job.external_id)!;
+      const fresh = needsEmbedding.length
+        ? await upsertJobVectors(
+            needsEmbedding.map((r) => ({
+              id: vectorOf(r),
+              title: r.job.title,
+              description: r.job.description,
+              company_name: r.job.employer || company.name,
+              skills: r.job.skills,
+              location: r.job.location,
+            })),
+          )
+        : [];
+      embedded = fresh.length;
+      // A changed job that got no new vector now loses its old one, so a vector always matches its job's text and
+      // the hourly backfill (jobs without a vector) picks the job up.
+      // ponytail: until then the job is not scored for new matches; keep the old vector with a "stale" mark if a
+      // mass change of descriptions ever empties the pool.
+      const done = new Set(fresh);
+      const outdated = rows
+        .filter((r) => !r.unchanged && known.has(r.job.external_id) && idByExternal.has(r.job.external_id))
+        .map(vectorOf)
+        .filter((id) => !done.has(id));
+      for (let i = 0; i < outdated.length; i += 200) {
+        const { error } = await supabase
+          .from('job_vectors')
+          .delete()
+          .in('job_id', outdated.slice(i, i + 200));
+        if (error) console.error('[SCRAPE]', company.name, 'outdated vector cleanup failed:', error.message);
       }
 
       // What this source stopped listing long enough ago is closed (closurePolicy).
@@ -396,26 +368,39 @@ export async function runScrape(
   await ensureCompaniesSeeded(supabase);
   // Housekeeping belongs to the full loop; a targeted run (a few sources, on request) skips it.
   if (!opts.companyIds?.length) {
-    const purged = await purgeSenior(supabase).catch((e) => (console.error('[SCRAPE] senior purge failed:', e), 0));
-    if (purged) console.log('[SCRAPE] removed', purged, 'jobs asking for more than 3 years');
+    // Closed jobs give their space back in steps (prune_closed_jobs, migration 021).
+    const { data: pruned, error: pruneErr } = await supabase.rpc('prune_closed_jobs');
+    if (pruneErr) console.error('[SCRAPE] closed-job pruning failed:', pruneErr.message);
+    else console.log('[SCRAPE] pruned closed jobs:', JSON.stringify(pruned));
+    // A board that answered 404 on every read for a week is gone: stop reading it (retire_dead_boards, 021).
+    const { data: retired, error: deadErr } = await supabase.rpc('retire_dead_boards');
+    if (deadErr) console.error('[SCRAPE] dead boards:', deadErr.message);
+    else if (retired) console.log('[SCRAPE] stopped reading', retired, 'boards that answered 404 for a week');
     const closed = await closeLongGone(supabase).catch(
       (e) => (console.error('[SCRAPE] long-gone close failed:', e), 0),
     );
     if (closed) console.log('[SCRAPE] closed', closed, 'jobs no source has listed for a month');
   }
 
-  let query = supabase
-    .from('companies')
-    .select('id, name, ats_provider, ats_identifier, last_scraped_at')
-    .eq('is_active', true)
-    .not('ats_provider', 'is', null)
-    .neq('ats_provider', 'custom')
-    .order('last_scraped_at', { ascending: true, nullsFirst: true });
-  if (opts.companyIds?.length) query = query.in('id', opts.companyIds);
-
-  const { data: all, error } = await query;
-  if (error || !all) throw new Error('Failed to load companies: ' + (error?.message || 'no data'));
-  const companies = (all as CompanyRow[]).filter((c) => opts.companyIds?.length || dueForScrape(c));
+  // 1,000 rows a request (PostgREST's cap): with 1,052 companies one unpaged read left the last 52 out.
+  const all: CompanyRow[] = [];
+  for (let from = 0; ; from += 1000) {
+    let query = supabase
+      .from('companies')
+      .select('id, name, ats_provider, ats_identifier, last_scraped_at')
+      .eq('is_active', true)
+      .not('ats_provider', 'is', null)
+      .neq('ats_provider', 'custom')
+      .order('last_scraped_at', { ascending: true, nullsFirst: true })
+      .order('id')
+      .range(from, from + 999);
+    if (opts.companyIds?.length) query = query.in('id', opts.companyIds);
+    const { data, error } = await query;
+    if (error || !data) throw new Error('Failed to load companies: ' + (error?.message || 'no data'));
+    all.push(...(data as CompanyRow[]));
+    if (data.length < 1000) break;
+  }
+  const companies = all.filter((c) => opts.companyIds?.length || dueForScrape(c));
 
   const embedBudget = { left: Number(process.env.RADAR_MAX_EMBEDS_PER_RUN || 2000), until: deadline - 25_000 };
   // Read once per run, and only when a job board is scraped in it.

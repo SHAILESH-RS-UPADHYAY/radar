@@ -1,7 +1,7 @@
 // ============================
 // RADAR — AI Job Matcher
 // ============================
-// Composite: 60% vector similarity + 40% skill overlap, then role, seniority and location adjustments.
+// Composite: 60% vector similarity + 40% skill overlap, then role, seniority (both ways) and location adjustments.
 
 import { normalizeSkill } from '@/lib/scraper/utils';
 import { placeFit } from '@/lib/geo/city-companies';
@@ -50,22 +50,38 @@ export interface MatchInput {
 }
 
 const SENIORITY_WORDS = new Set(['senior', 'sr', 'junior', 'jr', 'lead', 'staff', 'principal', 'i', 'ii', 'iii', 'iv']);
+// One role, written several ways. Onboarding's presets say "Fullstack Engineer" and "AI / ML Engineer"; postings say
+// "Full Stack Developer" and "Machine Learning Engineer". Both sides are brought to one spelling before comparing.
+const SPELLINGS: [RegExp, string][] = [
+  [/\bfull[\s-]*stack\b/g, 'fullstack'],
+  [/\bfront[\s-]*end\b/g, 'frontend'],
+  [/\bback[\s-]*end\b/g, 'backend'],
+  [/\bmachine[\s-]+learning\b/g, 'ml'],
+  [/\bartificial[\s-]+intelligence\b/g, 'ai'],
+  [/\bsite[\s-]+reliability(\s+engineer(ing)?)?\b/g, 'sre'],
+  [/\bquality[\s-]+assurance\b/g, 'qa'],
+  [/\b(developer|programmer|dev)\b/g, 'engineer'],
+];
 const titleTokens = (s: string) =>
-  s
-    .toLowerCase()
+  SPELLINGS.reduce((text, [from, to]) => text.replace(from, to), s.toLowerCase())
     .split(/[^a-z0-9+#]+/)
     .filter(Boolean);
 
-/** A target role matches when every word of it (ignoring seniority) appears in the job title. */
+/**
+ * The ways one target role can appear in a title. "AI / ML Engineer" is an AI engineer or an ML engineer, so each
+ * side of a slash (or "&") takes the words that follow the last one: ["ai engineer", "ml engineer"].
+ */
+function roleForms(role: string): string[][] {
+  const parts = role.split(/[/&]/).map((p) => titleTokens(p).filter((w) => !SENIORITY_WORDS.has(w)));
+  const tail = parts[parts.length - 1].slice(1);
+  return parts.map((words, i) => (i < parts.length - 1 ? [...words, ...tail] : words)).filter((w) => w.length);
+}
+
+/** A target role matches when every word of one of its forms (ignoring seniority) appears in the job title. */
 export function matchedRole(targetRoles: string[] | undefined, jobTitle: string | null | undefined): string | null {
   if (!targetRoles?.length || !jobTitle) return null;
   const title = new Set(titleTokens(jobTitle));
-  return (
-    targetRoles.find((role) => {
-      const words = titleTokens(role).filter((w) => !SENIORITY_WORDS.has(w));
-      return words.length > 0 && words.every((w) => title.has(w));
-    }) ?? null
-  );
+  return targetRoles.find((role) => roleForms(role).some((words) => words.every((w) => title.has(w)))) ?? null;
 }
 
 /** +5 in one of your cities, -10 remote you did not ask for, -25 elsewhere. */
@@ -112,6 +128,16 @@ const STAFF_TITLE = /\b(staff|principal|head of|director|architect|distinguished
 const seniorTitlePenalty = (title: string, years: number) =>
   STAFF_TITLE.test(title) && years < 6 ? 40 : SENIOR_TITLE.test(title) && years < 3 ? 25 : 0;
 
+// The other direction: an internship or entry-level role for someone years past it. Three years in, such a role is
+// no longer the next step; at five it is not a job you would take.
+const ENTRY_TITLE = /\b(intern|internship|trainee|apprentice|fresher|graduate|junior|jr\.?|entry[- ]level)\b/i;
+const entryRolePenalty = (title: string, jobExperience: string | null, years: number) =>
+  years >= 3 && (jobExperience === 'fresher' || jobExperience === '0-1' || ENTRY_TITLE.test(title))
+    ? years >= 5
+      ? 40
+      : 25
+    : 0;
+
 export function computeMatchScore(input: MatchInput): MatchResult {
   const userSkills = new Set(input.userSkills.map(normalizeSkill));
   const jobSkills = [...new Set(input.jobSkills.map(normalizeSkill))];
@@ -138,7 +164,11 @@ export function computeMatchScore(input: MatchInput): MatchResult {
   let seniorityNote = '';
   let penalty = 0;
   const titlePenalty = input.jobExperience ? 0 : seniorTitlePenalty(input.jobTitle || '', years);
-  if (input.jobExperience === '5+' && years < 4) {
+  const entryPenalty = entryRolePenalty(input.jobTitle || '', input.jobExperience, years);
+  if (entryPenalty) {
+    penalty = entryPenalty;
+    seniorityNote = 'Entry-level role';
+  } else if (input.jobExperience === '5+' && years < 4) {
     penalty = 40;
     seniorityNote = 'Senior role (5+ yrs)';
   } else if (input.jobExperience === '3-5' && years < 3) {

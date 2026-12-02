@@ -139,7 +139,8 @@ export async function retireClosedMatches(supabase: SupabaseClient, userId?: str
     // Pages you added with the extension ("Your finds") are kept off the feed on purpose, not closed: never retire them.
     .neq('jobs.companies.name', 'Your finds');
   if (userId) query = query.eq('user_id', userId);
-  const { data, error } = await query.limit(2000);
+  // 1,000 a run is all PostgREST returns; what is left goes on the next run (the rows change, so no paging).
+  const { data, error } = await query.limit(1000);
   if (error) {
     console.warn('[VERIFY] closed-match cleanup skipped:', error.message);
     return 0;
@@ -169,7 +170,8 @@ export async function reviveReopenedMatches(supabase: SupabaseClient, userId?: s
     .not('retired_at', 'is', null)
     .eq('jobs.is_active', true);
   if (userId) query = query.eq('user_id', userId);
-  const { data, error } = await query.limit(2000);
+  // 1,000 a run is all PostgREST returns; what is left goes on the next run (the rows change, so no paging).
+  const { data, error } = await query.limit(1000);
   if (error) {
     if (!isSchemaMissing(error)) console.warn('[VERIFY] reopened-match restore skipped:', error.message);
     return 0;

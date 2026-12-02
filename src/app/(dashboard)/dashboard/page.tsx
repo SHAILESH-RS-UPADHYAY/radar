@@ -53,7 +53,7 @@ import { TailorPreview } from '@/components/dashboard/TailorPreview';
 import { JobTerminal } from '@/components/dashboard/JobTerminal';
 import { Modal } from '@/components/hud/Modal';
 import { Tour } from '@/components/dashboard/Tour';
-import { cityAliases, placeFit } from '@/lib/geo/city-companies';
+import { cityAliases, isAnywhere, placeFit } from '@/lib/geo/city-companies';
 import {
   ACTION_STATUS,
   ACTIVE_STAGES,
@@ -530,8 +530,11 @@ export default function DashboardPage() {
     .slice(0, 8);
   // Every city in your preferences gets its own chip, even with no jobs yet (Mohali and Bangalore count once each).
   // "Remote" in your preferences is a work mode, not a city: the REMOTE button above covers it (as a chip it read 0).
+  // "Worldwide" is everywhere: GLOBAL covers it.
   const yourCities = [
-    ...new Map(myCities.filter((c) => !/^remote$/i.test(c.trim())).map((c) => [cityAliases(c)[0], c])).values(),
+    ...new Map(
+      myCities.filter((c) => !/^remote$/i.test(c.trim()) && !isAnywhere(c)).map((c) => [cityAliases(c)[0], c]),
+    ).values(),
   ].map(
     (city) =>
       [

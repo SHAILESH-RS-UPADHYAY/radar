@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse, after } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { createServerClient } from '@/lib/supabase/client';
-import { embedText, toVectorLiteral } from '@/lib/ai/embeddings';
 import { extractSkills } from '@/lib/scraper/utils';
 import { resolveDreamCompanyIds } from '@/lib/dream-companies';
 import { runScrape } from '@/lib/pipeline/scrape';
@@ -97,29 +96,6 @@ export async function POST(req: NextRequest) {
     resumeText = kept.resumeText;
     const skills = [...new Set([...kept.skills, ...extractSkills(resumeText)])];
 
-    const embeddingInput = [
-      'Career Stage: ' + (isFresher ? careerStage : `Experienced (${experienceYears} years)`),
-      wanted.length ? `Target Roles: ${wanted.join(', ')}` : '',
-      `Education: ${educationLevel} in ${fieldOfStudy} (Class of ${passingYear})`,
-      orgCulture.length ? 'Org Culture Prefs: ' + orgCulture.join(', ') : '',
-      dreamCompanies.length ? 'Dream Companies: ' + dreamCompanies.join(', ') : '',
-      workModel ? `Work Model: ${workModel}` : '',
-      location ? 'Location: ' + location : '',
-      resumeText,
-    ]
-      .filter(Boolean)
-      .join(' | ');
-
-    let resumeEmbedding: number[] | null = null;
-    if (embeddingInput.trim()) {
-      try {
-        resumeEmbedding = await embedText(embeddingInput);
-      } catch (embedErr) {
-        // Profile still saves; the match step builds the embedding once Pinecone is configured.
-        console.warn('[ONBOARDING] Embedding skipped:', embedErr instanceof Error ? embedErr.message : embedErr);
-      }
-    }
-
     const { error: upsertErr } = await supabase.from('user_profiles').upsert(
       {
         id: userId,
@@ -145,8 +121,6 @@ export async function POST(req: NextRequest) {
           : {}),
         skills,
         resume_text: resumeText || null,
-        // A failed embedding keeps the vector you had; the next match rebuilds it from resume_text.
-        ...(resumeEmbedding ? { resume_embedding: toVectorLiteral(resumeEmbedding) } : {}),
         resume_embedding_v2: null, // rebuilt from this resume by the next match
       },
       { onConflict: 'id' },
@@ -186,7 +160,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       success: true,
       hasResume: !!resumeText,
-      hasEmbedding: !!resumeEmbedding,
       skillCount: skills.length,
       dreamCompanyCount: dreamIds.length,
     });
