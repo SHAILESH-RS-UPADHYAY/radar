@@ -749,10 +749,12 @@ export default function DashboardPage() {
       data-tour="scan"
       onClick={handleScan}
       disabled={scanning}
-      className="flex items-center gap-2 bg-phosphor px-4 py-2 font-mono text-[11px] font-bold tracking-[0.2em] text-black shadow-[0_0_18px_rgb(var(--glow)/0.3)] transition-colors hover:bg-phosphor-hi disabled:cursor-wait disabled:bg-phosphor/40"
+      aria-label={scanning ? 'Scanning' : 'Scan now'}
+      className="flex shrink-0 items-center gap-2 bg-phosphor px-4 py-2 font-mono text-[11px] font-bold tracking-[0.2em] whitespace-nowrap text-black shadow-[0_0_18px_rgb(var(--glow)/0.3)] transition-colors hover:bg-phosphor-hi disabled:cursor-wait disabled:bg-phosphor/40 max-sm:px-3"
     >
       {scanning && <span className="h-3 w-3 animate-spin rounded-full border-2 border-black/30 border-t-black" />}
-      {scanning ? 'SCANNING' : 'SCAN NOW'}
+      {/* A phone's header has room for one word: there the button reads SCAN in both states. */}
+      SCAN<span className="max-sm:hidden">{scanning ? 'NING' : ' NOW'}</span>
     </button>
   );
 
@@ -857,24 +859,27 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        <nav className="grid grid-cols-4 border-t border-phosphor/10 md:hidden" aria-label="Dashboard sections">
+        {/* Five sections in one row: the name over its count, so every tab is the same height on a phone. */}
+        <nav className="grid grid-cols-5 border-t border-phosphor/10 md:hidden" aria-label="Dashboard sections">
           {TABS.map((t) => (
             <button
               key={t.key}
               onClick={() => setPrimaryTab(t.key)}
+              aria-current={primaryTab === t.key ? 'page' : undefined}
               className={
-                'py-2.5 font-mono text-[10px] font-bold tracking-[0.2em] ' +
+                'flex flex-col items-center gap-0.5 py-2 font-mono text-[10px] leading-tight font-bold tracking-[0.12em] ' +
                 (primaryTab === t.key ? 'bg-phosphor text-black' : 'text-dim')
               }
             >
-              {t.short} {t.count ?? ''}
+              {t.short}
+              <span className="font-normal tabular-nums opacity-70">{t.count ?? 'UP'}</span>
             </button>
           ))}
         </nav>
       </header>
 
       <div className="relative border-b border-phosphor/10 bg-black/50">
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2.5 font-mono text-[10px] tracking-[0.2em] text-dim sm:px-6 lg:px-10">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2.5 font-mono text-[10px] tracking-[0.2em] text-dim max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-4 max-sm:gap-y-1.5 sm:px-6 lg:px-10">
           <StatusLight tone={scanning ? 'warn' : 'ok'}>{scanning ? 'SCANNING' : 'LINK ACTIVE'}</StatusLight>
           <span>
             LAST SCAN{' '}
@@ -887,7 +892,7 @@ export default function DashboardPage() {
             SIGNALS <span className="text-phosphor/80">{matches.length}</span>
           </span>
           {pipeline && (
-            <span>
+            <span className="max-sm:col-span-2">
               JOBS REFRESHED{' '}
               <span className={pipeline.stale ? 'text-hud-amber' : 'text-phosphor/80'}>
                 {pipeline.at ? timeAgo(pipeline.at) : 'never'}
@@ -938,7 +943,7 @@ export default function DashboardPage() {
                           onClick={() => setActiveTab(s.key)}
                           aria-pressed={active}
                           className={
-                            'relative flex flex-col gap-0.5 border-phosphor/10 px-4 py-4 text-left transition-colors max-lg:border-r max-lg:last:border-r-0 lg:flex-row lg:items-center lg:justify-between lg:border-b lg:last:border-b-0 ' +
+                            'relative flex flex-col gap-0.5 border-phosphor/10 px-4 py-4 text-left transition-colors max-lg:border-r max-lg:last:border-r-0 max-sm:px-2.5 lg:flex-row lg:items-center lg:justify-between lg:border-b lg:last:border-b-0 ' +
                             (active ? 'bg-phosphor/[0.08]' : 'hover:bg-phosphor/[0.03]')
                           }
                         >
@@ -948,7 +953,7 @@ export default function DashboardPage() {
                           <span>
                             <span
                               className={
-                                'block font-mono text-[11px] font-bold tracking-[0.25em] ' +
+                                'block font-mono text-[11px] font-bold tracking-[0.25em] max-sm:tracking-[0.04em]! ' +
                                 (active ? 'text-phosphor' : 'text-ink/80')
                               }
                             >
@@ -1219,7 +1224,7 @@ export default function DashboardPage() {
                           onClick={() => setVaultFilters({ ...vaultFilters, lane: lane.key })}
                           aria-pressed={active}
                           className={
-                            'relative flex flex-col gap-0.5 border-phosphor/10 px-4 py-3.5 text-left transition-colors max-lg:border-r max-lg:last:border-r-0 lg:flex-row lg:items-center lg:justify-between lg:border-b lg:last:border-b-0 ' +
+                            'relative flex flex-col gap-0.5 border-phosphor/10 px-4 py-3.5 text-left transition-colors max-lg:border-r max-lg:last:border-r-0 max-sm:px-2.5 lg:flex-row lg:items-center lg:justify-between lg:border-b lg:last:border-b-0 ' +
                             (active ? 'bg-phosphor/[0.08]' : 'hover:bg-phosphor/[0.03]')
                           }
                         >
@@ -1229,7 +1234,7 @@ export default function DashboardPage() {
                           <span>
                             <span
                               className={
-                                'block font-mono text-[11px] font-bold tracking-[0.25em] ' +
+                                'block font-mono text-[11px] font-bold tracking-[0.25em] max-sm:tracking-[0.04em]! ' +
                                 (active ? 'text-phosphor' : 'text-ink/80')
                               }
                             >

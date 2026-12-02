@@ -76,7 +76,7 @@ export function DiscoveryCard({
               type="button"
               onClick={() => onHack(match.id)}
               title="One click: the form opens filled with your answers and resume. You press Submit."
-              className="mt-2 bg-phosphor py-2 text-center font-mono text-[11px] font-bold tracking-[0.25em] text-black transition-colors hover:bg-phosphor-hi"
+              className="mt-2 bg-phosphor py-2 text-center font-mono text-[11px] font-bold tracking-[0.25em] text-black transition-colors hover:bg-phosphor-hi max-sm:py-3"
             >
               ↯ HACK
             </button>
@@ -87,7 +87,7 @@ export function DiscoveryCard({
                 target="_blank"
                 rel="noreferrer"
                 title="Opens the employer's own posting in a new tab"
-                className="mt-2 bg-phosphor py-2 text-center font-mono text-[11px] font-bold tracking-[0.25em] text-black transition-colors hover:bg-phosphor-hi"
+                className="mt-2 bg-phosphor py-2 text-center font-mono text-[11px] font-bold tracking-[0.25em] text-black transition-colors hover:bg-phosphor-hi max-sm:py-3"
               >
                 VIEW JOB ↗
               </a>
@@ -95,7 +95,7 @@ export function DiscoveryCard({
                 type="button"
                 onClick={() => onInfiltrate(match.id)}
                 title="Step by step: the tailored resume, every answer of the form to review, then the form"
-                className="border border-phosphor/40 py-2 font-mono text-[11px] font-bold tracking-[0.25em] text-phosphor transition-colors hover:bg-phosphor/10"
+                className="border border-phosphor/40 py-2 font-mono text-[11px] font-bold tracking-[0.25em] text-phosphor transition-colors hover:bg-phosphor/10 max-sm:py-3"
               >
                 INFILTRATE ▸
               </button>
@@ -107,30 +107,33 @@ export function DiscoveryCard({
               target="_blank"
               rel="noreferrer"
               title="A free Chrome extension: one click opens the form already filled. Two-minute setup, shown step by step."
-              className="py-1 text-center font-mono text-[10px] tracking-[0.2em] text-dim transition-colors hover:text-phosphor"
+              className="py-1 text-center font-mono text-[10px] tracking-[0.2em] text-dim transition-colors hover:text-phosphor max-sm:py-3"
             >
               ↯ GET ONE-CLICK HACK
             </a>
           )}
           <button
             onClick={() => onAction(match.id, 'SAVE')}
-            className="border border-phosphor/40 py-2 font-mono text-[11px] font-bold tracking-[0.2em] text-phosphor transition-colors hover:bg-phosphor/10"
+            className="border border-phosphor/40 py-2 font-mono text-[11px] font-bold tracking-[0.2em] text-phosphor transition-colors hover:bg-phosphor/10 max-sm:py-3"
           >
             + TO VAULT
           </button>
-          <button
-            onClick={() => onAction(match.id, 'DISMISS')}
-            className="py-1 font-mono text-[10px] tracking-[0.2em] text-dim transition-colors hover:text-hud-red"
-          >
-            NOT FOR ME
-          </button>
-          <button
-            onClick={() => onAction(match.id, 'MARK_APPLIED')}
-            title="You applied to this outside RADAR: log it in C2 · OPS (it counts toward the company's two)"
-            className="py-1 font-mono text-[10px] tracking-[0.2em] text-dim transition-colors hover:text-phosphor"
-          >
-            ALREADY APPLIED
-          </button>
+          {/* On a phone these two sit side by side as framed buttons; from sm up they stay plain text in the column. */}
+          <div className="grid grid-cols-2 gap-2 sm:contents">
+            <button
+              onClick={() => onAction(match.id, 'DISMISS')}
+              className="py-1 font-mono text-[10px] tracking-[0.2em] text-dim transition-colors hover:text-hud-red max-sm:border max-sm:border-phosphor/15 max-sm:py-3"
+            >
+              NOT FOR ME
+            </button>
+            <button
+              onClick={() => onAction(match.id, 'MARK_APPLIED')}
+              title="You applied to this outside RADAR: log it in C2 · OPS (it counts toward the company's two)"
+              className="py-1 font-mono text-[10px] tracking-[0.2em] text-dim transition-colors hover:text-phosphor max-sm:border max-sm:border-phosphor/15 max-sm:py-3"
+            >
+              ALREADY APPLIED
+            </button>
+          </div>
         </div>
       </div>
     </motion.article>

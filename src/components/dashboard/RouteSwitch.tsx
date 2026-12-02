@@ -45,7 +45,7 @@ export function RouteSwitch({
               role="tab"
               aria-selected={on}
               onClick={() => onChange(m.key)}
-              className="relative flex flex-col gap-0.5 border-phosphor/10 px-4 py-3.5 text-left transition-transform active:scale-[0.98] max-lg:border-r max-lg:last:border-r-0 lg:flex-row lg:items-center lg:justify-between lg:border-b lg:last:border-b-0"
+              className="relative flex flex-col gap-0.5 border-phosphor/10 px-4 py-3.5 text-left transition-transform active:scale-[0.98] max-lg:justify-between max-lg:border-r max-lg:last:border-r-0 max-sm:px-2.5 lg:flex-row lg:items-center lg:justify-between lg:border-b lg:last:border-b-0"
             >
               {on && (
                 <motion.span
@@ -66,7 +66,8 @@ export function RouteSwitch({
                   )}
                   <span
                     className={
-                      'block font-mono text-[11px] font-bold tracking-[0.25em] ' + (on ? t.text : 'text-ink/70')
+                      'block font-mono text-[11px] font-bold tracking-[0.25em] max-sm:tracking-[0.04em]! ' +
+                      (on ? t.text : 'text-ink/70')
                     }
                   >
                     {m.label}

@@ -76,8 +76,13 @@ export function HudPanel({
       <Brackets />
       {(label || status) && (
         <div className="flex items-center justify-between gap-4 border-b border-phosphor/20 px-4 py-2.5 font-mono text-[10px] tracking-[0.25em]">
-          <span className="truncate text-phosphor/80">{label}</span>
-          {status && <StatusLight tone={tone}>{status}</StatusLight>}
+          {/* On a phone a long label wraps under itself; the status beside it always stays on one line. */}
+          <span className="min-w-0 text-phosphor/80 sm:truncate">{label}</span>
+          {status && (
+            <span className="shrink-0 whitespace-nowrap">
+              <StatusLight tone={tone}>{status}</StatusLight>
+            </span>
+          )}
         </div>
       )}
       <div className={bodyClassName}>{children}</div>

@@ -839,3 +839,35 @@ body {
     animation: none;
   }
 }
+
+/* ---- Phone type scale (below 640px) ----
+   The HUD is drawn for a desk: 9 to 11px labels with wide tracking beside 30px numbers. On a phone those labels are
+   too small to read and the tracking eats the width. Below 640px the three small sizes come up one step and their
+   tracking comes in, so a label takes about the room it took before. From 640px up nothing here applies.
+   A class that has to differ on a phone sets it with the important flag (max-sm:tracking-[0.04em]!). */
+@media (max-width: 639.98px) {
+  .text-\[9px\] {
+    font-size: 10.5px;
+  }
+  .text-\[10px\] {
+    font-size: 11px;
+  }
+  .text-\[11px\] {
+    font-size: 12px;
+  }
+  :is(.text-\[9px\], .text-\[10px\], .text-\[11px\]).tracking-\[0\.15em\] {
+    letter-spacing: 0.1em;
+  }
+  :is(.text-\[9px\], .text-\[10px\], .text-\[11px\]).tracking-\[0\.2em\] {
+    letter-spacing: 0.12em;
+  }
+  :is(.text-\[9px\], .text-\[10px\], .text-\[11px\]).tracking-\[0\.25em\] {
+    letter-spacing: 0.14em;
+  }
+  :is(.text-\[9px\], .text-\[10px\], .text-\[11px\]).tracking-\[0\.3em\] {
+    letter-spacing: 0.16em;
+  }
+  :is(.text-\[9px\], .text-\[10px\], .text-\[11px\]).tracking-\[0\.35em\] {
+    letter-spacing: 0.18em;
+  }
+}
