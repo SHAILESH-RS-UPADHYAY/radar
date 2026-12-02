@@ -65,7 +65,11 @@ export function atsFromUrl(raw: string): AtsRef | null {
   if (host.endsWith('.breezy.hr') && !RESERVED_SUBDOMAINS.has(sub)) return ref('breezy', sub);
   if (host.endsWith('.teamtailor.com') && host.split('.').length === 3 && !RESERVED_SUBDOMAINS.has(sub))
     return { provider: 'teamtailor', identifier: host };
-  if (host === 'ats.rippling.com') return ref('rippling', path[0]);
+  // Rippling links can open with a locale ("/en-GB/hyperlayer/jobs"): the board is the part after it.
+  if (host === 'ats.rippling.com') {
+    const board = path.find((s) => !/^[a-z]{2}-[a-z]{2}$/i.test(s));
+    return board === 'jobs' ? null : ref('rippling', board);
+  }
   if (host === 'api.rippling.com' && path[4] === 'board') return ref('rippling', path[5]);
   if (host.endsWith('.bamboohr.com') && !RESERVED_SUBDOMAINS.has(sub)) return ref('bamboohr', sub);
   const workday = host.match(/^([a-z0-9-]+)\.(wd\d+)\.myworkdayjobs\.com$/);
