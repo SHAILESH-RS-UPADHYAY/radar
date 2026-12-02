@@ -46,11 +46,13 @@ const PAUSE_MS = 24 * 3600_000; // after a site says "slow down"
 const RECHECK_NO_FEED_MS = 60 * 24 * 3600_000; // look again at companies that had no usable feed
 const REOPEN_HIRING_MS = 7 * 24 * 3600_000; // a "no roles" company seen hiring again is rechecked at most weekly
 const MAX_ATTEMPTS = 3;
-const QUEUE_BATCH = 300;
+// More than one run gets through (about 370 companies in 280s, measured), so the deadline ends the run.
+const QUEUE_BATCH = 600;
 const NO_SITE_FEED = 'no supported careers feed found on the website';
 const SITE_REFUSES = 'the website refuses automated requests';
-// Companies whose website showed no board before guessFeed existed get one more look.
-const GUESS_SINCE = '2026-10-29T00:00:00Z';
+// Companies whose website showed no board get one more look after RADAR learns to read more of a page. Last time
+// (2026-12-02): boards named only inside a script, and Ashby names with a space.
+const GUESS_SINCE = '2026-12-02T06:00:00Z';
 
 interface StartupMapState {
   /** /jobs/<city>/engineering pages still to read this cycle, your cities first. */
@@ -336,9 +338,10 @@ async function workQueue(
   if (error) throw new Error('Reading the discovery queue failed: ' + error.message);
 
   let blocked = false;
-  // Different companies' sites run side by side; StartupMap requests still queue one gap apart in the fetcher.
-  await mapLimit((rows || []) as QueueRow[], 4, async (row) => {
-    if (Date.now() > deadline - 15_000) return;
+  // Different companies' sites run side by side; requests to one site still queue one gap apart in the fetcher.
+  await mapLimit((rows || []) as QueueRow[], 8, async (row) => {
+    // A company started now still has to finish before the function is cut off, slow website or not.
+    if (Date.now() > deadline - 30_000) return;
     try {
       // StartupMap's pages turn Vercel away (every hiring page since 2026-10-05, so 4,918 startups sat unchecked).
       // The sitemap still gives each startup's name: with the page closed, the board is looked for by name alone.
@@ -503,8 +506,12 @@ async function feedFromLinks(links: string[], name: string | null, website: stri
 
 const CAREERS_LINK = /career|jobs|join[-_ ]?us|work[-_ ]?with[-_ ]?us|hiring|vacanc|open[-_ ]?(roles|positions)/i;
 
-/** An imported company: its homepage, then its careers page, looking for an ATS board. */
-async function feedFromWebsite(http: PoliteFetcher, website: string, name: string | null): Promise<AtsRef | null> {
+/** A company's own website: its homepage, then its careers page, looking for an ATS board. */
+export async function feedFromWebsite(
+  http: PoliteFetcher,
+  website: string,
+  name: string | null,
+): Promise<AtsRef | null> {
   const home = await http.get(website);
   if (home.status !== 200) return null;
   const links = extractLinks(home.text, home.url);

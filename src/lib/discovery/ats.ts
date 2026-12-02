@@ -13,6 +13,8 @@ export interface AtsRef {
 }
 
 const SLUG = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+// Ashby names a board after the company as typed, spaces included ("Applied Compute"), and reads it in any case.
+const ASHBY_NAME = /^[A-Za-z0-9][A-Za-z0-9 ._-]*$/;
 const RESERVED_SUBDOMAINS = new Set(['www', 'app', 'api', 'career', 'careers', 'help', 'support']);
 
 function parse(raw: string): URL | null {
@@ -42,11 +44,11 @@ export function atsFromUrl(raw: string): AtsRef | null {
   const host = u.hostname.toLowerCase();
   const path = segments(u);
   const sub = host.split('.')[0];
-  const ref = (provider: AtsProvider, id: string | null | undefined, keepCase = false): AtsRef | null =>
-    id && SLUG.test(id) ? { provider, identifier: keepCase ? id : id.toLowerCase() } : null;
+  const ref = (provider: AtsProvider, id: string | null | undefined, keepCase = false, shape = SLUG): AtsRef | null =>
+    id && shape.test(id) ? { provider, identifier: keepCase ? id : id.toLowerCase() } : null;
 
-  if (host === 'jobs.ashbyhq.com') return ref('ashby', path[0]);
-  if (host === 'api.ashbyhq.com' && path[0] === 'posting-api') return ref('ashby', path[2]);
+  if (host === 'jobs.ashbyhq.com') return ref('ashby', path[0], false, ASHBY_NAME);
+  if (host === 'api.ashbyhq.com' && path[0] === 'posting-api') return ref('ashby', path[2], false, ASHBY_NAME);
   if (/^(job-)?boards(\.eu)?\.greenhouse\.io$/.test(host))
     return ref('greenhouse', path[0] === 'embed' ? u.searchParams.get('for') : path[0]);
   if (host === 'boards-api.greenhouse.io' && path[1] === 'boards') return ref('greenhouse', path[2]);
@@ -162,7 +164,7 @@ export function sameSite(a: string | null | undefined, b: string | null | undefi
 export function boardUrl({ provider, identifier: id }: AtsRef): string {
   switch (provider) {
     case 'ashby':
-      return 'https://jobs.ashbyhq.com/' + id;
+      return 'https://jobs.ashbyhq.com/' + encodeURIComponent(id);
     case 'greenhouse':
       return 'https://job-boards.greenhouse.io/' + id;
     case 'lever':
@@ -196,7 +198,10 @@ export function boardUrl({ provider, identifier: id }: AtsRef): string {
   }
 }
 
-/** Absolute URLs of every href/src on a page, resolved against the page's own URL. */
+/**
+ * Absolute URLs of every href/src on a page, resolved against the page's own URL, and of every board named only
+ * inside a script or embedded JSON (a careers page built in the browser), where slashes are often escaped.
+ */
 export function extractLinks(html: string, base: string): string[] {
   const out = new Set<string>();
   for (const m of html.matchAll(/\b(?:href|src)\s*=\s*["']([^"'#\s][^"']*)["']/gi)) {
@@ -206,6 +211,10 @@ export function extractLinks(html: string, base: string): string[] {
     } catch {
       // not a URL
     }
+  }
+  for (const m of html.replace(/\\\//g, '/').matchAll(/https?:\/\/[^\s"'<>\\)]+/g)) {
+    const url = decodeEntities(m[0]);
+    if (atsFromUrl(url)) out.add(new URL(url).href);
   }
   return [...out];
 }
