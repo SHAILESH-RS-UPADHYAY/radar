@@ -111,6 +111,9 @@ export interface ApplicationKit {
   notice_period: string;
   current_ctc: string;
   expected_ctc: string;
+  /** Yearly pay asked for on jobs paid in euros or dollars, as a plain figure ("35000"). */
+  expected_eur: string;
+  expected_usd: string;
   currency: string;
   work_authorization: string;
   needs_sponsorship: '' | 'yes' | 'no';

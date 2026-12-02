@@ -28,6 +28,9 @@ export interface Candidate {
   noticePeriod: string;
   currentCtc: string;
   expectedCtc: string;
+  /** Your own figure for jobs paid in euros / dollars; takes the place of the posted range. */
+  expectedEur?: string;
+  expectedUsd?: string;
   currency: string;
   workAuthorization: string;
   needsSponsorship: '' | 'yes' | 'no';
@@ -128,11 +131,15 @@ export interface JobSalary {
   max: number | null;
   currency: string | null;
 }
+/** Countries paid in euros, by name as job locations write them. */
+const EURO_PLACE =
+  /\b(germany|deutschland|france|spain|españa|italy|netherlands|ireland|portugal|belgium|austria|finland|greece|luxembourg|estonia|latvia|lithuania|slovakia|slovenia|croatia|malta|cyprus|berlin|munich|paris|madrid|barcelona|amsterdam|dublin|lisbon|milan|vienna)\b/i;
 const money = (n: number) => (n >= 1000 ? Math.round(n / 1000) + 'k' : String(n));
 /** A job outside India: its posted range (salary fields or a "$120k – $160k" in the text), else market rate in USD. */
 export function abroadPay(
   job: { location?: string | null; description?: string; salary?: JobSalary },
   type: string,
+  own: { expectedEur?: string; expectedUsd?: string } = {},
 ): string | null {
   if (locatedInIndia(job.location) !== false) return null;
   const s = job.salary;
@@ -146,7 +153,10 @@ export function abroadPay(
       cur = m[1] === '€' ? 'EUR' : m[1] === '£' ? 'GBP' : 'USD';
     }
   }
-  cur ||= 'USD';
+  cur ||= /€|\bEUR\b/.test(job.description || '') || EURO_PLACE.test(job.location || '') ? 'EUR' : 'USD';
+  // Your own figure for that currency wins over the posted range.
+  const mine = Number((cur === 'EUR' ? own.expectedEur : cur === 'USD' ? own.expectedUsd : '')?.replace(/[^\d.]/g, ''));
+  if (mine > 0) return type === 'number' ? String(mine) : `${cur} ${money(mine)} a year; open to discussion`;
   // A number box gets one figure: the middle of the range.
   if (type === 'number') return lo || hi ? String(Math.round(((lo || hi)! + (hi || lo)!) / 2)) : null;
   if (lo && hi) return `${cur} ${money(lo)}–${money(hi)} a year, in line with the posted range; open to discussion`;
@@ -181,7 +191,7 @@ export function fillFromProfile(
   // A bare country taught for "Location" ("india") loses to the city you live in: pickers turn it into Indianapolis.
   const bareCountry = taught && c.city && /^(india|bharat)$/i.test(taught.trim());
   // A pay figure taught for Indian forms (lakhs) never goes to a job abroad.
-  const inrForAbroad = taught && /salary|compensation|ctc|pay/.test(label) && abroadPay(job, field.type);
+  const inrForAbroad = taught && /salary|compensation|ctc|\bpay\b/.test(label) && abroadPay(job, field.type);
   if (taught && !bareCountry && !inrForAbroad) {
     const value = field.options?.length ? pickOption(field.options, taught) : taught;
     if (value) return { value, note: 'you taught RADAR this answer' };
@@ -247,7 +257,7 @@ export function fillFromProfile(
   if (/current (ctc|salary|compensation|pay)/.test(label)) return pay(c.currentCtc);
   if (/expected|desired|salary expectation|compensation expectation/.test(label)) {
     // A job abroad is paid in its own currency: answer from the posted range, never in lakhs.
-    const abroad = abroadPay(job, field.type);
+    const abroad = abroadPay(job, field.type, c);
     return abroad ? { value: abroad, note: 'a job abroad: expectation in its currency' } : pay(c.expectedCtc);
   }
   // Where you are now; a preferred office is left to the AI, which reads the job's locations.

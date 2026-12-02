@@ -315,4 +315,16 @@ describe('abroadPay', () => {
     expect(abroadPay({ location: 'Remote (US)', description: 'Range $90k to $110k' }, 'number')).toBe('100000');
     expect(abroadPay({ location: 'Bengaluru' }, 'text')).toBeNull();
   });
+
+  it('answers with your own euro or dollar figure when you set one', () => {
+    const own = { expectedEur: '35000', expectedUsd: '40,000' };
+    expect(abroadPay({ location: 'Madrid, Spain', description: 'neural nets' }, 'text', own)).toBe(
+      'EUR 35k a year; open to discussion',
+    );
+    expect(abroadPay({ location: 'Remote (US)', description: 'Range $90k to $110k' }, 'number', own)).toBe('40000');
+    expect(abroadPay({ location: 'London', description: 'Pay: £60,000 - £80,000' }, 'text', own)).toMatch(
+      /^GBP 60k–80k/,
+    );
+    expect(abroadPay({ location: 'Bengaluru' }, 'text', own)).toBeNull();
+  });
 });

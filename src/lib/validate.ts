@@ -49,6 +49,8 @@ const EMPTY_KIT: ApplicationKit = {
   notice_period: '',
   current_ctc: '',
   expected_ctc: '',
+  expected_eur: '',
+  expected_usd: '',
   currency: '',
   work_authorization: '',
   needs_sponsorship: '',
