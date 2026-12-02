@@ -5,7 +5,8 @@
 //   1. Every 48h, StartupMap's sitemap queues new startups. Its /jobs/<city>/engineering pages (your cities
 //      first, a slice per run) raise the priority of startups hiring engineers right now.
 //   1b. Every 48h, free company lists are queued too: YC companies hiring now (yc-oss), the ATS links companies post
-//      in HN's "Who is hiring?" threads, and Hiring Without Whiteboards (see lists.ts).
+//      in HN's "Who is hiring?" threads, Hiring Without Whiteboards, and the recently funded startups of World
+//      Startup Map (see lists.ts).
 //   2. The queue: read a startup's page (or a company's own website), find its ATS board from the job links,
 //      verify any guess, and add the company to `companies`. When the website shows no board, the board is guessed
 //      from the company's name and accepted only with proof (guessFeed). From then on the normal scrape reads its
@@ -29,7 +30,7 @@ import {
   teamtailorJobHost,
   type AtsRef,
 } from './ats';
-import { hnRows, hwwRows, type ListRow } from './lists';
+import { hnRows, hwwRows, wsmCompanies, wsmRows, type ListRow } from './lists';
 import { BOT_UA, politeFetcher, SiteBlockedError, type PoliteFetcher } from './polite';
 import {
   citySlug,
@@ -74,6 +75,10 @@ interface QueueRow {
   name: string | null;
   website: string | null;
   attempts: number;
+  /** Known up front on some lists (World Startup Map). */
+  city: string | null;
+  country: string | null;
+  funding_stage: string | null;
 }
 
 type Info = Partial<Omit<DirectoryCompany, 'jobLinks'>>;
@@ -91,6 +96,7 @@ export interface DiscoverySummary {
   yc: ListSync;
   hn: ListSync;
   hww: ListSync;
+  wsm: ListSync;
   processed: number;
   linked: number;
   noFeed: number;
@@ -111,6 +117,7 @@ export async function runDiscovery(supabase: SupabaseClient, deadline: number): 
     yc: { queued: 0 },
     hn: { queued: 0 },
     hww: { queued: 0 },
+    wsm: { queued: 0 },
     processed: 0,
     linked: 0,
     noFeed: 0,
@@ -158,10 +165,11 @@ export async function runDiscovery(supabase: SupabaseClient, deadline: number): 
 
   const { data: profiles } = await supabase.from('user_profiles').select('location').not('location', 'is', null);
   const cities = (profiles || []).flatMap((p) => splitList(p.location));
-  const lists: [keyof Pick<DiscoverySummary, 'yc' | 'hn' | 'hww'>, () => Promise<ListRow[]>][] = [
+  const lists: [keyof Pick<DiscoverySummary, 'yc' | 'hn' | 'hww' | 'wsm'>, () => Promise<ListRow[]>][] = [
     ['yc', async () => ycRows(await fetchJson<YcCompany[]>(YC_HIRING, { timeoutMs: 20_000 }), cities)],
     ['hn', () => hnListRows(cities)],
     ['hww', async () => hwwRows(await fetchText(HWW_README), cities)],
+    ['wsm', () => wsmListRows(http, cities)],
   ];
   for (const [source, load] of lists) {
     try {
@@ -313,6 +321,28 @@ async function fetchText(url: string): Promise<string> {
   return res.text();
 }
 
+// ---- 1d. World Startup Map ----
+
+const WSM = 'https://worldstartupmap.com';
+
+/**
+ * The startups on worldstartupmap.com, read with its owner's permission. The page ships the whole list inside one
+ * of its scripts, so RADAR asks for the page and then its scripts until one holds the list (about ten requests
+ * every 48h). /api, where the company details are, is closed in robots.txt and never asked.
+ */
+async function wsmListRows(http: PoliteFetcher, cities: string[]): Promise<ListRow[]> {
+  const home = await http.get(WSM);
+  if (home.status !== 200) throw new Error('worldstartupmap.com answered ' + home.status);
+  const own = new URL(home.url).origin + '/';
+  const scripts = extractLinks(home.text, home.url).filter((l) => l.startsWith(own) && /\.js$/.test(l));
+  for (const src of scripts) {
+    const res = await http.get(src);
+    const companies = res.status === 200 ? wsmCompanies(res.text) : null;
+    if (companies) return wsmRows(companies, cities);
+  }
+  throw new Error('worldstartupmap.com: none of the page scripts holds the company list');
+}
+
 // ---- 2. Queue ----
 
 /** Works the queue until the deadline. Returns true if StartupMap asked us to back off. */
@@ -326,7 +356,7 @@ async function workQueue(
   const recheck = new Date(Date.now() - RECHECK_NO_FEED_MS).toISOString();
   const query = supabase
     .from('discovered_companies')
-    .select('id, source, source_ref, name, website, attempts')
+    .select('id, source, source_ref, name, website, attempts, city, country, funding_stage')
     .or(
       `status.eq.pending,status.eq.failed,and(status.eq.no_feed,checked_at.lt."${recheck}"),` +
         `and(status.eq.no_feed,note.in.("${NO_SITE_FEED}","${SITE_REFUSES}"),checked_at.lt."${GUESS_SINCE}")`,
@@ -529,7 +559,8 @@ export async function feedFromWebsite(
 }
 
 async function settle(supabase: SupabaseClient, row: QueueRow, found: Found, summary: DiscoverySummary) {
-  const info: Info = { ...found.info, name: found.info.name ?? row.name ?? undefined };
+  const known: Info = { city: row.city, country: row.country, funding_stage: row.funding_stage };
+  const info: Info = { ...known, ...found.info, name: found.info.name ?? row.name ?? undefined };
   let companyId: string | null = null;
   let note = found.note;
   if (found.ref) {

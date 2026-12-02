@@ -92,10 +92,9 @@ export function TargetImport({ onNotice }: { onNotice: (n: Notice) => void }) {
       className="scroll-mt-24"
     >
       <p className="-mt-1 mb-5 text-sm leading-relaxed text-dim">
-        RADAR crawls StartupMap and YC&apos;s list of hiring companies every 48h, politely, and reads each
-        startup&apos;s own careers feed. FundedStartupsDaily&apos;s terms forbid scraping and WorldStartupMap keeps its
-        data behind a blocked API, so for those you bring the list: FSD sells a CSV export licensed for your own use.
-        Drop it here, or paste websites.
+        RADAR crawls StartupMap, World Startup Map and YC&apos;s list of hiring companies every 48h, politely, and reads
+        each startup&apos;s own careers feed. FundedStartupsDaily&apos;s terms forbid scraping, so for that one you
+        bring the list: FSD sells a CSV export licensed for your own use. Drop it here, or paste websites.
       </p>
 
       {status && !status.ready && <p className="mb-4 font-mono text-xs text-hud-amber">{status.hint}</p>}
