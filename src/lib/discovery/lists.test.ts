@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hnRows, hwwRows, placePriority } from './lists';
+import { hnRows, hwwRows, placePriority, wsmCompanies, wsmRows } from './lists';
 import { nameMatches, sameSite } from './ats';
 
 describe('hnRows', () => {
@@ -63,5 +63,68 @@ describe('guess proof helpers', () => {
     expect(sameSite('https://jobs.acme.io', 'https://acme.io')).toBe(true);
     expect(sameSite('https://acme.io', 'https://acme.com')).toBe(false);
     expect(sameSite(null, 'acme.io')).toBe(false);
+  });
+});
+
+describe('wsmCompanies', () => {
+  // The page ships the list as a JS string holding JSON: quotes inside a name are escaped twice, apostrophes once.
+  const list = String.raw`{"meta":{"companyCount":1},"companies":[{"name":"O\'Neil \\"AI\\"","domain":"oneil.ai","country":"Ireland"}]}`;
+  const script = `(e,a,o)=>{a.exports=JSON.parse('{"decoy":true}')},4985,(e,a,o)=>{a.exports=JSON.parse('${list}')},90317`;
+
+  it('reads the company list out of the script that holds it', () => {
+    expect(wsmCompanies(script)).toEqual([{ name: 'O\'Neil "AI"', domain: 'oneil.ai', country: 'Ireland' }]);
+  });
+
+  it('gives null for a script without the list', () => {
+    expect(wsmCompanies('console.log("hello")')).toBeNull();
+    expect(wsmCompanies(`a.exports=JSON.parse('{"decoy":true}')`)).toBeNull();
+  });
+});
+
+describe('wsmRows', () => {
+  const co = (name: string, country: string, sectors: string[], extra: object = {}) => ({
+    name,
+    domain: name.toLowerCase() + '.com',
+    sectors,
+    city: 'City',
+    region: 'Region',
+    country,
+    roundLabel: 'Seed',
+    ...extra,
+  });
+
+  it('queues companies by website: Europe, the USA and Australia first, software and AI ahead of the rest', () => {
+    const rows = wsmRows(
+      [
+        co('Usai', 'United States', ['ai', 'health']),
+        co('Dutchbio', 'The Netherlands', ['health']),
+        co('Aussie', 'Australia', ['devtools']),
+        co('Blr', 'India', ['ai'], { city: 'Bengaluru' }),
+        co('Pune', 'India', ['fintech'], { city: 'Pune' }),
+        co('Tokyo', 'Japan', ['ai']),
+        co('Nosite', 'United States', ['ai'], { domain: null }),
+        co('Usai', 'United States', ['ai']),
+      ],
+      ['Pune'],
+    );
+    expect(rows.map((r) => [r.source_ref, r.priority])).toEqual([
+      ['usai.com', 3],
+      ['dutchbio.com', 2],
+      ['aussie.com', 3],
+      ['blr.com', 1],
+      ['pune.com', 2],
+      ['tokyo.com', 0],
+    ]);
+    expect(rows[0]).toEqual({
+      source: 'wsm',
+      source_ref: 'usai.com',
+      name: 'Usai',
+      website: 'https://usai.com',
+      priority: 3,
+      city: 'City',
+      country: 'United States',
+      sector: 'ai, health',
+      funding_stage: 'Seed',
+    });
   });
 });

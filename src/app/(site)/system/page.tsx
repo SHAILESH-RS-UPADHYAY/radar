@@ -207,7 +207,7 @@ export default function SystemPage() {
               ],
               [
                 'WORLDSTARTUPMAP',
-                'Its data sits behind an API that robots.txt closes and that is rate-limited against harvesting. Paste the websites of companies you like into TARGETS.',
+                "Read every 48h with its owner's permission. It lists the startups funded in the last 60 days and their websites, but no jobs, so RADAR looks for a job board on each website. Its API, where the company details are, is closed in robots.txt and RADAR never asks it.",
               ],
               [
                 'CAREERS FEEDS',
