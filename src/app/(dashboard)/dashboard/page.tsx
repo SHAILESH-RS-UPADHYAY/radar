@@ -168,6 +168,9 @@ function PageTitle({
 }
 
 // The left column scrolls on its own when it is taller than the screen, and the job list stays put meanwhile.
+/** A tab opened later than this after the last load fetches fresh cards; sooner, it shows the ones in memory. */
+const TAB_FRESH_MS = 10 * 60_000;
+
 const SIDEBAR =
   'space-y-5 lg:sticky lg:top-24 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:overscroll-contain lg:p-px';
 
@@ -191,6 +194,28 @@ export default function DashboardPage() {
   const api = useApi();
   const [matches, setMatches] = useState<MatchedJob[]>([]);
   const [loading, setLoading] = useState(true);
+  // A loader is on screen while `loading`, and its data is on the way while `fetching`. bootTurn counts the loads since
+  // the dashboard opened; BootTrace picks the loader from it (SCOPE first). loadedAt is when the data last came in.
+  const [fetching, setFetching] = useState(true);
+  const [bootTurn, setBootTurn] = useState(0);
+  const loadingRef = useRef(true);
+  const loadedAt = useRef(0);
+  // Status and stage saves still on their way to the server. A reload waits for them, or it could read the old row
+  // and undo a card you just moved (save a job, open THE VAULT straight away).
+  const saving = useRef(new Set<Promise<unknown>>());
+  const save = useCallback(
+    (url: string, body: unknown) => {
+      const req = api(url, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      saving.current.add(req);
+      void req.catch(() => {}).finally(() => saving.current.delete(req));
+      return req;
+    },
+    [api],
+  );
   const [scanning, setScanning] = useState(false);
   const [scanNote, setScanNote] = useState('');
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -237,11 +262,7 @@ export default function DashboardPage() {
         }),
       );
       try {
-        const res = await api('/api/ops', {
-          method: 'PATCH',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ id, ...body }),
-        });
+        const res = await save('/api/ops', { id, ...body });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || 'HTTP ' + res.status);
       } catch (err) {
@@ -252,7 +273,7 @@ export default function DashboardPage() {
         });
       }
     },
-    [api],
+    [save],
   );
   const setStage = useCallback(
     (id: string, stage: Stage) =>
@@ -295,11 +316,7 @@ export default function DashboardPage() {
         }),
       );
       try {
-        const res = await api('/api/vault', {
-          method: 'PATCH',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ ids, status, ...(resumeVersionId ? { resumeVersionId } : {}) }),
-        });
+        const res = await save('/api/vault', { ids, status, ...(resumeVersionId ? { resumeVersionId } : {}) });
         if (!res.ok) throw new Error('HTTP ' + res.status);
       } catch (err) {
         console.warn('[VAULT] status update failed, reverting:', err);
@@ -307,7 +324,7 @@ export default function DashboardPage() {
         setNotice({ tone: 'alert', text: 'Could not save that change, so it was reverted. Check your connection.' });
       }
     },
-    [api],
+    [save],
   );
 
   // One-time move of Vault/Applied lists that older versions kept in localStorage.
@@ -334,6 +351,8 @@ export default function DashboardPage() {
   const [noProfile, setNoProfile] = useState(false);
   const fetchMatches = useCallback(async () => {
     try {
+      // A save that hangs holds the reload back 8s at most.
+      await Promise.race([Promise.allSettled(saving.current), new Promise((r) => setTimeout(r, 8_000))]);
       const res = await api('/api/dashboard');
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
@@ -349,6 +368,7 @@ export default function DashboardPage() {
       setOpsReady(data.opsReady !== false);
       const at: string | null = data.pipelineRunAt ?? null;
       setPipeline({ at, stale: !at || Date.now() - Date.parse(at) > STALE_MS });
+      loadedAt.current = Date.now();
     } catch (err) {
       console.warn('[DASHBOARD] load failed:', err);
       setNotice({
@@ -356,14 +376,53 @@ export default function DashboardPage() {
         text: 'Could not load your matches.',
         action: { label: 'RETRY', run: () => retryLoad.current() },
       });
-    } finally {
-      setLoading(false);
     }
   }, [api, router]);
 
-  useEffect(() => {
-    retryLoad.current = () => void fetchMatches();
+  // One request at a time: a load asked for while one is out waits on that same answer.
+  const inFlight = useRef<Promise<void> | null>(null);
+  const fetchFresh = useCallback(() => {
+    if (!inFlight.current) {
+      setFetching(true);
+      inFlight.current = fetchMatches().finally(() => {
+        inFlight.current = null;
+        setFetching(false);
+      });
+    }
+    return inFlight.current;
   }, [fetchMatches]);
+
+  // A load you see (a tab opened, a scan finished, RETRY): the next loader takes its turn. With `fresh` it waits on new
+  // data from the server; without, the cards already in memory show once it has played.
+  const showLoad = useCallback(
+    (fresh = true) => {
+      if (!loadingRef.current) {
+        loadingRef.current = true;
+        setBootTurn((n) => n + 1);
+        setLoading(true);
+      }
+      return fresh ? fetchFresh() : Promise.resolve();
+    },
+    [fetchFresh],
+  );
+  const endLoad = useCallback(() => {
+    loadingRef.current = false;
+    setLoading(false);
+  }, []);
+  // The tab already open does nothing. Any other one opens with a loader, and asks the server again only when the cards
+  // are older than TAB_FRESH_MS: a full reload takes about 4s and 1 MB, too much for every tap.
+  const openTab = useCallback(
+    (next: PrimaryTab) => {
+      if (next === primaryTab) return;
+      setPrimaryTab(next);
+      void showLoad(Date.now() - loadedAt.current > TAB_FRESH_MS);
+    },
+    [primaryTab, showLoad],
+  );
+
+  useEffect(() => {
+    retryLoad.current = () => void showLoad();
+  }, [showLoad]);
 
   const fetchTailored = useCallback(async () => {
     try {
@@ -380,8 +439,8 @@ export default function DashboardPage() {
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- initial data load from the API
-    void Promise.all([fetchMatches(), fetchTailored()]);
-  }, [fetchMatches, fetchTailored]);
+    void Promise.all([fetchFresh(), fetchTailored()]);
+  }, [fetchFresh, fetchTailored]);
 
   // The location view is a per-device preference; GLOBAL until you pick one.
   useEffect(() => {
@@ -476,9 +535,9 @@ export default function DashboardPage() {
       setScanning(false);
       if (!done.total) setScanNote(done.message || 'No matching jobs yet. The next pipeline run will bring some in.');
       else if (done.vaulted > 0) setPrimaryTab('VAULT');
-      void fetchMatches();
+      void showLoad();
     },
-    [fetchMatches],
+    [showLoad],
   );
   const onScanFailed = useCallback((error: string) => {
     setScanning(false);
@@ -487,8 +546,8 @@ export default function DashboardPage() {
   const closeScan = useCallback(() => {
     setScanRun(0);
     setScanning(false);
-    void fetchMatches();
-  }, [fetchMatches]);
+    void fetchFresh();
+  }, [fetchFresh]);
 
   // First visit with an empty feed: scan once automatically.
   useEffect(() => {
@@ -823,7 +882,7 @@ export default function DashboardPage() {
             {TABS.map((t) => (
               <button
                 key={t.key}
-                onClick={() => setPrimaryTab(t.key)}
+                onClick={() => openTab(t.key)}
                 aria-current={primaryTab === t.key ? 'page' : undefined}
                 className={
                   'px-4 py-2 font-mono text-[11px] font-bold tracking-[0.2em] transition-colors ' +
@@ -864,7 +923,7 @@ export default function DashboardPage() {
           {TABS.map((t) => (
             <button
               key={t.key}
-              onClick={() => setPrimaryTab(t.key)}
+              onClick={() => openTab(t.key)}
               aria-current={primaryTab === t.key ? 'page' : undefined}
               className={
                 'flex flex-col items-center gap-0.5 py-2 font-mono text-[10px] leading-tight font-bold tracking-[0.12em] ' +
@@ -922,13 +981,21 @@ export default function DashboardPage() {
           <ParkedPanel onApplied={() => void fetchMatches()} />
         </div>
         <AnimatePresence mode="wait">
-          {loading && <BootTrace key={primaryTab} tab={primaryTab} />}
+          {loading && (
+            <BootTrace
+              key={'boot-' + primaryTab}
+              tab={primaryTab}
+              turn={bootTurn}
+              done={!fetching}
+              onFinish={endLoad}
+            />
+          )}
           {!loading && primaryTab === 'DISCOVERY' && (
             <motion.section
               key="DISCOVERY"
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -16 }}
+              exit={{ opacity: 0, y: -16, transition: { duration: 0.15 } }}
               className="grid items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)] xl:gap-8"
             >
               <aside className={SIDEBAR}>
@@ -1207,7 +1274,7 @@ export default function DashboardPage() {
               key="VAULT"
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -16 }}
+              exit={{ opacity: 0, y: -16, transition: { duration: 0.15 } }}
               className="grid items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)] xl:gap-8"
             >
               <aside className={'min-w-0 ' + SIDEBAR}>
@@ -1373,7 +1440,7 @@ export default function DashboardPage() {
               key="OVERCLOCK"
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -16 }}
+              exit={{ opacity: 0, y: -16, transition: { duration: 0.15 } }}
               className="grid items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)] xl:gap-8"
             >
               <aside className={SIDEBAR}>
@@ -1481,7 +1548,7 @@ export default function DashboardPage() {
               key="UPSKILL"
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -16 }}
+              exit={{ opacity: 0, y: -16, transition: { duration: 0.15 } }}
             >
               <PageTitle kicker="// LEVEL UP" title="Close the gaps, get found">
                 The skills your matches ask for most and your resume does not show yet, as a plan with a proof project
@@ -1503,7 +1570,7 @@ export default function DashboardPage() {
               key="OPS"
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -16 }}
+              exit={{ opacity: 0, y: -16, transition: { duration: 0.15 } }}
             >
               <PageTitle kicker="// C2 · OPS" title="Command & control">
                 Every application, where it stands, and what RADAR has noticed since you applied.
