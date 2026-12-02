@@ -63,12 +63,16 @@ AS $$
 $$;
 
 -- Closed jobs give their space back in steps, by how long ago a source last listed them (scraped_at):
---   7 days   the vector goes (a job that reopens is embedded again by the backfill);
+--   7 days   the vector goes (a job that reopens is embedded again by the backfill). Always.
+-- Only with full_prune (the scrape passes it when RADAR_PRUNE_CLOSED=on), because these two cannot be undone:
 --   14 days  the description goes, unless someone saved or applied to the job;
 --   45 days  the row goes, unless a person acted on it: saved it, applied, or dismissed it themselves. A job RADAR
 --            only hid because it closed is not worth keeping: after 45 days a reopened posting is a new one.
 -- "Your finds" (pages added with the extension) are kept off the feed on purpose and never pruned.
-CREATE OR REPLACE FUNCTION prune_closed_jobs(OUT vectors int, OUT descriptions int, OUT removed int)
+DROP FUNCTION IF EXISTS prune_closed_jobs();
+CREATE OR REPLACE FUNCTION prune_closed_jobs(
+  full_prune boolean DEFAULT false, OUT vectors int, OUT descriptions int, OUT removed int
+)
 LANGUAGE plpgsql
 SET search_path = public
 AS $$
@@ -76,6 +80,11 @@ BEGIN
   DELETE FROM job_vectors v USING jobs j
   WHERE j.id = v.job_id AND NOT j.is_active AND j.scraped_at < now() - interval '7 days';
   GET DIAGNOSTICS vectors = ROW_COUNT;
+  descriptions := 0;
+  removed := 0;
+  IF NOT full_prune THEN
+    RETURN;
+  END IF;
 
   UPDATE jobs j SET description = NULL
   WHERE NOT j.is_active AND j.description IS NOT NULL AND j.scraped_at < now() - interval '14 days'
@@ -114,8 +123,8 @@ $$;
 CREATE INDEX IF NOT EXISTS idx_scrape_logs_scraped_at ON scrape_logs (scraped_at);
 
 -- Called by the server only.
-REVOKE EXECUTE ON FUNCTION job_similarities(vector), jobs_to_embed(int), prune_closed_jobs(), retire_dead_boards() FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION job_similarities(vector), jobs_to_embed(int), prune_closed_jobs(), retire_dead_boards() TO service_role;
+REVOKE EXECUTE ON FUNCTION job_similarities(vector), jobs_to_embed(int), prune_closed_jobs(boolean), retire_dead_boards() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION job_similarities(vector), jobs_to_embed(int), prune_closed_jobs(boolean), retire_dead_boards() TO service_role;
 
 -- Cutover: from here on, only once the code that reads job_vectors is live.
 

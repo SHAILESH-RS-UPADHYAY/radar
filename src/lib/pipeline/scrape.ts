@@ -368,8 +368,12 @@ export async function runScrape(
   await ensureCompaniesSeeded(supabase);
   // Housekeeping belongs to the full loop; a targeted run (a few sources, on request) skips it.
   if (!opts.companyIds?.length) {
-    // Closed jobs give their space back in steps (prune_closed_jobs, migration 021).
-    const { data: pruned, error: pruneErr } = await supabase.rpc('prune_closed_jobs');
+    // Closed jobs give their space back (prune_closed_jobs, migration 021): always the vector, and with
+    // RADAR_PRUNE_CLOSED=on also the description after 14 days and the row after 45. Those two cannot be undone,
+    // so they stay off until the owner turns them on.
+    const { data: pruned, error: pruneErr } = await supabase.rpc('prune_closed_jobs', {
+      full_prune: process.env.RADAR_PRUNE_CLOSED === 'on',
+    });
     if (pruneErr) console.error('[SCRAPE] closed-job pruning failed:', pruneErr.message);
     else console.log('[SCRAPE] pruned closed jobs:', JSON.stringify(pruned));
     // A board that answered 404 on every read for a week is gone: stop reading it (retire_dead_boards, 021).
