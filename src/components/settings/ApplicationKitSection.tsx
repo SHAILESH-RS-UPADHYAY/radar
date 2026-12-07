@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { HudPanel } from '@/components/hud/Hud';
 import type { ApplicationKit } from '@/types';
 import { BRIDGE_HREF } from '@/lib/apply/bridge';
-import { useExtension } from '@/lib/extension';
+import { useExtension } from '@/lib/integrations/extension';
 import { shareKeptResume, useKeptResume } from '@/lib/apply/client';
 
 type TextKey = Exclude<keyof ApplicationKit, 'needs_sponsorship' | 'willing_to_relocate' | 'voice_notes' | 'learned'>;

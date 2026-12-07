@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { RadarLogo } from '@/components/brand/RadarLogo';
+import { RadarLogo } from '@/components/hud/RadarLogo';
 import { DiscoveryCard } from '@/components/dashboard/DiscoveryCard';
 import { SAMPLE } from '@/components/site/sample-match';
 import { LOOKS, readLook, saveLook, type Look } from '@/lib/looks';

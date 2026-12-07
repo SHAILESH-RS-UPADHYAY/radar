@@ -151,7 +151,7 @@ ANTHROPIC_API_KEY=…           # optional ANTHROPIC_MODEL (default claude-opus-
 XAI_API_KEY=…                 # optional XAI_MODEL       (default grok-4.7)
 ```
 
-→ `src/lib/ai/tailor.ts` · `src/lib/overclock.ts`. Auto-OVERCLOCK runs daily under the cap you set in Preferences.
+→ `src/lib/ai/tailor.ts` · `src/lib/autopilot/overclock.ts`. Auto-OVERCLOCK runs daily under the cap you set in Preferences.
 
 ---
 
@@ -177,7 +177,7 @@ from the clipboard. The final submit is always yours. → `RunPanel.tsx` · `src
 
 A read-only Gmail link classifies recruiter replies (rejection, assessment, interview, offer) and moves each application
 through **C2 · OPS**. Only the verdict is stored, and the token is sealed with AES-256-GCM.
-→ `src/lib/gmail.ts` · `src/lib/crypto.ts`
+→ `src/lib/integrations/gmail.ts` · `src/lib/crypto.ts`
 
 ---
 

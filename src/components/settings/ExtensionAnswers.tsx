@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useApi } from '@/lib/use-api';
-import { onExtension } from '@/lib/extension';
+import { useApi } from '@/lib/hooks/use-api';
+import { onExtension } from '@/lib/integrations/extension';
 import { answerPageQuestions, rememberAnswer } from '@/lib/apply/client';
 
 /**

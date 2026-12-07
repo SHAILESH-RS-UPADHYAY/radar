@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { HudPanel } from '@/components/hud/Hud';
 import type { Portfolio } from '@/types';
 import { cleanUrl, MAX_PROJECTS } from '@/lib/validate';
-import { githubProjects, githubUser, type GithubRepo } from '@/lib/github';
+import { githubProjects, githubUser, type GithubRepo } from '@/lib/integrations/github';
 
 const LINKS: [key: 'portfolio' | 'github' | 'linkedin' | 'website', label: string, placeholder: string][] = [
   ['portfolio', 'PORTFOLIO', 'yourname.dev'],

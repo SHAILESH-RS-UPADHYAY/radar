@@ -31,7 +31,7 @@ import {
   type SignalFilters,
   type StatedExperience,
   type VaultSort,
-} from '@/lib/vault-filters';
+} from '@/lib/vault/filters';
 
 type Stated = Record<string, StatedExperience>;
 

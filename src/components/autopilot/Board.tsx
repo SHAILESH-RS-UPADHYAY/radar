@@ -1,7 +1,7 @@
 'use client';
 
 import { HudPanel } from '@/components/hud/Hud';
-import { autopilotExtension } from '@/lib/extension';
+import { autopilotExtension } from '@/lib/integrations/extension';
 import { companyOf, type QueueRow, type QueueStatus } from './useRunner';
 
 const CHIP: Record<QueueStatus, [string, string]> = {

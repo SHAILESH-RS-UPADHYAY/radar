@@ -3,7 +3,7 @@ import type { ApplicationKit, Portfolio, SettingsProfile } from '@/types';
 import { cleanKit } from '@/lib/validate';
 import { extractSkills } from '@/lib/scraper/utils';
 import { isSchemaMissing } from '@/lib/supabase/errors';
-import { auditResume } from '@/lib/resume-audit';
+import { auditResume } from '@/lib/resume/audit';
 
 interface ProfileRow {
   full_name: string | null;

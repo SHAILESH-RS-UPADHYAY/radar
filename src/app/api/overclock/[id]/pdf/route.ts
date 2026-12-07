@@ -3,8 +3,8 @@ import { auth } from '@clerk/nextjs/server';
 import { createServerClient } from '@/lib/supabase/client';
 import { isSchemaMissing } from '@/lib/supabase/errors';
 import { isUuid } from '@/lib/validate';
-import { MIGRATION_HINT, pdfFileName, toView } from '@/lib/overclock';
-import { renderResumePdf } from '@/lib/resume-pdf';
+import { MIGRATION_HINT, pdfFileName, toView } from '@/lib/autopilot/overclock';
+import { renderResumePdf } from '@/lib/resume/pdf';
 import { serverError } from '@/lib/api';
 
 export const dynamic = 'force-dynamic';

@@ -2,7 +2,14 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { createServerClient } from '@/lib/supabase/client';
 import { isSchemaMissing } from '@/lib/supabase/errors';
-import { exchangeCode, gmailConfig, gmailProfile, GMAIL_STATE_COOKIE, revokeToken, sealToken } from '@/lib/gmail';
+import {
+  exchangeCode,
+  gmailConfig,
+  gmailProfile,
+  GMAIL_STATE_COOKIE,
+  revokeToken,
+  sealToken,
+} from '@/lib/integrations/gmail';
 import { SITE_URL } from '@/lib/site';
 
 export const dynamic = 'force-dynamic';

@@ -5,8 +5,13 @@
 
 import { useEffect, useState } from 'react';
 import { useAuth } from '@clerk/nextjs';
-import type { useApi } from '@/lib/use-api';
-import { armInExtension, keepResumeInExtension, launchInExtension, type PageQuestion } from '@/lib/extension';
+import type { useApi } from '@/lib/hooks/use-api';
+import {
+  armInExtension,
+  keepResumeInExtension,
+  launchInExtension,
+  type PageQuestion,
+} from '@/lib/integrations/extension';
 import type { FilledField } from './answers';
 import type { HumanizeReport } from './humanize';
 import { fillPacket, type FillPacket } from './bridge';
@@ -142,7 +147,7 @@ const toBase64 = (buf: ArrayBuffer) => {
 async function resumeFor(api: Api, d: Prepared, company: string): Promise<FillPacket['resume']> {
   if (d.tailoredId) {
     const pdf = await api(`/api/overclock/${d.tailoredId}/pdf`);
-    // The server names it "<your name> - <company>.pdf" (pdfFileName in src/lib/overclock.ts).
+    // The server names it "<your name> - <company>.pdf" (pdfFileName in src/lib/autopilot/overclock.ts).
     const name = /filename="([^"]+)"/.exec(pdf.headers.get('content-disposition') || '')?.[1];
     if (pdf.ok) return { name: name || `Resume - ${company}.pdf`, data: toBase64(await pdf.arrayBuffer()) };
   }

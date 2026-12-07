@@ -12,9 +12,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { completeJson, parseJsonReply, TailorError } from '@/lib/ai/tailor';
-import { guardPosting } from '@/lib/posting-guard';
-import { marketBand } from '@/lib/pay';
-import { toPortfolio } from '@/lib/profile';
+import { guardPosting } from '@/lib/vault/posting-guard';
+import { marketBand } from '@/lib/apply/pay';
+import { toPortfolio } from '@/lib/resume/profile';
 import { isSchemaMissing } from '@/lib/supabase/errors';
 
 export const Prep = z.object({

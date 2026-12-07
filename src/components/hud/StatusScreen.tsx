@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { RadarLogo } from '@/components/brand/RadarLogo';
+import { RadarLogo } from '@/components/hud/RadarLogo';
 
 export const primaryAction =
   'bg-phosphor px-8 py-3.5 font-mono text-xs font-bold tracking-[0.25em] text-black shadow-[0_0_25px_rgb(var(--glow)/0.35)] transition-colors hover:bg-phosphor-hi';

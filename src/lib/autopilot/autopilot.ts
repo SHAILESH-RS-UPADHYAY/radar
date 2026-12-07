@@ -11,7 +11,7 @@ import { inStrictCity, placeFit } from '@/lib/geo/city-companies';
 import { tooSeniorFor } from '@/lib/ai/matcher';
 import { applicationFormUrl } from '@/lib/apply/form';
 import { jobKey } from '@/lib/scraper/utils';
-import { splitList } from '@/lib/profile';
+import { splitList } from '@/lib/resume/profile';
 import { isSchemaMissing } from '@/lib/supabase/errors';
 import { PER_COMPANY, isOpenApplication } from '@/types';
 import { postingKeys } from '@/lib/apply/lane';

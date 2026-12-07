@@ -1,7 +1,14 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { createServerClient } from '@/lib/supabase/client';
-import { accessTokenFor, getMessage, gmailConfig, messageBodies, messageHeader, searchMessages } from '@/lib/gmail';
+import {
+  accessTokenFor,
+  getMessage,
+  gmailConfig,
+  messageBodies,
+  messageHeader,
+  searchMessages,
+} from '@/lib/integrations/gmail';
 import { CODE_QUERY, extractSecurityCode } from '@/lib/apply/security-code';
 
 export const dynamic = 'force-dynamic';

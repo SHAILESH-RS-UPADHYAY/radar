@@ -1,4 +1,4 @@
-// Small maths for the cursor HUD (components/ui/SignalCursor.tsx), kept pure so it can be checked.
+// Small maths for the cursor HUD (components/hud/SignalCursor.tsx), kept pure so it can be checked.
 
 /** An angle difference folded into [−π, π), so a turn across ±180° is not read as a whole circle. */
 export function wrapAngle(d: number): number {

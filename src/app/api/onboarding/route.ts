@@ -4,9 +4,9 @@ import { createServerClient } from '@/lib/supabase/client';
 import { extractSkills } from '@/lib/scraper/utils';
 import { resolveDreamCompanyIds } from '@/lib/dream-companies';
 import { runScrape } from '@/lib/pipeline/scrape';
-import { extractPdfText } from '@/lib/resume';
+import { extractPdfText } from '@/lib/resume/resume';
 import { resumeProblem } from '@/lib/validate';
-import { onboardingResume, splitList } from '@/lib/profile';
+import { onboardingResume, splitList } from '@/lib/resume/profile';
 import { serverError } from '@/lib/api';
 
 export const maxDuration = 60;

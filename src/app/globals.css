@@ -132,7 +132,7 @@ body {
   }
 }
 
-/* ---- RADAR logo (components/brand/RadarLogo.tsx) ---- */
+/* ---- RADAR logo (components/hud/RadarLogo.tsx) ---- */
 .logo-orbit {
   transform-box: view-box;
   transform-origin: center;

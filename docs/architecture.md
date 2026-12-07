@@ -5,7 +5,7 @@
 | Piece                   | Role                                                                                                                                                     |
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Next.js app (`src/app`) | UI pages and API route handlers, deployed on Vercel                                                                                                      |
-| Clerk                   | Authentication. API routes call `auth()`; the browser sends a fresh session token on every API call (`src/lib/use-api.ts`)                               |
+| Clerk                   | Authentication. API routes call `auth()`; the browser sends a fresh session token on every API call (`src/lib/hooks/use-api.ts`)                         |
 | Supabase Postgres       | Companies, jobs, user profiles, match scores (the Vault), logs. Accessed server-side with the service-role key                                           |
 | Pinecone                | Creates embeddings (`multilingual-e5-large`, 1024-d) and stores one vector per job for similarity search                                                 |
 | RADAR · Auto-Fill       | Chrome extension (`extension/`): opens a match's application form filled with the answers from `POST /api/apply/prepare`; marks Submit, never presses it |
@@ -60,9 +60,9 @@ GitHub Actions workflow runs all three on demand.
 │                                                                may open (never LinkedIn, Indeed or search APIs'
 │                                                                sites), or the employer page a board led to
 ├─ retire / reviveReopenedMatches() closed postings leave both lists; reopened ones come back
-├─ syncAllGmail()                   src/lib/gmail.ts             recruiter replies → ops_events → C2 · OPS stage;
+├─ syncAllGmail()                   src/lib/integrations/gmail.ts             recruiter replies → ops_events → C2 · OPS stage;
 │                                                                an application RADAR never saw is opened from mail
-└─ autoOverclockAll()               src/lib/overclock.ts         opt-in, daily cap, 50–79% matches → tailored CV
+└─ autoOverclockAll()               src/lib/autopilot/overclock.ts         opt-in, daily cap, 50–79% matches → tailored CV
 ```
 
 A run that hits the time limit stops cleanly; the next run starts with the companies that were skipped.

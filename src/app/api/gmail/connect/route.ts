@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
-import { authUrl, gmailConfig, GMAIL_STATE_COOKIE } from '@/lib/gmail';
+import { authUrl, gmailConfig, GMAIL_STATE_COOKIE } from '@/lib/integrations/gmail';
 import { SITE_URL } from '@/lib/site';
 
 export const dynamic = 'force-dynamic';

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { createServerClient } from '@/lib/supabase/client';
 import { isUuid } from '@/lib/validate';
-import { setMatchStatus } from '@/lib/vault';
+import { setMatchStatus } from '@/lib/vault/vault';
 import { serverError } from '@/lib/api';
 
 export const dynamic = 'force-dynamic';
@@ -79,7 +79,7 @@ export async function GET(req: NextRequest) {
   }
 
   // Import dynamically or directly from vault-filters
-  const { statedExperience } = await import('@/lib/vault-filters');
+  const { statedExperience } = await import('@/lib/vault/filters');
   const experience: Record<string, { text: string | null; min: number | null }> = {};
   for (const row of (rows as unknown as JobRow[]) || []) {
     const j = row.jobs;

@@ -18,7 +18,7 @@
 
 import { createHash } from 'node:crypto';
 import { createServerClient } from '@/lib/supabase/client';
-import { splitList } from '@/lib/profile';
+import { splitList } from '@/lib/resume/profile';
 import { cityAliases } from '@/lib/geo/city-companies';
 import { scrapeAlertEmails } from './alert-email';
 import {

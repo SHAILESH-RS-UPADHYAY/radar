@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@/lib/supabase/client';
 import { isCronAuthorized } from '@/lib/pipeline/cron-auth';
-import { expireStaleAssessments, syncAllGmail } from '@/lib/gmail';
+import { expireStaleAssessments, syncAllGmail } from '@/lib/integrations/gmail';
 import { retireClosedMatches, reverifyOpenMatches, reviveReopenedMatches } from '@/lib/pipeline/verify';
-import { autoOverclockAll } from '@/lib/overclock';
+import { autoOverclockAll } from '@/lib/autopilot/overclock';
 
 export const maxDuration = 300;
 export const dynamic = 'force-dynamic';

@@ -1,6 +1,6 @@
 import { SignUp } from '@clerk/nextjs';
 import Link from 'next/link';
-import { RadarLogo } from '@/components/brand/RadarLogo';
+import { RadarLogo } from '@/components/hud/RadarLogo';
 
 export default function Page() {
   return (

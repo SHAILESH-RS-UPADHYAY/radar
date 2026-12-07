@@ -14,7 +14,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { isSchemaMissing } from '@/lib/supabase/errors';
-import { splitList } from '@/lib/profile';
+import { splitList } from '@/lib/resume/profile';
 import { COMPANY_SEEDS } from '@/lib/scraper/companies';
 import { fetchJson, mapLimit } from '@/lib/scraper/utils';
 import type { CompanyCategory } from '@/types';

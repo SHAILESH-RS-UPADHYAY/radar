@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
 import type { TailoredResume } from '@/lib/ai/tailor';
-import { pdfSafe, renderLetterPdf, renderResumePdf, wrap } from './resume-pdf';
+import { pdfSafe, renderLetterPdf, renderResumePdf, wrap } from './pdf';
 
 const resume = (bullets = 3): TailoredResume => ({
   name: 'Asha Rao',

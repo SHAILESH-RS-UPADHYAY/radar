@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { useAuth } from '@clerk/nextjs';
-import { RadarLogo } from '@/components/brand/RadarLogo';
+import { RadarLogo } from '@/components/hud/RadarLogo';
 import { SCENES, type Facts } from './scenes';
 import { LOOK_SLUG, STEPS, stepHref } from './steps';
 import './briefing.css';

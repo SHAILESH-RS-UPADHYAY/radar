@@ -3,7 +3,7 @@ import { auth } from '@clerk/nextjs/server';
 import { createServerClient } from '@/lib/supabase/client';
 import { resolveDreamCompanyIds } from '@/lib/dream-companies';
 import { normalizeSkill } from '@/lib/scraper/utils';
-import { loadSettingsProfile } from '@/lib/profile';
+import { loadSettingsProfile } from '@/lib/resume/profile';
 import { isSchemaMissing } from '@/lib/supabase/errors';
 import { cleanKit, cleanPortfolio, MAX_DREAM_COMPANIES } from '@/lib/validate';
 import { serverError } from '@/lib/api';

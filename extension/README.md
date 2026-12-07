@@ -106,7 +106,7 @@ cannot answer stay with you; the panel lists them.
 | `fill.js`         | in the form tab: reads every question, fills it, asks RADAR about the unknown ones, the panel, watches for the confirmation |
 | `icons/`          | the radar mark, 16–128 px                                                                                                   |
 
-The page side is `src/lib/extension.ts` (`useExtension`, `launchInExtension`, `armInExtension`, `onExtension`) and
+The page side is `src/lib/integrations/extension.ts` (`useExtension`, `launchInExtension`, `armInExtension`, `onExtension`) and
 `src/lib/apply/client.ts` (`oneClickApply`, `answerPageQuestions`, the resume PDF kept in the browser). Answers come
 from `POST /api/apply/prepare` (`draft: false` for the instant facts; `fields` for questions read in the tab).
 

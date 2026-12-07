@@ -5,7 +5,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { AnimatePresence, motion, useScroll } from 'framer-motion';
 import { useAuth } from '@clerk/nextjs';
-import { TerminalText } from '@/components/ui/TerminalText';
+import { TerminalText } from '@/components/hud/TerminalText';
 import { HudPanel, Prompt, SectionHeader, StatusLight, type Tone } from '@/components/hud/Hud';
 import { SiteNav } from '@/components/site/SiteNav';
 import { SiteFooter } from '@/components/site/SiteFooter';
@@ -18,8 +18,8 @@ import { LOOKS } from '@/lib/looks';
 import { MAX_DREAM_COMPANIES } from '@/lib/validate';
 import { SAMPLE } from '@/components/site/sample-match';
 
-const HackerRadarHero = dynamic(() => import('@/components/hero/HackerRadarHero'), { ssr: false });
-const SmoothScroll = dynamic(() => import('@/components/providers/SmoothScroll'), { ssr: false });
+const HackerRadarHero = dynamic(() => import('@/components/site/HackerRadarHero'), { ssr: false });
+const SmoothScroll = dynamic(() => import('@/components/site/SmoothScroll'), { ssr: false });
 
 const reveal = {
   initial: { opacity: 0, y: 24 },
