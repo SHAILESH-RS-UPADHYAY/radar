@@ -121,7 +121,13 @@ export function parseLeverForm(html: string): FormField[] {
     });
   }
   if (/name="comments"/.test(html))
-    out.push({ name: 'comments', label: 'Additional information', type: 'textarea', required: false });
+    out.push({
+      name: 'comments',
+      label: 'Additional information',
+      type: 'textarea',
+      required: false,
+      help: 'Add a cover letter or anything else you want to share.', // Lever's own placeholder
+    });
   return out;
 }
 

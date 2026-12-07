@@ -273,7 +273,12 @@ export async function answerPageQuestions(
 ): Promise<void> {
   try {
     const d = await prepareForm(api, q.matchId, { fields: q.fields });
-    armInExtension({ matchId: q.matchId, more: { id: q.id, packet: fillPacket(q.company, d.fields) } });
+    // The letter's PDF goes along when the page asked for an upload (Ashby's "Cover Letter" field is read in the page).
+    const cover = d.coverPdf ? { cover: d.coverPdf } : {};
+    armInExtension({
+      matchId: q.matchId,
+      more: { id: q.id, packet: fillPacket(q.company, d.fields, undefined, cover) },
+    });
   } catch (err) {
     armInExtension({ matchId: q.matchId, more: { id: q.id, error: err instanceof Error ? err.message : String(err) } });
   }

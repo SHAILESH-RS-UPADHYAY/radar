@@ -7,7 +7,10 @@ import { BRIDGE_HREF } from '@/lib/apply/bridge';
 import { useExtension } from '@/lib/integrations/extension';
 import { shareKeptResume, useKeptResume } from '@/lib/apply/client';
 
-type TextKey = Exclude<keyof ApplicationKit, 'needs_sponsorship' | 'willing_to_relocate' | 'voice_notes' | 'learned'>;
+type TextKey = Exclude<
+  keyof ApplicationKit,
+  'needs_sponsorship' | 'willing_to_relocate' | 'voice_notes' | 'cover_letter' | 'learned'
+>;
 
 const GROUPS: { title: string; fields: [TextKey, string, string][] }[] = [
   {
@@ -153,6 +156,21 @@ export function ApplicationKitSection({
               placeholder="Facts and phrasing the AI may use: what you are proud of, why you build, how you describe your work. Plain sentences, no bullet points needed."
               onBlur={(e) =>
                 e.target.value.trim() !== kit.voice_notes && onSave({ ...kit, voice_notes: e.target.value.trim() })
+              }
+              className={field + ' resize-y leading-relaxed'}
+            />
+          </label>
+
+          <label className="block">
+            <span className={label}>YOUR COVER LETTER</span>
+            <textarea
+              key={kit.cover_letter}
+              defaultValue={kit.cover_letter}
+              maxLength={5000}
+              rows={8}
+              placeholder="Paste a letter that fits any job, starting with Dear Hiring Team. Every form that asks for a cover letter gets it, with the company named in the greeting. Leave it empty and RADAR writes one for each job."
+              onBlur={(e) =>
+                e.target.value.trim() !== kit.cover_letter && onSave({ ...kit, cover_letter: e.target.value.trim() })
               }
               className={field + ' resize-y leading-relaxed'}
             />

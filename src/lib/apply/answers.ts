@@ -31,6 +31,8 @@ export interface Candidate {
   /** Your own figure for jobs paid in euros / dollars; takes the place of the posted range. */
   expectedEur?: string;
   expectedUsd?: string;
+  /** Your own cover letter (Application Kit): used as it is, instead of one the AI writes. */
+  coverLetter?: string;
   currency: string;
   workAuthorization: string;
   needsSponsorship: '' | 'yes' | 'no';
@@ -176,7 +178,8 @@ export function fillFromProfile(
   const option = (value: string) => (value ? { value } : null);
   const [first, ...rest] = c.fullName.trim().split(/\s+/);
 
-  if (field.type === 'file') return /cover/.test(label) ? null : { value: 'resume.pdf', note: 'your resume PDF' };
+  // A cover-letter upload is left for the letter RADAR writes (a "Motivation letter" upload got the resume before).
+  if (field.type === 'file') return isCoverLetter(field) ? null : { value: 'resume.pdf', note: 'your resume PDF' };
   // Sponsorship depends on where the job is, so it outranks an answer taught on another form.
   if (/sponsor/.test(label)) {
     const need = sponsorshipFor(job.location, c.needsSponsorship);
@@ -278,12 +281,13 @@ Rules:
 - Write in first person as a sharp engineer typing their own application: plain words, contractions where natural, short and longer sentences mixed, specific systems and real numbers from the materials. One concrete detail beats three adjectives. No summary line at the end.
 - Make the reader want to meet this person. Every written answer (about you, why us, a project, what you want next) carries one memorable, specific, dry line of humour drawn from real work: a bug that fought back, a number that embarrassed someone, a tool that refused to cooperate. Self-aware, never a joke for its own sake, never sarcastic about the company, never at anyone's expense. One such line per answer, the rest crisp and concrete.
 - Sound like an exceptional builder, not a polite applicant: a clear opinion, a sharp detail only someone who did the work would know, a confident close that is not a summary.
-- Never use humour on factual, legal, visa, consent, location or salary questions.
+- Never use humour on technical, factual, legal, visa, consent, location or salary questions.
+- A technical or knowledge question (explain a concept, compare tools, which techniques, methods or parameters, how would you design, debug or scale something) is answered like a strong engineer in an interview: correct, specific and complete. Name the main methods, say in a sentence what each does and when to use it, then tie one or two of them to something the candidate built, with its number when the materials give one. General engineering knowledge is allowed here; claims about the candidate still come only from the materials. Never return "" for a technical question. 150 to 250 words in two or three short paragraphs separated by a blank line.
 - Answer exactly the question asked, from your side. Never open by addressing the company ("You are building…", "Your mission…").
 - Use only facts from the materials given. Never invent employers, titles, dates, numbers, schools, visas or links.
 - A yes/no question about something the materials never mention (a security clearance, a licence, having worked here before): answer "No", since a "Yes" would be a claim nothing supports. Where they say where the candidate lives, answer location questions from it.
 - If the materials do not answer a question and either answer could be true, return "" for it. The candidate will answer it.
-- Short text fields: a few words. "Why this company / role": 2 to 4 sentences, under 80 words, tied to what the company builds and what the candidate has built. Other long answers: under 120 words.
+- Short text fields: a few words. "Why this company / role": 2 to 4 sentences, under 80 words, tied to what the company builds and what the candidate has built. Technical questions: as above. Other long answers: under 120 words.
 - "Why us" answers must name one specific thing from the job text (the product, a problem it mentions, its stack) and connect it to one specific thing the candidate built, with its number if there is one. No praise of the company ("leading", "definitive", "cutting-edge", "innovative", "world-class"), no restating the mission.
 - Pick the project that fits this job best (voice, RAG, agents, backend latency, data pipelines, extensions…), not always the same one.
 - A take-home exercise, assignment or test submission link: return "". Never put a portfolio or project link there.
@@ -295,9 +299,20 @@ Rules:
 
 Reply with JSON only: {"answers":[{"name":"<field name>","value":"<text>" or ["<option>", ...]}]}`;
 
-/** A box or an upload that asks for a cover letter (also "motivation letter", German "Anschreiben"). */
-export const isCoverLetter = (f: Pick<FormField, 'label' | 'name'>) =>
-  /cover[\s_-]?letter|motivation(al)? letter|letter of motivation|anschreiben/i.test(f.label + ' ' + f.name);
+const COVER =
+  /cover[\s_-]?letter|motivation(al)? letter|letter of motivation|anschreiben|message to the hiring (team|manager)/i;
+
+/**
+ * A box or an upload that asks for a cover letter (also "motivation letter", German "Anschreiben", SmartRecruiters'
+ * "Message to the Hiring Team"), or a free-text box whose hint invites one: Lever's "Additional information" says
+ * "Add a cover letter or anything else you want to share".
+ */
+export const isCoverLetter = (f: Pick<FormField, 'label' | 'name'> & Partial<Pick<FormField, 'type' | 'help'>>) =>
+  COVER.test(f.label + ' ' + f.name) || (f.type === 'textarea' && COVER.test(f.help || ''));
+
+/** Your own letter for one job: its "Dear Hiring Team" greeting names the company. Pure. */
+export const namedLetter = (letter: string, company: string) =>
+  company ? letter.trim().replace(/^Dear Hiring Team,/i, `Dear ${company} Hiring Team,`) : letter.trim();
 
 const Letter = z.object({ letter: z.string() });
 
@@ -379,8 +394,31 @@ export async function answerForm(
       !cover.includes(f) &&
       (f.options?.length || 0) <= MAX_AI_OPTIONS,
   );
-  if ((!ask.length && !cover.length) || ctx.draft === false)
-    return { fields: filled, model: null, aiError: null, humanized: null, coverLetter: null };
+  // Your own letter wins: the same words on every form, so it goes in with your facts, before any AI answer.
+  const own = c.coverLetter?.trim() ? namedLetter(c.coverLetter, ctx.job.company) : '';
+  const putLetter = (letter: string) => {
+    for (const f of cover)
+      Object.assign(
+        f,
+        f.type === 'file'
+          ? {
+              value: 'Cover Letter.pdf',
+              by: 'ai' as const,
+              note: own ? 'your letter, attached as a PDF' : 'written for this job, attached as a PDF',
+            }
+          : { value: letter, by: 'ai' as const, note: own ? 'your letter' : 'written for this job' },
+      );
+  };
+  if ((!ask.length && !cover.length) || ctx.draft === false) {
+    if (own && cover.length) putLetter(own);
+    return {
+      fields: filled,
+      model: null,
+      aiError: null,
+      humanized: null,
+      coverLetter: own && cover.length ? own : null,
+    };
+  }
 
   const candidate = [
     `NAME: ${c.fullName}`,
@@ -412,13 +450,21 @@ export async function answerForm(
     .join('\n\n');
 
   // The letter is drafted while the questions are answered. A letter that fails leaves its field to you.
-  const letterDraft = cover.length
-    ? completeJson(COVER_SYSTEM, user)
-        .then((r) => Letter.parse(JSON.parse(unfence(r.text))).letter.trim())
-        // Under 120 words is a note, not a letter: the field stays yours.
-        .then((t) => (t.split(/\s+/).length >= 120 ? t : ''))
-        .catch(() => '')
-    : Promise.resolve('');
+  const letterDraft =
+    cover.length && !own
+      ? completeJson(COVER_SYSTEM, user)
+          .then((r) => Letter.parse(JSON.parse(unfence(r.text))).letter.trim())
+          // Under 120 words is a note, not a letter: the field stays yours.
+          .then((t) => {
+            if (t.split(/\s+/).length >= 120) return t;
+            console.warn('[COVER] the draft was too short to send:', t.split(/\s+/).length, 'words');
+            return '';
+          })
+          .catch((e) => {
+            console.error('[COVER] no letter:', e instanceof Error ? e.message : e);
+            return '';
+          })
+      : Promise.resolve('');
   try {
     const { text, model } = ask.length ? await completeJson(SYSTEM, user) : { text: '{"answers":[]}', model: null };
     const parsed = Answers.safeParse(JSON.parse(unfence(text)));
@@ -456,15 +502,8 @@ export async function answerForm(
       { context: user, deadline: ctx.deadline },
     );
     for (const f of prose) f.value = values.get(f.name) ?? f.value;
-    const coverLetter = (draft && values.get(LETTER)) || draft || null;
-    if (coverLetter)
-      for (const f of cover)
-        Object.assign(
-          f,
-          f.type === 'file'
-            ? { value: 'Cover Letter.pdf', by: 'ai' as const, note: 'written for this job, attached as a PDF' }
-            : { value: coverLetter, by: 'ai' as const, note: 'written for this job' },
-        );
+    const coverLetter = cover.length ? own || (draft && values.get(LETTER)) || draft || null : null;
+    if (coverLetter) putLetter(coverLetter);
     return { fields: filled, model, aiError: null, humanized: prose.length || draft ? report : null, coverLetter };
   } catch (err) {
     const aiError = err instanceof Error ? err.message : String(err);

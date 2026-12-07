@@ -8,7 +8,11 @@
 
 const key = (tabId) => 'tab:' + tabId;
 const read = async (tabId) => (await chrome.storage.session.get(key(tabId)))[key(tabId)] || null;
-const write = (tabId, value) => chrome.storage.session.set({ [key(tabId)]: value });
+// The icon fills the page on its first click; on a tab RADAR already holds, it opens the panel (ON/OFF, RESET).
+const write = (tabId, value) => {
+  chrome.action.setPopup({ tabId, popup: 'popup.html' }).catch(() => {});
+  return chrome.storage.session.set({ [key(tabId)]: value });
+};
 const update = async (tabId, change) => {
   const entry = await read(tabId);
   if (entry) await write(tabId, { ...entry, ...change });
@@ -113,9 +117,36 @@ async function inject(tabId, frameId) {
   }
 }
 
+// ---- On / off and reset (the toolbar popup) ----
+
+const isOff = async () => !!(await chrome.storage.local.get('off')).off;
+const OFF_ERROR = 'the RADAR extension is switched off. Turn it on from its icon in the toolbar';
+const showPower = async () => {
+  if (!(await isOff())) return;
+  await chrome.action.setBadgeBackgroundColor({ color: '#5B6B5F' });
+  await chrome.action.setBadgeText({ text: 'OFF' });
+};
+
+/** RADAR lets go of a tab: it fills nothing more there, its panel goes, and a ZERO-DAY run hears why. */
+async function releaseTab(tabId, reason) {
+  const entry = await read(tabId);
+  if (!entry) return;
+  await chrome.storage.session.remove(key(tabId));
+  chrome.action.setPopup({ tabId, popup: '' }).catch(() => {});
+  chrome.tabs.sendMessage(tabId, { type: 'radar-off' }).catch(() => {}); // every frame of the tab stops
+  if (entry.auto && entry.radarTab && !entry.done)
+    tellRadar(entry, { type: 'autopilot', state: 'parked', reasons: [reason] });
+}
+
+async function releaseAll(reason) {
+  const all = await chrome.storage.session.get(null);
+  for (const k of Object.keys(all)) if (k.startsWith('tab:')) await releaseTab(Number(k.slice(4)), reason);
+}
+
 chrome.webNavigation.onCompleted.addListener(async ({ tabId, frameId, url }) => {
   const entry = /^https?:/.test(url) ? await read(tabId) : null;
-  if (!entry) return;
+  // Logged already: the pages you open next in this tab are yours, without a panel. Off: no page is touched.
+  if (!entry || entry.done || (await isOff())) return;
   // Arrived from a job board's link (the redirects in between never complete): the employer's page, for RADAR.
   if (frameId === 0 && entry.fromBoard && !AGGREGATOR.test(url)) {
     // Another job board behind the first one (Adzuna India sends most jobs to Cutshort): its Apply button uses
@@ -193,7 +224,9 @@ const RADAR_PAGE = /^(http:\/\/localhost:(3000|3100)|https:\/\/radar-neon-theta\
 
 // After an install, reload or update, RADAR tabs that were already open still hold the old bridge, which is cut
 // off from this worker: ↯ HACK would do nothing until you reloaded the page. Give them a fresh one now.
+chrome.runtime.onStartup.addListener(showPower);
 chrome.runtime.onInstalled.addListener(async () => {
+  showPower();
   const tabs = await chrome.tabs.query({ url: chrome.runtime.getManifest().content_scripts[0].matches });
   for (const tab of tabs)
     chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['radar-bridge.js'] }).catch(() => {});
@@ -212,7 +245,7 @@ const handlers = {
   },
   // From RADAR: open the form now. The packet may come with it, or a moment later through `arm`.
   launch(msg, sender) {
-    const opening = openForm(msg, sender);
+    const opening = isOff().then((off) => (off ? { ok: false, error: OFF_ERROR } : openForm(msg, sender)));
     launching.set(msg.matchId, opening);
     return opening.finally(() => launching.get(msg.matchId) === opening && launching.delete(msg.matchId));
   },
@@ -345,8 +378,14 @@ const handlers = {
     for (const tabId of await tabsForMatch(msg.matchId, true)) await chrome.tabs.remove(tabId).catch(() => {});
     return { ok: true };
   },
-  // From RADAR: how many jobs need you, on the extension's icon.
+  // From a form tab's panel (✕, or CLOSE RADAR ON THIS TAB after logging): RADAR lets go of that tab.
+  async release(msg, sender) {
+    await releaseTab(sender.tab.id, 'you closed RADAR on that tab');
+    return { ok: true };
+  },
+  // From RADAR: how many jobs need you, on the extension's icon (OFF stays there while it is off).
   async badge(msg) {
+    if (await isOff()) return { ok: true };
     await chrome.action.setBadgeBackgroundColor({ color: '#FACC15' });
     await chrome.action.setBadgeText({ text: msg.count ? String(msg.count) : '' });
     return { ok: true };
@@ -398,8 +437,54 @@ const handlers = {
   },
 };
 
+// From the toolbar popup.
+const popupHandlers = {
+  async state() {
+    const all = await chrome.storage.session.get(null);
+    const { resume, off } = await chrome.storage.local.get(['resume', 'off']);
+    return {
+      on: !off,
+      tabs: Object.entries(all).filter(([k, v]) => k.startsWith('tab:') && v && !v.done).length,
+      resume: resume ? resume.name : null,
+      version: chrome.runtime.getManifest().version,
+    };
+  },
+  async power(msg) {
+    if (msg.on) {
+      await chrome.storage.local.remove('off');
+      await chrome.action.setBadgeText({ text: '' });
+    } else {
+      await chrome.storage.local.set({ off: true });
+      await chrome.storage.session.set({ autopilotOn: false }); // no tab may press Submit
+      await releaseAll('the RADAR extension was switched off');
+      await showPower();
+    }
+    return popupHandlers.state();
+  },
+  // Stuck tabs, a ZERO-DAY switch left on, an adopt that never finished: all cleared, and RADAR is on again.
+  // Your resume and the daily ZERO-DAY time stay (forms need the one, RADAR's ZERO-DAY page set the other).
+  async reset() {
+    await releaseAll('the RADAR extension was reset');
+    await chrome.storage.session.clear();
+    await chrome.storage.local.remove(['off', 'radarOrigin']);
+    await chrome.action.setBadgeText({ text: '' });
+    launching.clear();
+    return popupHandlers.state();
+  },
+  async fill(msg) {
+    const tab = await chrome.tabs.get(msg.tabId).catch(() => null);
+    if (tab) await adopt(tab);
+    return { ok: !!tab };
+  },
+};
+
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
-  const handler = msg && sender.tab && handlers[msg.type];
+  // The popup is a page of this extension (no tab); everything else comes from a tab RADAR knows.
+  const fromPopup =
+    !sender.tab &&
+    sender.id === chrome.runtime.id &&
+    (sender.url || '').startsWith(chrome.runtime.getURL('popup.html'));
+  const handler = msg && (fromPopup ? popupHandlers[msg.type] : sender.tab && handlers[msg.type]);
   if (!handler) return false;
   handler(msg, sender).then(reply, (err) => reply({ ok: false, error: String((err && err.message) || err) }));
   return true; // the reply is async
@@ -407,7 +492,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
 
 // The daily alarm opens (or brings back) the /autopilot tab; the page starts the run itself.
 chrome.alarms.onAlarm.addListener(async (alarm) => {
-  if (alarm.name !== 'autopilot') return;
+  if (alarm.name !== 'autopilot' || (await isOff())) return;
   const { autopilotUrl } = await chrome.storage.local.get('autopilotUrl');
   if (!autopilotUrl) return;
   const [open] = await chrome.tabs.query({ url: autopilotUrl.split('?')[0] + '*' });
@@ -448,6 +533,8 @@ function readPage() {
 async function adopt(tab) {
   if (!tab || !/^https:/.test(tab.url || '')) return flash(tab && tab.id, 'https', '#FF5555');
   if (NEVER.test(tab.url)) return flash(tab.id, 'NO', '#FF5555'); // their terms forbid automation
+  // Off: the click opens the panel, where the switch is.
+  if (await isOff()) return chrome.action.openPopup().catch(() => flash(tab.id, 'OFF', '#5B6B5F'));
   if (await read(tab.id)) return flash(tab.id, 'ON', '#00FF41'); // already RADAR's
   let page;
   try {

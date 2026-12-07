@@ -18,10 +18,26 @@
   const TOP = window === window.top;
   // ZERO-DAY's settings for this tab ({ dryRun, consents }), or null: then you press Submit, as always.
   let AUTO = null;
-  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  // Switched off (the panel's ✕, the extension's OFF switch, or RESET): every wait below stops where it is, for good,
+  // so nothing more is typed, clicked or sent, and the panel goes away.
+  let OFF = false;
+  const offHooks = [];
+  const shutDown = () => {
+    if (OFF) return;
+    OFF = true;
+    for (const hook of offHooks)
+      try {
+        hook();
+      } catch {
+        // a page that already removed it: nothing to undo
+      }
+  };
+  chrome.runtime.onMessage.addListener((msg) => msg && msg.type === 'radar-off' && shutDown());
+  const sleep = (ms) => new Promise((resolve) => setTimeout(() => OFF || resolve(), ms));
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const ask = (msg) =>
     new Promise((resolve) => {
+      if (OFF) return; // switched off: never answers, so whatever waited on it stops
       try {
         chrome.runtime.sendMessage(msg, (res) => {
           void chrome.runtime.lastError;
@@ -695,11 +711,11 @@
 
   // The cover letter RADAR wrote for this job goes only into an upload that asks for one by name.
   let coverHere = false;
+  const isCoverInput = (i) =>
+    /cover[\s_-]?letter|motivation|anschreiben/i.test(labelText(i) + ' ' + i.name + ' ' + i.id);
   function attachCover(cover) {
     if (!cover || coverHere) return;
-    const input = deepAll(scope, 'input[type=file]').find((i) =>
-      /cover[\s_-]?letter|motivation|anschreiben/i.test(labelText(i) + ' ' + i.name + ' ' + i.id),
-    );
+    const input = deepAll(scope, 'input[type=file]').find(isCoverInput);
     if (!input || (input.files && input.files.length)) return;
     const bin = atob(cover.data);
     const bytes = new Uint8Array(bin.length);
@@ -840,6 +856,7 @@
     radio: 'select',
     buttons: 'select',
     checkboxes: 'multiselect',
+    file: 'file', // only a cover-letter upload is asked about (askRadar): RADAR writes the letter and sends its PDF
   };
   const sentToRadar = new Set(); // labels already asked in this tab: never twice
 
@@ -849,7 +866,13 @@
     const isKnown = (l) =>
       known.some((a) => a === l || (Math.min(a.length, l.length) > 12 && (a.startsWith(l) || l.startsWith(a))));
     const open = questions().filter(
-      (q) => TYPE[q.kind] && q.label && !answered(q) && !isKnown(norm(q.label)) && !sentToRadar.has(norm(q.label)),
+      (q) =>
+        TYPE[q.kind] &&
+        q.label &&
+        (q.kind !== 'file' || isCoverInput(q.el)) &&
+        !answered(q) &&
+        !isKnown(norm(q.label)) &&
+        !sentToRadar.has(norm(q.label)),
     );
     if (!open.length) return null;
     open.forEach((q) => sentToRadar.add(norm(q.label)));
@@ -882,6 +905,8 @@
           type: q.kind === 'text' && ['email', 'tel', 'url'].includes(q.el.type) ? q.el.type : TYPE[q.kind],
           required: q.required,
           ...(q.options && q.options.length ? { options: q.options.slice(0, 200).map((o) => o.slice(0, 300)) } : {}),
+          // A box's hint can be the only sign it wants a cover letter ("Add a cover letter or anything else…").
+          ...(q.el.placeholder ? { help: q.el.placeholder.slice(0, 300) } : {}),
         })),
       });
       if (!sent || !sent.ok) {
@@ -899,7 +924,13 @@
         }
         return exclusive(async () => {
           let n = 0;
-          for (const f of (entry.more.packet && entry.more.packet.fields) || []) {
+          const more = entry.more.packet || {};
+          // The cover-letter upload gets the letter RADAR just wrote, as a PDF (a packet's fields carry no files).
+          if ([...byName.values()].some((q) => q.kind === 'file')) {
+            attachCover(more.cover);
+            if (coverHere) n++;
+          }
+          for (const f of more.fields || []) {
             const asked = byName.get(f.name);
             // The page may have redrawn the question meanwhile: find it again by its label.
             const q = asked && (asked.el.isConnected ? asked : questions().find((x) => x.label === asked.label));
@@ -995,6 +1026,14 @@
       .state{font-size:9px;letter-spacing:.2em;padding:1px 6px;border:1px solid currentColor;color:#FACC15;white-space:nowrap}
       .min{all:unset;cursor:pointer;color:#8fae95;padding:0 4px;font-size:14px;line-height:1;transition:transform .35s ease,color .2s}
       .min:hover{color:#00FF41}.closed .min{transform:rotate(180deg)}
+      .x{all:unset;box-sizing:border-box;cursor:pointer;flex:none;display:grid;place-items:center;width:20px;height:20px;margin-left:2px;
+        border:1px solid rgba(143,174,149,.35);color:#8fae95;transition:color .15s,border-color .15s,background .15s,box-shadow .15s}
+      .x svg{width:9px;height:9px;stroke:currentColor;stroke-width:2;stroke-linecap:square;transition:transform .2s ease}
+      .x:hover,.x:focus-visible{color:#FF5555;border-color:#FF5555;background:rgba(255,85,85,.1);box-shadow:0 0 12px rgba(255,85,85,.35)}
+      .x:hover svg{transform:rotate(90deg)}.x:active{background:rgba(255,85,85,.22)}.min:focus-visible{color:#00FF41}
+      button.quit{display:flex;align-items:center;justify-content:center;gap:8px;border-color:rgba(255,85,85,.45);color:#ff8a8a}
+      button.quit svg{width:9px;height:9px;stroke:currentColor;stroke-width:2}
+      button.quit:hover{background:rgba(255,85,85,.1);color:#FF5555;border-color:#FF5555}
       .fold{display:grid;grid-template-rows:1fr;transition:grid-template-rows .38s cubic-bezier(.2,.8,.2,1),opacity .3s ease}
       .closed .fold{grid-template-rows:0fr;opacity:0}
       .fold>div{overflow:hidden;min-height:0}
@@ -1057,16 +1096,18 @@
       <i class="corner c1"></i><i class="corner c2"></i><i class="corner c3"></i><i class="corner c4"></i>
       <header title="Drag to move · double-click to fold"><span class="dot"></span><span class="title">RADAR://FILL</span>
         <span class="job"></span><span class="sig" aria-hidden="true"><i></i><i></i><i></i></span>
-        <span class="state">ARMED</span><button class="min" title="Fold / unfold" aria-label="Fold or unfold">▾</button></header>
+        <span class="state">ARMED</span><button class="min" title="Fold / unfold" aria-label="Fold or unfold">▾</button>
+        <button class="x" data-act="close" title="Close RADAR on this tab" aria-label="Close RADAR on this tab"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 1l8 8M9 1l-8 8"/></svg></button></header>
       <div class="hex" aria-hidden="true"></div><span class="trace" aria-hidden="true"></span>
       <div class="fold"><div><div class="body"><div class="log"></div>
         <div class="needs" hidden><b>NEEDS YOU · TYPE HERE, RADAR LEARNS</b><div class="list"></div></div>
         <div class="row"><button class="btn" data-act="submit">▼ SUBMIT</button><button class="btn go" data-act="sent">✓ I SUBMITTED IT</button></div>
+        <div class="row after" hidden><button class="btn quit" data-act="close"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 1l8 8M9 1l-8 8"/></svg>DONE · CLOSE RADAR HERE</button></div>
         <div class="note">Once every field is filled, a 60 s fuse sends it. Hold it any time to review.</div></div></div></div>
     </section>`;
     document.documentElement.appendChild(host);
     // Apps that hydrate the whole document (Greenhouse is a Remix app) drop nodes they did not render: put it back.
-    setInterval(() => host.isConnected || document.documentElement.appendChild(host), 400);
+    const keep = setInterval(() => host.isConnected || document.documentElement.appendChild(host), 400);
     const $ = (s) => root.querySelector(s);
     const hud = $('.hud');
     let stopFuse = null;
@@ -1075,9 +1116,16 @@
     const hexLine = () =>
       Array.from({ length: 24 }, () => ((Math.random() * 256) | 0).toString(16).padStart(2, '0')).join(' ');
     let tick = 0;
-    setInterval(() => {
+    const hex = setInterval(() => {
       if (hud.classList.contains('dragging') || ++tick % 4 === 0) $('.hex').textContent = hexLine();
     }, 90);
+    // Switched off: a burning fuse goes out (it never sends), and the panel leaves for good.
+    offHooks.push(() => {
+      if (stopFuse) stopFuse();
+      clearInterval(keep);
+      clearInterval(hex);
+      host.remove();
+    });
 
     // Fold and unfold, smoothly (the body's row height animates to 0).
     const fold = () => hud.classList.toggle('closed');
@@ -1217,7 +1265,7 @@
         );
       },
       on(act, fn) {
-        root.querySelector(`[data-act="${act}"]`).addEventListener('click', fn);
+        root.querySelectorAll(`[data-act="${act}"]`).forEach((b) => b.addEventListener('click', fn));
       },
       note: (text) => ($('.note').textContent = text),
       /** Before ZERO-DAY presses Submit: a 5 s countdown; resolves 'go' (time up or EXECUTE) or 'hold' (FREEZE). */
@@ -1313,6 +1361,7 @@
         api.state('LOGGED', '#00FF41');
         $('.needs').hidden = true;
         $('.row').hidden = true;
+        $('.after').hidden = false; // nothing left to do here: one click closes RADAR on this tab
         $('.note').textContent = text;
         const big = document.createElement('div');
         big.className = 'done';
@@ -1758,6 +1807,11 @@
     let entry = await ask({ type: 'packet' });
     if (!entry) return; // the worker only injects into tabs RADAR opened; stay silent if that entry is gone
     hud = mountHud(entry.packet ? entry.packet.job : 'RADAR');
+    // ✕ (any time) or CLOSE RADAR ON THIS TAB (after logging): RADAR lets go of this tab and fills nothing more in it.
+    hud.on('close', async () => {
+      await ask({ type: 'release' });
+      shutDown();
+    });
     // NEEDS YOU boxes: text fields follow your typing; on Enter (or leaving the box) the answer goes into the form
     // (choices are picked then) and to RADAR, which gives it to every later form that asks.
     const questionFor = (question, el) => (el && questionOf(el)) || questions().find((x) => x.label === question);
