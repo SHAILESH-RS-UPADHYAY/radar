@@ -95,6 +95,31 @@ export function pickForVault(
   return out;
 }
 
+/** A title as many employers write it: what comes before " - ", " | " or " (" (team, place, level). Pure. */
+export const titleKey = (title: string) =>
+  title
+    .toLowerCase()
+    .split(/ [-–|] | \(/)[0]
+    .replace(/[^a-z0-9+#]+/g, ' ')
+    .trim();
+
+/**
+ * The median similarity of the open jobs that share a title, for a job still waiting for its own vector: jobs with
+ * the same title sit close together. Undefined when no job with that title has a vector yet. Pure.
+ */
+export function titleTwins(jobs: { id: string; title: string }[], sims: Map<string, number>) {
+  const byTitle = new Map<string, number[]>();
+  for (const j of jobs) {
+    const s = sims.get(j.id);
+    if (s === undefined) continue;
+    const list = byTitle.get(titleKey(j.title));
+    if (list) list.push(s);
+    else byTitle.set(titleKey(j.title), [s]);
+  }
+  const median = new Map([...byTitle].map(([k, xs]) => [k, xs.sort((a, b) => a - b)[Math.floor(xs.length / 2)]]));
+  return (title: string) => median.get(titleKey(title));
+}
+
 /** Roles per company in some rows. */
 const countBy = (rows: { company: string }[], into = new Map<string, number>()) =>
   rows.reduce((m, r) => m.set(r.company, (m.get(r.company) || 0) + 1), into);
@@ -239,6 +264,8 @@ export async function matchUser(
 
   // A dream-company job with no vector yet still shows, at the similarity of the 400th closest job.
   const floorSim = closest[Math.min(closest.length, 400) - 1];
+  const twinSim = titleTwins(jobsOpen, sims);
+  const bar = profile.vault_min_score ?? 80;
   const userSkills = profileSkills(profile);
   const now = new Date().toISOString();
   const tooSenior = new Set<string>();
@@ -249,8 +276,13 @@ export async function matchUser(
     // Alert emails belong to the inbox they came from: another account's are not yours to be shown.
     if (fromAlert && !owns(job.external_id)) return [];
     const dream = dreamIds.has(job.company_id);
-    const sim = sims.get(job.id) ?? (dream ? floorSim : undefined);
-    if (sim === undefined) return []; // no vector yet: nothing to compare it by
+    // No vector yet: the free embedding quota runs days behind after a big intake (14,358 open jobs waited on
+    // 2026-12-07, half the fitting GHOST MODE ones). Estimated from jobs with the same title, the job shows now and
+    // goes first in the embedding queue (jobs_to_embed serves visible jobs first). An estimate never reaches the Vault.
+    const own = sims.get(job.id);
+    const sim = own ?? twinSim(job.title) ?? (dream ? floorSim : undefined);
+    if (sim === undefined) return []; // no vector and no job with its title: nothing to compare it by
+    const estimated = own === undefined;
     // Kept whatever they score: your dream companies, your own alerts, micro1's short posts (you asked for all
     // three), and what you already see.
     if (dream || fromAlert || provider === 'micro1' || seen.has(job.id)) always.add(job.id);
@@ -271,8 +303,14 @@ export async function matchUser(
         row: {
           user_id: userId,
           job_id: job.id,
-          score: blocked ? Math.min(result.score, GATED_SCORE) : result.score,
-          reasoning: blocked ? blocked + ' · ' + result.reasoning : result.reasoning,
+          score: blocked
+            ? Math.min(result.score, GATED_SCORE)
+            : estimated
+              ? Math.min(result.score, bar - 1)
+              : result.score,
+          reasoning: [blocked, estimated && 'Early estimate from open jobs with the same title', result.reasoning]
+            .filter(Boolean)
+            .join(' · '),
           matching_skills: result.matchingSkills,
           missing_skills: result.missingSkills,
           section: result.section,
@@ -282,8 +320,10 @@ export async function matchUser(
     ];
   });
   if (scored.length === 0) return { ...empty, message: 'No active jobs found.' };
+  // What is kept anyway takes none of the KEEP places, so alert jobs no longer crowd out the ATS jobs RADAR applies to.
   const best = new Set(
-    [...scored]
+    scored
+      .filter((x) => !always.has(x.row.job_id))
       .sort((a, b) => b.row.score - a.row.score)
       .slice(0, KEEP)
       .map((x) => x.row.job_id),
@@ -293,7 +333,6 @@ export async function matchUser(
   const rows = kept.map((x) => x.row);
   report({ stage: 'load', jobs: scored.length, dream: scored.filter((x) => dreamIds.has(x.job.company_id)).length });
 
-  const bar = profile.vault_min_score ?? 80;
   const scoreOf = new Map(rows.map((r) => [r.job_id, r.score]));
   const nameOf = new Map(
     jobs.map((j) => [j.id, (Array.isArray(j.companies) ? j.companies[0] : j.companies)?.name || '']),
