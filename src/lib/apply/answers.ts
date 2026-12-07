@@ -295,6 +295,32 @@ Rules:
 
 Reply with JSON only: {"answers":[{"name":"<field name>","value":"<text>" or ["<option>", ...]}]}`;
 
+/** A box or an upload that asks for a cover letter (also "motivation letter", German "Anschreiben"). */
+export const isCoverLetter = (f: Pick<FormField, 'label' | 'name'>) =>
+  /cover[\s_-]?letter|motivation(al)? letter|letter of motivation|anschreiben/i.test(f.label + ' ' + f.name);
+
+const Letter = z.object({ letter: z.string() });
+
+const COVER_SYSTEM = `You write the candidate's cover letter for one job, as the candidate would type it.
+
+Shape (five paragraphs, 230 to 300 words, one empty line between paragraphs):
+- "Dear <Company> Hiring Team,"
+- 1. "I'm applying for the <title> role." Then the job the candidate holds now and the product they build there, in one or two sentences that say what it does and who uses it.
+- 2. The work from the resume that answers this posting's main requirements. At least three things the candidate built or did, each a full sentence with its detail, and every number the resume gives for them (latency, uptime, tests, sources, accuracy). Quote one requirement in the posting's own words and name the work that answers it.
+- 3. One earlier job or one project of their own that is closest to this role, with what they built there.
+- 4. What the posting asks for that the materials do not show: a tool never used, a kind of role never held, a right to work the candidate lacks. One plain sentence each, no apology. Sponsorship is stated when NEEDS VISA SPONSORSHIP FOR THIS JOB is yes. Leave this paragraph out only when nothing is missing.
+- 5. Where the candidate is based, how their hours meet the team's, and that they would be glad to talk.
+- "Thank you for your time," and the candidate's name on its own line.
+
+Rules:
+- Use only facts from the materials given. Never invent employers, titles, dates, numbers, tools, visas or links. Work the resume says was done with a team is credited to the team.
+- A requirement the materials do not show is never claimed. Never count years in an area ("one year of customer-facing experience") unless the resume says it in those words.
+- First person, plain words, contractions ("I'm", "I've"), short and longer sentences mixed. No jokes.
+- No praise of the company, no restating its mission, no sentence about how well the candidate fits ("my background matches"), no "I am writing to", no summary line at the end.
+- Never write: ${STOCK_PHRASES.join(', ')}. No emojis, exclamation marks, dashes, semicolons, lists or markdown.
+
+Reply with JSON only: {"letter":"<the letter, paragraphs separated by \n\n>"}`;
+
 export interface AnswerContext {
   job: { title: string; company: string; location: string | null; description: string; salary?: JobSalary };
   resumeText: string;
@@ -324,7 +350,14 @@ export async function answerForm(
   fields: FormField[],
   c: Candidate,
   ctx: AnswerContext,
-): Promise<{ fields: FilledField[]; model: string | null; aiError: string | null; humanized: HumanizeReport | null }> {
+): Promise<{
+  fields: FilledField[];
+  model: string | null;
+  aiError: string | null;
+  humanized: HumanizeReport | null;
+  /** The letter written for this job when the form asks for one (a box or an upload), else null. */
+  coverLetter: string | null;
+}> {
   const filled: FilledField[] = fields.map((f) => {
     // A consent stays yours, unless you already decided this exact one on an earlier form.
     if (YOUR_CALL.test(f.label) && !c.learned?.[learnKey(f.label)])
@@ -334,11 +367,20 @@ export async function answerForm(
     return { ...f, value: '', by: 'you' };
   });
 
+  // A cover letter is its own piece of writing: one letter for the job, put in the box or attached as a PDF.
+  const cover = filled.filter(
+    (f) => f.by === 'you' && isCoverLetter(f) && ['file', 'textarea', 'text'].includes(f.type),
+  );
   const ask = filled.filter(
     (f) =>
-      f.by === 'you' && !YOUR_CALL.test(f.label) && f.type !== 'file' && (f.options?.length || 0) <= MAX_AI_OPTIONS,
+      f.by === 'you' &&
+      !YOUR_CALL.test(f.label) &&
+      f.type !== 'file' &&
+      !cover.includes(f) &&
+      (f.options?.length || 0) <= MAX_AI_OPTIONS,
   );
-  if (!ask.length || ctx.draft === false) return { fields: filled, model: null, aiError: null, humanized: null };
+  if ((!ask.length && !cover.length) || ctx.draft === false)
+    return { fields: filled, model: null, aiError: null, humanized: null, coverLetter: null };
 
   const candidate = [
     `NAME: ${c.fullName}`,
@@ -369,11 +411,25 @@ export async function answerForm(
     .filter(Boolean)
     .join('\n\n');
 
+  // The letter is drafted while the questions are answered. A letter that fails leaves its field to you.
+  const letterDraft = cover.length
+    ? completeJson(COVER_SYSTEM, user)
+        .then((r) => Letter.parse(JSON.parse(unfence(r.text))).letter.trim())
+        // Under 120 words is a note, not a letter: the field stays yours.
+        .then((t) => (t.split(/\s+/).length >= 120 ? t : ''))
+        .catch(() => '')
+    : Promise.resolve('');
   try {
-    const { text, model } = await completeJson(SYSTEM, user);
+    const { text, model } = ask.length ? await completeJson(SYSTEM, user) : { text: '{"answers":[]}', model: null };
     const parsed = Answers.safeParse(JSON.parse(unfence(text)));
     if (!parsed.success)
-      return { fields: filled, model, aiError: 'The AI reply could not be read. Try again.', humanized: null };
+      return {
+        fields: filled,
+        model,
+        aiError: 'The AI reply could not be read. Try again.',
+        humanized: null,
+        coverLetter: null,
+      };
     const byName = new Map(parsed.data.answers.map((a) => [a.name, a.value]));
     for (const f of filled) {
       if (f.by !== 'you' || !byName.has(f.name)) continue;
@@ -387,15 +443,31 @@ export async function answerForm(
       if (Array.isArray(value) ? value.length : value) Object.assign(f, { value, by: 'ai' as const });
     }
 
+    const draft = await letterDraft;
     const prose = filled.filter(isProse);
+    const LETTER = '\u0000cover-letter';
     const { values, report } = await humanize(
-      prose.map((f) => ({ name: f.name, label: f.label, value: f.value as string })),
+      [
+        ...prose.map((f) => ({ name: f.name, label: f.label, value: f.value as string })),
+        ...(draft
+          ? [{ name: LETTER, label: 'Cover letter (keep the greeting, the paragraphs and the sign-off)', value: draft }]
+          : []),
+      ],
       { context: user, deadline: ctx.deadline },
     );
     for (const f of prose) f.value = values.get(f.name) ?? f.value;
-    return { fields: filled, model, aiError: null, humanized: prose.length ? report : null };
+    const coverLetter = (draft && values.get(LETTER)) || draft || null;
+    if (coverLetter)
+      for (const f of cover)
+        Object.assign(
+          f,
+          f.type === 'file'
+            ? { value: 'Cover Letter.pdf', by: 'ai' as const, note: 'written for this job, attached as a PDF' }
+            : { value: coverLetter, by: 'ai' as const, note: 'written for this job' },
+        );
+    return { fields: filled, model, aiError: null, humanized: prose.length || draft ? report : null, coverLetter };
   } catch (err) {
     const aiError = err instanceof Error ? err.message : String(err);
-    return { fields: filled, model: null, aiError, humanized: null };
+    return { fields: filled, model: null, aiError, humanized: null, coverLetter: null };
   }
 }

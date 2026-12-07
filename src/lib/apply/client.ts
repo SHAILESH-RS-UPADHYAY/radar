@@ -25,6 +25,9 @@ export interface Prepared {
   humanized: HumanizeReport | null;
   tailoredId: string | null;
   kitReady: boolean;
+  /** The letter written for this job, and its PDF when the form has an upload for it. */
+  coverLetter?: string | null;
+  coverPdf?: { name: string; data: string } | null;
 }
 
 /** Read the posting's application form (or the questions given) and answer it; `draft: false` = facts only, fast. */
@@ -173,6 +176,7 @@ export async function packForm(
       // The questions RADAR read itself; on a form it could not read, the extension reads them all.
       asked: d.source === 'standard' ? [] : d.fields.map((f) => f.label),
       partial: extra.partial,
+      ...(d.coverPdf ? { cover: d.coverPdf } : {}),
     },
   );
 }
