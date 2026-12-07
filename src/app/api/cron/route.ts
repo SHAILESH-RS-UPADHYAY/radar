@@ -8,7 +8,7 @@ import { isCronAuthorized } from '@/lib/pipeline/cron-auth';
 export const maxDuration = 300;
 export const dynamic = 'force-dynamic';
 
-// The automatic loop, every 6 hours (vercel.json): scrape every source → score new jobs for every user → strong
+// The automatic loop, every 3 hours (vercel.json): scrape every source → score new jobs for every user → strong
 // matches into the Vault. .github/workflows/radar-cron.yml can call it too (manual runs, or extra runs).
 const TRIGGERS = new Set(['github-actions', 'manual']);
 async function handle(req: NextRequest) {
