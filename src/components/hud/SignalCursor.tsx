@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef } from 'react';
-import { bits, curvature, fmt, wrapAngle } from '@/lib/cursor-math';
+import { bits, curvature, fmt, wrapAngle } from '@/lib/ui/cursor-math';
 
 // The mouse as a RADAR operator's pointer, drawn on one canvas:
 // • a reticle that eases after the pointer: ring, turning radar sweep, compass ticks, live coordinates

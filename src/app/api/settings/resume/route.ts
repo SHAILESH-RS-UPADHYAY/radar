@@ -3,7 +3,7 @@ import { auth } from '@clerk/nextjs/server';
 import { createServerClient } from '@/lib/supabase/client';
 import { extractSkills, normalizeSkill } from '@/lib/scraper/utils';
 import { extractPdfText } from '@/lib/resume/resume';
-import { loadSettingsProfile, splitList } from '@/lib/resume/profile';
+import { loadSettingsProfile } from '@/lib/resume/profile';
 import { resumeProblem } from '@/lib/validate';
 
 export const maxDuration = 60;
@@ -42,7 +42,6 @@ export async function POST(req: NextRequest) {
     if (!current) return fail('Complete onboarding first.', 404);
 
     const skills = [...new Set([...(current.skills || []), ...extractSkills(text)].map(normalizeSkill))].slice(0, 100);
-    const roles = splitList(current.current_role);
 
     const { error: updateErr } = await supabase
       .from('user_profiles')

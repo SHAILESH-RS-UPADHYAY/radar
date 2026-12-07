@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { HudPanel } from '@/components/hud/Hud';
-import { LOOKS, onLookChange, readLook, switchLook, type LookChoice } from '@/lib/looks';
+import { LOOKS, onLookChange, readLook, switchLook, type LookChoice } from '@/lib/ui/looks';
 
 /**
  * CONFIG://LOOK — how RADAR looks on this device. RADAR (the original) is the default; the others re-skin the whole

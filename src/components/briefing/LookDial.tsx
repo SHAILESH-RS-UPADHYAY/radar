@@ -2,7 +2,7 @@
 
 import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { animate, type AnimationPlaybackControls } from 'framer-motion';
-import { LOOKS } from '@/lib/looks';
+import { LOOKS } from '@/lib/ui/looks';
 import { tick, wakeSound } from './dial-sound';
 import './briefing.css';
 

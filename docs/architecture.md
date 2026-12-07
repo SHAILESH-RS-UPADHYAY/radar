@@ -60,9 +60,9 @@ GitHub Actions workflow runs all three on demand.
 │                                                                may open (never LinkedIn, Indeed or search APIs'
 │                                                                sites), or the employer page a board led to
 ├─ retire / reviveReopenedMatches() closed postings leave both lists; reopened ones come back
-├─ syncAllGmail()                   src/lib/integrations/gmail.ts             recruiter replies → ops_events → C2 · OPS stage;
+├─ syncAllGmail()                   src/lib/integrations/gmail.ts recruiter replies → ops_events → C2 · OPS stage;
 │                                                                an application RADAR never saw is opened from mail
-└─ autoOverclockAll()               src/lib/autopilot/overclock.ts         opt-in, daily cap, 50–79% matches → tailored CV
+└─ autoOverclockAll()               src/lib/autopilot/overclock.ts opt-in, daily cap, 50–79% matches → tailored CV
 ```
 
 A run that hits the time limit stops cleanly; the next run starts with the companies that were skipped.
