@@ -8,6 +8,7 @@ import {
   supplyByCity,
   type PickOptions,
   type QueueCandidate,
+  queueFormUrl,
 } from './autopilot';
 
 const job = (over: Partial<QueueCandidate>): QueueCandidate => ({
@@ -165,5 +166,35 @@ describe('posting duplicates', () => {
     const o = { ...opts, appliedPostings: new Set(['jobs.lever.co/e/1']) };
     expect(notEligible(job({ postings: ['jobs.lever.co/e/1'] }), o)).toBe('already applied to this posting');
     expect(notEligible(job({ postings: ['jobs.lever.co/e/2'] }), o)).toBeNull();
+  });
+});
+
+describe('queueFormUrl', () => {
+  const board = { ats_provider: 'jobicy', ats_identifier: null };
+  it('opens a board job on the employer form its Apply link led to, and an ATS job on its own form', () => {
+    expect(
+      queueFormUrl({
+        external_id: '156098',
+        apply_url: 'https://jobicy.com/jobs/156098-applied-ai-engineer-2',
+        resolved_url: 'https://job-boards.greenhouse.io/future/jobs/4745515005',
+        companies: board,
+      }),
+    ).toBe('https://job-boards.greenhouse.io/embed/job_app?for=future&token=4745515005');
+    expect(
+      queueFormUrl({
+        external_id: '9',
+        apply_url: 'https://jobicy.com/jobs/9',
+        resolved_url: 'https://apply.workable.com/acme/j/ABC123/',
+        companies: board,
+      }),
+    ).toBe('https://apply.workable.com/acme/j/ABC123/');
+    expect(
+      queueFormUrl({
+        external_id: '123',
+        apply_url: 'https://job-boards.greenhouse.io/stripe/jobs/123',
+        resolved_url: 'https://stripe.com/jobs/listing/x/123',
+        companies: { ats_provider: 'greenhouse', ats_identifier: 'stripe' },
+      }),
+    ).toBe('https://job-boards.greenhouse.io/embed/job_app?for=stripe&token=123');
   });
 });
