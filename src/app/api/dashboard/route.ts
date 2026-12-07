@@ -7,6 +7,7 @@ import { createServerClient } from '@/lib/supabase/client';
 import { isSchemaMissing } from '@/lib/supabase/errors';
 import type { OpsEvent } from '@/components/dashboard/types';
 import { applicationFormUrl, atsFromUrl } from '@/lib/apply/form';
+import { applyLane } from '@/lib/apply/lane';
 import { ALERT_SOURCE_KEYS, capPerCompany, companyKey } from '@/lib/vault/filters';
 import { alertOwnership } from '@/lib/integrations/alert-owner';
 import { jobKey } from '@/lib/scraper/utils';
@@ -37,7 +38,7 @@ const TIERS = [
   BASE + OPS + job(''),
   BASE + job(''),
 ];
-/** Discovery shows the best this many, after each company is held to its share (capPerCompany). */
+/** Discovery shows the best this many in each pile (GHOST MODE, MANUAL OVERRIDE), after each company is held to its share. */
 const DISCOVERY_SHOWN = 300;
 const DISCOVERY_READ = 1000;
 const ALERTS_READ = 300;
@@ -58,6 +59,8 @@ function load(supabase: SupabaseClient, userId: string, select: string) {
       .eq('user_id', userId)
       .eq('status', 'new')
       .eq('jobs.is_active', true)
+      // Alert jobs come from the next query: here they would take places from the jobs RADAR applies to alone.
+      .not('jobs.companies.ats_provider', 'in', `(${ALERT_SOURCE_KEYS.join(',')})`)
       .order('score', { ascending: false })
       .limit(DISCOVERY_READ),
     // Jobs from your own alert emails are listed whatever their score: their short cards score lower than full JDs.
@@ -131,7 +134,10 @@ export async function GET() {
     [...candidates.values()].filter(fresh).map((m) => ({ ...m, company: nameOf(m) })),
     applications,
   );
-  const shown = [...kept.filter((m) => !fromAlerts(m)).slice(0, DISCOVERY_SHOWN), ...kept.filter(fromAlerts)];
+  // Each pile gets its own places: board and Workday jobs no longer push out the ones RADAR submits by itself.
+  const pile = (lane: 'auto' | 'you') =>
+    kept.filter((m) => !fromAlerts(m) && applyLane(m.jobs).lane === lane).slice(0, DISCOVERY_SHOWN);
+  const shown = [...pile('auto'), ...pile('you'), ...kept.filter(fromAlerts)];
 
   // RADAR's own saves leave the Vault once the company has its two open applications; your own saves stay.
   const capped = (m: any) => m.status === 'saved' && m.auto_saved && (applications.get(nameOf(m)) || 0) >= PER_COMPANY;

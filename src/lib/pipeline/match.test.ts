@@ -1,5 +1,34 @@
 import { describe, expect, it } from 'vitest';
-import { pickForVault } from './match';
+import { pickForVault, titleKey, titleTwins } from './match';
+
+describe('titleTwins', () => {
+  it('reads a title without its team, place or level suffix', () => {
+    expect(titleKey('Software Engineer - Platform')).toBe('software engineer');
+    expect(titleKey('AI Engineer (Remote, India)')).toBe('ai engineer');
+    expect(titleKey('Backend Engineer | Bengaluru')).toBe('backend engineer');
+    expect(titleKey('C++ / C# Developer')).toBe('c++ c# developer');
+  });
+  it('gives a job without a vector the median similarity of open jobs with its title', () => {
+    const jobs = [
+      { id: 'a', title: 'AI Engineer' },
+      { id: 'b', title: 'AI Engineer - Agents' },
+      { id: 'c', title: 'AI Engineer (Remote)' },
+      { id: 'd', title: 'Account Executive' },
+    ];
+    const twin = titleTwins(
+      jobs,
+      new Map([
+        ['a', 0.7],
+        ['b', 0.6],
+        ['c', 0.65],
+        ['d', 0.4],
+      ]),
+    );
+    expect(twin('AI Engineer | London')).toBe(0.65);
+    expect(twin('Account Executive')).toBe(0.4);
+    expect(twin('Data Scientist')).toBeUndefined();
+  });
+});
 
 describe('pickForVault', () => {
   const c = (id: string, company: string, score: number) => ({ id, company, score });
