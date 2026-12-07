@@ -4,7 +4,7 @@
 // RADAR — Job-board sources (many employers per source)
 // ============================
 // Each of these is a free public feed. The real employer is stored in `employer`.
-//   hackernews  "Ask HN: Who is hiring?" (latest month), via the official Algolia HN API
+//   hackernews  "Ask HN: Who is hiring?" (this month and last), one job per role named, via the official Algolia HN API
 //   remotive    remotive.com/api — ToS: link back to Remotive, don't hammer (a few calls a day)
 //   remoteok    remoteok.com/api — ToS: credit Remote OK and link to the job URL
 //   arbeitnow   arbeitnow.com/api/job-board-api
@@ -27,6 +27,7 @@ import {
   finalizeJob,
   htmlToText,
   isRelevantTitle,
+  jobKey,
   parseSalaryRange,
   searchTerms,
   splitEnvList,
@@ -151,6 +152,8 @@ async function scrapeWorkingNomads(): Promise<ScrapedJob[]> {
 // ---------- Hacker News: Who is hiring? ----------
 const ROLE_WORDS =
   /engineer|developer|scientist|designer|manager|lead|architect|analyst|sre|devops|founding|intern|researcher|programmer|swe|full[- ]?stack|frontend|backend|ml|ai/i;
+/** The word that names the job itself ("engineering" and "team" do not). */
+const ROLE_NOUN = /\b(engineer|developer|scientist|programmer|architect|analyst|sre|devops|researcher|swe|mle)s?\b/gi;
 
 /**
  * Posts conventionally start "Company | Role | Location | Remote | Salary | url".
@@ -166,8 +169,10 @@ export function parseHnPost(
     .filter(Boolean);
   if (parts.length < 2) return null;
 
+  // "*Thinkwell Is Hiring: AI Engineers, …" names the company before "is hiring" or the colon.
   const employer = parts[0]
-    .replace(/\(.*?\)/g, '')
+    .replace(/\(.*?\)|\*/g, '')
+    .split(/\s+is hiring\b|:/i)[0]
     .trim()
     .slice(0, 80);
   const rest = parts.slice(1);
@@ -178,7 +183,10 @@ export function parseHnPost(
       (p) =>
         p !== title &&
         p !== salary &&
-        /remote|onsite|on-site|hybrid|[A-Z][a-z]+,|\b(US|USA|UK|EU|India|Europe|NYC|SF)\b/.test(p),
+        !p.match(ROLE_NOUN) &&
+        /remote|onsite|on-site|hybrid|Remote|REMOTE|Hybrid|HYBRID|Onsite|ONSITE|[A-Z][a-z]+,|\b(US|USA|UK|EU|India|Europe|NYC|SF)\b/.test(
+          p,
+        ),
     ) || '';
   const hrefs = [...html.matchAll(/href="([^"]+)"/g)].map((m) => decodeEntities(m[1]));
   const url = hrefs.find((h) => /jobs|careers|apply|greenhouse|lever|ashby|workable/i.test(h)) || hrefs[0] || null;
@@ -187,38 +195,103 @@ export function parseHnPost(
   return { employer, title: title.slice(0, 200), location, salary, url };
 }
 
+/** Words of a sentence or a requirement ("5+ years as a backend engineer"), never of a job title. */
+const NOT_A_TITLE =
+  /\b(you|your|we|we're|our|us|years?|experience|looking|hiring|join|who|will|are|is|have|has|with|as an?|help)\b|[.?!]$/i;
+
+/**
+ * The job titles one line of a post names: "- Senior Backend Developer ($149k): https://…", "*1. AI Engineer:* Python",
+ * "Roles: Data Scientist, ML Engineer", "Senior Applied Scientist (NLP) | Montreal | Hybrid". Pure.
+ */
+export function rolesInLine(line: string): string[] {
+  let text = line
+    .replace(/https?:\/\/\S+/g, ' ')
+    .replace(/\[[^\]]*\]|\([^)]*\)|\*/g, ' ')
+    .replace(/^[\s\-–—•·+>#]+/, '')
+    .replace(/^\d+[.)]\s+/, '')
+    .trim();
+  const colon = text.indexOf(':');
+  if (colon > 0) text = text.slice(0, colon).match(ROLE_NOUN) ? text.slice(0, colon) : text.slice(colon + 1);
+  const out: string[] = [];
+  for (const part of text.split(/\s+[–—-]\s+|\s*[|;]\s*/)) {
+    // "Backend Engineer, ML Engineer" is two jobs; "Software Engineer, MLOps" is one.
+    const pieces = (part.match(ROLE_NOUN)?.length ?? 0) > 1 ? part.split(/,|\s+(?:and|&|\+)\s+/) : [part];
+    for (const piece of pieces) {
+      const title = piece.replace(/\s+/g, ' ').replace(/^[\s,:–—-]+|[\s,:–—-]+$/g, '');
+      if (title.length < 3 || title.length > 70 || title.split(' ').length > 8) continue;
+      // A title is capitalised ("Senior Engineer", "iOS Engineer"); "engineer" alone is a word from a sentence.
+      if (!/[A-Z]/.test(title.split(' ')[0])) continue;
+      if (!title.match(ROLE_NOUN) || NOT_A_TITLE.test(title) || !isRelevantTitle(title)) continue;
+      out.push(title);
+    }
+  }
+  return out;
+}
+
+/**
+ * Every role a post names, each with the link on its own line when it has one (often its ATS posting). A post that
+ * names its roles only in a sentence ("4 Senior SWEs") gets the first role phrase in it. Pure.
+ */
+export function hnRoles(html: string, firstLineTitle = ''): { title: string; url: string | null }[] {
+  const roles: { title: string; url: string | null }[] = [];
+  html.split(/<p>|<br\s*\/?>|\n/i).forEach((raw, n) => {
+    const text = decodeEntities(raw.replace(/<[^>]+>/g, ' '));
+    // The first line opens with the employer ("Acme | Senior Engineer | Remote") and links its website.
+    const href = n ? [...raw.matchAll(/href="([^"]+)"/g)].map((m) => decodeEntities(m[1]))[0] : undefined;
+    for (const title of rolesInLine(n ? text : text.split('|').slice(1).join('|'))) {
+      if (roles.length < 8 && !roles.some((r) => r.title.toLowerCase() === title.toLowerCase()))
+        roles.push({ title, url: href || null });
+    }
+  });
+  if (roles.length) return roles;
+  const phrase = decodeEntities(html.replace(/<[^>]+>/g, ' ')).match(
+    /((?:[A-Z][\w+#/.-]*\s+){0,3})(Engineer|Developer|Scientist|Programmer|SWE|MLE)s?\b/,
+  );
+  const title = phrase ? (phrase[1] + phrase[2]).trim() : firstLineTitle;
+  return title && isRelevantTitle(title) ? [{ title, url: null }] : [];
+}
+
 async function scrapeHackerNews(): Promise<ScrapedJob[]> {
   const search = await fetchJson<any>(
     'https://hn.algolia.com/api/v1/search_by_date?tags=story,author_whoishiring&hitsPerPage=10',
   );
-  const thread = (search.hits || []).find((h: any) => /who is hiring/i.test(h.title || ''));
-  if (!thread) return [];
-
-  const item = await fetchJson<any>('https://hn.algolia.com/api/v1/items/' + thread.objectID, { timeoutMs: 40000 });
-  const jobs: ScrapedJob[] = [];
-  for (const c of item.children || []) {
-    if (!c.text || c.author === 'whoishiring') continue;
-    const parsed = parseHnPost(c.text);
-    if (!parsed || !isRelevantTitle(parsed.title)) continue;
-    const pay = parseSalaryRange(parsed.salary);
-    const hnLink = 'https://news.ycombinator.com/item?id=' + c.id;
-    jobs.push(
-      finalizeJob({
-        external_id: String(c.id),
-        title: parsed.title,
-        description: htmlToText(c.text) + '\n\nHN post: ' + hnLink,
-        location: parsed.location,
-        apply_url: parsed.url || hnLink,
-        department: null,
-        salary_min: pay.min,
-        salary_max: pay.max,
-        salary_currency: pay.currency,
-        posted_at: toIso(c.created_at_i),
-        employer: parsed.employer,
-      }),
-    );
+  // This month's thread and last month's: early in a month the new one has few posts, and a post from four weeks ago
+  // is often still open. Newest first, so a company that posted in both keeps its newest post.
+  const threads = (search.hits || []).filter((h: any) => /who is hiring/i.test(h.title || '')).slice(0, 2);
+  const jobs = new Map<string, ScrapedJob>();
+  for (const thread of threads) {
+    const item = await fetchJson<any>('https://hn.algolia.com/api/v1/items/' + thread.objectID, { timeoutMs: 40000 });
+    for (const c of item.children || []) {
+      if (!c.text || c.author === 'whoishiring') continue;
+      const post = parseHnPost(c.text);
+      if (!post) continue;
+      const pay = parseSalaryRange(post.salary);
+      const hnLink = 'https://news.ycombinator.com/item?id=' + c.id;
+      // One job per role the post names (it used to be one per post, titled from its first line, and a post whose
+      // first line named no role was dropped: 56 of December 2026's 177).
+      hnRoles(c.text, post.title).forEach((role, i) => {
+        const key = jobKey(post.employer, role.title);
+        if (jobs.has(key)) return;
+        jobs.set(
+          key,
+          finalizeJob({
+            external_id: i ? `${c.id}-${i}` : String(c.id),
+            title: role.title,
+            description: htmlToText(c.text) + '\n\nHN post: ' + hnLink,
+            location: post.location,
+            apply_url: role.url || post.url || hnLink,
+            department: null,
+            salary_min: pay.min,
+            salary_max: pay.max,
+            salary_currency: pay.currency,
+            posted_at: toIso(c.created_at_i),
+            employer: post.employer,
+          }),
+        );
+      });
+    }
   }
-  return jobs;
+  return [...jobs.values()];
 }
 
 // ---------- Remotive ----------
