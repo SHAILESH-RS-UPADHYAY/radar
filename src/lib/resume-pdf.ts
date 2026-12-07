@@ -58,6 +58,37 @@ export function wrap(text: string, font: PDFFont, size: number, width: number): 
 const ACCENT = rgb(0.09, 0.27, 0.55); // one quiet navy: headings, name, links
 
 /** One page when it fits: the type shrinks a step at a time (never under 85%) before a second page starts. */
+/** A cover letter as a one-column A4 PDF: name, one contact line, then the letter's paragraphs. */
+export async function renderLetterPdf(name: string, contact: string[], letter: string): Promise<Uint8Array> {
+  const doc = await PDFDocument.create();
+  const regular = await doc.embedFont(StandardFonts.Helvetica);
+  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  doc.setTitle(pdfSafe(name + ' - Cover Letter'));
+  doc.setAuthor(pdfSafe(name));
+  doc.setCreator('RADAR');
+  const x = 64;
+  const width = PAGE.width - x * 2;
+  let page = doc.addPage([PAGE.width, PAGE.height]);
+  let y = PAGE.height - 64;
+  const line = (s: string, size: number, font = regular, color = INK) => {
+    if (y - size * 1.5 < 56) {
+      page = doc.addPage([PAGE.width, PAGE.height]);
+      y = PAGE.height - 64;
+    }
+    y -= size * 1.5;
+    page.drawText(s, { x, y, size, font, color });
+  };
+  line(pdfSafe(name), 18, bold);
+  for (const l of wrap(pdfSafe(contact.filter(Boolean).join('  |  ')), regular, 9, width)) line(l, 9, regular, MUTED);
+  y -= 18;
+  for (const para of letter.split(/\n\s*\n/)) {
+    // A sign-off keeps its own lines ("Thank you for your time," then the name).
+    for (const part of para.split('\n')) for (const l of wrap(pdfSafe(part), regular, 11, width)) line(l, 11);
+    y -= 9;
+  }
+  return doc.save();
+}
+
 export async function renderResumePdf(resume: TailoredResume): Promise<Uint8Array> {
   let doc = await draw(resume, 1);
   for (const k of [0.94, 0.89, 0.85]) {

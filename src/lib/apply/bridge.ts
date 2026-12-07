@@ -14,6 +14,8 @@ export interface FillPacket {
   /** label and type let the extension find a field by its label when the name is unknown, and pick from comboboxes. */
   fields: { name: string; label: string; type: string; value: string | string[]; submit?: string }[];
   resume?: { name: string; data: string };
+  /** The cover letter PDF, for a form that has an upload for one. */
+  cover?: { name: string; data: string };
   /** Every question RADAR read on this form, answered or not: the extension asks RADAR only about the others. */
   asked?: string[];
   /** More answers follow (the AI is still drafting): the extension keeps the tab ready for them. */
@@ -25,7 +27,7 @@ export function fillPacket(
   job: string,
   fields: FilledField[],
   resume?: FillPacket['resume'],
-  extra: Pick<FillPacket, 'asked' | 'partial'> = {},
+  extra: Pick<FillPacket, 'asked' | 'partial' | 'cover'> = {},
 ): FillPacket {
   return {
     radar: 1,

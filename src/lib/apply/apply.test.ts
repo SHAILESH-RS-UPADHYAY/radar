@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { applicationFormUrl, parseGreenhouseForm, parseLeverForm } from './form';
-import { abroadPay, answerForm, fillFromProfile, sponsorshipFor, tooThin, YOUR_CALL, type Candidate } from './answers';
+import {
+  abroadPay,
+  answerForm,
+  fillFromProfile,
+  isCoverLetter,
+  sponsorshipFor,
+  tooThin,
+  YOUR_CALL,
+  type Candidate,
+} from './answers';
 import { fillPacket } from './bridge';
 
 // Shapes copied from live postings (Greenhouse ?questions=true, a Lever apply page), cut down.
@@ -326,5 +335,15 @@ describe('abroadPay', () => {
       /^GBP 60k–80k/,
     );
     expect(abroadPay({ location: 'Bengaluru' }, 'text', own)).toBeNull();
+  });
+});
+
+describe('isCoverLetter', () => {
+  it('spots a cover letter box or upload, and leaves the resume alone', () => {
+    expect(isCoverLetter({ label: 'Cover letter (Optional)', name: 'q3' })).toBe(true);
+    expect(isCoverLetter({ label: 'Attach', name: 'cover_letter' })).toBe(true);
+    expect(isCoverLetter({ label: 'Motivation letter', name: 'q' })).toBe(true);
+    expect(isCoverLetter({ label: 'Resume/CV', name: 'resume' })).toBe(false);
+    expect(isCoverLetter({ label: 'Which book cover do you like?', name: 'q' })).toBe(false);
   });
 });

@@ -260,7 +260,7 @@
         const block = q.el.closest('[class*="fieldEntry"], .field, fieldset, [class*="upload"]') || q.el.parentElement;
         return (
           !!block &&
-          /\.(pdf|docx?|rtf|txt)/i.test(block.textContent || '') &&
+          /\.(pdf|docx?|rtf|txt)\b/i.test(block.textContent || '') &&
           /replace|remove|delete/i.test(block.textContent || '')
         );
       }
@@ -693,6 +693,26 @@
     return 'attached';
   }
 
+  // The cover letter RADAR wrote for this job goes only into an upload that asks for one by name.
+  let coverHere = false;
+  function attachCover(cover) {
+    if (!cover || coverHere) return;
+    const input = deepAll(scope, 'input[type=file]').find((i) =>
+      /cover[\s_-]?letter|motivation|anschreiben/i.test(labelText(i) + ' ' + i.name + ' ' + i.id),
+    );
+    if (!input || (input.files && input.files.length)) return;
+    const bin = atob(cover.data);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const dt = new DataTransfer();
+    dt.items.add(new File([bytes], cover.name, { type: 'application/pdf' }));
+    input.files = dt.files;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    glow(input);
+    coverHere = true;
+  }
+
   // =====================================================================================================
   // Filling
   // =====================================================================================================
@@ -715,7 +735,7 @@
       let text = values.join(', ');
       // A number box takes only the number: "4.5 LPA" → 4.5, "USD 120k" → 120000.
       if (q.el.type === 'number') {
-        const m = /(\d+(?:[.,]\d+)?)\s*(k)?/i.exec(text.replace(/,(?=\d{3})/g, ''));
+        const m = /(\d+(?:[.,]\d+)?)\s*(k)?/i.exec(text.replace(/,(?=\d{3}\b)/g, ''));
         if (!m) return false;
         text = String(Number(m[1].replace(',', '.')) * (m[2] ? 1000 : 1));
       }
@@ -787,6 +807,7 @@
     }
     pass.filled += await sweep(profileMap(packet), used);
     pass.pdf = attach(packet.resume || (await keptResume()));
+    attachCover(packet.cover);
     return pass;
   }
 

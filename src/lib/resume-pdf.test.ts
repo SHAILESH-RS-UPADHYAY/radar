@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
 import type { TailoredResume } from '@/lib/ai/tailor';
-import { pdfSafe, renderResumePdf, wrap } from './resume-pdf';
+import { pdfSafe, renderLetterPdf, renderResumePdf, wrap } from './resume-pdf';
 
 const resume = (bullets = 3): TailoredResume => ({
   name: 'Asha Rao',
@@ -48,5 +48,16 @@ describe('renderResumePdf', () => {
     expect((await PDFDocument.load(short)).getPageCount()).toBe(1);
     const long = await renderResumePdf(resume(120));
     expect((await PDFDocument.load(long)).getPageCount()).toBeGreaterThan(1);
+  });
+});
+
+describe('renderLetterPdf', () => {
+  it('fits a normal cover letter on one page', async () => {
+    const letter = ['Dear Acme Hiring Team,', ...Array(5).fill('I build agents. '.repeat(25)), 'Thank you,\nA B'].join(
+      '\n\n',
+    );
+    const pdf = await renderLetterPdf('A B', ['a@b.co', 'Pune'], letter);
+    expect(new TextDecoder().decode(pdf.slice(0, 5))).toBe('%PDF-');
+    expect((await PDFDocument.load(pdf)).getPageCount()).toBe(1);
   });
 });
