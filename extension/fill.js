@@ -1031,6 +1031,33 @@
       .x svg{width:9px;height:9px;stroke:currentColor;stroke-width:2;stroke-linecap:square;transition:transform .2s ease}
       .x:hover,.x:focus-visible{color:#FF5555;border-color:#FF5555;background:rgba(255,85,85,.1);box-shadow:0 0 12px rgba(255,85,85,.35)}
       .x:hover svg{transform:rotate(90deg)}.x:active{background:rgba(255,85,85,.22)}.min:focus-visible{color:#00FF41}
+      .swipe{--p:0;position:relative;flex:1;height:34px;border:1px solid rgba(0,255,65,.35);border-radius:999px;overflow:hidden;
+        background:rgba(0,255,65,.04);touch-action:none;transition:border-color .3s}
+      .swipe .trail{position:absolute;left:0;top:0;bottom:0;width:calc(var(--p)*100% + 30px);border-radius:999px;
+        background:linear-gradient(90deg,rgba(0,255,65,.05),rgba(255,85,85,calc(.12 + var(--p)*.3)))}
+      .swipe .chev{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;gap:5px;opacity:calc(1 - var(--p)*1.6)}
+      .swipe .chev b{width:7px;height:7px;border-right:2px solid #00FF41;border-top:2px solid #00FF41;transform:rotate(45deg);
+        animation:chev 1.4s ease-in-out infinite}
+      .swipe .chev b:nth-child(2){animation-delay:.18s}.swipe .chev b:nth-child(3){animation-delay:.36s}
+      .swipe .nest{position:absolute;right:5px;top:50%;width:24px;height:24px;margin-top:-12px;border-radius:50%;
+        border:1.5px dashed rgba(255,85,85,.55);animation:spin 6s linear infinite}
+      .swipe .knob{position:absolute;left:3px;top:3px;width:26px;height:26px;border-radius:50%;cursor:grab;z-index:2;
+        background:radial-gradient(circle at 35% 30%,#7dffa0,#00FF41 60%,#00b82f);box-shadow:0 0 14px rgba(0,255,65,.55);
+        transition:transform .45s cubic-bezier(.34,1.56,.64,1),background .3s,box-shadow .3s;animation:bob 2.2s ease-in-out infinite}
+      .swipe.held .knob{cursor:grabbing;transition:background .3s,box-shadow .3s;animation:none}
+      .swipe .knob:focus-visible{outline:2px solid #fff;outline-offset:2px}
+      .swipe .eye{position:absolute;top:9px;width:4px;height:5px;border-radius:50%;background:#032b0d;animation:blink 3.4s infinite}
+      .swipe .eye:nth-child(1){left:7px}.swipe .eye:nth-child(2){right:7px}
+      .swipe .mouth{position:absolute;left:50%;top:15px;width:8px;height:4px;margin-left:-4px;border:2px solid #032b0d;
+        border-top:0;border-radius:0 0 8px 8px;transition:all .3s}
+      .swipe.sleepy .knob{background:radial-gradient(circle at 35% 30%,#ffb3b3,#FF5555 60%,#c22);box-shadow:0 0 16px rgba(255,85,85,.6)}
+      .swipe.sleepy .eye{height:1.5px;top:11px;animation:none}
+      .swipe.sleepy .mouth{width:4px;height:4px;margin-left:-2px;border:2px solid #3a0606;border-radius:50%}
+      .swipe.gone{border-color:#FF5555}.swipe.gone .knob{animation:pop .38s ease forwards}
+      @keyframes chev{0%,100%{opacity:.2;transform:rotate(45deg) translate(-2px,2px)}50%{opacity:1;transform:rotate(45deg) translate(1px,-1px)}}
+      @keyframes bob{0%,100%{margin-top:0}50%{margin-top:-2px}}
+      @keyframes blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+      @keyframes pop{60%{scale:1.35}100%{scale:0;opacity:0}}
       button.quit{display:flex;align-items:center;justify-content:center;gap:8px;border-color:rgba(255,85,85,.45);color:#ff8a8a}
       button.quit svg{width:9px;height:9px;stroke:currentColor;stroke-width:2}
       button.quit:hover{background:rgba(255,85,85,.1);color:#FF5555;border-color:#FF5555}
@@ -1115,7 +1142,9 @@
       <div class="fold"><div><div class="body"><div class="log"></div>
         <div class="needs" hidden><b>NEEDS YOU · TYPE HERE, RADAR LEARNS</b><div class="list"></div></div>
         <div class="row"><button class="btn" data-act="submit">▼ SUBMIT</button><button class="btn go" data-act="sent">✓ I SUBMITTED IT</button></div>
-        <div class="row after" hidden><button class="btn quit" data-act="close"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 1l8 8M9 1l-8 8"/></svg>CLOSE PANEL</button></div>
+        <div class="row after" hidden><div class="swipe"><i class="trail"></i><span class="chev" aria-hidden="true"><b></b><b></b><b></b></span>
+          <span class="knob" role="button" tabindex="0" aria-label="Swipe right to close RADAR on this tab"><i class="eye"></i><i class="eye"></i><i class="mouth"></i></span>
+          <span class="nest" aria-hidden="true"></span><button data-act="close" hidden></button></div></div>
         <div class="note">Once every field is filled, a 60 s fuse sends it. Hold it any time to review.</div></div></div></div>
     </section>`;
     document.documentElement.appendChild(host);
@@ -1124,6 +1153,43 @@
     const $ = (s) => root.querySelector(s);
     const hud = $('.hud');
     let stopFuse = null;
+    // Swipe to close: drag the little face to the nest on the right. Let go early and it springs back; Enter works too.
+    {
+      const track = $('.swipe');
+      const knob = $('.knob');
+      let start = 0;
+      let x = 0;
+      const max = () => track.clientWidth - knob.offsetWidth - 6;
+      const set = (v) => {
+        x = Math.max(0, Math.min(max(), v));
+        const p = x / (max() || 1);
+        knob.style.transform = `translateX(${x}px) rotate(${p * 360}deg)`;
+        track.style.setProperty('--p', p.toFixed(3));
+        track.classList.toggle('sleepy', p > 0.7);
+      };
+      const done = () => {
+        track.classList.add('gone');
+        set(max());
+        setTimeout(() => $('.swipe [data-act="close"]').click(), 380);
+      };
+      knob.addEventListener('pointerdown', (e) => {
+        if (track.classList.contains('gone')) return;
+        e.stopPropagation(); // the header drag must not take it
+        knob.setPointerCapture(e.pointerId);
+        start = e.clientX - x;
+        track.classList.add('held');
+      });
+      knob.addEventListener('pointermove', (e) => track.classList.contains('held') && set(e.clientX - start));
+      const release = () => {
+        if (!track.classList.contains('held')) return;
+        track.classList.remove('held');
+        if (x / (max() || 1) > 0.85) return done();
+        set(0);
+      };
+      knob.addEventListener('pointerup', release);
+      knob.addEventListener('pointercancel', release);
+      knob.addEventListener('keydown', (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), done()));
+    }
     $('.job').textContent = job;
     // A running packet stream under the header; it races while the panel is dragged.
     const hexLine = () =>
