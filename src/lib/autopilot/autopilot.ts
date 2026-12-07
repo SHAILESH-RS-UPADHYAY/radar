@@ -236,6 +236,9 @@ export async function loadAutopilot(supabase: SupabaseClient, userId: string) {
     };
   };
   const rows: Row[] = [];
+  // A match under both 50 and your bar is never picked (notEligible), so only those above it and your applications
+  // (the 60-day and per-company limits) are read: about 12,600 of 82,700 rows, where reading them all took 25 to 31 s.
+  const floor = Math.min(profile.vault_min_score ?? 80, 50);
   for (let from = 0; ; from += 1000) {
     const { data, error: e } = await supabase
       .from('match_scores')
@@ -243,6 +246,8 @@ export async function loadAutopilot(supabase: SupabaseClient, userId: string) {
         'id, job_id, score, status, stage, applied_at, jobs!inner(title, employer, location, work_type, experience_required, posted_at, is_active, apply_url, resolved_url, companies!inner(name, ats_provider))',
       )
       .eq('user_id', userId)
+      .or(`score.gte.${floor},status.eq.applied`)
+      .order('id')
       .range(from, from + 999);
     if (e) throw new Error(e.message);
     rows.push(...((data || []) as unknown as Row[]));
