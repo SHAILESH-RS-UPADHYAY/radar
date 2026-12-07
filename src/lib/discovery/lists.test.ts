@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hnRows, hwwRows, placePriority, wsmCompanies, wsmRows } from './lists';
+import { hnName, hnRows, hwwRows, placePriority, wsmCompanies, wsmRows } from './lists';
 import { nameMatches, sameSite } from './ats';
 
 describe('hnRows', () => {
@@ -126,5 +126,18 @@ describe('wsmRows', () => {
       sector: 'ai, health',
       funding_stage: 'Seed',
     });
+  });
+});
+
+describe('hnName', () => {
+  it('keeps a plain company name and drops links and "is hiring"', () => {
+    expect(hnName('Tonic AI ( https://tonic.ai ) | Remote', 'tonicai')).toBe('Tonic AI');
+    expect(hnName('Addepar is hiring a Software Engineering Manager', 'addepar1')).toBe('Addepar');
+    expect(hnName('Proton:Senior Foundation Engineer (Drive):Geneva', 'proton')).toBe('Proton');
+  });
+  it('falls back to the board slug when the post opens with a sentence', () => {
+    expect(hnName("Overjoyed to partner with Menlo Research's brilliant founders to recruit", 'menlo')).toBe('Menlo');
+    expect(hnName('Do you want to work on distributed systems? We are building', 'orkes')).toBe('Orkes');
+    expect(hnName('ONSITE(Monday-Thursday), REMOTE(Fridays)', 'workwear/wd503/Careers')).toBe('Workwear');
   });
 });

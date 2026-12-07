@@ -44,22 +44,32 @@ export function hnRows(comments: { text?: string | null }[], cities: string[]): 
     if (!ref) continue;
     const key = ref.provider + ':' + ref.identifier.toLowerCase();
     if (out.has(key)) continue;
-    // Posts open with "Company | Role | Location | ...".
-    const name = text
-      .replace(/<[^>]+>/g, ' ')
-      .split('|')[0]
-      .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, 120);
     out.set(key, {
       source: 'hn',
       source_ref: key,
-      name: name || null,
+      name: hnName(text, ref.identifier),
       website: boardUrl(ref),
       priority: placePriority(text, cities),
     });
   }
   return [...out.values()];
+}
+
+/** Posts open with "Company | Role | Location", but many open with a sentence: then the board's slug names it. */
+export function hnName(text: string, identifier: string): string {
+  const name = text
+    .replace(/<[^>]+>/g, ' ')
+    .split('|')[0]
+    .replace(/\(.*?\)|\*/g, ' ')
+    .split(/\s+is hiring\b|:|\s[-–—]\s|,/i)[0]
+    .replace(/\s+/g, ' ')
+    .trim();
+  const sentence = /\b(we|we're|our|hiring|looking|remote|onsite|partner|building)\b/i;
+  if (name && name.length <= 40 && name.split(' ').length <= 5 && !sentence.test(name)) return name;
+  return identifier
+    .split(/[/.]/)[0]
+    .replace(/[-_]+/g, ' ')
+    .replace(/\b\w/g, (ch) => ch.toUpperCase());
 }
 
 /** Hiring Without Whiteboards README lines: "- [Name](careers link) | Location | interview notes". */
