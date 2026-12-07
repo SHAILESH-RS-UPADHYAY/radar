@@ -47,6 +47,9 @@ describe('notEligible', () => {
     expect(notEligible(job({ location: 'Remote', workType: 'remote' }), opts)).toBe('outside your cities');
     expect(notEligible(job({ provider: 'workday' }), opts)).toBe('needs an account');
     expect(notEligible(job({ experience: '5+' }), opts)).toBe('too senior');
+    expect(notEligible(job({ title: 'June 2027 Co-Op - Software Engineer Intern' }), opts)).toBe('an internship');
+    expect(notEligible(job({ title: 'Machine Learning Engineer Intern' }), { ...opts, years: 0 })).toBeNull();
+    expect(notEligible(job({ title: 'Internal Tools Engineer' }), opts)).toBeNull();
     expect(notEligible(job({ score: 70 }), opts)).toBe('below your bar');
     expect(
       notEligible(job({ title: 'Backend  Engineer!' }), {
