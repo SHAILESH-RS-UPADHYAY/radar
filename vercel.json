@@ -37,6 +37,22 @@
       "schedule": "30 20 * * *"
     },
     {
+      "path": "/api/cron",
+      "schedule": "30 5 * * *"
+    },
+    {
+      "path": "/api/cron",
+      "schedule": "30 11 * * *"
+    },
+    {
+      "path": "/api/cron",
+      "schedule": "30 17 * * *"
+    },
+    {
+      "path": "/api/cron",
+      "schedule": "30 23 * * *"
+    },
+    {
       "path": "/api/cron/autopilot",
       "schedule": "30 3 * * *"
     },

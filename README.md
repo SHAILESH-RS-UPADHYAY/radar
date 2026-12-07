@@ -259,8 +259,8 @@ In **Vercel → Settings → Environment Variables** (Production), paste values 
 | `NEXT_PUBLIC_SITE_URL`                                                                     | recommended | your public URL                                                                  |
 | `JOOBLE_API_KEY`                                                                           | optional    | more job-board reach                                                             |
 
-- **Crons:** `vercel.json` runs the loop every 6 hours: `/api/cron` at 02:30, 08:30, 14:30, 20:30 UTC and
-  `/api/cron/autopilot` an hour after each; `/api/cron/discover` daily. `.github/workflows/radar-cron.yml` runs it on
+- **Crons:** `vercel.json` runs the loop every 3 hours: `/api/cron` at 02:30, 05:30, 08:30 … 23:30 UTC and
+  `/api/cron/autopilot` an hour after the 02:30, 08:30, 14:30 and 20:30 runs; `/api/cron/discover` daily. `.github/workflows/radar-cron.yml` runs it on
   demand (secrets `RADAR_URL`, `CRON_SECRET`).
 - **Clerk:** sign-in URLs are set in code. For a login that never hops through `*.clerk.accounts.dev`, use a Clerk
   production instance on your own domain.

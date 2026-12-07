@@ -42,7 +42,8 @@ interface CompanyRow {
   last_scraped_at: string | null;
 }
 
-const CONCURRENCY = Number(process.env.RADAR_SCRAPE_CONCURRENCY || 4);
+// 8 since 2026-12-07: at 4, a run got through ~300 of 1,572 boards and a quarter went unread each day.
+const CONCURRENCY = Number(process.env.RADAR_SCRAPE_CONCURRENCY || 8);
 const UPSERT_CHUNK = 50;
 const HOUR = 3600_000;
 const DAY = 24 * HOUR;
@@ -53,7 +54,7 @@ const ALERTS = new Set<string>(ALERT_PROVIDERS);
 
 /**
  * When a job missing from this run's results counts as closed.
- *   · Company ATS feeds list every open job: closed after two misses (10 h at the 6-hour cadence), so one short or
+ *   · Company ATS feeds list every open job: closed after 10 h unseen (three missed runs at the 3-hour cadence), so one short or
  *     failed feed never hides live jobs.
  *   · Windowed ATS reads (Workday, Amazon, SmartRecruiters): after a week unseen.
  *   · Job boards and search APIs show only their newest results: after 5 days unseen, unless a link check
