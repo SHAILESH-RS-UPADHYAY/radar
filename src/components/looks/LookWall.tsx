@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, type KeyboardEvent, type MouseEvent } from 'react';
-import { LOOKS, onLookChange, readLook, switchLook, type Look, type LookChoice } from '@/lib/looks';
+import { LOOKS, onLookChange, readLook, switchLook, type Look, type LookChoice } from '@/lib/ui/looks';
 
 /**
  * The home page's look switcher: a row of postcards, one per look, each drawn in its own colours and set in its own

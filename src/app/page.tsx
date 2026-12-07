@@ -14,7 +14,7 @@ import { DiscoveryCard } from '@/components/dashboard/DiscoveryCard';
 import { JobTerminal, type JobDetail } from '@/components/dashboard/JobTerminal';
 import { LookWall } from '@/components/looks/LookWall';
 import { EngineFlow } from '@/components/site/EngineFlow';
-import { LOOKS } from '@/lib/looks';
+import { LOOKS } from '@/lib/ui/looks';
 import { MAX_DREAM_COMPANIES } from '@/lib/validate';
 import { SAMPLE } from '@/components/site/sample-match';
 

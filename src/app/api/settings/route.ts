@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { createServerClient } from '@/lib/supabase/client';
-import { resolveDreamCompanyIds } from '@/lib/dream-companies';
+import { resolveDreamCompanyIds } from '@/lib/discovery/dream-companies';
 import { normalizeSkill } from '@/lib/scraper/utils';
 import { loadSettingsProfile } from '@/lib/resume/profile';
 import { isSchemaMissing } from '@/lib/supabase/errors';

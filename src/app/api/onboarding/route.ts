@@ -2,7 +2,7 @@ import { NextRequest, NextResponse, after } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { createServerClient } from '@/lib/supabase/client';
 import { extractSkills } from '@/lib/scraper/utils';
-import { resolveDreamCompanyIds } from '@/lib/dream-companies';
+import { resolveDreamCompanyIds } from '@/lib/discovery/dream-companies';
 import { runScrape } from '@/lib/pipeline/scrape';
 import { extractPdfText } from '@/lib/resume/resume';
 import { resumeProblem } from '@/lib/validate';
@@ -34,7 +34,6 @@ export async function POST(req: NextRequest) {
     const country = (formData.get('country') as string) || 'India';
     const careerStage = (formData.get('career_stage') as string) || 'Experienced';
     const isFresher = careerStage === 'Fresher' || careerStage === 'Intern';
-    const workModel = (formData.get('work_model') as string) || '';
     const experienceYears = parseInt((formData.get('experience_years') as string) || '0', 10) || 0;
     const currentRole = (formData.get('current_role') as string) || '';
     const targetRoles = parseJsonArray(formData.get('target_roles'))
@@ -45,7 +44,6 @@ export async function POST(req: NextRequest) {
     const passingYear = (formData.get('passing_year') as string) || '';
     const fieldOfStudy = (formData.get('field_of_study') as string) || '';
     const dreamCompanies = parseJsonArray(formData.get('dream_companies'));
-    const orgCulture = parseJsonArray(formData.get('org_culture'));
     const manualSkillsRaw = (formData.get('manual_skills') as string) || '';
     const manualProjects = (formData.get('manual_projects') as string) || '';
     const manualBio = (formData.get('manual_bio') as string) || '';

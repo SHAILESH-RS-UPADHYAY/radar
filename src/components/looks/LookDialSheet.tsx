@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { LOOKS, readLook, saveLook } from '@/lib/looks';
+import { LOOKS, readLook, saveLook } from '@/lib/ui/looks';
 import { LookDial } from '@/components/briefing/LookDial';
 import { DiscoveryCard } from '@/components/dashboard/DiscoveryCard';
 import { SAMPLE } from '@/components/site/sample-match';

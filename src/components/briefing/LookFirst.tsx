@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { RadarLogo } from '@/components/hud/RadarLogo';
 import { DiscoveryCard } from '@/components/dashboard/DiscoveryCard';
 import { SAMPLE } from '@/components/site/sample-match';
-import { LOOKS, readLook, saveLook, type Look } from '@/lib/looks';
+import { LOOKS, readLook, saveLook, type Look } from '@/lib/ui/looks';
 import { LookDial } from './LookDial';
 
 const choiceOf = (l: Look) => ({ id: l.id, light: l.mode === 'light' });

@@ -1,7 +1,7 @@
 'use client';
 
 import { useLayoutEffect, type ReactNode } from 'react';
-import { applyLook, LOOK_BOOT, onLookChange, readLook } from '@/lib/looks';
+import { applyLook, LOOK_BOOT, onLookChange, readLook } from '@/lib/ui/looks';
 import '@/app/looks.css';
 
 // Typefaces for every look come from src/app/fonts.css (self-hosted; loaded only when a look uses them).

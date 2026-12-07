@@ -12,7 +12,7 @@ import {
   type TermLine,
   type Tone,
 } from '@/lib/apply/jd';
-import { drawWords } from '@/lib/status-words';
+import { drawWords } from '@/lib/ui/status-words';
 import { useApi } from '@/lib/hooks/use-api';
 import type { PayBand } from '@/lib/apply/pay';
 import { formatSalary, timeAgo, type MatchAction, type MatchedJob } from './types';
