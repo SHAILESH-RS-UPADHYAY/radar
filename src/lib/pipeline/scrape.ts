@@ -277,21 +277,24 @@ async function scrapeOne(
           .in('job_id', outdated.slice(i, i + 200));
         if (error) console.error('[SCRAPE]', company.name, 'outdated vector cleanup failed:', error.message);
       }
-
-      // What this source stopped listing long enough ago is closed (closurePolicy).
-      const { graceMs, liveProofMs } = closurePolicy(company.ats_provider);
-      let stale = supabase
-        .from('jobs')
-        .update({ is_active: false })
-        .eq('company_id', company.id)
-        .eq('is_active', true)
-        .lt('scraped_at', new Date(start - graceMs).toISOString());
-      if (liveProofMs)
-        stale = stale.or(`verified_at.is.null,verified_at.lt.${new Date(start - liveProofMs).toISOString()}`);
-      const { data: gone, error: staleErr } = await stale.select('id');
-      if (staleErr) console.error('[SCRAPE]', company.name, 'stale cleanup failed:', staleErr.message);
-      deactivated = gone?.length || 0;
     }
+
+    // What this source stopped listing long enough ago is closed (closurePolicy), also when it lists nothing now:
+    // this ran only after a read that found jobs, so a board that went empty (Shield AI's Lever since 2026-11-13,
+    // ServiceNow's SmartRecruiters) kept 340 closed jobs open in matches and ZERO-DAY. One empty read still closes
+    // nothing seen within the grace period.
+    const { graceMs, liveProofMs } = closurePolicy(company.ats_provider);
+    let stale = supabase
+      .from('jobs')
+      .update({ is_active: false })
+      .eq('company_id', company.id)
+      .eq('is_active', true)
+      .lt('scraped_at', new Date(start - graceMs).toISOString());
+    if (liveProofMs)
+      stale = stale.or(`verified_at.is.null,verified_at.lt.${new Date(start - liveProofMs).toISOString()}`);
+    const { data: gone, error: staleErr } = await stale.select('id');
+    if (staleErr) console.error('[SCRAPE]', company.name, 'stale cleanup failed:', staleErr.message);
+    deactivated = gone?.length || 0;
 
     const durationMs = Date.now() - start;
     const status = unique.length > 0 ? 'success' : 'partial';

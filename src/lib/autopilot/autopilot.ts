@@ -9,11 +9,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { inStrictCity, placeFit } from '@/lib/geo/city-companies';
 import { tooSeniorFor } from '@/lib/ai/matcher';
-import { applicationFormUrl } from '@/lib/apply/form';
+import { applicationFormUrl, atsFromUrl } from '@/lib/apply/form';
 import { jobKey } from '@/lib/scraper/utils';
 import { splitList } from '@/lib/resume/profile';
 import { isSchemaMissing } from '@/lib/supabase/errors';
-import { PER_COMPANY, isOpenApplication } from '@/types';
+import { ALERT_PROVIDERS, BOARD_PROVIDERS, PER_COMPANY, isOpenApplication } from '@/types';
 import { applyLane, postingKeys } from '@/lib/apply/lane';
 
 /** Consents you can pre-approve, one class at a time. Arbitration and anything else always stay yours. */
@@ -320,6 +320,30 @@ export async function parkedToday(supabase: SupabaseClient, userId: string) {
  * Today's queue, building it the first time it is asked for (idempotent: one per day). `refresh` picks again from what
  * is eligible now for the jobs still waiting; a job already started, finished or parked today keeps its row.
  */
+const LISTINGS = new Set<string>([...BOARD_PROVIDERS, ...ALERT_PROVIDERS]);
+
+/**
+ * Where a queued job's form opens. A job board's job opens on the employer form its Apply link led to (resolved_url):
+ * Future PLC's Jobicy listing opened instead of its Greenhouse form, because the queue took the job for that form
+ * and then opened apply_url. Pure.
+ */
+export function queueFormUrl(job: {
+  external_id: string;
+  apply_url: string;
+  resolved_url?: string | null;
+  companies: { ats_provider: string | null; ats_identifier: string | null };
+}): string {
+  const posting = job.resolved_url ? atsFromUrl(job.resolved_url) : null;
+  if (posting) return applicationFormUrl(posting);
+  if (job.resolved_url && LISTINGS.has(job.companies.ats_provider || '')) return job.resolved_url;
+  return applicationFormUrl({
+    provider: job.companies.ats_provider,
+    identifier: job.companies.ats_identifier,
+    externalId: job.external_id,
+    applyUrl: job.apply_url,
+  });
+}
+
 export async function todaysQueue(supabase: SupabaseClient, userId: string, build: boolean, refresh = false) {
   const loaded = await loadAutopilot(supabase, userId);
   if (!loaded) return null;
@@ -353,7 +377,7 @@ export async function todaysQueue(supabase: SupabaseClient, userId: string, buil
     if (picks.length) {
       const { data: jobs } = await supabase
         .from('jobs')
-        .select('id, external_id, apply_url, companies!inner(ats_provider, ats_identifier)')
+        .select('id, external_id, apply_url, resolved_url, companies!inner(ats_provider, ats_identifier)')
         .in(
           'id',
           picks.map((p) => p.jobId),
@@ -364,6 +388,7 @@ export async function todaysQueue(supabase: SupabaseClient, userId: string, buil
           | {
               external_id: string;
               apply_url: string;
+              resolved_url: string | null;
               companies: { ats_provider: string | null; ats_identifier: string | null };
             }
           | undefined;
@@ -375,14 +400,7 @@ export async function todaysQueue(supabase: SupabaseClient, userId: string, buil
           rank: start + i + 1,
           ats_provider: p.provider,
           tailored_id: loaded.tailoredByJob.get(p.jobId) ?? null,
-          form_url: job
-            ? applicationFormUrl({
-                provider: job.companies.ats_provider,
-                identifier: job.companies.ats_identifier,
-                externalId: job.external_id,
-                applyUrl: job.apply_url,
-              })
-            : null,
+          form_url: job ? queueFormUrl(job) : null,
         };
       });
       const { error: e } = await supabase
