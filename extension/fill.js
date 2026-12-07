@@ -1726,7 +1726,12 @@
       // ZERO-DAY decides once every answer is in (or after 5 minutes without them).
       if (AUTO && !arrived && !newStep && asking === 0 && !packet.partial)
         return exclusive(() => autoFinish(packet, hud));
-      if (AUTO && Date.now() - startedAt > 5 * 60_000) return park(hud, ['the answers did not arrive in time']);
+      if (AUTO && Date.now() - startedAt > 5 * 60_000) {
+        // Every question on the page has its answer and only the read-ahead packet is late: pre-flight decides,
+        // and it still parks the form if a required field is empty.
+        if (!arrived && !newStep && asking === 0) return exclusive(() => autoFinish(packet, hud));
+        return park(hud, ['the answers did not arrive in time']);
+      }
       // HACK: once every answer is in and pre-flight is clean, light the fuse (once per tab).
       if (!AUTO && hud && !fuseLit && !arrived && !newStep && asking === 0 && !packet.partial) {
         let verdict;
