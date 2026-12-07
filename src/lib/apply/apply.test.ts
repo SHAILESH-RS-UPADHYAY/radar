@@ -5,6 +5,7 @@ import {
   answerForm,
   fillFromProfile,
   isCoverLetter,
+  namedLetter,
   sponsorshipFor,
   tooThin,
   YOUR_CALL,
@@ -264,6 +265,29 @@ describe('answerForm without drafting (the instant first fill)', () => {
     ]);
     expect(r.model).toBeNull();
   });
+  it('puts your own cover letter in at once, the company named in its greeting', async () => {
+    const letter = 'Dear Hiring Team,\n\nI build backend systems.\n\nThank you for your time,\nMe';
+    const r = await answerForm(
+      [
+        { name: 'cover_letter', label: 'Cover Letter', type: 'file', required: false },
+        { name: 'q1', label: 'Cover letter', type: 'textarea', required: false },
+      ],
+      { ...me, coverLetter: letter },
+      {
+        job: { title: 'x', company: 'Stripe', location: null, description: '' },
+        resumeText: '',
+        tailoredText: null,
+        deadline: 0,
+        draft: false,
+      },
+    );
+    expect(r.coverLetter).toBe(namedLetter(letter, 'Stripe'));
+    expect(r.coverLetter?.startsWith('Dear Stripe Hiring Team,\n\nI build')).toBe(true);
+    expect(r.fields.map((f) => [f.by, f.type === 'file' ? f.value : String(f.value).slice(0, 23)])).toEqual([
+      ['ai', 'Cover Letter.pdf'],
+      ['ai', 'Dear Stripe Hiring Team'],
+    ]);
+  });
 });
 
 describe('fillPacket', () => {
@@ -345,5 +369,13 @@ describe('isCoverLetter', () => {
     expect(isCoverLetter({ label: 'Motivation letter', name: 'q' })).toBe(true);
     expect(isCoverLetter({ label: 'Resume/CV', name: 'resume' })).toBe(false);
     expect(isCoverLetter({ label: 'Which book cover do you like?', name: 'q' })).toBe(false);
+  });
+  it("takes Lever's Additional information box and SmartRecruiters' message, not a resume upload's hint", () => {
+    const lever = parseLeverForm('<textarea name="comments"></textarea>').find((f) => f.name === 'comments')!;
+    expect(isCoverLetter(lever)).toBe(true);
+    expect(isCoverLetter({ label: 'Message to the Hiring Team', name: 'q', type: 'textarea' })).toBe(true);
+    expect(isCoverLetter({ label: 'Resume', name: 'resume', type: 'file', help: 'Resume and cover letter' })).toBe(
+      false,
+    );
   });
 });

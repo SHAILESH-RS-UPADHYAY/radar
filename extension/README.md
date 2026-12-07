@@ -19,9 +19,20 @@ you         check it, press Submit
 RADAR       C2 · OPS: applied, with the resume that went out
 ```
 
+## Switching it off, closing it, resetting it
+
+- **The icon** fills the page you are on with one click. On a tab RADAR already holds, a click opens a small panel:
+  the ON/OFF switch, **↯ FILL THIS PAGE** and **RESET**. Off, a click opens that panel; RADAR opens no form and touches
+  no page, ↯ HACK in RADAR says the extension is off, and the icon shows `OFF` until you switch it back on.
+- **✕ in a form tab's panel** closes RADAR on that tab at any time: the panel goes, nothing more is filled or sent, and
+  a burning fuse goes out. After an application is logged the panel offers **✕ CLOSE RADAR ON THIS TAB**, and the
+  pages you open next in that tab get no panel.
+- **RESET** (click it twice) lets go of every RADAR form tab and clears anything stuck: a ZERO-DAY switch left on, an
+  adopted page that never got its answers. RADAR is on afterwards. Your resume PDF and the ZERO-DAY time stay.
+
 ## On any careers page
 
-- **The icon (or Alt+Shift+R)** on a careers page RADAR did not open: RADAR takes that tab over, registers the job as
+- **↯ FILL THIS PAGE (or Alt+Shift+R)** on a careers page RADAR did not open: RADAR takes that tab over, registers the job as
   one of yours and fills it the same way. Submitting it logs it in C2 · OPS, and replies from that company are tracked.
   LinkedIn and Indeed are never filled: their terms forbid automating them.
 - **Workday**: RADAR presses Apply and picks its way in (your last application, else your resume, else manual), stops at the
@@ -104,6 +115,7 @@ cannot answer stay with you; the panel lists them.
 | `radar-bridge.js` | runs only on RADAR's own pages; relays between the page (`window.postMessage`) and the worker                               |
 | `preflight.js`    | ZERO-DAY's checks before Submit: pure functions, also run by the repo's tests                                               |
 | `fill.js`         | in the form tab: reads every question, fills it, asks RADAR about the unknown ones, the panel, watches for the confirmation |
+| `popup.html/.js`  | the icon's panel: ON/OFF, fill this page, RESET (the worker does each one and returns the state)                            |
 | `icons/`          | the radar mark, 16–128 px                                                                                                   |
 
 The page side is `src/lib/integrations/extension.ts` (`useExtension`, `launchInExtension`, `armInExtension`, `onExtension`) and
@@ -112,17 +124,20 @@ from `POST /api/apply/prepare` (`draft: false` for the instant facts; `fields` f
 
 ### Messages
 
-| From → to         | Message                                         | Meaning                                                                  |
-| ----------------- | ----------------------------------------------- | ------------------------------------------------------------------------ |
-| RADAR → worker    | `launch {url, matchId, tailoredId, packet?}`    | open the form now (answers follow)                                       |
-| RADAR → worker    | `arm {matchId, packet}`                         | answers for that tab, added to what it has (facts first, the AI's later) |
-| RADAR → worker    | `arm {matchId, more: {id, packet or error}}`    | the answers to the questions the tab asked                               |
-| RADAR → worker    | `arm {matchId, error}`                          | why there are no answers (before any) or a note (after some)             |
-| form tab → worker | `packet`                                        | "what do I have?": the merged answers, their version, `more`, the state  |
-| form tab → worker | `questions {id, fields}`                        | questions RADAR has not seen, relayed to the RADAR tab                   |
-| form tab → worker | `filled {filled, needs, lines, labels}`         | relayed to RADAR, and to the page's panel from a frame                   |
-| form tab → worker | `armed` · `submitted`                           | you pressed Submit · the employer confirmed it                           |
-| worker → RADAR    | `launched` · `filled` · `questions` · `applied` | toasts; answer the questions; log the application                        |
+| From → to         | Message                                           | Meaning                                                                  |
+| ----------------- | ------------------------------------------------- | ------------------------------------------------------------------------ |
+| RADAR → worker    | `launch {url, matchId, tailoredId, packet?}`      | open the form now (answers follow)                                       |
+| RADAR → worker    | `arm {matchId, packet}`                           | answers for that tab, added to what it has (facts first, the AI's later) |
+| RADAR → worker    | `arm {matchId, more: {id, packet or error}}`      | the answers to the questions the tab asked                               |
+| RADAR → worker    | `arm {matchId, error}`                            | why there are no answers (before any) or a note (after some)             |
+| form tab → worker | `packet`                                          | "what do I have?": the merged answers, their version, `more`, the state  |
+| form tab → worker | `questions {id, fields}`                          | questions RADAR has not seen, relayed to the RADAR tab                   |
+| form tab → worker | `filled {filled, needs, lines, labels}`           | relayed to RADAR, and to the page's panel from a frame                   |
+| form tab → worker | `armed` · `submitted`                             | you pressed Submit · the employer confirmed it                           |
+| form tab → worker | `release`                                         | ✕ in the panel: RADAR lets go of the tab                                 |
+| worker → form tab | `radar-off`                                       | every frame stops for good (✕, OFF or RESET)                             |
+| popup → worker    | `state` · `power {on}` · `reset` · `fill {tabId}` | the icon's panel                                                         |
+| worker → RADAR    | `launched` · `filled` · `questions` · `applied`   | toasts; answer the questions; log the application                        |
 
 ## Permissions, and why
 

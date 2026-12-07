@@ -21,9 +21,11 @@ export const dynamic = 'force-dynamic';
 const PageField = z.object({
   name: z.string().min(1).max(80),
   label: z.string().trim().min(1).max(600),
-  type: z.enum(['text', 'email', 'tel', 'url', 'textarea', 'select', 'multiselect']),
+  // 'file': only a cover-letter upload is sent from the page, for RADAR to write the letter and attach it.
+  type: z.enum(['text', 'email', 'tel', 'url', 'textarea', 'select', 'multiselect', 'file']),
   required: z.boolean(),
   options: z.array(z.string().max(300)).max(200).optional(),
+  help: z.string().max(300).optional(),
 });
 const Body = z.object({
   matchId: z.string().refine(isUuid),
@@ -110,6 +112,7 @@ export async function POST(req: NextRequest) {
     currency: kit?.currency || '',
     expectedEur: kit?.expected_eur || '',
     expectedUsd: kit?.expected_usd || '',
+    coverLetter: kit?.cover_letter || '',
     workAuthorization: kit?.work_authorization || '',
     needsSponsorship: kit?.needs_sponsorship || '',
     willingToRelocate: kit?.willing_to_relocate || '',
