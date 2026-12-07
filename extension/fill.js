@@ -1090,6 +1090,19 @@
       .fuse .why{font-size:10px;color:#a8874a;min-height:15px}
       .fuse .row{margin-top:6px}.fuse button.go{background:#FFB000;border-color:#FFB000;color:#000}
       @keyframes spark{50%{transform:scale(.7) rotate(40deg);opacity:.75}}
+      .bye{pointer-events:none;transform-origin:50% 50%;animation:powerdown .85s cubic-bezier(.7,0,.3,1) forwards}
+      .bye .state{color:#FF5555}.bye .title{color:#FF5555;animation:glitch .2s steps(1) infinite}
+      .bye:before{content:"";position:absolute;inset:0;z-index:5;pointer-events:none;
+        background:radial-gradient(ellipse at center,rgba(255,255,255,.9),rgba(0,255,65,.4) 40%,transparent 70%);opacity:0;animation:flash .85s ease forwards}
+      @keyframes powerdown{
+        0%{transform:none;filter:none}
+        8%{transform:translate(3px,0) skewX(-4deg);filter:drop-shadow(-3px 0 rgba(255,42,109,.7)) drop-shadow(3px 0 rgba(34,211,238,.7))}
+        16%{transform:translate(-3px,0) skewX(4deg)}
+        24%{transform:none;filter:brightness(1.4)}
+        55%{transform:scale(1,.008);filter:brightness(3)}
+        78%{transform:scale(.02,.008);filter:brightness(4);opacity:1}
+        100%{transform:scale(0,0);filter:brightness(5);opacity:0}}
+      @keyframes flash{0%,30%{opacity:0}55%{opacity:1}100%{opacity:0}}
       @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
     </style>
     <section class="hud" role="status" aria-live="polite">
@@ -1124,7 +1137,12 @@
       if (stopFuse) stopFuse();
       clearInterval(keep);
       clearInterval(hex);
-      host.remove();
+      // The panel powers down like an old monitor: a glitch, a collapse to one bright line, then a dot that fades.
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return host.remove();
+      $('.title').textContent = 'RADAR://OFFLINE';
+      $('.state').textContent = 'SIGNAL LOST';
+      hud.classList.add('bye');
+      setTimeout(() => host.remove(), 900);
     });
 
     // Fold and unfold, smoothly (the body's row height animates to 0).
