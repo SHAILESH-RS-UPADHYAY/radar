@@ -1115,7 +1115,7 @@
       <div class="fold"><div><div class="body"><div class="log"></div>
         <div class="needs" hidden><b>NEEDS YOU · TYPE HERE, RADAR LEARNS</b><div class="list"></div></div>
         <div class="row"><button class="btn" data-act="submit">▼ SUBMIT</button><button class="btn go" data-act="sent">✓ I SUBMITTED IT</button></div>
-        <div class="row after" hidden><button class="btn quit" data-act="close"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 1l8 8M9 1l-8 8"/></svg>DONE · CLOSE RADAR HERE</button></div>
+        <div class="row after" hidden><button class="btn quit" data-act="close"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 1l8 8M9 1l-8 8"/></svg>CLOSE PANEL</button></div>
         <div class="note">Once every field is filled, a 60 s fuse sends it. Hold it any time to review.</div></div></div></div>
     </section>`;
     document.documentElement.appendChild(host);
