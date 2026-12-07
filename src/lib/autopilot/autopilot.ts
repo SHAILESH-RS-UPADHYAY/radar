@@ -14,7 +14,7 @@ import { jobKey } from '@/lib/scraper/utils';
 import { splitList } from '@/lib/resume/profile';
 import { isSchemaMissing } from '@/lib/supabase/errors';
 import { PER_COMPANY, isOpenApplication } from '@/types';
-import { postingKeys } from '@/lib/apply/lane';
+import { applyLane, postingKeys } from '@/lib/apply/lane';
 
 /** Consents you can pre-approve, one class at a time. Arbitration and anything else always stay yours. */
 export const CONSENTS = ['privacy', 'accurate', 'talent_pool'] as const;
@@ -253,22 +253,26 @@ export async function loadAutopilot(supabase: SupabaseClient, userId: string) {
 
   const since = Date.now() - 60 * 86_400_000;
   const company = (r: Row) => r.jobs.employer || r.jobs.companies.name;
-  const candidates: QueueCandidate[] = rows.map((r) => ({
-    matchId: r.id,
-    jobId: r.job_id,
-    score: r.score,
-    status: r.status,
-    title: r.jobs.title,
-    company: company(r),
-    location: r.jobs.location,
-    workType: r.jobs.work_type,
-    experience: r.jobs.experience_required,
-    provider: r.jobs.companies.ats_provider,
-    postedAt: r.jobs.posted_at,
-    isActive: r.jobs.is_active,
-    tailored: tailoredByJob.has(r.job_id),
-    postings: postingKeys(r.jobs),
-  }));
+  // Only forms the extension can finish alone (Greenhouse, Lever, Ashby…): a job board's listing page has no form
+  // and used to sit in a tab until the 8 minute timeout.
+  const candidates: QueueCandidate[] = rows
+    .filter((r) => applyLane(r.jobs).lane === 'auto')
+    .map((r) => ({
+      matchId: r.id,
+      jobId: r.job_id,
+      score: r.score,
+      status: r.status,
+      title: r.jobs.title,
+      company: company(r),
+      location: r.jobs.location,
+      workType: r.jobs.work_type,
+      experience: r.jobs.experience_required,
+      provider: r.jobs.companies.ats_provider,
+      postedAt: r.jobs.posted_at,
+      isActive: r.jobs.is_active,
+      tailored: tailoredByJob.has(r.job_id),
+      postings: postingKeys(r.jobs),
+    }));
   const options: Omit<PickOptions, 'limit'> = {
     settings,
     cities,
