@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mockFetch } from '@/test/mock-fetch';
-import { searchCity, parseHasjobEntry, parseHnPost, parseWwrItem, scrapeBoard } from './boards';
+import { hnRoles, rolesInLine, searchCity, parseHasjobEntry, parseHnPost, parseWwrItem, scrapeBoard } from './boards';
 
 describe('parseHnPost', () => {
   it('parses the standard "Company | Role | Location | Salary | url" header', () => {
@@ -23,6 +23,50 @@ describe('parseHnPost', () => {
 
   it('rejects posts without a pipe-separated header', () => {
     expect(parseHnPost('Just a comment about hiring<p>more')).toBeNull();
+  });
+
+  it('names the company before "is hiring"', () => {
+    expect(parseHnPost('*Thinkwell Is Hiring: AI Engineers | Remote (US)*<p>…')?.employer).toBe('Thinkwell');
+  });
+});
+
+// Shapes taken from "Ask HN: Who is hiring? (December 2026)".
+describe('rolesInLine / hnRoles', () => {
+  it('reads a role from bullets, numbering, prices, links and stacks', () => {
+    expect(rolesInLine('- Senior Backend Developer ($149k–$249k CAD): https://hiringloop.net/jobs/x')).toEqual([
+      'Senior Backend Developer',
+    ]);
+    expect(rolesInLine('*1. AI Engineer:* Python, LLMs, Generative AI')).toEqual(['AI Engineer']);
+    expect(rolesInLine('++ iOS Engineer [Tech Stack: Swift, SwiftUI]')).toEqual(['iOS Engineer']);
+    expect(rolesInLine('Senior Applied Scientist (NLP) | Montreal or Quebec City | Hybrid')).toEqual([
+      'Senior Applied Scientist',
+    ]);
+    expect(
+      rolesInLine('* Software Engineer, MLOps - Machine Learning (hybrid, $162,000 - $216,000): https://grnh.se/x'),
+    ).toEqual(['Software Engineer, MLOps']);
+  });
+
+  it('splits a list of roles, and keeps sentences and requirements out', () => {
+    expect(rolesInLine('Roles: Data Scientist, ML Engineer & Business Development Specialist')).toEqual([
+      'Data Scientist',
+      'ML Engineer',
+    ]);
+    expect(rolesInLine('- 5+ years as a backend engineer')).toEqual([]);
+    expect(rolesInLine('We’re hiring for 4 Senior SWEs, 1 MLE and 1 PM in SF.')).toEqual([]);
+    expect(rolesInLine('Head of Engineering')).toEqual([]);
+  });
+
+  it('gives each role of a post its own link, and finds the role in a sentence when no line names one', () => {
+    const post =
+      'Baton | San Francisco, CA (Hybrid) | Full-Time<p>We build tools.<p>* Software Engineer, MLOps: <a href="https:&#x2F;&#x2F;grnh.se&#x2F;770pgzv17us">x</a><p>* Frontend Engineer';
+    expect(hnRoles(post)).toEqual([
+      { title: 'Software Engineer, MLOps', url: 'https://grnh.se/770pgzv17us' },
+      { title: 'Frontend Engineer', url: null },
+    ]);
+    expect(hnRoles('Shepherd | ONSITE | SF<p>We’re hiring for 4 Senior SWEs, 1 MLE and 1 PM.')).toEqual([
+      { title: 'Senior SWE', url: null },
+    ]);
+    expect(hnRoles('Acme | Remote<p>We sell shoes.', 'Remote')).toEqual([]);
   });
 });
 
@@ -159,5 +203,17 @@ describe('parseHasjobEntry', () => {
       link: 'https://hasjob.co/acme.ai/xyz123',
     });
     expect(parsed.description).toContain('Build LLM agent systems with FastAPI.');
+  });
+});
+
+describe('hnRoles cleanup', () => {
+  it('splits "A + B", trims a dangling dash and skips an uncapitalised word', () => {
+    expect(rolesInLine('Senior Software Developer + Principal Developer')).toEqual([
+      'Senior Software Developer',
+      'Principal Developer',
+    ]);
+    expect(rolesInLine('Backend Engineer, Cloud -')).toEqual(['Backend Engineer, Cloud']);
+    expect(rolesInLine('engineer')).toEqual([]);
+    expect(parseHnPost('Artificial Analysis | Full Stack Engineer, ML Engineer | Remote<p>…')?.location).toBe('Remote');
   });
 });
