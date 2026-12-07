@@ -17,7 +17,7 @@ import { computeMatchScore } from '@/lib/ai/matcher';
 import { readEnv } from '@/lib/env';
 import { matchInput, profileSkills, type ScoringJob, type ScoringProfile } from '@/lib/pipeline/match';
 import { extractSkills } from '@/lib/scraper/utils';
-import { guardPosting } from '@/lib/posting-guard';
+import { guardPosting } from '@/lib/vault/posting-guard';
 
 export type AiProvider = 'groq' | 'gemini' | 'anthropic' | 'grok';
 const PROVIDERS: AiProvider[] = ['gemini', 'groq', 'anthropic', 'grok'];

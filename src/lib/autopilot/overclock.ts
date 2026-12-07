@@ -6,10 +6,10 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { isSchemaMissing } from '@/lib/supabase/errors';
-import { toPortfolio } from '@/lib/profile';
+import { toPortfolio } from '@/lib/resume/profile';
 import { atsCoverage, projectScore, resumeToText, tailorResume, TailorError, type TailorOutput } from '@/lib/ai/tailor';
 import { extractSkills } from '@/lib/scraper/utils';
-import { guardPosting } from '@/lib/posting-guard';
+import { guardPosting } from '@/lib/vault/posting-guard';
 import { OVERCLOCK_MAX, OVERCLOCK_MIN } from '@/components/dashboard/types';
 
 const TAILORED_COLUMNS = 'id, job_id, content, base_score, projected_score, model, created_at';

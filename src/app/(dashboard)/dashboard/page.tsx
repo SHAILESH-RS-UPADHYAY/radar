@@ -5,10 +5,10 @@ import Link, { useLinkStatus } from 'next/link';
 import { useRouter } from 'next/navigation';
 import { UserButton, useUser } from '@clerk/nextjs';
 import { AnimatePresence, motion } from 'framer-motion';
-import { useApi } from '@/lib/use-api';
+import { useApi } from '@/lib/hooks/use-api';
 import { isBoardUrl } from '@/lib/apply/employer';
 import { BootTrace } from '@/components/dashboard/BootTrace';
-import { onExtension, useExtension } from '@/lib/extension';
+import { onExtension, useExtension } from '@/lib/integrations/extension';
 import { adoptPage, answerPageQuestions, oneClickApply, rememberAnswer, reportLanded } from '@/lib/apply/client';
 import { PER_COMPANY, type MatchStatus, type Stage } from '@/types';
 
@@ -24,7 +24,7 @@ const LANE_COLOR: Record<OpsLane, string> = {
   closed: '#FF5555',
   attention: '#FF9F1C',
 };
-import { RadarLogo } from '@/components/brand/RadarLogo';
+import { RadarLogo } from '@/components/hud/RadarLogo';
 import { HudPanel, StatusLight } from '@/components/hud/Hud';
 import { RouteSwitch, type Route } from '@/components/dashboard/RouteSwitch';
 import { applyLane, postingKey, postingKeys } from '@/lib/apply/lane';
@@ -42,7 +42,7 @@ import {
   companyKey,
   signalFacets,
   type StatedExperience,
-} from '@/lib/vault-filters';
+} from '@/lib/vault/filters';
 import { OverclockCard } from '@/components/dashboard/OverclockCard';
 import { ResumeArchive } from '@/components/dashboard/ResumeArchive';
 import { RunPanel } from '@/components/dashboard/RunPanel';

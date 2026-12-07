@@ -1,13 +1,13 @@
 'use client';
 
 import { useEffect, useState, type ReactNode } from 'react';
-import { useApi } from '@/lib/use-api';
-import type { TailoredView } from '@/lib/overclock';
+import { useApi } from '@/lib/hooks/use-api';
+import type { TailoredView } from '@/lib/autopilot/overclock';
 import type { Portfolio } from '@/types';
 import { CopyButton } from '@/components/hud/CopyButton';
 import { scoreBand, scoreColor, type MatchedJob, type TailoredSummary } from './types';
 import { FormIntercept, useFormIntercept } from './FormIntercept';
-import { launchInExtension, onExtension, useExtension } from '@/lib/extension';
+import { launchInExtension, onExtension, useExtension } from '@/lib/integrations/extension';
 import { oneClickApply } from '@/lib/apply/client';
 
 const primary =

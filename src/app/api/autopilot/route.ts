@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { createServerClient } from '@/lib/supabase/client';
-import { cleanAutopilot, MIGRATION_HINT, parkedToday, todaysQueue } from '@/lib/autopilot';
+import { cleanAutopilot, MIGRATION_HINT, parkedToday, todaysQueue } from '@/lib/autopilot/autopilot';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;

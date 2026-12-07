@@ -4,7 +4,7 @@ import { createServerClient } from '@/lib/supabase/client';
 import { isSchemaMissing } from '@/lib/supabase/errors';
 import { isUuid } from '@/lib/validate';
 import { aiEngine, TailorError } from '@/lib/ai/tailor';
-import { overclockMatch, OverclockError } from '@/lib/overclock';
+import { overclockMatch, OverclockError } from '@/lib/autopilot/overclock';
 
 // One tailoring call can take a minute or more on a long resume.
 export const maxDuration = 300;

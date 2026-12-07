@@ -6,14 +6,14 @@
 import { useState, useCallback, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { RadarLogo } from '@/components/brand/RadarLogo';
+import { RadarLogo } from '@/components/hud/RadarLogo';
 import { useUser } from '@clerk/nextjs';
-import { useApi } from '@/lib/use-api';
+import { useApi } from '@/lib/hooks/use-api';
 import { keepResumeFile } from '@/lib/apply/client';
 import { motion, AnimatePresence } from 'framer-motion';
 import { TiltCard } from '@/components/onboarding/TiltCard';
 import { LookWall } from '@/components/looks/LookWall';
-import { useExtension } from '@/lib/extension';
+import { useExtension } from '@/lib/integrations/extension';
 import {
   TOP_CITIES,
   REMOTE_REGIONS,

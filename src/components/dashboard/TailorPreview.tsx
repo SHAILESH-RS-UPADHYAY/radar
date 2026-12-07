@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useState, type ReactNode } from 'react';
-import { useApi } from '@/lib/use-api';
-import type { TailoredView } from '@/lib/overclock';
+import { useApi } from '@/lib/hooks/use-api';
+import type { TailoredView } from '@/lib/autopilot/overclock';
 import { CopyButton } from '@/components/hud/CopyButton';
 
 /** Resume section title: mono label with a hairline rule running to the edge. */

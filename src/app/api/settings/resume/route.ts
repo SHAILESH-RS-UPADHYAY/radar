@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { createServerClient } from '@/lib/supabase/client';
 import { extractSkills, normalizeSkill } from '@/lib/scraper/utils';
-import { extractPdfText } from '@/lib/resume';
-import { loadSettingsProfile, splitList } from '@/lib/profile';
+import { extractPdfText } from '@/lib/resume/resume';
+import { loadSettingsProfile, splitList } from '@/lib/resume/profile';
 import { resumeProblem } from '@/lib/validate';
 
 export const maxDuration = 60;

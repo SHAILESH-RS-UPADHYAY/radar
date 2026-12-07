@@ -4,9 +4,9 @@ import { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Modal } from '@/components/hud/Modal';
 import { Decrypt } from '@/components/hud/Decrypt';
-import { useApi } from '@/lib/use-api';
+import { useApi } from '@/lib/hooks/use-api';
 import { drawWords } from '@/lib/status-words';
-import { SCAN_STAGES, type ScanEvent, type ScanStage } from '@/lib/scan-events';
+import { SCAN_STAGES, type ScanEvent, type ScanStage } from '@/lib/autopilot/scan-events';
 
 export type ScanDone = Extract<ScanEvent, { stage: 'done' }>;
 type Got = { [S in ScanStage]?: Extract<ScanEvent, { stage: S }> };

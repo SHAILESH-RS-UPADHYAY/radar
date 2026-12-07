@@ -16,7 +16,7 @@ import {
   presetFilters,
   signalFacets,
   statedExperience,
-} from './vault-filters';
+} from './filters';
 
 let n = 0;
 function job(over: {

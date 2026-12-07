@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { auditResume } from './resume-audit';
+import { auditResume } from './audit';
 
 const filler = (n: number) => Array(n).fill('word').join(' ');
 

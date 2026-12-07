@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { createServerClient } from '@/lib/supabase/client';
 import { isUuid } from '@/lib/validate';
-import { setMatchStatus } from '@/lib/vault';
+import { setMatchStatus } from '@/lib/vault/vault';
 import { serverError } from '@/lib/api';
 
 export const dynamic = 'force-dynamic';

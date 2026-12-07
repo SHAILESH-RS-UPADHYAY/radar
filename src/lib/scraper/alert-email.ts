@@ -11,9 +11,16 @@
 // unwrapped locally, never opened.
 
 import type { AlertProvider } from '@/types';
-import { recordAlertOwner } from '@/lib/alert-owner';
+import { recordAlertOwner } from '@/lib/integrations/alert-owner';
 import { gunzipSync } from 'node:zlib';
-import { accessTokenFor, getMessage, gmailConfig, messageBodies, messageDate, searchMessages } from '@/lib/gmail';
+import {
+  accessTokenFor,
+  getMessage,
+  gmailConfig,
+  messageBodies,
+  messageDate,
+  searchMessages,
+} from '@/lib/integrations/gmail';
 import { createServerClient } from '@/lib/supabase/client';
 import { isKnownCity } from '@/lib/geo/city-companies';
 import { decodeEntities, finalizeJob, isRelevantTitle, mapLimit, parseSalaryRange, type ScrapedJob } from './utils';

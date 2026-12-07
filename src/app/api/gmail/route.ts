@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { createServerClient } from '@/lib/supabase/client';
 import { isSchemaMissing } from '@/lib/supabase/errors';
-import { disconnectGmail, gmailConfig, syncGmail } from '@/lib/gmail';
+import { disconnectGmail, gmailConfig, syncGmail } from '@/lib/integrations/gmail';
 import { ALERT_PROVIDERS, type AlertReadState } from '@/lib/scraper/alert-email';
 import { runScrape } from '@/lib/pipeline/scrape';
 import { matchUser } from '@/lib/pipeline/match';

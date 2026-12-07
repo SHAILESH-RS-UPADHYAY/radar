@@ -5,7 +5,7 @@ import { HudPanel } from '@/components/hud/Hud';
 import type { Notice } from '@/components/hud/Toast';
 import { timeAgo } from '@/components/dashboard/types';
 import { MAX_TARGETS, parseTargets } from '@/lib/discovery/targets';
-import { useApi } from '@/lib/use-api';
+import { useApi } from '@/lib/hooks/use-api';
 
 type Counts = Record<'pending' | 'linked' | 'no_feed' | 'failed', number>;
 interface DiscoveryStatus {

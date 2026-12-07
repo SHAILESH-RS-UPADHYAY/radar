@@ -4,7 +4,7 @@ import { createServerClient } from '@/lib/supabase/client';
 import { matchUser, MatchError } from '@/lib/pipeline/match';
 import { retireClosedMatches, reviveReopenedMatches } from '@/lib/pipeline/verify';
 import { explainVectorError } from '@/lib/ai/embeddings';
-import type { ScanEvent } from '@/lib/scan-events';
+import type { ScanEvent } from '@/lib/autopilot/scan-events';
 import { runScrape } from '@/lib/pipeline/scrape';
 import { ensureCompaniesSeeded } from '@/lib/scraper/seed';
 

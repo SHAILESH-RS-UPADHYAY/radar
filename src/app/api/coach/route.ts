@@ -4,7 +4,7 @@ import { createServerClient } from '@/lib/supabase/client';
 import { isUuid } from '@/lib/validate';
 import { serverError } from '@/lib/api';
 import { TailorError } from '@/lib/ai/tailor';
-import { COACH_KINDS, CoachError, JOBLESS, runCoach, type CoachKind, type MockLine } from '@/lib/coach';
+import { COACH_KINDS, CoachError, JOBLESS, runCoach, type CoachKind, type MockLine } from '@/lib/autopilot/coach';
 
 export const maxDuration = 300;
 export const dynamic = 'force-dynamic';

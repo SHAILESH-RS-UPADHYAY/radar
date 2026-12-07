@@ -6,10 +6,10 @@ import { auth, currentUser } from '@clerk/nextjs/server';
 import { z } from 'zod';
 import { createServerClient } from '@/lib/supabase/client';
 import { isUuid } from '@/lib/validate';
-import { loadSettingsProfile, splitList } from '@/lib/profile';
+import { loadSettingsProfile, splitList } from '@/lib/resume/profile';
 import { applicationFormUrl, readApplicationForm, type ApplicationForm } from '@/lib/apply/form';
 import { answerForm, isCoverLetter, type Candidate } from '@/lib/apply/answers';
-import { renderLetterPdf } from '@/lib/resume-pdf';
+import { renderLetterPdf } from '@/lib/resume/pdf';
 import { resumeToText, type TailorOutput } from '@/lib/ai/tailor';
 import { serverError } from '@/lib/api';
 

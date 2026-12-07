@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { ClerkProvider } from '@clerk/nextjs';
 import './fonts.css';
 import './globals.css';
-import SignalCursor from '@/components/ui/SignalCursor';
+import SignalCursor from '@/components/hud/SignalCursor';
 import { LookRoot } from '@/components/looks/LookRoot';
 import { ServiceWorker } from '@/components/site/InstallButton';
 import { SITE_URL } from '@/lib/site';

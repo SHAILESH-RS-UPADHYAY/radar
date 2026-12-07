@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useApi } from '@/lib/use-api';
-import { autopilotExtension } from '@/lib/extension';
+import { useApi } from '@/lib/hooks/use-api';
+import { autopilotExtension } from '@/lib/integrations/extension';
 import { NeedsYou } from './Board';
 import type { QueueRow } from './useRunner';
 

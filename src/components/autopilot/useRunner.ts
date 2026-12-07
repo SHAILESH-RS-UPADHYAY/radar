@@ -5,10 +5,10 @@
 // all checks pass the tab shows a 5 s countdown (FREEZE to review) and then presses Submit, unless DRY RUN is on.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { useApi } from '@/lib/use-api';
-import { autopilotExtension, launchInExtension, onExtension } from '@/lib/extension';
+import type { useApi } from '@/lib/hooks/use-api';
+import { autopilotExtension, launchInExtension, onExtension } from '@/lib/integrations/extension';
 import { answerPageQuestions, packForm, prepareForm, rememberAnswer } from '@/lib/apply/client';
-import type { AutopilotSettings } from '@/lib/autopilot';
+import type { AutopilotSettings } from '@/lib/autopilot/autopilot';
 
 export type QueueStatus =
   'queued' | 'prepared' | 'filling' | 'ready' | 'submitting' | 'submitted' | 'needs_you' | 'skipped' | 'failed';

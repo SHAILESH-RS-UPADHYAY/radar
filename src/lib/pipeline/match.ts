@@ -6,15 +6,15 @@
 // removed from the Vault is never re-added: only rows still in status 'new' are promoted.
 // A company holds at most PER_COMPANY of your roles, applications included.
 
-import { alertOwnership } from '@/lib/alert-owner';
+import { alertOwnership } from '@/lib/integrations/alert-owner';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { calibrate, embedText, parseEmbedding, resumeShift, similarityAll, toVectorLiteral } from '@/lib/ai/embeddings';
 import { computeMatchScore, type MatchInput } from '@/lib/ai/matcher';
 import { extractSkills, jobKey, mapLimit } from '@/lib/scraper/utils';
-import { splitList } from '@/lib/profile';
+import { splitList } from '@/lib/resume/profile';
 import { gateForVault } from './verify';
-import { gateJob } from '@/lib/posting-guard';
-import type { ScanEvent } from '@/lib/scan-events';
+import { gateJob } from '@/lib/vault/posting-guard';
+import type { ScanEvent } from '@/lib/autopilot/scan-events';
 import { ALERT_PROVIDERS, PER_COMPANY, isOpenApplication } from '@/types';
 
 const ALERTS = new Set<string>(ALERT_PROVIDERS);

@@ -5,7 +5,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth, UserButton } from '@clerk/nextjs';
-import { RadarLogo } from '@/components/brand/RadarLogo';
+import { RadarLogo } from '@/components/hud/RadarLogo';
 import { SITE_LINKS } from './links';
 
 const LookDialSheet = dynamic(() => import('@/components/looks/LookDialSheet').then((m) => m.LookDialSheet));

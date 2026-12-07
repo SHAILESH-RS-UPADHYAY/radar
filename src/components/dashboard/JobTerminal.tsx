@@ -3,10 +3,18 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import { Modal } from '@/components/hud/Modal';
-import { headerLines, jdLines, salaryFromText, sectionLine, type JobFacts, type TermLine, type Tone } from '@/lib/jd';
+import {
+  headerLines,
+  jdLines,
+  salaryFromText,
+  sectionLine,
+  type JobFacts,
+  type TermLine,
+  type Tone,
+} from '@/lib/apply/jd';
 import { drawWords } from '@/lib/status-words';
-import { useApi } from '@/lib/use-api';
-import type { PayBand } from '@/lib/pay';
+import { useApi } from '@/lib/hooks/use-api';
+import type { PayBand } from '@/lib/apply/pay';
 import { formatSalary, timeAgo, type MatchAction, type MatchedJob } from './types';
 
 /** GET /api/jobs/:id */

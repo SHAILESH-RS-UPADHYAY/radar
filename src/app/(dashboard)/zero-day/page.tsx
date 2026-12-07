@@ -3,14 +3,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { UserButton } from '@clerk/nextjs';
-import { RadarLogo } from '@/components/brand/RadarLogo';
+import { RadarLogo } from '@/components/hud/RadarLogo';
 import { HudPanel, StatusLight } from '@/components/hud/Hud';
 import { Toast, type Notice } from '@/components/hud/Toast';
 import { NeedsYou, QueueBoard } from '@/components/autopilot/Board';
 import { useRunner, type QueueRow } from '@/components/autopilot/useRunner';
-import { useApi } from '@/lib/use-api';
-import { autopilotExtension, useExtension } from '@/lib/extension';
-import { CONSENTS, type AutopilotSettings } from '@/lib/autopilot';
+import { useApi } from '@/lib/hooks/use-api';
+import { autopilotExtension, useExtension } from '@/lib/integrations/extension';
+import { CONSENTS, type AutopilotSettings } from '@/lib/autopilot/autopilot';
 
 interface Today {
   settings: AutopilotSettings;

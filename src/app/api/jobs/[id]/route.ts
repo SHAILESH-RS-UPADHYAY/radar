@@ -8,10 +8,10 @@ import { isUuid } from '@/lib/validate';
 import { politeFetcher } from '@/lib/discovery/polite';
 import { checkPosting, checkUrl, recordChecks, VERIFY_TTL_MS, type PostingState } from '@/lib/pipeline/verify';
 import { sourceName } from '@/lib/scraper/catalog';
-import { formatDescription } from '@/lib/jd';
+import { formatDescription } from '@/lib/apply/jd';
 import { greenhousePay } from '@/lib/scraper/adapters';
-import { postingFlags } from '@/lib/posting-guard';
-import { marketBand } from '@/lib/pay';
+import { postingFlags } from '@/lib/vault/posting-guard';
+import { marketBand } from '@/lib/apply/pay';
 
 export const maxDuration = 30;
 export const dynamic = 'force-dynamic';

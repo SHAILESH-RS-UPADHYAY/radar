@@ -1,4 +1,4 @@
-import { RadarLogo } from '@/components/brand/RadarLogo';
+import { RadarLogo } from '@/components/hud/RadarLogo';
 
 // Shown the instant you open the dashboard, Preferences or onboarding, while the page loads behind it. These pages are
 // signed-in only, so every click waits on a server round trip; without this it looks as if the click did nothing.

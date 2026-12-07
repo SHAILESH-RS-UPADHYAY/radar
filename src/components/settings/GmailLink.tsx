@@ -4,8 +4,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { HudPanel, type Tone } from '@/components/hud/Hud';
 import type { Notice } from '@/components/hud/Toast';
 import { timeAgo } from '@/components/dashboard/types';
-import { sourceTitle } from '@/lib/vault-filters';
-import { useApi } from '@/lib/use-api';
+import { sourceTitle } from '@/lib/vault/filters';
+import { useApi } from '@/lib/hooks/use-api';
 
 interface AlertSource {
   provider: string;

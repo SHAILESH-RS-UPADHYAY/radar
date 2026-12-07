@@ -2,7 +2,7 @@
 
 import { useCallback, useState, type ReactNode } from 'react';
 import { MotionConfig, motion } from 'framer-motion';
-import { useApi } from '@/lib/use-api';
+import { useApi } from '@/lib/hooks/use-api';
 import { CopyButton } from '@/components/hud/CopyButton';
 import type {
   CoachKind,
@@ -14,7 +14,7 @@ import type {
   Prep,
   Referral,
   Upskill,
-} from '@/lib/coach';
+} from '@/lib/autopilot/coach';
 import type { z } from 'zod';
 
 const button = 'border px-2.5 py-1.5 font-mono text-[10px] font-bold tracking-[0.18em] transition-colors';

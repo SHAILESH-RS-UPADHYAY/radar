@@ -3,7 +3,7 @@ import { auth } from '@clerk/nextjs/server';
 import { createServerClient } from '@/lib/supabase/client';
 import { isSchemaMissing } from '@/lib/supabase/errors';
 import { isUuid } from '@/lib/validate';
-import { loadTailored, MIGRATION_HINT, toView } from '@/lib/overclock';
+import { loadTailored, MIGRATION_HINT, toView } from '@/lib/autopilot/overclock';
 import { serverError } from '@/lib/api';
 
 export const dynamic = 'force-dynamic';
