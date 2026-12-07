@@ -755,7 +755,20 @@
         if (!m) return false;
         text = String(Number(m[1].replace(',', '.')) * (m[2] ? 1000 : 1));
       }
+      // A date picker ("Pick date...", type=date) takes a date, not "15 days": today plus the notice period.
+      const picker = q.el.type === 'date' || /pick date|mm\s*\/\s*dd|dd\s*\/\s*mm|yyyy/i.test(q.el.placeholder || '');
+      if (picker && !/\d{1,4}[/-]\d{1,2}[/-]\d{1,4}/.test(text)) {
+        const m = /(\d+)\s*(day|week|month)/i.exec(text);
+        const days = m ? Number(m[1]) * { day: 1, week: 7, month: 30 }[m[2].toLowerCase()] : 0;
+        const d = new Date(Date.now() + days * 864e5);
+        const p = (n) => String(n).padStart(2, '0');
+        text =
+          q.el.type === 'date'
+            ? `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+            : `${p(d.getMonth() + 1)}/${p(d.getDate())}/${d.getFullYear()}`;
+      }
       await typeInto(q.el, text);
+      if (picker) q.el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
       ok = true;
     }
     if (ok) glow(q.kind === 'buttons' ? q.el.parentElement : q.el);
@@ -1673,7 +1686,11 @@
       // Some forms (Ashby) take the first click to run their invisible check: press once more.
       if (i === 4 && !confirmed() && submitCandidates()[0]) submitCandidates()[0].click();
       if (captchaNow()) return park(hud, ['a CAPTCHA appeared after Submit: finish it in this tab']);
-      if (deepAll(scope, '[aria-invalid="true"]').some(visible))
+      // Ashby lists what it rejected in an alert ("Your form needs corrections") instead of marking the inputs.
+      if (
+        deepAll(scope, '[aria-invalid="true"]').some(visible) ||
+        /form needs corrections|missing entry for required field/i.test(pageText())
+      )
         return park(hud, ['the form showed an error after Submit: check this tab']);
     }
     park(hud, ['no confirmation 60 s after Submit: check this tab']);
