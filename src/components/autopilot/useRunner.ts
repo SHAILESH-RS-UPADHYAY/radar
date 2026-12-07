@@ -58,12 +58,12 @@ export function useRunner(api: ReturnType<typeof useApi>, rows: QueueRow[], sett
 
   /** Record a job's state on the server and on screen at once. */
   const mark = useCallback(
-    (row: QueueRow, status: QueueStatus, reason: string | null = null) => {
+    (row: QueueRow, status: QueueStatus, reason: string | null = null, confirmation: unknown = null) => {
       setLocal((l) => ({ ...l, [row.id]: { status, reason } }));
       void api(`/api/autopilot/queue/${row.id}`, {
         method: 'PATCH',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ status, reason }),
+        body: JSON.stringify({ status, reason, confirmation }),
       });
     },
     [api],
@@ -111,6 +111,12 @@ export function useRunner(api: ReturnType<typeof useApi>, rows: QueueRow[], sett
           mark(row, status, reason);
         };
         if (e.type === 'launched' && !e.ok) finish('failed', e.error || 'the tab could not open');
+        // The employer confirmed (or you pressed "I submitted it"): the slot frees at once, not after the watchdog.
+        if (e.type === 'applied') {
+          active.current.delete(row.match_id);
+          mark(row, 'submitted', null, e.confirmation ?? null);
+          return;
+        }
         if (e.type !== 'autopilot') return;
         if (e.state === 'ready') {
           finish('ready');
