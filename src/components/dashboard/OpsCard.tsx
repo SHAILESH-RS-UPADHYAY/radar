@@ -7,6 +7,7 @@ import { Brackets, StatusLight } from '@/components/hud/Hud';
 import { JobTitle, openOnClick, JobFacts } from './SkillChips';
 import { CoachPanel, kindsFor } from './CoachPanel';
 import { ACTIVE_STAGES, STAGE_META, opsSignals, timeAgo, type MatchAction, type MatchedJob } from './types';
+import { MAIL_ONLY, postingUrl } from '@/lib/apply/lane';
 
 const SIGNAL_STYLE = {
   ok: 'border-phosphor/40 text-phosphor',
@@ -257,9 +258,14 @@ export function OpsCard({
           </a>
         )}
         <a
-          href={job.apply_url}
+          href={postingUrl(job)}
           target="_blank"
           rel="noopener noreferrer"
+          title={
+            MAIL_ONLY.test(job.apply_url) && !job.resolved_url
+              ? 'RADAR knows this application from its Gmail mail only: this searches for the posting'
+              : 'Open the job posting'
+          }
           className={
             button +
             (match.resume_version_id ? '' : ' ml-auto') +

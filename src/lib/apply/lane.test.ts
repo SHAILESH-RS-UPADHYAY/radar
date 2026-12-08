@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyLane, postingKey } from './lane';
+import { applyLane, postingKey, postingUrl } from './lane';
 
 const j = (apply_url: string, resolved_url: string | null = null) => ({ apply_url, resolved_url, form_url: null });
 
@@ -36,5 +36,23 @@ describe('postingKey ids', () => {
   it('Indeed jobs differ by jk; a mail link is no posting', () => {
     expect(postingKey('https://in.indeed.com/viewjob?jk=a')).not.toBe(postingKey('https://in.indeed.com/viewjob?jk=b'));
     expect(postingKey('https://mail.google.com/mail/u/0')).toBeNull();
+  });
+});
+
+describe('postingUrl', () => {
+  const job = (apply_url: string, resolved_url: string | null = null) => ({
+    apply_url,
+    resolved_url,
+    title: "'AI Solutions Engineer'",
+    company: { name: 'Acme' },
+  });
+  it('opens the posting, never the Gmail inbox', () => {
+    expect(postingUrl(job('https://jobs.lever.co/acme/1'))).toBe('https://jobs.lever.co/acme/1');
+    expect(postingUrl(job('https://in.indeed.com/x', 'https://boards.greenhouse.io/acme/jobs/2'))).toBe(
+      'https://boards.greenhouse.io/acme/jobs/2',
+    );
+    expect(postingUrl(job('https://mail.google.com/'))).toBe(
+      'https://www.google.com/search?q=' + encodeURIComponent('Acme AI Solutions Engineer job'),
+    );
   });
 });

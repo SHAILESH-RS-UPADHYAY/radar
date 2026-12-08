@@ -15,6 +15,7 @@ import {
 import { drawWords } from '@/lib/ui/status-words';
 import { useApi } from '@/lib/hooks/use-api';
 import type { PayBand } from '@/lib/apply/pay';
+import { postingUrl } from '@/lib/apply/lane';
 import { formatSalary, timeAgo, type MatchAction, type MatchedJob } from './types';
 
 /** GET /api/jobs/:id */
@@ -451,7 +452,7 @@ function TerminalView({
   );
 
   const status = match.status;
-  const applyUrl = detail?.job.applyUrl || match.job.apply_url;
+  const applyUrl = postingUrl({ ...match.job, apply_url: detail?.job.applyUrl || match.job.apply_url });
   // ↯ HACK: one click, the form opens filled (RADAR extension). On the landing page's sample it leads to sign-up.
   const canHack = status !== 'applied' && (!!onHack || !!demo);
   const hack = useCallback(() => {

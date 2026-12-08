@@ -16,6 +16,25 @@ const host = (u: string | null | undefined) => {
   }
 };
 
+/** A job RADAR knows only from a Gmail "thank you for applying" mail: its stored link is the inbox, not a posting. */
+export const MAIL_ONLY = /^https:\/\/mail\.google\.com\//;
+
+/**
+ * The posting to open for a job: the employer's own page when RADAR resolved one; for a job known only from Gmail, a
+ * search for the posting (the mail itself stays one hover away on the OPS card).
+ */
+export const postingUrl = (job: {
+  resolved_url?: string | null;
+  apply_url: string;
+  title: string;
+  company: { name: string };
+}) => {
+  if (job.resolved_url) return job.resolved_url;
+  if (!MAIL_ONLY.test(job.apply_url)) return job.apply_url;
+  const title = job.title.replace(/^['"‘’“”]+|['"‘’“”]+$/g, '');
+  return 'https://www.google.com/search?q=' + encodeURIComponent(`${job.company.name} ${title} job`);
+};
+
 /** The URL RADAR would open: the employer's own posting when a board job was resolved to one. */
 export const applyUrl = (job: { resolved_url?: string | null; form_url?: string | null; apply_url: string }) =>
   job.resolved_url || job.form_url || job.apply_url;
