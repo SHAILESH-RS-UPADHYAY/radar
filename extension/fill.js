@@ -909,7 +909,7 @@
       clearInterval(tick);
     }
     async function waitAnswers() {
-      const sent = await ask({
+      const request = {
         type: 'questions',
         id,
         fields: [...byName].map(([name, q]) => ({
@@ -921,13 +921,17 @@
           // A box's hint can be the only sign it wants a cover letter ("Add a cover letter or anything else…").
           ...(q.el.placeholder ? { help: q.el.placeholder.slice(0, 300) } : {}),
         })),
-      });
+      };
+      const sent = await ask(request);
       if (!sent || !sent.ok) {
         status(`${(sent && sent.error) || 'RADAR did not get them'}: these questions are yours`, 'err');
         return null;
       }
-      for (let i = 0; i < 300; i++) {
+      for (let i = 0; i < 560; i++) {
         await sleep(1000);
+        // RADAR answers within 245 s. Nothing by 250 s means the request died (the RADAR tab was reloaded or closed
+        // mid-answer): ask once more rather than wait for an answer that can never come.
+        if (i === 250) await ask(request);
         const entry = await ask({ type: 'packet' });
         if (!entry || entry.done) return null;
         if (!entry.more || entry.more.id !== id) continue;
