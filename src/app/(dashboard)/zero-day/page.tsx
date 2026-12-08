@@ -57,16 +57,25 @@ export default function AutopilotPage() {
     void load(false);
   }, [load]);
 
+  // One PATCH at a time: the server merges each into what it read, so two in flight could undo each other.
+  // ponytail: covers this page only; two open ZERO-DAY tabs can still race (an atomic jsonb merge would fix that).
+  const saving = useRef<Promise<unknown>>(Promise.resolve());
   const save = async (change: Partial<AutopilotSettings>) => {
     if (!today) return;
     const next = { ...today.settings, ...change };
     setToday((t) => (t ? { ...t, settings: { ...t.settings, ...change } } : t));
-    const res = await api('/api/autopilot', {
-      method: 'PATCH',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ settings: change }),
-    });
-    if (!res.ok) return setNotice({ tone: 'alert', text: 'Could not save that setting.' });
+    const sent = saving.current
+      .catch(() => null)
+      .then(() =>
+        api('/api/autopilot', {
+          method: 'PATCH',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ settings: change }),
+        }),
+      );
+    saving.current = sent;
+    const res = await sent.catch(() => null);
+    if (!res?.ok) return setNotice({ tone: 'alert', text: 'Could not save that setting.' });
     autopilotExtension.schedule(next.enabled, next.schedule);
   };
   // A drag or a run of taps changes a count many times: the screen follows each one, the server gets the last.
