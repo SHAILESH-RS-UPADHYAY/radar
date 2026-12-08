@@ -1371,7 +1371,7 @@ export default function DashboardPage() {
                   }
                 >
                   {autoVault
-                    ? `Matches scoring ${minScore}%+ land here automatically after every scan.`
+                    ? `Matches scoring ${minScore}%+ land here automatically. Change the bar in Preferences and this list follows at once.`
                     : 'Auto-vault is off. Save jobs from Discovery to keep them here.'}
                 </PageTitle>
 

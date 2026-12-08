@@ -94,7 +94,8 @@ const roleKey = (r: Pick<VaultRow, 'jobs'>) => jobKey(companyKey(r.jobs.employer
 /**
  * The Vault for a bar. In: every new match at or above it, GHOST MODE and MANUAL OVERRIDE alike, except roles that ask
  * clearly more years than you have, early estimates, and roles you already applied to under another listing. Out:
- * what RADAR saved that is now under the bar or too senior. What you saved yourself is never in `rows` here. Pure.
+ * what RADAR saved that is now under the bar, too senior, or applied to under another listing. What you saved yourself
+ * is never in `rows` here. Pure.
  */
 export function vaultMoves(rows: VaultRow[], bar: number, years: number, appliedRoles: Set<string>) {
   const senior = (r: VaultRow) => tooSeniorFor(r.jobs.experience_required, years, r.jobs.title);
@@ -107,7 +108,11 @@ export function vaultMoves(rows: VaultRow[], bar: number, years: number, applied
         !(r.reasoning || '').includes(ESTIMATE) &&
         !appliedRoles.has(roleKey(r)),
     ),
-    drop: rows.filter((r) => r.status === 'saved' && r.auto_saved && (r.score < bar || senior(r))).map((r) => r.id),
+    drop: rows
+      .filter(
+        (r) => r.status === 'saved' && r.auto_saved && (r.score < bar || senior(r) || appliedRoles.has(roleKey(r))),
+      )
+      .map((r) => r.id),
   };
 }
 
