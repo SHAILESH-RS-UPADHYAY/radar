@@ -195,6 +195,7 @@ async function post(
   headers: Record<string, string>,
   body: unknown,
   timeout = TIMEOUT_MS,
+  cancel?: AbortSignal,
 ) {
   let res: Response;
   try {
@@ -202,7 +203,7 @@ async function post(
       method: 'POST',
       headers: { 'content-type': 'application/json', ...headers },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(timeout),
+      signal: cancel ? AbortSignal.any([AbortSignal.timeout(timeout), cancel]) : AbortSignal.timeout(timeout),
     });
   } catch {
     throw new TailorError(`Could not reach ${NAME[provider]}. Try again.`, 502);
@@ -227,7 +228,10 @@ const GEMINI_FALLBACKS = [
   'gemini-3.5-flash-lite',
   'gemini-3.1-flash-lite',
 ];
-/** A model that just said it is busy or out of quota rests this long (per server instance), so calls skip it. */
+/**
+ * A model that just said it is busy or out of quota rests this long (per server instance), so calls skip it; a
+ * provider that rate limited goes last for as long.
+ */
 const REST_MS = 60_000;
 const resting = new Map<string, number>();
 const geminiModels = () => {
@@ -240,7 +244,13 @@ const BACKOFF_MS = [2_000, 6_000, 15_000, 20_000];
 const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 
 /** One OpenAI-style chat reply (Groq, xAI) in JSON mode. */
-async function chatJson(provider: keyof typeof CHAT_URL, system: string, user: string, timeout?: number) {
+async function chatJson(
+  provider: keyof typeof CHAT_URL,
+  system: string,
+  user: string,
+  timeout?: number,
+  cancel?: AbortSignal,
+) {
   const data = (await post(
     provider,
     CHAT_URL[provider],
@@ -254,6 +264,7 @@ async function chatJson(provider: keyof typeof CHAT_URL, system: string, user: s
       response_format: { type: 'json_object' },
     },
     timeout,
+    cancel,
   )) as { choices?: { finish_reason?: string; message?: { content?: string } }[] };
   const choice = data.choices?.[0];
   if (choice?.finish_reason === 'content_filter') throw new TailorError('The AI declined to write this.', 422);
@@ -262,7 +273,13 @@ async function chatJson(provider: keyof typeof CHAT_URL, system: string, user: s
 }
 
 /** One Gemini JSON reply as text (refusals, cut-offs and HTTP errors become TailorErrors). */
-async function geminiText(model: string, system: string, user: string, timeout?: number): Promise<string> {
+async function geminiText(
+  model: string,
+  system: string,
+  user: string,
+  timeout?: number,
+  cancel?: AbortSignal,
+): Promise<string> {
   const data = (await post(
     'gemini',
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
@@ -274,6 +291,7 @@ async function geminiText(model: string, system: string, user: string, timeout?:
       generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 32768 },
     },
     timeout,
+    cancel,
   )) as {
     promptFeedback?: { blockReason?: string };
     candidates?: { finishReason?: string; content?: { parts?: { text?: string }[] } }[];
@@ -285,17 +303,18 @@ async function geminiText(model: string, system: string, user: string, timeout?:
   return (candidate?.content?.parts || []).map((p) => p.text || '').join('');
 }
 
-/** One reply from one provider; for Gemini, each model that is not resting gets one try. */
-async function replyFrom(provider: AiProvider, system: string, user: string, deadline: number) {
+/** One reply from one provider; for Gemini, each model that is not resting gets one try. `cancel` stops it. */
+async function replyFrom(provider: AiProvider, system: string, user: string, deadline: number, cancel?: AbortSignal) {
   const left = () => Math.min(TIMEOUT_MS, deadline - Date.now());
   if (provider === 'gemini') {
     let last: TailorError | null = null;
     for (const model of geminiModels()) {
       if (left() < 5_000) break;
       try {
-        return { text: await geminiText(model, system, user, left()), model: 'gemini:' + model };
+        return { text: await geminiText(model, system, user, left(), cancel), model: 'gemini:' + model };
       } catch (err) {
-        if (!(err instanceof TailorError) || err.status === 422 || err.status === 503) throw err;
+        // Cancelled because another provider answered first: the model did nothing wrong.
+        if (cancel?.aborted || !(err instanceof TailorError) || err.status === 422 || err.status === 503) throw err;
         last = err;
         resting.set(model, Date.now() + REST_MS);
       }
@@ -303,15 +322,18 @@ async function replyFrom(provider: AiProvider, system: string, user: string, dea
     throw last ?? new TailorError('Gemini is busy. Try again shortly.', 502);
   }
   if (provider === 'grok' || provider === 'groq')
-    return { text: await chatJson(provider, system, user, left()), model: provider + ':' + MODEL[provider]() };
+    return { text: await chatJson(provider, system, user, left(), cancel), model: provider + ':' + MODEL[provider]() };
   const client = new Anthropic({ apiKey: readEnv('ANTHROPIC_API_KEY')! });
   const response = await client.messages
-    .create({
-      model: MODEL.anthropic(),
-      max_tokens: 8000,
-      system: system + '\n\nReply with a single JSON object and nothing else.',
-      messages: [{ role: 'user', content: user }],
-    })
+    .create(
+      {
+        model: MODEL.anthropic(),
+        max_tokens: 8000,
+        system: system + '\n\nReply with a single JSON object and nothing else.',
+        messages: [{ role: 'user', content: user }],
+      },
+      { signal: cancel },
+    )
     .catch((err) => {
       if (err instanceof Anthropic.APIError && typeof err.status === 'number')
         throw httpError('anthropic', err.status, err.message);
@@ -319,6 +341,66 @@ async function replyFrom(provider: AiProvider, system: string, user: string, dea
     });
   const text = response.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
   return { text, model: 'anthropic:' + (response.model || MODEL.anthropic()) };
+}
+
+/** A call still running after this long gets company: the next provider starts too, and the first reply wins. */
+const HEDGE_MS = 20_000;
+type Reply = { text: string; model: string };
+type Round = { reply?: Reply; last?: TailorError; busy: boolean };
+
+/**
+ * One round over the providers, in order. Each starts once every call before it has failed or run HEDGE_MS without
+ * a reply, so a model that hangs no longer holds a form for minutes. The first reply wins and the rest are cancelled;
+ * a refusal ends the round.
+ */
+function firstReply(providers: AiProvider[], system: string, user: string, deadline: number): Promise<Round> {
+  return new Promise((done) => {
+    const stop = new AbortController();
+    const live = new Set<{ overdue: boolean }>();
+    let next = 0;
+    let busy = false;
+    let last: TailorError | undefined;
+    let settled = false;
+    const settle = (round: Round) => {
+      if (settled) return;
+      settled = true;
+      stop.abort();
+      done(round);
+    };
+    const launch = () => {
+      if (settled) return;
+      if (next >= providers.length) {
+        if (!live.size) settle({ last, busy });
+        return;
+      }
+      const provider = providers[next++];
+      const call = { overdue: false };
+      live.add(call);
+      const hedge = setTimeout(() => {
+        call.overdue = true;
+        launch();
+      }, HEDGE_MS);
+      replyFrom(provider, system, user, deadline, stop.signal).then(
+        (reply) => {
+          clearTimeout(hedge);
+          live.delete(call);
+          settle({ reply, busy });
+        },
+        (err) => {
+          clearTimeout(hedge);
+          live.delete(call);
+          if (settled) return;
+          last = err instanceof TailorError ? err : new TailorError('AI error: ' + (err as Error).message, 502);
+          if (last.status === 422) return settle({ last, busy: false });
+          if (last.status === 429) resting.set(provider, Date.now() + REST_MS);
+          busy ||= last.status === 502 || last.status === 429;
+          console.warn('[AI]', provider, 'failed:', last.message, next < providers.length ? '→ next provider' : '');
+          if ([...live].every((c) => c.overdue)) launch();
+        },
+      );
+    };
+    launch();
+  });
 }
 
 /**
@@ -338,21 +420,18 @@ export async function completeJson(
       'AI is not configured. Set GROQ_API_KEY, GEMINI_API_KEY, ANTHROPIC_API_KEY or XAI_API_KEY on the server.',
       503,
     );
-  let last: TailorError | null = null;
   for (let round = 0; ; round++) {
-    let busy = false;
-    for (const provider of providers) {
-      try {
-        return await replyFrom(provider, system, user, deadline);
-      } catch (err) {
-        last = err instanceof TailorError ? err : new TailorError('AI error: ' + (err as Error).message, 502);
-        if (last.status === 422) throw last;
-        busy ||= last.status === 502 || last.status === 429;
-        console.warn('[AI]', provider, 'failed:', last.message, providers.length > 1 ? '→ next provider' : '');
-      }
-    }
+    // A provider that just rate limited goes last (sort is stable, so the order otherwise holds).
+    const benched = (p: AiProvider) => Number((resting.get(p) ?? 0) > Date.now());
+    const { reply, last, busy } = await firstReply(
+      [...providers].sort((a, b) => benched(a) - benched(b)),
+      system,
+      user,
+      deadline,
+    );
+    if (reply) return reply;
     const wait = BACKOFF_MS[Math.min(round, BACKOFF_MS.length - 1)];
-    if (!busy || Date.now() + wait + 5_000 > deadline) throw last!;
+    if (last!.status === 422 || !busy || Date.now() + wait + 5_000 > deadline) throw last!;
     console.warn(`[AI] every model is busy → again in ${wait / 1000} s`);
     await sleep(wait);
   }

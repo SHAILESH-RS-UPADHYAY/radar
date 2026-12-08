@@ -9,6 +9,7 @@ import { isUuid } from '@/lib/validate';
 import { loadSettingsProfile, splitList } from '@/lib/resume/profile';
 import { applicationFormUrl, readApplicationForm, type ApplicationForm } from '@/lib/apply/form';
 import { answerForm, isCoverLetter, type Candidate } from '@/lib/apply/answers';
+import { usdRates } from '@/lib/apply/fx';
 import { renderLetterPdf } from '@/lib/resume/pdf';
 import { resumeToText, type TailorOutput } from '@/lib/ai/tailor';
 import { serverError } from '@/lib/api';
@@ -135,6 +136,7 @@ export async function POST(req: NextRequest) {
       location: job.location,
       description: job.description || '',
       salary: { min: job.salary_min ?? null, max: job.salary_max ?? null, currency: job.salary_currency ?? null },
+      rates: await usdRates(),
     },
     resumeText: resume?.resume_text || '',
     tailoredText,
