@@ -7,7 +7,17 @@ export interface ScanTop {
   score: number;
 }
 
+/** A scanned role held back because you applied to it already. */
+export interface ScanHeld extends ScanTop {
+  appliedAt: string | null;
+  /** Found in Gmail (you applied on another site), not sent by RADAR. */
+  gmail: boolean;
+  stage: string | null;
+}
+
 export type ScanEvent =
+  /** Gmail read first when its last read is over an hour old (`minutes` ago otherwise), so the scan knows what you sent elsewhere. */
+  | { stage: 'inbox'; linked: boolean; minutes: number | null; mails: number; found: number; error?: string }
   | { stage: 'retire'; closed: number }
   | { stage: 'profile'; skills: number; roles: number; cities: number }
   | { stage: 'vector'; cached: boolean; dims: number }
@@ -16,6 +26,8 @@ export type ScanEvent =
   | { stage: 'load'; jobs: number; dream: number }
   /** `scores` line up with the `sims` sample; bands are 80+, 50–79, below 50. */
   | { stage: 'score'; scored: number; bar: number; bands: [number, number, number]; scores: number[]; top: ScanTop[] }
+  /** Your applications (`gmail` of them found in Gmail, `rejected` closed) and the scanned roles they hold back. */
+  | { stage: 'applied'; apps: number; gmail: number; rejected: number; held: number; roles: ScanHeld[] }
   | { stage: 'gate'; strong: number; waiting: number; closed: number }
   | { stage: 'vault'; vaulted: number }
   | { stage: 'done'; total: number; vaulted: number; retired: number; message?: string }
@@ -25,12 +37,18 @@ export type ScanStage = Exclude<ScanEvent['stage'], 'done' | 'error'>;
 
 /** The pipeline as the console draws it, in order. */
 export const SCAN_STAGES: { stage: ScanStage; label: string; call: string }[] = [
+  { stage: 'inbox', label: 'GMAIL://INBOX', call: 'gmail.messages ⟵ receipts and replies since the last read' },
   { stage: 'retire', label: 'RETIRE://CLOSED', call: 'supabase.match_scores ⟵ jobs.is_active = false' },
   { stage: 'profile', label: 'PROFILE://LOAD', call: 'supabase.user_profiles.select(skills, roles, cities)' },
   { stage: 'vector', label: 'VECTOR://RESUME', call: 'gemini.embed(gemini-embedding-001)' },
   { stage: 'search', label: 'PGVECTOR://ALL-JOBS', call: 'rpc(job_similarities, resume)' },
   { stage: 'load', label: 'SUPABASE://JOBS', call: 'jobs.select(…).in(ids).eq(is_active, true)' },
   { stage: 'score', label: 'SCORE://MATRIX', call: '0.6·meaning + 0.4·skills ± role, seniority, place, freshness' },
+  {
+    stage: 'applied',
+    label: 'APPLIED://DEDUP',
+    call: 'every application (RADAR + Gmail, rejected too) ⟷ scanned roles',
+  },
   { stage: 'gate', label: 'GATE://VERIFY', call: 'open the apply links of board jobs before they enter' },
   { stage: 'vault', label: 'VAULT://COMMIT', call: "match_scores.status ⟵ 'saved'" },
 ];

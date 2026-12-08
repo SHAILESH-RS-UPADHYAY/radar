@@ -10,7 +10,8 @@ import { alertOwnership } from '@/lib/integrations/alert-owner';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { calibrate, embedText, parseEmbedding, resumeShift, similarityAll, toVectorLiteral } from '@/lib/ai/embeddings';
 import { computeMatchScore, tooSeniorFor, type MatchInput } from '@/lib/ai/matcher';
-import { extractSkills, jobKey, mapLimit } from '@/lib/scraper/utils';
+import { extractSkills, mapLimit } from '@/lib/scraper/utils';
+import { appliedTo, loadApplied, type Applied } from '@/lib/apply/applied';
 import { splitList } from '@/lib/resume/profile';
 import { gateForVault } from './verify';
 import { gateJob } from '@/lib/vault/posting-guard';
@@ -89,15 +90,16 @@ export interface VaultRow {
   jobs: { title: string; employer: string | null; experience_required: string | null; companies: { name: string } };
 }
 
-const roleKey = (r: Pick<VaultRow, 'jobs'>) => jobKey(companyKey(r.jobs.employer, r.jobs.companies.name), r.jobs.title);
+const repeats = (applied: readonly Applied[], r: Pick<VaultRow, 'jobs'>) =>
+  !!appliedTo(applied, r.jobs.employer || r.jobs.companies.name, r.jobs.title);
 
 /**
  * The Vault for a bar. In: every new match at or above it, GHOST MODE and MANUAL OVERRIDE alike, except roles that ask
- * clearly more years than you have, early estimates, and roles you already applied to under another listing. Out:
- * what RADAR saved that is now under the bar, too senior, or applied to under another listing. What you saved yourself
+ * clearly more years than you have, early estimates, and roles you already applied to (any listing, Gmail included, see
+ * appliedTo). Out: what RADAR saved that is now under the bar, too senior, or applied to. What you saved yourself
  * is never in `rows` here. Pure.
  */
-export function vaultMoves(rows: VaultRow[], bar: number, years: number, appliedRoles: Set<string>) {
+export function vaultMoves(rows: VaultRow[], bar: number, years: number, applied: readonly Applied[]) {
   const senior = (r: VaultRow) => tooSeniorFor(r.jobs.experience_required, years, r.jobs.title);
   return {
     add: rows.filter(
@@ -106,12 +108,10 @@ export function vaultMoves(rows: VaultRow[], bar: number, years: number, applied
         r.score >= bar &&
         !senior(r) &&
         !(r.reasoning || '').includes(ESTIMATE) &&
-        !appliedRoles.has(roleKey(r)),
+        !repeats(applied, r),
     ),
     drop: rows
-      .filter(
-        (r) => r.status === 'saved' && r.auto_saved && (r.score < bar || senior(r) || appliedRoles.has(roleKey(r))),
-      )
+      .filter((r) => r.status === 'saved' && r.auto_saved && (r.score < bar || senior(r) || repeats(applied, r)))
       .map((r) => r.id),
   };
 }
@@ -130,7 +130,16 @@ export async function syncVault(
     is_fresher: boolean | null;
     experience_years: number | null;
   },
-  { gate = false, report = () => {} }: { gate?: boolean; report?: (e: ScanEvent) => void } = {},
+  {
+    gate = false,
+    report = () => {},
+    applied,
+  }: {
+    gate?: boolean;
+    report?: (e: ScanEvent) => void;
+    /** Your applications, when the caller (a scan) has read them already. */
+    applied?: readonly Applied[];
+  } = {},
 ): Promise<{ added: number; removed: number }> {
   if (profile.auto_vault === false) return { added: 0, removed: 0 };
   const bar = profile.vault_min_score ?? 80;
@@ -151,22 +160,13 @@ export async function syncVault(
     rows.push(...((data || []) as unknown as VaultRow[]));
     if (!data || data.length < 1000) break;
   }
-  // A role you already applied to, listed again by another source (the company's feed and an alert), stays out.
-  const appliedRoles = new Set<string>();
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await supabase
-      .from('match_scores')
-      .select('jobs!inner(title, employer, companies!inner(name))')
-      .eq('user_id', userId)
-      .eq('status', 'applied')
-      .order('id')
-      .range(from, from + 999);
-    if (error) throw new MatchError('Reading your applications failed: ' + error.message, 500);
-    for (const r of (data || []) as unknown as Pick<VaultRow, 'jobs'>[]) appliedRoles.add(roleKey(r));
-    if (!data || data.length < 1000) break;
-  }
-
-  const { add, drop } = vaultMoves(rows, bar, years, appliedRoles);
+  // A role you already applied to, here or on another site (Gmail), rejected or not, stays out.
+  const apps =
+    applied ??
+    (await loadApplied(supabase, userId).catch((e: Error) => {
+      throw new MatchError(e.message, 500);
+    }));
+  const { add, drop } = vaultMoves(rows, bar, years, apps);
   const open = gate
     ? await gateForVault(
         supabase,
@@ -226,9 +226,6 @@ export function titleTwins(jobs: { id: string; title: string }[], sims: Map<stri
   const median = new Map([...byTitle].map(([k, xs]) => [k, xs.sort((a, b) => a - b)[Math.floor(xs.length / 2)]]));
   return (title: string) => median.get(titleKey(title));
 }
-
-const companyKey = (employer: string | null | undefined, name: string | null | undefined) =>
-  (employer || name || '').trim().toLowerCase();
 
 /** The profile fields scoring reads. */
 export interface ScoringProfile {
@@ -305,6 +302,9 @@ export async function matchUser(
     .eq('id', userId)
     .single();
   if (profileErr || !profile) throw new MatchError('Profile not found. Complete onboarding first.', 404);
+  // Your applications (sent by RADAR, found in Gmail, rejected ones too), read while the vector and scores are worked out.
+  const applications = loadApplied(supabase, userId);
+  applications.catch(() => {}); // awaited below; this only keeps an early failure from going unhandled
   report({
     stage: 'profile',
     skills: profileSkills(profile).length,
@@ -432,10 +432,21 @@ export async function matchUser(
   const rows = kept.map((x) => x.row);
   report({ stage: 'load', jobs: scored.length, dream: scored.filter((x) => dreamIds.has(x.job.company_id)).length });
 
+  // The employer, not the board: an Indeed alert's job is Emerson's, not "Indeed Email Alerts"'.
   const nameOf = new Map(
-    jobs.map((j) => [j.id, (Array.isArray(j.companies) ? j.companies[0] : j.companies)?.name || '']),
+    jobs.map((j) => [j.id, j.employer || (Array.isArray(j.companies) ? j.companies[0] : j.companies)?.name || '']),
   );
   const titleOf = new Map(jobs.map((j) => [j.id, j.title]));
+  // Roles you applied to already, here or on another site, rejected or not: held out of every list, never sent twice.
+  const applied = await applications.catch((e: Error) => {
+    throw new MatchError(e.message, 500);
+  });
+  const heldBy = new Map<string, Applied>();
+  for (const r of rows) {
+    const a = appliedTo(applied, nameOf.get(r.job_id) || '', titleOf.get(r.job_id) || '');
+    if (a) heldBy.set(r.job_id, a);
+  }
+  const open = rows.filter((r) => !heldBy.has(r.job_id));
   report({
     stage: 'score',
     scored: rows.length,
@@ -449,10 +460,32 @@ export async function matchUser(
       .sort((a, b) => b.score - a.score)
       .slice(0, SCOPE_SAMPLE)
       .map((r) => r.score),
-    top: [...rows]
+    top: [...open]
       .sort((a, b) => b.score - a.score)
       .slice(0, 3)
       .map((r) => ({ company: nameOf.get(r.job_id) || '', title: titleOf.get(r.job_id) || '', score: r.score })),
+  });
+  report({
+    stage: 'applied',
+    apps: applied.length,
+    gmail: applied.filter((a) => a.gmail).length,
+    rejected: applied.filter((a) => a.stage === 'rejected').length,
+    held: heldBy.size,
+    roles: rows
+      .filter((r) => heldBy.has(r.job_id))
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 5)
+      .map((r) => {
+        const a = heldBy.get(r.job_id)!;
+        return {
+          company: nameOf.get(r.job_id) || '',
+          title: titleOf.get(r.job_id) || '',
+          score: r.score,
+          appliedAt: a.applied_at ?? null,
+          gmail: !!a.gmail,
+          stage: a.stage ?? null,
+        };
+      }),
   });
 
   // status / auto_saved / first_seen_at are not in the payload, so existing Vault state survives. Four batches at a
@@ -464,7 +497,7 @@ export async function matchUser(
   });
 
   // Board jobs have their apply link opened before they enter: a closed one never reaches the Vault.
-  const { added: vaulted } = await syncVault(supabase, userId, profile, { gate: true, report });
+  const { added: vaulted } = await syncVault(supabase, userId, profile, { gate: true, report, applied });
 
   report({ stage: 'vault', vaulted });
   await supabase.from('user_profiles').update({ last_matched_at: now }).eq('id', userId);

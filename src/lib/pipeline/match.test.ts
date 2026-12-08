@@ -52,7 +52,7 @@ describe('vaultMoves', () => {
   });
   it('takes every new match at or above the bar, however many one company has', () => {
     const rows = [row('a', 90), row('b', 85), row('c', 70), row('d', 69)];
-    expect(vaultMoves(rows, 70, 1, new Set()).add.map((r) => r.id)).toEqual(['a', 'b', 'c']);
+    expect(vaultMoves(rows, 70, 1, []).add.map((r) => r.id)).toEqual(['a', 'b', 'c']);
   });
   it('sends what RADAR saved back once the bar rises past it, the role is too senior or was applied to elsewhere', () => {
     const saved = (id: string, score: number, more: Partial<VaultRow> & { title?: string; exp?: string } = {}) =>
@@ -64,7 +64,7 @@ describe('vaultMoves', () => {
       saved('d', 90, { title: 'Backend Engineer' }),
       row('mine', 40, { status: 'saved' }),
     ];
-    expect(vaultMoves(rows, 80, 1, new Set(['acme|backend engineer'])).drop).toEqual(['b', 'c', 'd']);
+    expect(vaultMoves(rows, 80, 1, [{ company: 'Acme', title: 'Backend Engineer' }]).drop).toEqual(['b', 'c', 'd']);
   });
   it('leaves out early estimates, too-senior roles and roles already applied to', () => {
     const rows = [
@@ -73,7 +73,12 @@ describe('vaultMoves', () => {
       row('twin', 88, { title: 'Backend Engineer' }),
       row('ok', 88),
     ];
-    const applied = new Set(['acme|backend engineer']);
+    const applied = [{ company: 'Acme', title: 'Backend Engineer' }];
+    expect(vaultMoves(rows, 80, 1, applied).add.map((r) => r.id)).toEqual(['ok']);
+  });
+  it('leaves out a role you applied to on another site, read from Gmail under a longer company name', () => {
+    const rows = [row('emerson', 100, { title: 'AI Agent Project Engineer' }), row('ok', 88)];
+    const applied = [{ company: 'Acme Human Resources', title: 'AI Agent Project Engineer', gmail: true }];
     expect(vaultMoves(rows, 80, 1, applied).add.map((r) => r.id)).toEqual(['ok']);
   });
 });
