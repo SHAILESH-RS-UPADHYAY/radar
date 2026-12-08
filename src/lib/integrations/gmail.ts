@@ -12,7 +12,7 @@ import { createHash } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { decryptSecret, encryptSecret } from '@/lib/crypto';
 import { SITE_URL } from '@/lib/site';
-import { htmlToText } from '@/lib/scraper/utils';
+import { companyKey, htmlToText, jobKey } from '@/lib/scraper/utils';
 import { findsCompanyId } from '@/lib/apply/adopt';
 import type { Stage } from '@/types';
 
@@ -314,10 +314,25 @@ export interface Application {
 }
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** Lowercase words only: "Tonic.ai" reads as "tonic ai", "Core Platform (Agent Infra)" as "core platform agent infra". */
+const words = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
 const sameRole = (a: string, b: string) => {
-  const x = a.toLowerCase();
-  const y = b.toLowerCase();
-  return x.includes(y) || y.includes(x);
+  const x = words(a);
+  const y = words(b);
+  return !!x && !!y && (x.includes(y) || y.includes(x));
+};
+/** The company in the mail as a whole word, however it is spelled there ("Tonic.ai", "Tonic AI", "Baseten Labs"). */
+const namesCompany = (hay: string, company: string) => {
+  const names = [words(company), companyKey(company)].filter((n) => n.length >= 2);
+  const key = companyKey(company);
+  return (
+    names.some((n) => new RegExp('(^| )' + escapeRe(n) + '( |$)').test(hay)) ||
+    (key.length >= 4 && hay.split(' ').some((w) => companyKey(w) === key))
+  );
 };
 
 /**
@@ -326,13 +341,12 @@ const sameRole = (a: string, b: string) => {
  * names a role none of them has is about another application (null), so it is not filed under the wrong one.
  */
 export function matchApplication(text: string, apps: Application[], role: string | null = null): Application | null {
-  const hay = text.toLowerCase();
-  const hits = apps.filter((a) => {
-    const name = a.company.trim().toLowerCase();
-    return name.length >= 2 && new RegExp('(^|[^a-z0-9])' + escapeRe(name) + '($|[^a-z0-9])').test(hay);
-  });
+  const hay = words(text);
+  const hits = apps.filter((a) => namesCompany(hay, a.company));
   if (!hits.length) return null;
-  const byTitle = hits.find((a) => hay.includes(a.title.toLowerCase()) || (role && sameRole(a.title, role)));
+  const byTitle = hits.find(
+    (a) => (words(a.title) && hay.includes(words(a.title))) || (role && sameRole(a.title, role)),
+  );
   if (byTitle) return byTitle;
   if (role && hits.every((a) => a.title !== 'Application')) return null;
   return [...hits].sort((a, b) => (b.applied_at || '').localeCompare(a.applied_at || ''))[0];
@@ -400,6 +414,45 @@ async function openApplication(
   mail: { company: string; role: string | null; at: string; stage: Stage },
 ): Promise<Application> {
   const title = mail.role || 'Application';
+  // A job RADAR already showed you (Discovery, Vault, ZERO-DAY): that match becomes the application, so the role
+  // leaves your lists everywhere instead of a second record appearing beside it.
+  if (mail.role) {
+    const key = jobKey(mail.company, mail.role);
+    for (let from = 0; from < 20_000; from += 1000) {
+      const { data } = await supabase
+        .from('match_scores')
+        .select('id, jobs!inner(title, employer, companies!inner(name))')
+        .eq('user_id', userId)
+        .in('status', ['new', 'saved'])
+        .order('id')
+        .range(from, from + 999);
+      const twin = (data || []).find((m) => {
+        const j = (Array.isArray(m.jobs) ? m.jobs[0] : m.jobs) as {
+          title: string;
+          employer: string | null;
+          companies: { name: string } | { name: string }[];
+        };
+        const c = Array.isArray(j.companies) ? j.companies[0] : j.companies;
+        return jobKey(j.employer || c?.name || '', j.title) === key;
+      });
+      if (twin) {
+        const { error } = await supabase
+          .from('match_scores')
+          .update({
+            status: 'applied',
+            auto_saved: false,
+            stage: mail.stage,
+            applied_at: mail.at,
+            stage_changed_at: mail.at,
+            status_changed_at: mail.at,
+          })
+          .eq('id', twin.id);
+        if (error) throw new Error('Saving the application failed: ' + error.message);
+        return { id: twin.id, stage: mail.stage, title, company: mail.company, applied_at: mail.at };
+      }
+      if (!data || data.length < 1000) break;
+    }
+  }
   const externalId =
     'mail:' +
     createHash('sha256')

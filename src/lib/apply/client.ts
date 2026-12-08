@@ -237,10 +237,23 @@ export async function adoptPage(
     matchId?: string;
     company?: string;
     title?: string;
+    appliedAt?: string | null;
     error?: string;
   };
   if (!res.ok || !d.matchId) throw new Error(d.error || 'HTTP ' + res.status);
   const job = { matchId: d.matchId, company: d.company || 'RADAR', title: d.title || '' };
+  // Applied before: the panel says when, and nothing is filled or sent again.
+  if (d.appliedAt !== undefined) {
+    const when = d.appliedAt
+      ? new Date(d.appliedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+      : 'earlier';
+    launchInExtension({ url: page.url, matchId: d.matchId, tailoredId: null, tabId });
+    armInExtension({
+      matchId: d.matchId,
+      error: `Already applied to ${job.company} · ${job.title} (${when}). RADAR will not send it twice.`,
+    });
+    throw new Error(`you already applied to ${job.company} · ${job.title} (${when})`);
+  }
   await oneClickApply(api, { ...job, url: page.url, tabId });
   return job;
 }

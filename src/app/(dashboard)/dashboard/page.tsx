@@ -9,6 +9,7 @@ import { useApi } from '@/lib/hooks/use-api';
 import { isBoardUrl } from '@/lib/apply/employer';
 import { BootTrace } from '@/components/dashboard/BootTrace';
 import { onExtension, useExtension } from '@/lib/integrations/extension';
+import { jobKey } from '@/lib/scraper/utils';
 import { adoptPage, answerPageQuestions, oneClickApply, rememberAnswer, reportLanded } from '@/lib/apply/client';
 import { PER_COMPANY, type MatchStatus, type Stage } from '@/types';
 
@@ -702,11 +703,15 @@ export default function DashboardPage() {
     }
     // The same posting already applied to (another lane, an alert that linked it differently): never open it twice.
     const key = postingKey(url);
-    const twin = key && applied.find((a) => a.id !== id && postingKeys(a.job).includes(key));
+    const role = jobKey(m.job.company.name, m.job.title);
+    const twin = applied.find(
+      (a) =>
+        a.id !== id && ((key && postingKeys(a.job).includes(key)) || jobKey(a.job.company.name, a.job.title) === role),
+    );
     if (twin) {
       setNotice({
         tone: 'info',
-        text: `Already applied to this posting (${twin.job.company.name} · ${twin.job.title}). Removed it from your list.`,
+        text: `Already applied to this role (${twin.job.company.name} · ${twin.job.title}). Removed it from your list.`,
       });
       void setStatus([id], 'dismissed');
       return;

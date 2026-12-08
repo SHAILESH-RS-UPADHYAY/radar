@@ -171,3 +171,31 @@ describe('classifyEmail on real mail (2026-10-14)', () => {
     expect(classifyEmail('Time-Sensitive: Complete Your Interview Today', '')).toBe('interview');
   });
 });
+
+describe('matchApplication, spellings seen in Dec 2026', () => {
+  const app = (company: string, title: string) => ({
+    id: company,
+    stage: 'applied' as const,
+    title,
+    company,
+    applied_at: null,
+  });
+  it('finds Tonic AI from a Tonic.ai mail, and Baseten with a dash for a comma', () => {
+    expect(
+      matchApplication('Thanks for applying to Tonic.ai', [app('Tonic AI', 'Forward Deployed Engineer')])?.id,
+    ).toBe('Tonic AI');
+    expect(
+      matchApplication(
+        'Baseten <no-reply@ashbyhq.com>\nSoftware Engineer - Core Platform (Agent Infra)',
+        [app('Baseten', 'Software Engineer, Core Platform (Agent Infra)')],
+        'Software Engineer - Core Platform (Agent Infra)',
+      )?.id,
+    ).toBe('Baseten');
+    expect(
+      matchApplication('Thank you for applying to Mistral AI', [app('Mistral.Ai', 'Applied AI Engineer')])?.id,
+    ).toBe('Mistral.Ai');
+  });
+  it('still keeps other companies apart', () => {
+    expect(matchApplication('Thanks for applying to Stripe', [app('Strip', 'Engineer')])).toBeNull();
+  });
+});
