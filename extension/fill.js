@@ -35,12 +35,16 @@
   chrome.runtime.onMessage.addListener((msg) => msg && msg.type === 'radar-off' && shutDown());
   const sleep = (ms) => new Promise((resolve) => setTimeout(() => OFF || resolve(), ms));
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // A reply that has not come in 20 s counts as none: a worker that hangs holds a reply up to 5 minutes, and a form
+  // froze on one before its fuse lit (DistantJob, 2026-12-09).
   const ask = (msg) =>
     new Promise((resolve) => {
       if (OFF) return; // switched off: never answers, so whatever waited on it stops
+      const late = setTimeout(() => resolve(null), 20_000);
       try {
         chrome.runtime.sendMessage(msg, (res) => {
           void chrome.runtime.lastError;
+          clearTimeout(late);
           resolve(res || null);
         });
       } catch {
@@ -937,8 +941,8 @@
         // mid-answer): ask once more rather than wait for an answer that can never come.
         if (i === 250) await ask(request);
         const entry = await ask({ type: 'packet' });
-        if (!entry || entry.done) return null;
-        if (!entry.more || entry.more.id !== id) continue;
+        if (entry && entry.done) return null;
+        if (!entry || !entry.more || entry.more.id !== id) continue; // no reply: try again (OFF ends a released tab)
         if (entry.more.error) {
           status('RADAR could not answer them: ' + entry.more.error, 'err');
           return null;
@@ -1995,7 +1999,8 @@
     for (const until = Date.now() + 30 * 60_000; Date.now() < until;) {
       await sleep(1200);
       const entry = await ask({ type: 'packet' });
-      if (!entry || entry.done) return;
+      if (!entry) continue; // no reply this tick (a busy or restarting worker): a released tab stops through OFF
+      if (entry.done) return;
       const arrived = entry.version !== version && entry.packet;
       const newStep = visibleFields().length !== fields;
       // Heartbeat for debugging a form that waits: what the loop sees on each tick.
