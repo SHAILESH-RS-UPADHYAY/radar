@@ -1476,7 +1476,8 @@
             input.name = 'radar-teach-' + Math.random().toString(36).slice(2, 10);
             // Only what you type, paste or dictate counts. On 8 Dec 2026 browser autofill put "RADAR" in every box, the
             // boxes copied it into the form and the fuse armed. Typing, pasting and dictation arrive as InputEvents with
-            // an inputType; autofill arrives as a bare "input" Event and marks the box :autofill, so it is wiped.
+            // an inputType; autofill arrives as a bare "input" Event and marks the box :autofill, so it is wiped, and so
+            // is anything a page script or another extension puts there (untrusted events).
             let typed = false;
             const autofilled = () => {
               try {
@@ -1486,7 +1487,7 @@
               }
             };
             input.addEventListener('input', (e) => {
-              if (!e.inputType || autofilled()) {
+              if (!e.isTrusted || !e.inputType || autofilled()) {
                 input.value = '';
                 typed = false;
                 return;
