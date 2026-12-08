@@ -25,7 +25,6 @@ const job = (over: Partial<QueueCandidate>): QueueCandidate => ({
   provider: 'greenhouse',
   postedAt: new Date().toISOString(),
   isActive: true,
-  tailored: false,
   ...over,
 });
 const opts: PickOptions = {
@@ -35,7 +34,7 @@ const opts: PickOptions = {
   years: 1,
   applied: [],
   appliedPerCompany: new Map(),
-  limit: 50,
+  limits: { vault: 50, overclock: 50 },
 };
 
 describe('notEligible', () => {
@@ -52,7 +51,7 @@ describe('notEligible', () => {
     expect(notEligible(job({ title: 'June 2027 Co-Op - Software Engineer Intern' }), opts)).toBe('an internship');
     expect(notEligible(job({ title: 'Machine Learning Engineer Intern' }), { ...opts, years: 0 })).toBeNull();
     expect(notEligible(job({ title: 'Internal Tools Engineer' }), opts)).toBeNull();
-    expect(notEligible(job({ score: 70 }), opts)).toBe('below your bar');
+    expect(notEligible(job({ score: 45 }), opts)).toBe('below your bar');
     expect(
       notEligible(job({ title: 'Backend  Engineer!' }), {
         ...opts,
@@ -60,9 +59,13 @@ describe('notEligible', () => {
       }),
     ).toBe('already applied to this role');
   });
-  it('takes a 50–79 match when OVERCLOCK already tailored a resume for it', () => {
-    expect(notEligible(job({ score: 70, tailored: true }), opts)).toBeNull();
-    expect(notEligible(job({ score: 45, tailored: true }), opts)).toBe('below your bar');
+  it('takes a 50–79 match from the OVERCLOCK pile, unless you take none a day from it', () => {
+    expect(notEligible(job({ score: 70 }), opts)).toBeNull();
+    const noNear = { ...opts, settings: { ...DEFAULT_AUTOPILOT, overclock: 0 } };
+    expect(notEligible(job({ score: 70 }), noNear)).toBe('you take none a day from OVERCLOCK');
+    expect(notEligible(job({ score: 90 }), noNear)).toBeNull();
+    const noVault = { ...opts, settings: { ...DEFAULT_AUTOPILOT, vault: 0 } };
+    expect(notEligible(job({ score: 90 }), noVault)).toBe('you take none a day from the Vault');
   });
   it('remote roles only when you allow them', () => {
     const remote = { ...opts, settings: { ...DEFAULT_AUTOPILOT, remote: true } };
@@ -107,7 +110,24 @@ describe('pickQueue', () => {
 
   it('stops at the limit', () => {
     const many = Array.from({ length: 10 }, (_, i) => job({ company: 'Co' + i, score: 80 + i }));
-    expect(pickQueue(many, { ...opts, limit: 3 }).map((p) => p.company)).toEqual(['Co9', 'Co8', 'Co7']);
+    expect(pickQueue(many, { ...opts, limits: { vault: 3, overclock: 0 } }).map((p) => p.company)).toEqual([
+      'Co9',
+      'Co8',
+      'Co7',
+    ]);
+  });
+
+  it('takes each pile up to its own number, best first, with one company limit across both', () => {
+    const list = [
+      job({ matchId: 'v1', company: 'A', score: 95 }),
+      job({ matchId: 'v2', company: 'B', score: 85 }),
+      job({ matchId: 'o0', company: 'A', title: 'Data Engineer', score: 79 }),
+      job({ matchId: 'o1', company: 'C', score: 78 }),
+      job({ matchId: 'o2', company: 'D', score: 70 }),
+      job({ matchId: 'o3', company: 'E', score: 60 }),
+    ];
+    const o = { ...opts, settings: { ...DEFAULT_AUTOPILOT, perCompany: 1 }, limits: { vault: 1, overclock: 2 } };
+    expect(pickQueue(list, o).map((p) => p.matchId)).toEqual(['v1', 'o1', 'o2']);
   });
 });
 
@@ -132,7 +152,9 @@ describe('cleanAutopilot', () => {
   it('fills defaults, clamps numbers and drops what it does not know', () => {
     expect(cleanAutopilot(null)).toEqual(DEFAULT_AUTOPILOT);
     const s = cleanAutopilot({
-      target: 500,
+      target: 50,
+      vault: 500,
+      overclock: -3,
       concurrency: 9,
       schedule: '25:00',
       consents: ['privacy', 'arbitration'],
@@ -141,7 +163,8 @@ describe('cleanAutopilot', () => {
       evil: true,
     });
     expect(s).toMatchObject({
-      target: 50,
+      vault: 50,
+      overclock: 0,
       concurrency: 3,
       schedule: '10:00',
       consents: ['privacy'],
@@ -149,6 +172,10 @@ describe('cleanAutopilot', () => {
       dryRun: false,
     });
     expect('evil' in s).toBe(false);
+    expect('target' in s).toBe(false);
+  });
+  it('takes the top 10 from each pile by default', () => {
+    expect(DEFAULT_AUTOPILOT).toMatchObject({ vault: 10, overclock: 10 });
   });
   it('starts live (the 5 s countdown in the tab is the last word)', () => {
     expect(DEFAULT_AUTOPILOT.dryRun).toBe(false);

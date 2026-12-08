@@ -3,12 +3,13 @@
 // ZERO-DAY's runner: takes the next queued job, drafts its answers just in time (the same path as ↯ HACK), opens its
 // form in a background tab and reads what the extension reports back. Every form is filled and pre-flight checked; when
 // all checks pass the tab shows a 5 s countdown (FREEZE to review) and then presses Submit, unless DRY RUN is on.
+// An OVERCLOCK near miss gets a resume tailored to it first, so it never goes out with the plain one.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { useApi } from '@/lib/hooks/use-api';
 import { autopilotExtension, launchInExtension, onExtension } from '@/lib/integrations/extension';
 import { answerPageQuestions, packForm, prepareForm, rememberAnswer } from '@/lib/apply/client';
-import type { AutopilotSettings } from '@/lib/autopilot/autopilot';
+import { pileOf, type AutopilotSettings } from '@/lib/autopilot/autopilot';
 
 export type QueueStatus =
   'queued' | 'prepared' | 'filling' | 'ready' | 'submitting' | 'submitted' | 'needs_you' | 'skipped' | 'failed';
@@ -22,6 +23,7 @@ export interface QueueRow {
   reason: string | null;
   form_url: string | null;
   ats_provider: string | null;
+  tailored_id: string | null;
   started_at: string | null;
   finished_at: string | null;
   match_scores: {
@@ -51,7 +53,24 @@ const hostOf = (r: QueueRow) => {
   }
 };
 
-export function useRunner(api: ReturnType<typeof useApi>, rows: QueueRow[], settings: AutopilotSettings | null) {
+/** Tailor the resume for a match (POST /api/overclock; cached per job, so a second call costs nothing). */
+async function tailor(api: ReturnType<typeof useApi>, matchId: string) {
+  const res = await api('/api/overclock', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ matchId }),
+  });
+  if (res.ok) return;
+  const d = (await res.json().catch(() => ({}))) as { error?: string };
+  throw new Error('RADAR could not tailor your resume for it: ' + (d.error || 'HTTP ' + res.status));
+}
+
+export function useRunner(
+  api: ReturnType<typeof useApi>,
+  rows: QueueRow[],
+  settings: AutopilotSettings | null,
+  bar: number,
+) {
   const [running, setRunning] = useState(false);
   const [local, setLocal] = useState<Record<string, Partial<QueueRow>>>({});
   const active = useRef(new Map<string, { rowId: string; at: number }>());
@@ -82,8 +101,13 @@ export function useRunner(api: ReturnType<typeof useApi>, rows: QueueRow[], sett
     async (row: QueueRow) => {
       active.current.set(row.match_id, { rowId: row.id, at: Date.now() });
       lastBySite.current.set(hostOf(row), Date.now());
-      mark(row, 'filling');
+      const near = pileOf(row.match_scores.score, bar) === 'overclock' && !row.tailored_id;
+      mark(row, 'filling', near ? 'tailoring your resume first' : null);
       try {
+        if (near) {
+          await tailor(api, row.match_id);
+          mark(row, 'filling');
+        }
         const company = companyOf(row);
         const prepared = await prepareForm(api, row.match_id);
         const packet = await packForm(api, prepared, company);
@@ -99,7 +123,7 @@ export function useRunner(api: ReturnType<typeof useApi>, rows: QueueRow[], sett
         mark(row, 'failed', err instanceof Error ? err.message : String(err));
       }
     },
-    [api, mark, settings],
+    [api, mark, settings, bar],
   );
 
   // What the extension reports from each ZERO-DAY tab.
@@ -164,20 +188,25 @@ export function useRunner(api: ReturnType<typeof useApi>, rows: QueueRow[], sett
           active.current.delete(matchId);
           if (row) mark(row, 'needs_you', 'took longer than 8 minutes: check its tab');
         }
-      const done = viewRef.current.filter((r) => r.status === 'ready' || r.status === 'submitted').length;
-      if (done + active.current.size >= settings.target) return;
-      if (active.current.size >= settings.concurrency) return;
-      const next = viewRef.current.find(
-        (r) =>
-          r.status === 'queued' &&
-          !active.current.has(r.match_id) &&
-          now - (lastBySite.current.get(hostOf(r)) || 0) > SAME_SITE_MS,
+      // Each pile stops at its own number a day: done (ready or sent) plus the forms still open.
+      const pile = (r: QueueRow) => pileOf(r.match_scores.score, bar);
+      const used = (p: ReturnType<typeof pile>) =>
+        viewRef.current.filter(
+          (r) => pile(r) === p && (r.status === 'ready' || r.status === 'submitted' || active.current.has(r.match_id)),
+        ).length;
+      const waiting = viewRef.current.filter(
+        (r) => r.status === 'queued' && !active.current.has(r.match_id) && used(pile(r)) < settings[pile(r)],
       );
+      if (!waiting.length) {
+        if (!active.current.size) setRunning(false);
+        return;
+      }
+      if (active.current.size >= settings.concurrency) return;
+      const next = waiting.find((r) => now - (lastBySite.current.get(hostOf(r)) || 0) > SAME_SITE_MS);
       if (next) void start(next);
-      else if (!active.current.size && !viewRef.current.some((r) => r.status === 'queued')) setRunning(false);
     }, 2000);
     return () => clearInterval(tick);
-  }, [running, settings, start, mark]);
+  }, [running, settings, bar, start, mark]);
 
   // The extension's icon shows how many jobs need you.
   const parked = view.filter((r) => r.status === 'needs_you').length;

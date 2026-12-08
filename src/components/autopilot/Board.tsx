@@ -2,6 +2,7 @@
 
 import { HudPanel } from '@/components/hud/Hud';
 import { autopilotExtension } from '@/lib/integrations/extension';
+import { pileOf } from '@/lib/autopilot/autopilot';
 import { companyOf, type QueueRow, type QueueStatus } from './useRunner';
 
 const CHIP: Record<QueueStatus, [string, string]> = {
@@ -72,8 +73,8 @@ export function NeedsYou({
   );
 }
 
-/** Today's queue, live: each job's state, site, city and score. */
-export function QueueBoard({ rows }: { rows: QueueRow[] }) {
+/** Today's queue, live: each job's state, site, city, score and pile (what it is doing while it fills). */
+export function QueueBoard({ rows, bar }: { rows: QueueRow[]; bar: number }) {
   return (
     <HudPanel label="QUEUE://TODAY" status={rows.length + ' JOBS'} bodyClassName="p-0">
       {rows.length ? (
@@ -88,7 +89,13 @@ export function QueueBoard({ rows }: { rows: QueueRow[] }) {
                     <span className="font-bold">{companyOf(r)}</span> · {r.match_scores.jobs.title}
                   </p>
                   <p className="truncate font-mono text-[10px] text-dim">
-                    {[r.match_scores.jobs.location, r.ats_provider?.toUpperCase(), r.match_scores.score + '%']
+                    {[
+                      r.match_scores.jobs.location,
+                      r.ats_provider?.toUpperCase(),
+                      r.match_scores.score + '%',
+                      pileOf(r.match_scores.score, bar) === 'overclock' && 'OVERCLOCK',
+                      r.status === 'filling' && r.reason,
+                    ]
                       .filter(Boolean)
                       .join(' · ')}
                   </p>

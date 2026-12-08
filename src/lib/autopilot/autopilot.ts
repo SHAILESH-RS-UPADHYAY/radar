@@ -2,8 +2,10 @@
 // RADAR — ZERO-DAY: today's queue of applications
 // ============================
 // Built on demand, once a day (the /autopilot page asks for it when it opens): your best open matches in your exact
-// cities that a form can be filled for without an account, ranked. Each job's answers are drafted when its turn comes
-// (POST /api/apply/prepare, the same path as ↯ HACK), so nothing waits on a nightly job the 300 s limit could not finish.
+// cities that a form can be filled for without an account, ranked, so many a day from each pile: the Vault (at or
+// above your bar) and OVERCLOCK (near misses from 50, each given a tailored resume just before its turn). Each job's
+// answers are drafted when its turn comes (POST /api/apply/prepare, the same path as ↯ HACK), so nothing waits on a
+// nightly job the 300 s limit could not finish.
 // The extension fills each form, runs the pre-flight checks and, unless DRY RUN is on, presses the form's own Submit.
 
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -28,8 +30,10 @@ export interface AutopilotSettings {
   remote: boolean;
   /** Postings that name only the country ("India"). */
   countryOnly: boolean;
-  /** Applications a day. */
-  target: number;
+  /** Applications a day from the Vault: GHOST MODE matches at or above your bar. */
+  vault: number;
+  /** Applications a day from OVERCLOCK: near misses (50 up to your bar), each tailored just before its turn. */
+  overclock: number;
   /** Form tabs at once. */
   concurrency: number;
   /** 'HH:MM', your local time. */
@@ -46,7 +50,8 @@ export const DEFAULT_AUTOPILOT: AutopilotSettings = {
   cities: [],
   remote: false,
   countryOnly: false,
-  target: 50,
+  vault: 10,
+  overclock: 10,
   concurrency: 2,
   schedule: '10:00',
   dryRun: false,
@@ -71,7 +76,8 @@ export function cleanAutopilot(raw: unknown): AutopilotSettings {
       : d.cities,
     remote: bool(r.remote, d.remote),
     countryOnly: bool(r.countryOnly, d.countryOnly),
-    target: clamp(r.target, 1, 50, d.target),
+    vault: clamp(r.vault, 0, 50, d.vault),
+    overclock: clamp(r.overclock, 0, 50, d.overclock),
     concurrency: clamp(r.concurrency, 1, 3, d.concurrency),
     schedule: typeof r.schedule === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(r.schedule) ? r.schedule : d.schedule,
     dryRun: bool(r.dryRun, d.dryRun),
@@ -108,8 +114,6 @@ export interface QueueCandidate {
   provider: string | null;
   postedAt: string | null;
   isActive: boolean;
-  /** A tailored resume OVERCLOCK already made for this job. */
-  tailored: boolean;
   /** postingKey of each link to this job (board, form, employer posting): one posting reached two ways is one job. */
   postings?: string[];
 }
@@ -126,13 +130,18 @@ export interface PickOptions {
   appliedPerCompany: Map<string, number>;
   /** postingKey of every posting ever applied to. */
   appliedPostings?: Set<string>;
-  limit: number;
+  /** How many to pick from each pile. */
+  limits: Record<Pile, number>;
 }
 
 const companyOf = (c: { company: string }) => c.company.trim().toLowerCase();
 
+export type Pile = 'vault' | 'overclock';
+/** The pile a match is taken from: the Vault's at or above your bar, OVERCLOCK's under it. */
+export const pileOf = (score: number, bar: number): Pile => (score >= bar ? 'vault' : 'overclock');
+
 /** Why a match is not for autopilot today, or null when it is. Pure. */
-export function notEligible(c: QueueCandidate, o: Omit<PickOptions, 'limit'>): string | null {
+export function notEligible(c: QueueCandidate, o: Omit<PickOptions, 'limits'>): string | null {
   if (!c.isActive) return 'posting closed';
   if (c.status === 'applied' || c.status === 'dismissed') return 'already handled';
   if (!inStrictCity(o.cities, c.location, c.workType, o.settings)) return 'outside your cities';
@@ -141,8 +150,10 @@ export function notEligible(c: QueueCandidate, o: Omit<PickOptions, 'limit'>): s
   if (tooSeniorFor(c.experience, o.years, c.title)) return 'too senior';
   // Internships and co-ops want students: someone already working (not a fresher) is past them.
   if (o.years > 0 && /\b(intern|internship|co-?op)\b/i.test(c.title)) return 'an internship';
-  // Below your Vault bar only with a resume OVERCLOCK already tailored for it (50 up to the bar).
-  if (c.score < o.bar && !(c.tailored && c.score >= 50)) return 'below your bar';
+  // Under your bar it is an OVERCLOCK near miss from 50 up: the run tailors your resume to it before its form opens.
+  if (c.score < Math.min(o.bar, 50)) return 'below your bar';
+  const pile = pileOf(c.score, o.bar);
+  if (!o.settings[pile]) return `you take none a day from ${pile === 'vault' ? 'the Vault' : 'OVERCLOCK'}`;
   const key = jobKey(c.company, c.title);
   if (o.applied.some((a) => jobKey(a.company, a.title) === key)) return 'already applied to this role';
   if (c.postings?.some((p) => o.appliedPostings?.has(p))) return 'already applied to this posting';
@@ -151,8 +162,8 @@ export function notEligible(c: QueueCandidate, o: Omit<PickOptions, 'limit'>): s
 }
 
 /**
- * Today's queue: eligible matches, best first, one per company + title, at most `perCompany` per company today, and
- * never past PER_COMPANY applications at a company in all. Pure.
+ * Today's queue: eligible matches, best first, up to each pile's limit, one per company + title, at most `perCompany`
+ * per company today, and never past PER_COMPANY applications at a company in all. Pure.
  */
 export function pickQueue(candidates: QueueCandidate[], o: PickOptions): QueueCandidate[] {
   const ranked = candidates
@@ -161,23 +172,27 @@ export function pickQueue(candidates: QueueCandidate[], o: PickOptions): QueueCa
   const seen = new Set<string>();
   const perCompany = new Map<string, number>();
   const picks: QueueCandidate[] = [];
+  const taken: Record<Pile, number> = { vault: 0, overclock: 0 };
   for (const c of ranked) {
+    const pile = pileOf(c.score, o.bar);
     const key = jobKey(c.company, c.title);
     const company = companyOf(c);
     const today = perCompany.get(company) || 0;
+    if (taken[pile] >= o.limits[pile]) continue;
     if (seen.has(key) || c.postings?.some((p) => seen.has(p)) || today >= o.settings.perCompany) continue;
     if ((o.appliedPerCompany.get(company) || 0) + today >= PER_COMPANY) continue;
     seen.add(key);
     c.postings?.forEach((p) => seen.add(p));
     perCompany.set(company, (perCompany.get(company) || 0) + 1);
+    taken[pile]++;
     picks.push(c);
-    if (picks.length >= o.limit) break;
+    if (taken.vault >= o.limits.vault && taken.overclock >= o.limits.overclock) break;
   }
   return picks;
 }
 
 /** Supply per city for the HUD: eligible now, and of those posted in the last day / week. Pure. */
-export function supplyByCity(candidates: QueueCandidate[], o: Omit<PickOptions, 'limit'>, now = Date.now()) {
+export function supplyByCity(candidates: QueueCandidate[], o: Omit<PickOptions, 'limits'>, now = Date.now()) {
   const out: Record<string, { open: number; today: number; week: number }> = {};
   for (const c of candidates) {
     if (notEligible(c, o)) continue;
@@ -276,10 +291,9 @@ export async function loadAutopilot(supabase: SupabaseClient, userId: string) {
       provider: r.jobs.companies.ats_provider,
       postedAt: r.jobs.posted_at,
       isActive: r.jobs.is_active,
-      tailored: tailoredByJob.has(r.job_id),
       postings: postingKeys(r.jobs),
     }));
-  const options: Omit<PickOptions, 'limit'> = {
+  const options: Omit<PickOptions, 'limits'> = {
     settings,
     cities,
     bar: profile.vault_min_score ?? 80,
@@ -298,6 +312,9 @@ export async function loadAutopilot(supabase: SupabaseClient, userId: string) {
 
 const QUEUE_COLUMNS =
   'id, match_id, rank, status, reason, form_url, ats_provider, tailored_id, attempts, started_at, finished_at, confirmation, match_scores!inner(score, jobs!inner(title, employer, location, apply_url, is_active, companies!inner(name, ats_identifier)))';
+
+/** A queue row's match score (Supabase returns the joined row as an object or a one-item array). */
+const scoreOf = (m: unknown) => Number((Array.isArray(m) ? m[0] : (m as { score?: number } | null))?.score ?? 0);
 
 /** A form left filling this long had its ZERO-DAY page closed: the 8-minute watchdog only runs while the page is open. */
 const STUCK_MS = 15 * 60_000;
@@ -408,10 +425,13 @@ export async function todaysQueue(supabase: SupabaseClient, userId: string, buil
   if (build && (refresh || !queue?.length)) {
     const kept = new Set((queue || []).map((r) => r.match_id as string));
     const start = Math.max(0, ...(queue || []).map((r) => r.rank as number));
-    const limit = Math.max(0, Math.ceil(loaded.settings.target * 1.2) - kept.size);
+    // A fifth more than each pile's number, so a form that fails still leaves the day's count within reach.
+    const keptIn = (pile: Pile) =>
+      (queue || []).filter((r) => pileOf(scoreOf(r.match_scores), loaded.options.bar) === pile).length;
+    const limit = (pile: Pile) => Math.max(0, Math.ceil(loaded.settings[pile] * 1.2) - keptIn(pile));
     const picks = pickQueue(
       loaded.candidates.filter((c) => !kept.has(c.matchId)),
-      { ...loaded.options, limit },
+      { ...loaded.options, limits: { vault: limit('vault'), overclock: limit('overclock') } },
     );
     if (picks.length) {
       const { data: jobs } = await supabase
@@ -453,6 +473,7 @@ export async function todaysQueue(supabase: SupabaseClient, userId: string, buil
   return {
     settings: loaded.settings,
     cities: loaded.cities,
+    bar: loaded.options.bar,
     day,
     queue: queue || [],
     supply: supplyByCity(loaded.candidates, loaded.options),

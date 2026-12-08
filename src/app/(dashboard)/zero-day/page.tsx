@@ -15,6 +15,8 @@ import { CONSENTS, type AutopilotSettings } from '@/lib/autopilot/autopilot';
 interface Today {
   settings: AutopilotSettings;
   cities: string[];
+  /** Your Vault bar: at or above it a job is the Vault's, under it OVERCLOCK's. */
+  bar: number;
   day: string;
   queue: QueueRow[];
   supply: Record<string, { open: number; today: number; week: number }>;
@@ -36,7 +38,7 @@ export default function AutopilotPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState<Notice | null>(null);
-  const runner = useRunner(api, today?.queue ?? [], today?.settings ?? null);
+  const runner = useRunner(api, today?.queue ?? [], today?.settings ?? null, today?.bar ?? 80);
 
   const load = useCallback(
     async (build: boolean, refresh = false) => {
@@ -200,17 +202,24 @@ export default function AutopilotPage() {
                 </button>
 
                 <div className="mt-5 grid grid-cols-2 gap-3">
-                  <label>
-                    <span className={label}>TARGET / DAY</span>
-                    <input
-                      type="number"
-                      min={1}
-                      max={50}
-                      value={s.target}
-                      onChange={(e) => void save({ target: Number(e.target.value) })}
-                      className={field}
-                    />
-                  </label>
+                  {(
+                    [
+                      ['vault', 'GHOST MODE / DAY'],
+                      ['overclock', 'OVERCLOCK / DAY'],
+                    ] as const
+                  ).map(([k, text]) => (
+                    <label key={k}>
+                      <span className={label}>{text}</span>
+                      <input
+                        type="number"
+                        min={0}
+                        max={50}
+                        value={s[k]}
+                        onChange={(e) => void save({ [k]: Number(e.target.value) })}
+                        className={field}
+                      />
+                    </label>
+                  ))}
                   <label>
                     <span className={label}>TABS AT ONCE</span>
                     <input
@@ -352,7 +361,7 @@ export default function AutopilotPage() {
                   autopilotExtension.close(r.match_id);
                 }}
               />
-              <QueueBoard rows={rows} />
+              <QueueBoard rows={rows} bar={today.bar} />
             </div>
           </div>
         )}
