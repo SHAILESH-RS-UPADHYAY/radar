@@ -375,12 +375,13 @@ const handlers = {
     const tabId = held ?? (url ? (await chrome.tabs.query({})).find((t) => t.url === url)?.id : undefined);
     if (tabId === undefined) {
       if (!url) return { ok: false, error: 'that tab was closed' };
-      await chrome.tabs.create({
+      const tab = await chrome.tabs.create({
         url,
         windowId: sender.tab.windowId,
         index: sender.tab.index + 1,
         openerTabId: sender.tab.id,
       });
+      if (sender.tab.groupId > -1) chrome.tabs.group({ groupId: sender.tab.groupId, tabIds: tab.id }).catch(() => {});
       return { ok: true, reopened: true };
     }
     const tab = await chrome.tabs.update(tabId, { active: true });
