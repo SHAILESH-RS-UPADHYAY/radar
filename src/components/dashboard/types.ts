@@ -1,5 +1,7 @@
 import type { MatchStatus, Stage } from '@/types';
 import type { Tone } from '@/components/hud/Hud';
+import { MAIL_ONLY } from '@/lib/apply/lane';
+import { originOf, sourceTitle } from '@/lib/vault/filters';
 
 /** One row from GET /api/dashboard. */
 export interface MatchedJob {
@@ -95,6 +97,7 @@ export function formatSalary(
 }
 
 const BOARDS = new Set([
+  'adzuna',
   'hackernews',
   'remotive',
   'remoteok',
@@ -107,16 +110,50 @@ const BOARDS = new Set([
   'weworkremotely',
   'workingnomads',
 ]);
-/** Where a job came from, said plainly: "GREENHOUSE · ATS API", "REMOTIVE · JOB BOARD", "WORKDAY · CAREERS SITE". */
+/** The site behind a link, for pages RADAR did not read from a feed of its own ("Your finds"). */
+const SITES: [RegExp, string][] = [
+  [/(^|\.)ashbyhq\.com$/, 'Ashby'],
+  [/(^|\.)greenhouse\.io$/, 'Greenhouse'],
+  [/(^|\.)lever\.co$/, 'Lever'],
+  [/(^|\.)workable\.com$/, 'Workable'],
+  [/(^|\.)smartrecruiters\.com$/, 'SmartRecruiters'],
+  [/(^|\.)myworkdayjobs\.com$/, 'Workday'],
+  [/(^|\.)recruitee\.com$/, 'Recruitee'],
+  [/(^|\.)teamtailor\.com$/, 'Teamtailor'],
+  [/(^|\.)indeed\.[a-z.]+$/, 'Indeed'],
+  [/(^|\.)linkedin\.com$/, 'LinkedIn'],
+];
+function siteOf(url: string | null | undefined): string | null {
+  try {
+    const host = new URL(url || '').hostname.replace(/^www\./, '');
+    return SITES.find(([re]) => re.test(host))?.[1] ?? host;
+  } catch {
+    return null;
+  }
+}
+/**
+ * Where a job came from, said plainly: "ASHBY · ATS API", "INDEED · YOUR ALERT EMAIL → GREENHOUSE",
+ * "GMAIL · FOUND IN YOUR INBOX", "WORKABLE · YOUR FIND".
+ */
 export function sourceLabel(job: MatchedJob['job']): string | null {
-  const p = job.company.provider;
-  if (!p) return job.company.source ? job.company.source.toUpperCase() : null;
-  const kind = BOARDS.has(p)
-    ? 'JOB BOARD'
-    : ['workday', 'amazon', 'eightfold'].includes(p)
-      ? 'CAREERS SITE'
-      : 'ATS API';
-  return `${p.toUpperCase()} · ${kind}`;
+  const p = job.company.provider || 'custom';
+  if (MAIL_ONLY.test(job.apply_url) && !job.resolved_url) return 'GMAIL · FOUND IN YOUR INBOX';
+  if (p === 'custom') {
+    const site = siteOf(job.resolved_url || job.apply_url);
+    return (site ? site.toUpperCase() + ' · ' : '') + 'YOUR FIND';
+  }
+  const origin = originOf(p);
+  const kind =
+    origin === 'alert'
+      ? 'YOUR ALERT EMAIL'
+      : origin === 'board' || BOARDS.has(p)
+        ? 'JOB BOARD'
+        : ['workday', 'amazon', 'eightfold'].includes(p)
+          ? 'CAREERS SITE'
+          : 'ATS API';
+  // A board or alert job RADAR resolved to the employer's own page: say where the form really was.
+  const via = job.resolved_url && kind !== 'ATS API' ? siteOf(job.resolved_url) : null;
+  return `${sourceTitle(p).toUpperCase()} · ${kind}` + (via ? ` → ${via.toUpperCase()}` : '');
 }
 
 /** Days since a date, or null without one. */
@@ -228,40 +265,30 @@ export function opsSignals(m: MatchedJob, now = Date.now()): OpsSignal[] {
   return signals;
 }
 
-/** An interview rate split by one thing you did: [callbacks, applications] with it and without it. */
-export interface FunnelSplit {
-  label: string;
-  yes: [number, number];
-  no: [number, number];
-}
-
 /**
- * C2 · OPS in numbers: how far your applications got, and which habits got more callbacks (screening or further).
- * A split shows only when both sides have applications. Pure.
+ * OPS://LEDGER: every application at a glance. How many (all time, today on your calendar, the last 7 days), how far
+ * they got, how each was sent (on a job RADAR found, or caught from a Gmail thank-you mail), and where each job came
+ * from, most first. Pure.
  */
-export function opsFunnel(applied: MatchedJob[]) {
+export function opsLedger(applied: MatchedJob[], now = Date.now()) {
   const at = (stages: Stage[]) => applied.filter((m) => stages.includes(m.stage || 'applied')).length;
-  const callbacks = (list: MatchedJob[]): [number, number] => [
-    list.filter((m) => ['screening', 'interview', 'offer'].includes(m.stage || 'applied')).length,
-    list.length,
-  ];
-  const split = (label: string, test: (m: MatchedJob) => boolean | null): FunnelSplit => {
-    const known = applied.filter((m) => test(m) !== null);
-    return { label, yes: callbacks(known.filter((m) => test(m))), no: callbacks(known.filter((m) => !test(m))) };
-  };
-  const early = (m: MatchedJob) => {
-    const seen = Date.parse(m.first_seen_at || '');
-    const sent = Date.parse(m.applied_at || '');
-    return Number.isNaN(seen) || Number.isNaN(sent) ? null : sent - seen <= 2 * 86_400_000;
-  };
+  const sent = (m: MatchedJob) => Date.parse(m.applied_at || '');
+  const today = new Date(now).toDateString();
+  const sources = new Map<string, number>();
+  for (const m of applied) {
+    const name = (sourceLabel(m.job) || 'UNKNOWN').split(' · ')[0];
+    sources.set(name, (sources.get(name) || 0) + 1);
+  }
+  const fromGmail = applied.filter((m) => MAIL_ONLY.test(m.job.apply_url) && !m.job.resolved_url).length;
   return {
-    applied: applied.length,
+    total: applied.length,
+    today: applied.filter((m) => new Date(sent(m) || 0).toDateString() === today && !!sent(m)).length,
+    week: applied.filter((m) => now - sent(m) <= 7 * 86_400_000).length,
     heardBack: at(['screening', 'interview', 'offer', 'rejected']),
-    callbacks: callbacks(applied)[0],
     interviews: at(['interview', 'offer']),
     offers: at(['offer']),
-    splits: [split('TAILORED RESUME', (m) => !!m.resume_version_id), split('APPLIED WITHIN 48H', early)].filter(
-      (s) => s.yes[1] > 0 && s.no[1] > 0,
-    ),
+    onRadar: applied.length - fromGmail,
+    fromGmail,
+    sources: [...sources].sort((a, b) => b[1] - a[1]),
   };
 }

@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { Stage } from '@/types';
-import { formatSalary, opsFunnel, opsSignals, postedTag, timeAgo, todaysTen, type MatchedJob } from './types';
+import {
+  formatSalary,
+  opsLedger,
+  opsSignals,
+  postedTag,
+  sourceLabel,
+  timeAgo,
+  todaysTen,
+  type MatchedJob,
+} from './types';
 
 describe('timeAgo', () => {
   const now = Date.parse('2026-09-26T12:00:00Z');
@@ -101,35 +110,41 @@ describe('formatSalary', () => {
   });
 });
 
-describe('opsFunnel', () => {
-  const app = (stage: Stage, over: Partial<MatchedJob> = {}) =>
+describe('opsLedger', () => {
+  const now = Date.parse('2026-12-08T15:00:00Z');
+  const app = (stage: Stage, applied_at: string | null, apply_url: string, provider: string | null) =>
     ({
       stage,
-      resume_version_id: null,
-      first_seen_at: '2026-10-01T00:00:00Z',
-      applied_at: '2026-10-10T00:00:00Z',
-      ...over,
-    }) as MatchedJob;
+      applied_at,
+      job: { apply_url, resolved_url: null, company: { name: 'Acme', source: null, category: 'startup', provider } },
+    }) as unknown as MatchedJob;
 
-  it('counts how far applications got and which habits got callbacks', () => {
-    const tailored = { resume_version_id: 'r1', applied_at: '2026-10-02T00:00:00Z' };
-    const f = opsFunnel([
-      app('interview', tailored),
-      app('screening', tailored),
-      app('rejected', tailored),
-      app('applied'),
-      app('rejected'),
-      app('offer', { applied_at: null }),
-    ]);
-    expect(f).toMatchObject({ applied: 6, heardBack: 5, callbacks: 3, interviews: 2, offers: 1 });
-    expect(f.splits).toEqual([
-      { label: 'TAILORED RESUME', yes: [2, 3], no: [1, 3] },
-      // The offer has no apply date, so it is left out of the timing split.
-      { label: 'APPLIED WITHIN 48H', yes: [2, 3], no: [0, 2] },
+  it('counts totals, recency, stages, how each was sent and where each came from', () => {
+    const l = opsLedger(
+      [
+        app('applied', '2026-12-08T10:00:00Z', 'https://jobs.ashbyhq.com/acme/1', 'ashby'),
+        app('interview', '2026-12-05T10:00:00Z', 'https://jobs.ashbyhq.com/acme/2', 'ashby'),
+        app('rejected', '2026-11-01T10:00:00Z', 'https://mail.google.com/', 'custom'),
+        app('applied', null, 'https://apply.workable.com/acme/j/3', null),
+      ],
+      now,
+    );
+    expect(l).toMatchObject({ total: 4, today: 1, week: 2, heardBack: 2, interviews: 1, onRadar: 3, fromGmail: 1 });
+    expect(l.sources).toEqual([
+      ['ASHBY', 2],
+      ['GMAIL', 1],
+      ['WORKABLE', 1],
     ]);
   });
 
-  it('hides a split with nothing to compare against', () => {
-    expect(opsFunnel([app('applied'), app('screening')]).splits).toEqual([]);
+  it('names sources plainly', () => {
+    const job = (provider: string, apply_url = 'https://x.io/1', resolved_url: string | null = null) =>
+      ({ apply_url, resolved_url, company: { name: 'Acme', source: null, category: 'startup', provider } }) as never;
+    expect(sourceLabel(job('ashby'))).toBe('ASHBY · ATS API');
+    expect(sourceLabel(job('indeed_email', 'https://in.indeed.com/1', 'https://jobs.lever.co/a/1'))).toBe(
+      'INDEED · YOUR ALERT EMAIL → LEVER',
+    );
+    expect(sourceLabel(job('adzuna'))).toBe('ADZUNA · JOB BOARD');
+    expect(sourceLabel(job('custom', 'https://mail.google.com/'))).toBe('GMAIL · FOUND IN YOUR INBOX');
   });
 });
