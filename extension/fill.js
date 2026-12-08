@@ -283,11 +283,12 @@
       case 'select':
         return selectAnswered(q.el);
       case 'combo':
-        return comboHasValue(q.el) || !!q.el.value.trim();
+        return comboHasValue(q.el) || (!!q.el.value.trim() && !radarPreflight.isPanelText(q.el.value));
       case 'listbox':
         return !PLACEHOLDER.test(q.el.textContent.trim()) && !!q.el.textContent.trim();
       default:
-        return !!q.el.value.trim();
+        // RADAR's own panel words in a field are a leak, not an answer: the field still needs one.
+        return !!q.el.value.trim() && !radarPreflight.isPanelText(q.el.value);
     }
   }
 
@@ -1468,17 +1469,34 @@
             const box = document.createElement('form');
             box.className = 'answer';
             box.innerHTML =
-              '<input autocomplete="off" name="radar-teach" placeholder="type here: fills the form, RADAR remembers"><button type="submit">↵</button>';
+              '<input autocomplete="off" spellcheck="false" aria-autocomplete="none" data-lpignore="true" data-1p-ignore data-form-type="other" placeholder="type here: fills the form, RADAR remembers"><button type="submit">↵</button>';
             const input = box.querySelector('input');
-            // Only what you typed is learned: browser autofill must never teach RADAR ("RADAR" once became an answer).
+            // Chrome keys its saved entries on a field's name and does not always honour autocomplete="off": a fresh
+            // name per box leaves it nothing to offer.
+            input.name = 'radar-teach-' + Math.random().toString(36).slice(2, 10);
+            // Only what you type or paste counts. Browser autofill fires no keystrokes: on 8 Dec 2026 it put "RADAR" in
+            // every box, the boxes copied it into the form and the fuse armed. Anything filled that way is wiped.
             let typed = false;
+            const autofilled = () => {
+              try {
+                return input.matches(':autofill');
+              } catch {
+                return input.matches(':-webkit-autofill');
+              }
+            };
             input.addEventListener('keydown', (e) => (typed = typed || (e.isTrusted && e.key.length === 1)));
             input.addEventListener('paste', () => (typed = true));
-            input.addEventListener('input', () => mirror && mirror(el, input.value));
+            input.addEventListener('input', () => {
+              if (!typed || autofilled() || radarPreflight.isPanelText(input.value)) {
+                input.value = '';
+                return;
+              }
+              if (mirror) mirror(el, input.value);
+            });
             let taught = '';
             const commit = () => {
               const value = input.value.trim();
-              if (!typed || !value || value === taught || !teach) return;
+              if (!typed || autofilled() || !value || value === taught || !teach) return;
               taught = value;
               teach(label, value, el);
             };
@@ -1757,6 +1775,10 @@
       hasForm: hasForm(packet),
       needs: open.filter((q) => q.kind !== 'checkbox' && q.kind !== 'file').map((q) => q.label),
       consents: open.filter((q) => q.kind === 'checkbox').map((q) => q.label),
+      // Optional fields too: RADAR's panel words must never leave in any box.
+      leaked: questions()
+        .filter((q) => q.el && typeof q.el.value === 'string' && radarPreflight.isPanelText(q.el.value))
+        .map((q) => q.label),
       fileInput: !!input,
       resume: attachedHere || (input && input.files && input.files.length) ? 'attached' : 'none',
       captcha: captchaNow(),
@@ -2091,6 +2113,7 @@
     // (choices are picked then) and to RADAR, which gives it to every later form that asks.
     const questionFor = (question, el) => (el && questionOf(el)) || questions().find((x) => x.label === question);
     hud.onMirror((el, text) => {
+      if (radarPreflight.isPanelText(text)) return; // never RADAR's own words into the form
       const q = el && questionOf(el);
       if (q && (q.kind === 'text' || q.kind === 'textarea')) setValue(q.el, text);
     });

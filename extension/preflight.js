@@ -34,8 +34,13 @@
 
   const short = (s) => (s.length > 60 ? s.slice(0, 57) + '…' : s);
 
+  // RADAR's own panel words are never an answer. On 8 Dec 2026 browser autofill typed "RADAR" into the panel's boxes,
+  // the panel copied it into every field, and the fuse armed: a field holding them counts as empty, and parks the form.
+  const PANEL_TEXT = /^\s*(radar|radar remembers|type here: fills the form, radar remembers)\s*$/i;
+  const isPanelText = (value) => PANEL_TEXT.test(String(value || ''));
+
   /**
-   * The decision. snapshot: { https, host, hasForm, needs: [label], consents: [label], fileInput, resume
+   * The decision. snapshot: { https, host, hasForm, needs: [label], consents: [label], leaked: [label], fileInput, resume
    * ('attached' | 'kept' | 'none'), captcha, password, submits, coverage (0–1, or null when RADAR could not read the
    * form ahead) }. Returns { submit, reasons }.
    */
@@ -46,6 +51,7 @@
     if (!s.hasForm) reasons.push('no application form found');
     if (s.captcha) reasons.push('a CAPTCHA is on the form: yours to finish');
     if (s.password) reasons.push('the site wants an account or a sign-in');
+    for (const label of s.leaked || []) reasons.push(`RADAR's panel text is in "${short(label)}": not an answer`);
     for (const label of s.consents)
       reasons.push(
         consentClass(label) === 'arbitration'
@@ -63,5 +69,5 @@
     return { submit: reasons.length === 0, reasons };
   }
 
-  globalThis.radarPreflight = { preflight, captchaIn, consentClass };
+  globalThis.radarPreflight = { preflight, captchaIn, consentClass, isPanelText };
 })();

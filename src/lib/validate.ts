@@ -76,8 +76,8 @@ export const learnKey = (question: string) =>
 const MAX_LEARNED = 1000;
 
 /** An Application Kit from the browser (or the database) → every field present, trimmed and capped. */
-// The extension panel's own text, learned by mistake before 1.9.2.
-const PANEL_TEXT = /^\s*radar( remembers)?\s*$/i;
+// The extension panel's own text (learned by mistake before 1.9.2; browser autofill put it in forms on 8 Dec 2026).
+const PANEL_TEXT = /^\s*(radar( remembers)?|type here: fills the form, radar remembers)\s*$/i;
 
 export function cleanKit(input: unknown): ApplicationKit {
   const o = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
