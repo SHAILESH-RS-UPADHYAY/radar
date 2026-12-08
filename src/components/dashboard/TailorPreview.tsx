@@ -43,13 +43,51 @@ function Panel({
   );
 }
 
+/** Resume text with its **bold** runs. */
+function Rich({ text }: { text: string }) {
+  return (
+    <>
+      {text.split('**').map((t, i) =>
+        i % 2 ? (
+          <strong key={i} className="font-semibold text-white">
+            {t}
+          </strong>
+        ) : (
+          t
+        ),
+      )}
+    </>
+  );
+}
+
+type Swap = NonNullable<TailoredView['edits']>[number];
+
+/** One word swap: the line as it now reads, the old words struck through just before the new ones. */
+function SwapLine({ e }: { e: Swap }) {
+  // A swap never touches bold text, so each side holds whole ** pairs.
+  const before = e.text.slice(0, e.at).replaceAll('**', '');
+  const after = e.text.slice(e.at + e.to.length).replaceAll('**', '');
+  const near = 64; // characters of context either side
+  return (
+    <li>
+      <p className="font-mono text-[10px] uppercase tracking-wider text-dim">{e.where}</p>
+      <p className="mt-1 text-pretty text-[13px] leading-relaxed text-ink/75">
+        {before.length > near ? '…' + before.slice(-near) : before}
+        <del className="text-hud-red/80 decoration-hud-red/70">{e.from}</del>{' '}
+        <ins className="bg-phosphor/15 px-0.5 font-semibold text-phosphor no-underline">{e.to}</ins>
+        {after.length > near ? after.slice(0, near) + '…' : after}
+      </p>
+    </li>
+  );
+}
+
 function Bullets({ items }: { items: string[] }) {
   return (
     <ul className="mt-2 space-y-1.5">
       {items.map((b, j) => (
         <li key={j} className="relative pl-4 text-pretty text-ink/85">
           <span className="absolute left-0 top-[0.6em] size-1 bg-phosphor/60" />
-          {b}
+          <Rich text={b} />
         </li>
       ))}
     </ul>
@@ -107,7 +145,9 @@ export function TailorPreview({ id }: { id: string }) {
           {r.summary && (
             <>
               <Heading>SUMMARY</Heading>
-              <p className="text-pretty">{r.summary}</p>
+              <p className="text-pretty">
+                <Rich text={r.summary} />
+              </p>
             </>
           )}
           {r.skills.length > 0 && (
@@ -239,17 +279,64 @@ export function TailorPreview({ id }: { id: string }) {
             </ul>
           </Panel>
         )}
-        {view.changes.length > 0 && (
+        {view.edits ? (
           <Panel n={idx()} title="WHAT CHANGED">
-            <ul className="space-y-2.5 text-[13px] leading-relaxed text-ink/80">
-              {view.changes.map((c, i) => (
-                <li key={i} className="flex gap-2.5">
-                  <span className="mt-px font-mono text-xs font-bold text-phosphor">+</span>
-                  <span className="text-pretty">{c}</span>
-                </li>
-              ))}
-            </ul>
+            {!view.edits.length && !view.moves?.length && (
+              <p className="text-pretty text-[13px] leading-relaxed text-dim">
+                RADAR found nothing to change, so your resume goes out as written.
+              </p>
+            )}
+            {view.edits.length > 0 && (
+              <ul className="space-y-3">
+                {view.edits.map((e, i) => (
+                  <SwapLine key={i} e={e} />
+                ))}
+              </ul>
+            )}
+            {!!view.moves?.length && (
+              <ul className={`space-y-2 text-[13px] leading-relaxed text-ink/80 ${view.edits.length ? 'mt-4' : ''}`}>
+                {view.moves.map((m, i) => (
+                  <li key={i} className="flex gap-2.5">
+                    <span className="mt-px font-mono text-xs font-bold text-phosphor">↑</span>
+                    <span className="text-pretty">{m}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {!!view.skipped?.length && (
+              <details className="mt-4 border-t border-phosphor/10 pt-3">
+                <summary className="cursor-pointer font-mono text-[10px] tracking-[0.25em] text-dim">
+                  KEPT AS WRITTEN · {view.skipped.length}
+                </summary>
+                <ul className="mt-2 space-y-1.5 text-[12px] leading-relaxed text-dim">
+                  {view.skipped.map((k, i) => (
+                    <li key={i} className="text-pretty">
+                      <span className="text-ink/70">
+                        {k.from && <>&ldquo;{k.from}&rdquo; → </>}&ldquo;{k.to}&rdquo;
+                      </span>
+                      : {k.why}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+            <p className="mt-4 font-mono text-[10px] leading-relaxed text-dim">
+              It keeps your resume&apos;s sections, entries, numbers and line count.
+            </p>
           </Panel>
+        ) : (
+          view.changes.length > 0 && (
+            <Panel n={idx()} title="WHAT CHANGED">
+              <ul className="space-y-2.5 text-[13px] leading-relaxed text-ink/80">
+                {view.changes.map((c, i) => (
+                  <li key={i} className="flex gap-2.5">
+                    <span className="mt-px font-mono text-xs font-bold text-phosphor">+</span>
+                    <span className="text-pretty">{c}</span>
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          )
         )}
         {view.gaps.length > 0 && (
           <Panel n={idx()} title="STILL MISSING · NOT ADDED" amber>

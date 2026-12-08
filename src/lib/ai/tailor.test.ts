@@ -10,14 +10,13 @@ vi.mock('@/lib/ai/embeddings', () => ({
 import { embedText, fetchJobVector } from '@/lib/ai/embeddings';
 import { SIM_CEIL, SIM_FLOOR } from '@/lib/ai/matcher';
 import {
-  sameShape,
   aiEngine,
   aiProviders,
   cosine,
-  parseTailored,
+  parseJsonReply,
+  planTailoring,
   projectScore,
   resumeToText,
-  tailorResume,
   TailorError,
   type TailoredResume,
 } from './tailor';
@@ -98,9 +97,9 @@ describe('projectScore', () => {
 
 describe('AI providers (Anthropic · Gemini · Grok)', () => {
   const output = {
-    resume: { ...r },
+    project_order: [],
+    swaps: [{ id: 'E1.1', from: 'search', to: 'retrieval' }],
     gaps: [{ requirement: 'Kubernetes', advice: 'Add it only if you have used it.' }],
-    changes: ['Led with the RAG project.'],
     cover_note: 'I build retrieval systems.',
     cover_letter: 'Dear Northwind team, I build retrieval systems.',
   };
@@ -147,13 +146,28 @@ describe('AI providers (Anthropic · Gemini · Grok)', () => {
     expect(aiProviders()).toEqual(['gemini', 'groq', 'grok']);
   });
 
-  it('reads fenced or bare JSON and rejects replies that miss the schema', () => {
-    expect(parseTailored('```json\n' + JSON.stringify(output) + '\n```').cover_note).toBe('I build retrieval systems.');
-    expect(() => parseTailored('not json')).toThrow(TailorError);
-    expect(parseTailored('Here you go: ' + JSON.stringify(output) + ' Good luck!').cover_note).toBe(
-      'I build retrieval systems.',
-    );
-    expect(() => parseTailored(JSON.stringify({ resume: {} }))).toThrow(TailorError);
+  it('reads fenced or wrapped JSON and turns anything else into a retryable error', () => {
+    expect(parseJsonReply('```json\n' + JSON.stringify(output) + '\n```')).toEqual(output);
+    expect(parseJsonReply('Here you go: ' + JSON.stringify(output) + ' Good luck!')).toEqual(output);
+    expect(() => parseJsonReply('not json')).toThrow(TailorError);
+  });
+
+  it('asks once more when a reply misses the plan schema', async () => {
+    vi.stubEnv('ANTHROPIC_API_KEY', '');
+    vi.stubEnv('GROQ_API_KEY', '');
+    vi.stubEnv('XAI_API_KEY', '');
+    vi.stubEnv('GEMINI_MODEL', '');
+    vi.stubEnv('GEMINI_API_KEY', 'g');
+    vi.stubEnv('AI_PROVIDER', '');
+    const fetchMock = vi
+      .fn<(url: RequestInfo | URL) => Promise<Response>>()
+      .mockResolvedValueOnce(reply(200, gemini(JSON.stringify({ swaps: 'not a list' }))))
+      .mockResolvedValueOnce(reply(200, gemini(JSON.stringify(output))));
+    vi.stubGlobal('fetch', fetchMock);
+    const { plan } = await planTailoring(r, profile, job);
+    expect(plan.swaps[0].to).toBe('retrieval');
+    expect(plan.bullet_order).toEqual([]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it('tailors with Gemini, and falls back to Grok when Gemini is rate limited', async () => {
@@ -167,7 +181,7 @@ describe('AI providers (Anthropic · Gemini · Grok)', () => {
       reply(200, gemini(JSON.stringify(output))),
     );
     vi.stubGlobal('fetch', fetchMock);
-    const first = await tailorResume('resume', profile, job);
+    const first = await planTailoring(r, profile, job);
     expect(first.model).toBe('gemini:gemini-3.1-pro-preview');
     expect(String(fetchMock.mock.calls[0][0])).toContain('/models/gemini-3.1-pro-preview:generateContent');
 
@@ -177,16 +191,16 @@ describe('AI providers (Anthropic · Gemini · Grok)', () => {
         ? reply(404, { error: { message: 'model not found' } })
         : reply(200, gemini(JSON.stringify(output))),
     );
-    expect((await tailorResume('resume', profile, job)).model).toBe('gemini:gemini-3.8-flash');
+    expect((await planTailoring(r, profile, job)).model).toBe('gemini:gemini-3.8-flash');
 
     fetchMock.mockImplementation(async (url: RequestInfo | URL) =>
       String(url).includes('googleapis')
         ? reply(429, { error: { message: 'quota' } })
         : reply(200, grok(JSON.stringify(output))),
     );
-    const second = await tailorResume('resume', profile, job);
+    const second = await planTailoring(r, profile, job);
     expect(second.model).toBe('grok:grok-4.7');
-    expect(second.output.gaps[0].requirement).toBe('Kubernetes');
+    expect(second.plan.gaps[0].requirement).toBe('Kubernetes');
   });
 
   it('stops at a refusal, and explains a missing configuration', async () => {
@@ -199,12 +213,12 @@ describe('AI providers (Anthropic · Gemini · Grok)', () => {
       reply(200, gemini('', 'SAFETY')),
     );
     vi.stubGlobal('fetch', fetchMock);
-    await expect(tailorResume('resume', profile, job)).rejects.toMatchObject({ status: 422 });
+    await expect(planTailoring(r, profile, job)).rejects.toMatchObject({ status: 422 });
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
     vi.stubEnv('GEMINI_API_KEY', '');
     vi.stubEnv('XAI_API_KEY', '');
-    await expect(tailorResume('resume', profile, job)).rejects.toMatchObject({ status: 503 });
+    await expect(planTailoring(r, profile, job)).rejects.toMatchObject({ status: 503 });
   });
 
   it('falls back to Groq when every Gemini model is rate limited', async () => {
@@ -220,9 +234,8 @@ describe('AI providers (Anthropic · Gemini · Grok)', () => {
         : reply(200, grok(JSON.stringify(output))),
     );
     vi.stubGlobal('fetch', fetchMock);
-    const result = await tailorResume('resume', profile, job);
+    const result = await planTailoring(r, profile, job);
     expect(result.model).toBe('groq:openai/gpt-oss-120b');
-    // The draft only; the reviewer's calls come after it.
     const urls = fetchMock.mock.calls.slice(0, 3).map((c) => String(c[0]));
     // Flash, then Flash-Lite (its own free quota), then Groq.
     expect(urls.filter((u) => u.includes('googleapis')).map((u) => u.split('/models/')[1].split(':')[0])).toEqual([
@@ -230,25 +243,5 @@ describe('AI providers (Anthropic · Gemini · Grok)', () => {
       'gemini-3.5-flash-lite',
     ]);
     expect(urls.at(-1)).toBe('https://api.groq.com/openai/v1/chat/completions');
-  });
-});
-
-describe('sameShape', () => {
-  const base = {
-    name: 'A',
-    headline: '',
-    contact: [],
-    summary: '',
-    skills: [{ group: 'Languages', items: ['Python'] }],
-    experience: [{ title: 'Dev', company: 'X', location: '', dates: '2024', bullets: ['built a', 'built b'] }],
-    projects: [],
-    education: [],
-    extras: [],
-  };
-  it('a keyword swap keeps the shape; a cut bullet or a reorder does not', () => {
-    const swapped = { ...base, experience: [{ ...base.experience[0], bullets: ['built REST APIs', 'built b'] }] };
-    expect(sameShape(base, swapped)).toBe(true);
-    expect(sameShape(base, { ...base, experience: [{ ...base.experience[0], bullets: ['built a'] }] })).toBe(false);
-    expect(sameShape(base, { ...base, skills: [{ group: 'AI', items: [] }] })).toBe(false);
   });
 });
