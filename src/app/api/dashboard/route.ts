@@ -10,7 +10,7 @@ import { applicationFormUrl, atsFromUrl } from '@/lib/apply/form';
 import { applyLane } from '@/lib/apply/lane';
 import { ALERT_SOURCE_KEYS, capPerCompany, companyKey } from '@/lib/vault/filters';
 import { alertOwnership } from '@/lib/integrations/alert-owner';
-import { jobKey } from '@/lib/scraper/utils';
+import { appliedTo, MAIL_JOB_URL, type Applied } from '@/lib/apply/applied';
 import { PER_COMPANY, isOpenApplication } from '@/types';
 import { serverError } from '@/lib/api';
 import { tooSeniorFor } from '@/lib/ai/matcher';
@@ -145,8 +145,18 @@ export async function GET() {
   const applications = new Map<string, number>();
   for (const m of appliedRows.filter((a) => isOpenApplication(a.stage)))
     applications.set(nameOf(m), (applications.get(nameOf(m)) || 0) + 1);
-  // A role you applied to that another source lists again (the company's feed and an alert) is not a new signal.
-  const appliedRoles = new Set(appliedRows.map((m) => jobKey(nameOf(m), m.jobs.title)));
+  // A role you applied to is never a new signal: listed again by another source, applied to on another site (Gmail),
+  // or rejected since (see appliedTo).
+  const employerOf = (m: any): string =>
+    m.jobs.companies.ats_provider === 'micro1' ? 'micro1:' + m.jobs.id : m.jobs.employer || m.jobs.companies.name;
+  const appliedList: Applied[] = appliedRows.map((m) => ({
+    company: employerOf(m),
+    title: m.jobs.title,
+    gmail: m.jobs.apply_url === MAIL_JOB_URL,
+    stage: m.stage,
+  }));
+  const repeated = new Set<string>();
+  const repeats = (m: any) => !!appliedTo(appliedList, employerOf(m), m.jobs.title) && !!repeated.add(m.id);
   // A new signal posted months ago is an evergreen ad or a filled role (some boards still list 2-year-old ones).
   const ancient = (m: any) => m.jobs.posted_at && Date.now() - Date.parse(m.jobs.posted_at) > POSTING_MAX_AGE_MS;
   // A role asking clearly more years than Preferences say (with 1 year: 3-5, 5+ and senior titles) is not shown in any
@@ -160,8 +170,7 @@ export async function GET() {
     tooSeniorFor(m.jobs.experience_required, years, m.jobs.title) &&
     ++tooSenior > 0;
   const fresh = (m: any) =>
-    m.status === 'applied' ||
-    (!appliedRoles.has(jobKey(nameOf(m), m.jobs.title)) && !(m.status === 'new' && ancient(m)) && !senior(m));
+    m.status === 'applied' || (!repeats(m) && !(m.status === 'new' && ancient(m)) && !senior(m));
   // Alert jobs are shown only to the account whose inbox they came from (see alert-owner.ts).
   const owns = await ownsPromise;
   const fromAlerts = (m: any) => ALERT_SOURCE_KEYS.includes(m.jobs.companies.ats_provider);
@@ -283,6 +292,8 @@ export async function GET() {
     heldBack: Object.fromEntries(hidden),
     /** Roles hidden for asking more years than Preferences say (each counted once per list it was checked in). */
     tooSenior,
+    /** Roles hidden because you applied to them already (any listing, Gmail included). */
+    alreadyApplied: repeated.size,
     years: me?.is_fresher ? 0 : (me?.experience_years ?? null),
     opsReady,
     versionsReady,

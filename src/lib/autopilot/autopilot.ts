@@ -17,6 +17,7 @@ import { splitList } from '@/lib/resume/profile';
 import { isSchemaMissing } from '@/lib/supabase/errors';
 import { ALERT_PROVIDERS, BOARD_PROVIDERS, PER_COMPANY, isOpenApplication } from '@/types';
 import { applyLane, postingKeys } from '@/lib/apply/lane';
+import { appliedTo, MAIL_JOB_URL, type Applied } from '@/lib/apply/applied';
 
 /**
  * Consents you can pre-approve, one class at a time. 'other' is any further consent box ("I agree", "I acknowledge");
@@ -127,8 +128,11 @@ export interface PickOptions {
   cities: string[];
   bar: number;
   years: number;
-  /** Company + title of everything ever applied to: a role is never applied to twice (HappyRobot, Oct and Dec 2026). */
-  applied: { company: string; title: string }[];
+  /**
+   * Everything ever applied to, Gmail finds and rejections included: a role is never applied to twice (HappyRobot, Oct
+   * and Dec 2026; Emerson, applied on Indeed yet still in the Vault, Dec 2026). See appliedTo.
+   */
+  applied: Applied[];
   /** Applications per company (lowercase name), all time: at PER_COMPANY a company is done. */
   appliedPerCompany: Map<string, number>;
   /** postingKey of every posting ever applied to. */
@@ -176,8 +180,7 @@ export function notEligible(c: QueueCandidate, o: Omit<PickOptions, 'limits'>): 
   if (c.score < Math.min(o.bar, 50)) return 'below your bar';
   const pile = pileOf(c.score, o.bar);
   if (!o.settings[pile]) return `you take none a day from ${pile === 'vault' ? 'the Vault' : 'OVERCLOCK'}`;
-  const key = jobKey(c.company, c.title);
-  if (o.applied.some((a) => jobKey(a.company, a.title) === key)) return 'already applied to this role';
+  if (appliedTo(o.applied, c.company, c.title)) return 'already applied to this role';
   if (c.postings?.some((p) => o.appliedPostings?.has(p))) return 'already applied to this posting';
   if ((o.appliedPerCompany.get(companyOf(c)) || 0) >= PER_COMPANY) return `${PER_COMPANY} applications there already`;
   return null;
@@ -320,7 +323,14 @@ export async function loadAutopilot(supabase: SupabaseClient, userId: string) {
     cities,
     bar: profile.vault_min_score ?? 80,
     years: profile.is_fresher ? 0 : (profile.experience_years ?? 0),
-    applied: rows.filter((r) => r.status === 'applied').map((r) => ({ company: company(r), title: r.jobs.title })),
+    applied: rows
+      .filter((r) => r.status === 'applied')
+      .map((r) => ({
+        company: company(r),
+        title: r.jobs.title,
+        gmail: r.jobs.apply_url === MAIL_JOB_URL,
+        stage: r.stage,
+      })),
     appliedPerCompany: new Map<string, number>(),
     appliedPostings: new Set(rows.filter((r) => r.status === 'applied').flatMap((r) => postingKeys(r.jobs))),
   };

@@ -25,6 +25,7 @@ import { lineCounter } from '@/lib/resume/pdf';
 import { extractSkills } from '@/lib/scraper/utils';
 import { guardPosting } from '@/lib/vault/posting-guard';
 import { OVERCLOCK_MIN } from '@/components/dashboard/types';
+import { appliedTo, loadApplied } from '@/lib/apply/applied';
 
 const TAILORED_COLUMNS = 'id, job_id, content, base_score, projected_score, model, created_at';
 
@@ -280,7 +281,7 @@ export async function autoOverclockAll(supabase: SupabaseClient, deadline: numbe
 
     const { data: near } = await supabase
       .from('match_scores')
-      .select('id, job_id, jobs!inner(is_active)')
+      .select('id, job_id, jobs!inner(is_active, title, employer, companies!inner(name))')
       .eq('user_id', user.id)
       .eq('status', 'new')
       .gte('score', OVERCLOCK_MIN)
@@ -297,11 +298,23 @@ export async function autoOverclockAll(supabase: SupabaseClient, deadline: numbe
         (near || []).map((m) => m.job_id),
       );
     const tailoredJobs = new Set((done || []).map((d) => d.job_id));
+    // A role you applied to already (Gmail finds and rejections too) is not worth a tailoring: it is never sent again.
+    const applied = await loadApplied(supabase, user.id).catch(() => null);
+    if (!applied) continue;
+    const repeats = (m: { jobs: unknown }) => {
+      const j = (Array.isArray(m.jobs) ? m.jobs[0] : m.jobs) as {
+        title: string;
+        employer: string | null;
+        companies: { name: string } | { name: string }[];
+      };
+      const c = Array.isArray(j.companies) ? j.companies[0] : j.companies;
+      return !!appliedTo(applied, j.employer || c?.name || '', j.title);
+    };
 
     for (const m of near || []) {
       if (left <= 0) break;
       if (Date.now() > deadline - TAILOR_BUDGET_MS) return summary;
-      if (tailoredJobs.has(m.job_id)) continue;
+      if (tailoredJobs.has(m.job_id) || repeats(m)) continue;
       try {
         const { movedToVault } = await overclockMatch(supabase, user.id, m.id);
         summary.tailored += 1;

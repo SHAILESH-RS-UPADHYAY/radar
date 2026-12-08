@@ -248,7 +248,11 @@ export default function DashboardPage() {
   // Discovery roles the server held back per company: past its share, or two applications there.
   const [heldBack, setHeldBack] = useState<Record<string, number>>({});
   const [opsQuery, setOpsQuery] = useState('');
-  const [seniority, setSeniority] = useState<{ years: number | null; hidden: number }>({ years: null, hidden: 0 });
+  const [seniority, setSeniority] = useState<{ years: number | null; hidden: number; applied: number }>({
+    years: null,
+    hidden: 0,
+    applied: 0,
+  });
   const [vaultExp, setVaultExp] = useState<Record<string, StatedExperience>>({});
   const [primaryTab, setPrimaryTab] = useState<PrimaryTab>('DISCOVERY');
   // GHOST MODE (RADAR applies by itself) or MANUAL OVERRIDE (Indeed, LinkedIn, Workday, sites): one switch for every list.
@@ -389,7 +393,7 @@ export default function DashboardPage() {
       }
       setMatches(data.matches || []);
       setHeldBack(data.heldBack || {});
-      setSeniority({ years: data.years ?? null, hidden: data.tooSenior || 0 });
+      setSeniority({ years: data.years ?? null, hidden: data.tooSenior || 0, applied: data.alreadyApplied || 0 });
       setVaultSettings(data.settings || null);
       setOpsReady(data.opsReady !== false);
       const at: string | null = data.pipelineRunAt ?? null;
@@ -1116,6 +1120,12 @@ export default function DashboardPage() {
                         FITS {seniority.years} YR
                       </span>{' '}
                       {seniority.hidden ? `${seniority.hidden} senior roles hidden` : 'no senior roles hidden'}
+                      {seniority.applied > 0 && (
+                        <span title="Roles you applied to already (here, on another site per Gmail, or rejected since): never shown or sent twice">
+                          {' · '}
+                          {seniority.applied} already applied
+                        </span>
+                      )}
                     </p>
                   )}
                   <div className="flex flex-wrap gap-1.5" role="group" aria-label="Where to look">

@@ -22,6 +22,13 @@ const pct = (n: number) => n.toFixed(3);
 /** What one finished stage found, in a few words. */
 function metric(got: Got, stage: ScanStage): string {
   switch (stage) {
+    case 'inbox': {
+      const i = got.inbox!;
+      if (!i.linked) return 'Gmail not connected';
+      if (i.error) return i.error;
+      if (i.minutes !== null) return `read ${i.minutes} min ago`;
+      return `${i.mails} new mails filed · ${i.found} applied elsewhere`;
+    }
     case 'retire':
       return `${got.retire!.closed} closed postings cleared`;
     case 'profile': {
@@ -39,6 +46,10 @@ function metric(got: Got, stage: ScanStage): string {
     case 'score': {
       const s = got.score!;
       return `${s.bands[0]} at ${s.bar}+ · ${s.bands[1]} near · ${s.bands[2]} low`;
+    }
+    case 'applied': {
+      const a = got.applied!;
+      return `${a.held} held back · ${a.apps} applications (${a.gmail} via Gmail · ${a.rejected} rejected)`;
     }
     case 'gate':
       return `${got.gate!.waiting} new strong · ${got.gate!.closed} closed on check`;
@@ -188,6 +199,7 @@ export function ScanConsole({
   // The scope: one blip per candidate, nearer the centre the closer its meaning is to your resume.
   const search = got.search;
   const score = got.score;
+  const applied = got.applied;
   const spread = search ? Math.max(1e-6, search.max - search.min) : 1;
   const blips = (search?.sims || []).map((sim, i) => {
     const r = R * (0.14 + 0.8 * ((search!.max - sim) / spread));
@@ -401,6 +413,39 @@ export function ScanConsole({
                       <Decrypt text={`${t.company} · ${t.title}`} className="text-white" />
                     </span>
                     <span className="font-extrabold text-phosphor">{t.score}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {applied && applied.roles.length > 0 && (
+            <div className="mt-4">
+              <p className="mb-2 font-mono text-[10px] tracking-[0.35em] text-dim">
+                HELD BACK · APPLIED BEFORE{applied.held > applied.roles.length ? ` · ${applied.held}` : ''}
+              </p>
+              <ul className="space-y-1.5">
+                {applied.roles.map((t, i) => (
+                  <li key={i} className="hacker-log-line flex items-center gap-3 font-mono text-xs">
+                    <span className="text-dim line-through decoration-hud-red/70">
+                      {String(i + 1).padStart(2, '0')}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-white/60">
+                      {t.company} · {t.title}
+                    </span>
+                    <span
+                      className={'shrink-0 text-[10px] tracking-[0.15em] ' + (t.gmail ? 'text-hud-cyan' : 'text-dim')}
+                      title={t.gmail ? 'You applied on another site; RADAR read it in Gmail' : 'RADAR sent this one'}
+                    >
+                      {t.gmail ? 'GMAIL' : 'RADAR'}
+                      {t.appliedAt
+                        ? ' ' +
+                          new Date(t.appliedAt)
+                            .toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+                            .toUpperCase()
+                        : ''}
+                      {t.stage === 'rejected' ? ' · REJECTED' : ''}
+                    </span>
                   </li>
                 ))}
               </ul>

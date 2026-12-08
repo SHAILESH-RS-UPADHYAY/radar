@@ -12,8 +12,9 @@ import { createHash } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { decryptSecret, encryptSecret } from '@/lib/crypto';
 import { SITE_URL } from '@/lib/site';
-import { companyKey, htmlToText, jobKey } from '@/lib/scraper/utils';
+import { companyKey, htmlToText } from '@/lib/scraper/utils';
 import { findsCompanyId } from '@/lib/apply/adopt';
+import { appliedTo, COMMON_FIRST, MAIL_JOB_URL, roleCore, words } from '@/lib/apply/applied';
 import type { Stage } from '@/types';
 
 const SCOPES = ['https://www.googleapis.com/auth/gmail.readonly', 'openid', 'email'];
@@ -320,20 +321,17 @@ export interface Application {
 }
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-/** Lowercase words only: "Tonic.ai" reads as "tonic ai", "Core Platform (Agent Infra)" as "core platform agent infra". */
-const words = (s: string) =>
-  s
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
-/** A role without its place or team: "AI-Native Engineer, New Grad (Hybrid)" → "ai native engineer new grad". */
-const roleCore = (title: string) => words(title.split(/\s+[(–—|-]/)[0]);
-/** One role in two spellings: one inside the other, or the same core ("AI Developer (Helsinki)", "AI Developer - LLM"). */
+/** `small` as whole words inside `big`: "ai engineer" is not inside "kai engineer". */
+const within = (small: string, big: string) => (' ' + big + ' ').includes(' ' + small + ' ');
+/**
+ * One role in two spellings, among applications the mail already names by company: one inside the other, or the same
+ * core ("AI Developer (Helsinki)", "AI Developer - LLM"). Looser than appliedTo, which weighs any posting at a company.
+ */
 const sameRole = (a: string, b: string) => {
   const x = words(a);
   const y = words(b);
   const core = roleCore(a);
-  return !!x && !!y && (x.includes(y) || y.includes(x) || (core.includes(' ') && core === roleCore(b)));
+  return !!x && !!y && (within(y, x) || within(x, y) || (core.includes(' ') && core === roleCore(b)));
 };
 /** The company in the mail as a whole word, however it is spelled there ("Tonic.ai", "Tonic AI", "Baseten Labs"). */
 const namesCompany = (hay: string, company: string) => {
@@ -345,9 +343,6 @@ const namesCompany = (hay: string, company: string) => {
   );
 };
 
-/** First words too common to stand for a company on their own ("Open" of OpenAI-like names, "Data", "Global"…). */
-const COMMON_FIRST =
-  /^(open|data|global|smart|first|next|digital|united|american|blue|green|true|deep|super|cloud|tech|group|health|bank|capital|systems|solutions|software|services|network|media|energy|power|north|south|east|west|prime|alpha|nova|bright|clear|future|modern|human|general|your|team)$/;
 /**
  * The application an email is about: the company must appear as a whole word in the sender, subject or snippet.
  * Failing that, the company's own first word does ("Clara" for Clara Lending) when the sender's domain or the role
@@ -448,41 +443,51 @@ async function openApplication(
   const title = mail.role || 'Application';
   // A job RADAR already showed you (Discovery, Vault, ZERO-DAY): that match becomes the application, so the role
   // leaves your lists everywhere instead of a second record appearing beside it.
+  // The same rule as the scan's (appliedTo): the exact role first; else the mail's shorter role ("AI-Native Engineer")
+  // when only one open posting there carries it, so a vague mail never marks the wrong posting applied.
   if (mail.role) {
-    const key = jobKey(mail.company, mail.role);
-    for (let from = 0; from < 20_000; from += 1000) {
+    const exact = [{ company: mail.company, title: mail.role }];
+    const loose = [{ company: mail.company, title: mail.role, gmail: true }];
+    let twin: { id: string } | null = null;
+    const near: string[] = [];
+    for (let from = 0; !twin; from += 1000) {
       const { data } = await supabase
         .from('match_scores')
-        .select('id, jobs!inner(title, employer, companies!inner(name))')
+        .select('id, jobs!inner(title, employer, is_active, companies!inner(name))')
         .eq('user_id', userId)
         .in('status', ['new', 'saved'])
+        .eq('jobs.is_active', true)
         .order('id')
         .range(from, from + 999);
-      const twin = (data || []).find((m) => {
+      for (const m of data || []) {
         const j = (Array.isArray(m.jobs) ? m.jobs[0] : m.jobs) as {
           title: string;
           employer: string | null;
           companies: { name: string } | { name: string }[];
         };
         const c = Array.isArray(j.companies) ? j.companies[0] : j.companies;
-        return jobKey(j.employer || c?.name || '', j.title) === key;
-      });
-      if (twin) {
-        const { error } = await supabase
-          .from('match_scores')
-          .update({
-            status: 'applied',
-            auto_saved: false,
-            stage: mail.stage,
-            applied_at: mail.at,
-            stage_changed_at: mail.at,
-            status_changed_at: mail.at,
-          })
-          .eq('id', twin.id);
-        if (error) throw new Error('Saving the application failed: ' + error.message);
-        return { id: twin.id, stage: mail.stage, title, company: mail.company, applied_at: mail.at };
+        const company = j.employer || c?.name || '';
+        if (appliedTo(exact, company, j.title)) twin = m;
+        else if (appliedTo(loose, company, j.title)) near.push(m.id);
+        if (twin) break;
       }
       if (!data || data.length < 1000) break;
+    }
+    if (!twin && near.length === 1) twin = { id: near[0] };
+    if (twin) {
+      const { error } = await supabase
+        .from('match_scores')
+        .update({
+          status: 'applied',
+          auto_saved: false,
+          stage: mail.stage,
+          applied_at: mail.at,
+          stage_changed_at: mail.at,
+          status_changed_at: mail.at,
+        })
+        .eq('id', twin.id);
+      if (error) throw new Error('Saving the application failed: ' + error.message);
+      return { id: twin.id, stage: mail.stage, title, company: mail.company, applied_at: mail.at };
     }
   }
   const externalId =
@@ -499,7 +504,7 @@ async function openApplication(
         external_id: externalId,
         title,
         employer: mail.company,
-        apply_url: 'https://mail.google.com/',
+        apply_url: MAIL_JOB_URL,
         is_active: false,
         scraped_at: mail.at,
       },
@@ -637,6 +642,39 @@ export async function syncGmail(supabase: SupabaseClient, userId: string): Promi
     console.error('[GMAIL]', userId, err instanceof Error ? err.message : err);
     return finish({ ...EMPTY, error: 'Reading Gmail failed. RADAR will retry on the next cycle.' });
   }
+}
+
+/** What a scan's inbox read did, for SCAN://LIVE. */
+export interface InboxRead {
+  linked: boolean;
+  /** Minutes since the last read when it was recent enough to skip, else null. */
+  minutes: number | null;
+  /** Mails filed this read (replies to applications, and applications RADAR had not seen). */
+  mails: number;
+  /** Applications you sent on other sites, found this read. */
+  found: number;
+  error?: string;
+}
+
+/**
+ * Gmail read before a scan once its last read is over `maxAgeMs` old, so a role you applied to on another site is
+ * known before the scan looks for roles you applied to. The 6-hourly cron reads it too.
+ */
+export async function syncGmailIfStale(
+  supabase: SupabaseClient,
+  userId: string,
+  maxAgeMs = 3_600_000,
+): Promise<InboxRead> {
+  const { data: link } = await supabase
+    .from('gmail_links')
+    .select('last_synced_at')
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (!link) return { linked: false, minutes: null, mails: 0, found: 0 };
+  const age = link.last_synced_at ? Date.now() - Date.parse(link.last_synced_at) : Infinity;
+  if (age < maxAgeMs) return { linked: true, minutes: Math.round(age / 60_000), mails: 0, found: 0 };
+  const r = await syncGmail(supabase, userId);
+  return { linked: true, minutes: null, mails: r.matched + r.created, found: r.created, error: r.error };
 }
 
 /** Sync every linked user, oldest sync first, until the time budget runs out. */
