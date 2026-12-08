@@ -1,5 +1,7 @@
 // OVERCLOCK: tailor the resume for one near-miss job, project its new score, and move it to the Vault when
 // the projection clears the bar. One tailored resume per user and job (table tailored_resumes, migration 005).
+// The model only plans (order and a few word swaps); applyPlan carries the plan out on the master resume with a
+// fact check, so the tailored resume keeps the original's facts, entries, lines and look.
 // Used by the OVERCLOCK button (POST /api/overclock) and by auto-OVERCLOCK in the daily autopilot.
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -7,7 +9,19 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { isSchemaMissing } from '@/lib/supabase/errors';
 import { toPortfolio } from '@/lib/resume/profile';
-import { atsCoverage, projectScore, resumeToText, tailorResume, TailorError, type TailorOutput } from '@/lib/ai/tailor';
+import {
+  atsCoverage,
+  planTailoring,
+  projectScore,
+  Resume,
+  resumeToText,
+  structureResume,
+  TailorError,
+  type TailoredResume,
+  type TailorOutput,
+} from '@/lib/ai/tailor';
+import { applyPlan, unmatched } from '@/lib/resume/master';
+import { lineCounter } from '@/lib/resume/pdf';
 import { extractSkills } from '@/lib/scraper/utils';
 import { guardPosting } from '@/lib/vault/posting-guard';
 import { OVERCLOCK_MIN } from '@/components/dashboard/types';
@@ -74,6 +88,31 @@ export class OverclockError extends Error {
 }
 
 /**
+ * The user's master resume: the stored one while it still matches the resume text word for word, otherwise one
+ * read from the text by the AI, checked word for word and stored. Throws a 400 when the AI cannot copy it exactly.
+ */
+export async function masterResume(
+  supabase: SupabaseClient,
+  userId: string,
+  resumeText: string,
+): Promise<TailoredResume> {
+  const { data } = await supabase.from('user_profiles').select('master_resume').eq('id', userId).maybeSingle();
+  const stored = Resume.safeParse(data?.master_resume);
+  if (stored.success && !unmatched(stored.data, resumeText).length) return stored.data;
+  const read = await structureResume(resumeText);
+  const missing = unmatched(read, resumeText);
+  if (missing.length) {
+    console.warn('[OVERCLOCK] the resume read back differently:', missing.slice(0, 3));
+    throw new OverclockError(
+      'RADAR could not copy your resume word for word, so it will not tailor it. Upload a text-based PDF in Preferences.',
+      400,
+    );
+  }
+  await supabase.from('user_profiles').update({ master_resume: read }).eq('id', userId);
+  return read;
+}
+
+/**
  * Tailor the resume for one of the user's matches. Returns the cached version unless `force`.
  * Throws OverclockError / TailorError (both carry an HTTP status).
  */
@@ -132,12 +171,32 @@ export async function overclockMatch(
 
   // Portfolio arrives with migration 008; before it the read fails quietly and tailoring goes on without it.
   const { data: extra } = await supabase.from('user_profiles').select('portfolio').eq('id', userId).maybeSingle();
-  const { output, model } = await tailorResume(
-    profile.resume_text,
+  const employer = job.employer || company.name;
+  const master = await masterResume(supabase, userId, profile.resume_text);
+  const { plan, model } = await planTailoring(
+    master,
     profile,
-    { ...job, company: job.employer || company.name },
+    { ...job, company: employer },
     extra?.portfolio ? toPortfolio(extra.portfolio) : null,
   );
+  // A swap or an added skill may not push a line onto a new one: the page is full.
+  const count = await lineCounter(master);
+  const done = applyPlan(master, plan, {
+    posting: [job.title, ...(job.skills || []), guardPosting(job.description).text].join('\n'),
+    company: employer,
+    skills: profile.skills || [],
+    fits: (id, before, after) => count(id, after) <= count(id, before),
+  });
+  const output: TailorOutput = {
+    resume: done.resume,
+    gaps: plan.gaps,
+    changes: done.changes,
+    edits: done.edits,
+    moves: done.moves,
+    skipped: done.skipped,
+    cover_note: plan.cover_note,
+    cover_letter: plan.cover_letter,
+  };
   // A failed projection must not throw away a tailoring that has already been paid for.
   const projected = await projectScore({
     currentScore: match.score,

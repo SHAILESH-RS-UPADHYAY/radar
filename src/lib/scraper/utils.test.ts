@@ -8,6 +8,7 @@ import {
   jobKey,
   normalizeSkill,
   parseSalaryRange,
+  skillMentions,
   toIso,
 } from './utils';
 
@@ -27,6 +28,17 @@ describe('htmlToText', () => {
   it('handles plain HTML and empty input', () => {
     expect(htmlToText('<b>Hi</b>&nbsp;there')).toBe('Hi there');
     expect(htmlToText(null)).toBe('');
+  });
+});
+
+describe('skillMentions', () => {
+  it('names every place a skill is written, in the words used there', () => {
+    expect(skillMentions('Agentic workflows, then AI agents in Go')).toEqual([
+      { skill: 'go', said: 'Go' },
+      { skill: 'ai agents', said: 'Agentic' },
+      { skill: 'ai agents', said: 'AI agents' },
+    ]);
+    expect(skillMentions('')).toEqual([]);
   });
 });
 

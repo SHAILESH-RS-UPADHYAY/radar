@@ -355,6 +355,14 @@ const SKILL_PATTERNS = Object.entries(SKILL_ALIASES).map(
     ] as const,
 );
 
+/** Every place the text names a skill, with the words it uses there ("agentic" names ai agents). */
+export function skillMentions(text: string): { skill: string; said: string }[] {
+  if (!text) return [];
+  return SKILL_PATTERNS.flatMap(([skill, re]) =>
+    [...text.matchAll(new RegExp(re.source, re.flags + 'g'))].map((m) => ({ skill, said: m[2] })),
+  );
+}
+
 export function extractSkills(text: string): string[] {
   if (!text) return [];
   return SKILL_PATTERNS.filter(([, re]) => re.test(text)).map(([canonical]) => canonical);

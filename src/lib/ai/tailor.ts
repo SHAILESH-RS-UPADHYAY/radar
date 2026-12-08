@@ -1,16 +1,15 @@
 // ============================
 // RADAR — OVERCLOCK: honest resume tailoring
 // ============================
-// The model rewrites the user's resume for one job using only facts already in it, lists what the job
-// wants that the resume cannot back up, and RADAR measures the result with the same scorer as a scan.
-// Any of four providers can do the writing — Google Gemini, Groq, Anthropic or xAI Grok — chosen with
-// AI_PROVIDER; every other provider with a key set is a fallback when the first is down or rate limited.
-// Gemini Flash and Groq have free tiers, so they come first when AI_PROVIDER is not set. Gemini leads: Groq's free
-// plan allows about 8K tokens a minute, which one resume tailoring can use up on its own.
+// The model never writes the resume. It reads the master resume (word for word, see resume/master.ts) and the
+// posting and returns a plan: which projects, bullets and skills go first, and a few words to say in the posting's
+// terms. applyPlan carries the plan out with a fact check, so a free model is enough and the page keeps its look.
+// Any of four providers can plan — Google Gemini, Groq, Anthropic or xAI Grok — chosen with AI_PROVIDER; every
+// other provider with a key set is a fallback when the first is down or rate limited. Gemini Flash and Groq have
+// free tiers, so they come first when AI_PROVIDER is not set.
 
 import Anthropic from '@anthropic-ai/sdk';
 import type { Portfolio } from '@/types';
-import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { z } from 'zod';
 import { calibrate, embedText, fetchJobVector } from '@/lib/ai/embeddings';
 import { computeMatchScore } from '@/lib/ai/matcher';
@@ -18,6 +17,9 @@ import { readEnv } from '@/lib/env';
 import { matchInput, profileSkills, type ScoringJob, type ScoringProfile } from '@/lib/pipeline/match';
 import { extractSkills } from '@/lib/scraper/utils';
 import { guardPosting } from '@/lib/vault/posting-guard';
+import { numbered, resumeToText } from '@/lib/resume/master';
+
+export { resumeToText };
 
 export type AiProvider = 'groq' | 'gemini' | 'anthropic' | 'grok';
 const PROVIDERS: AiProvider[] = ['gemini', 'groq', 'anthropic', 'grok'];
@@ -59,7 +61,10 @@ export function aiEngine(): { provider: AiProvider; name: string; model: string 
   return p ? { provider: p, name: NAME[p], model: MODEL[p]() } : null;
 }
 
-const Resume = z.object({
+// A link shown beside a job or project ("Live app", "Code").
+const Link = z.object({ label: z.string(), url: z.string() });
+
+export const Resume = z.object({
   name: z.string(),
   headline: z.string(),
   contact: z.array(z.string()),
@@ -72,42 +77,73 @@ const Resume = z.object({
       location: z.string(),
       dates: z.string(),
       bullets: z.array(z.string()),
+      blurb: z.string().optional(),
+      links: z.array(Link).optional(),
     }),
   ),
-  projects: z.array(z.object({ name: z.string(), stack: z.string(), link: z.string(), bullets: z.array(z.string()) })),
+  projects: z.array(
+    z.object({
+      name: z.string(),
+      stack: z.string(),
+      link: z.string(),
+      bullets: z.array(z.string()),
+      blurb: z.string().optional(),
+      links: z.array(Link).optional(),
+    }),
+  ),
   education: z.array(z.object({ degree: z.string(), school: z.string(), dates: z.string(), details: z.string() })),
   extras: z.array(z.object({ heading: z.string(), items: z.array(z.string()) })),
 });
 
+const Edit = z.object({ where: z.string(), from: z.string(), to: z.string(), text: z.string(), at: z.number() });
+const Skip = z.object({ where: z.string(), from: z.string(), to: z.string(), why: z.string() });
+
+/** A stored tailoring. edits, moves and skipped come from applyPlan (tailorings before it have only changes). */
 export const TailorOutput = z.object({
   resume: Resume,
   gaps: z.array(z.object({ requirement: z.string(), advice: z.string() })),
   changes: z.array(z.string()),
+  edits: z.array(Edit).optional(),
+  moves: z.array(z.string()).optional(),
+  skipped: z.array(Skip).optional(),
   cover_note: z.string(),
   cover_letter: z.string(),
 });
 export type TailoredResume = z.infer<typeof Resume>;
 export type TailorOutput = z.infer<typeof TailorOutput>;
 
-const SYSTEM = `You tailor a candidate's resume to one job posting. You are editing a real person's record, so accuracy outranks persuasion.
+/** What the model returns for one posting: an order and a few word swaps, never resume text. */
+export const PlanOutput = z.object({
+  project_order: z.array(z.number().int()).default([]),
+  bullet_order: z.array(z.object({ entry: z.string(), order: z.array(z.number().int()) })).default([]),
+  skill_order: z.array(z.object({ group: z.string(), items: z.array(z.string()) })).default([]),
+  swaps: z.array(z.object({ id: z.string(), from: z.string(), to: z.string() })).default([]),
+  gaps: z.array(z.object({ requirement: z.string(), advice: z.string() })).default([]),
+  cover_note: z.string().default(''),
+  cover_letter: z.string().default(''),
+});
+export type PlanOutput = z.infer<typeof PlanOutput>;
 
-Rules:
-- Use only facts present in the resume and profile. Never invent employers, titles, dates, degrees, metrics, links or skills.
-- This is a light keyword pass, not a rewrite. Mirror the resume exactly: the same sections in the same order, the same jobs, projects and degrees in the same order, the same number of bullets under each, the same headline and contact lines.
-- Inside a bullet, change only words: swap a term for the posting's term where it truthfully means the same thing ("REST services" → "REST APIs"), and add a skill the resume already shows elsewhere. Keep each bullet's facts, numbers and length (within a few words).
-- Summary: at most one sentence may change, to name the role and the posting's top keywords the resume backs up.
-- Skills: the same groups; you may move the posting's skills to the front of a group and add skills the resume or profile shows.
-- Skills: only skills the resume or profile shows, grouped (for example Languages, AI/ML, Backend, Tools).
-- If the posting asks for something the resume does not show, keep it out of the resume and add it to gaps with one line of honest advice: add it if the candidate genuinely has it, otherwise how to close the gap.
-- changes: each edit you made, one short line each.
-- cover_note: two or three sentences the candidate can paste into a "why this role" field, grounded only in the resume.
-- cover_letter: a 180 to 260 word letter in three short paragraphs (why this company and role, the two strongest matching proofs from the resume, a plain close). No "Dear Hiring Manager" cliches, no flattery, no facts outside the resume.
-- Plain text only: no markdown, no emojis. Use an empty string or empty list when the resume has nothing for a field.`;
+const PLAN = `You tailor a real person's resume to one job posting. You never write resume text: you decide what goes first and, now and then, swap a few words for the posting's own term. Code checks every swap and drops any that adds a fact.
+
+The resume comes as numbered parts: H headline, S summary, K1.. skill groups (items split by |), E1.. jobs with bullets E1.1, E1.2.., P1.. projects with bullets P1.1...
+
+Return:
+- project_order: every project number, the most relevant to this posting first.
+- bullet_order: for a job or project whose bullets should change order, {"entry": "E1", "order": [every bullet number, most relevant first]}. Leave out entries that stay as they are.
+- skill_order: for a skill group whose items should change order, {"group": "K1", "items": [every item, copied exactly, most relevant first]}. You may add an item only when the summary, a bullet, a project's stack or the education already names it.
+- swaps: {"id": "E1.2", "from": "...", "to": "..."}. from is copied character for character from that part, a few words at most; to says the same thing in the posting's words, for example "REST services" to "REST APIs" or "LLM agents" to "AI agents". Swap only when the posting uses that term for what the resume describes, and only to bring in one of the posting's skills or tools, in the posting's words, that the line lacks; a plain word like "built" or "scheduled" stays as it is. Every new word in to must appear in the posting. Never add a number, a tool, a company, a title or a claim, and never drop a tool the line names. Leave alone any clause that has a number in it and any text between ** markers. Keep the length about the same and the sentence grammatical: the page is full. Zero to six swaps; none is fine.
+- gaps: what the posting asks for that the resume does not show, each {"requirement", "advice"} with one honest line of advice.
+- cover_note: two or three sentences the candidate can paste into a "why this role" field, using only resume facts.
+- cover_letter: 180 to 260 words in three short paragraphs (why this company and role, the two strongest matching proofs from the resume, a plain close). No "Dear Hiring Manager" cliches, no flattery, no facts outside the resume.
+Plain text only: no markdown, no emojis.`;
+
+const STRUCTURE = `Copy this resume into JSON exactly as written. Do not fix, shorten, merge, reorder or reword anything: every line, bullet and skill keeps its exact words and characters. Split each skill group's list at the commas between items (commas inside brackets stay). Use an empty string or empty list where the resume has nothing. Plain text only: no markdown.`;
 
 // Providers without schema-enforced output get the schema in the instructions; zod checks the reply either way.
-const JSON_RULE =
+const schemaRule = (schema: z.ZodType) =>
   '\n\nReply with a single JSON object and nothing else (no prose, no code fences). It must match this JSON Schema:\n' +
-  JSON.stringify(z.toJSONSchema(TailorOutput));
+  JSON.stringify(z.toJSONSchema(schema));
 
 export class TailorError extends Error {
   constructor(
@@ -142,19 +178,6 @@ export function parseJsonReply(text: string): unknown {
   } catch {
     throw new TailorError('The AI returned an unreadable answer. Try again.', 502);
   }
-}
-
-/** A model's JSON reply → the checked tailoring, or a 502 the caller can retry on another provider. */
-export function parseTailored(text: string): TailorOutput {
-  let json: unknown;
-  try {
-    json = JSON.parse(unfence(text));
-  } catch {
-    throw new TailorError('The AI returned an unreadable resume. Try again.', 502);
-  }
-  const parsed = TailorOutput.safeParse(json);
-  if (!parsed.success) throw new TailorError('The AI returned an incomplete resume. Try again.', 502);
-  return parsed.data;
 }
 
 /** HTTP status from a provider's REST API → a TailorError that says what to fix. */
@@ -235,17 +258,6 @@ async function geminiText(model: string, system: string, user: string): Promise<
   return (candidate?.content?.parts || []).map((p) => p.text || '').join('');
 }
 
-/** One tailoring from one model. A malformed reply gets one more try: it is a bad roll, not a broken model. */
-async function callGemini(model: string, user: string): Promise<TailorOutput> {
-  const text = await geminiText(model, SYSTEM + JSON_RULE, user);
-  try {
-    return parseTailored(text);
-  } catch {
-    console.warn('[OVERCLOCK]', model, 'bad reply, once more. Length', text.length, 'ends:', text.slice(-80));
-    return parseTailored(await geminiText(model, SYSTEM + JSON_RULE, user));
-  }
-}
-
 /**
  * One JSON reply for any prompt from the configured AI: AI_PROVIDER first, then the others, like tailoring.
  * The caller checks the JSON. Used for application-form answers.
@@ -297,76 +309,31 @@ export async function completeJson(system: string, user: string): Promise<{ text
   throw last!;
 }
 
-// Each provider returns the tailoring and the model that actually wrote it.
-const CALL: Record<AiProvider, (user: string) => Promise<{ output: TailorOutput; model: string }>> = {
-  async anthropic(user) {
-    let response;
-    try {
-      const client = new Anthropic({ apiKey: readEnv('ANTHROPIC_API_KEY')! });
-      response = await client.beta.messages.parse({
-        model: MODEL.anthropic(),
-        max_tokens: 16000,
-        // If a safety classifier declines, the API retries on its recommended fallback model instead of failing.
-        betas: ['server-side-fallback-2026-07-01'],
-        fallbacks: 'default',
-        system: SYSTEM,
-        messages: [{ role: 'user', content: user }],
-        output_config: { format: betaZodOutputFormat(TailorOutput) },
-      });
-    } catch (err) {
-      if (err instanceof Anthropic.APIError && typeof err.status === 'number')
-        throw httpError('anthropic', err.status, err.message);
-      if (err instanceof Anthropic.APIConnectionError)
-        throw new TailorError('Could not reach Anthropic. Try again.', 502);
-      throw err;
-    }
-    if (response.stop_reason === 'refusal') throw new TailorError('The AI declined to tailor this resume.', 422);
-    if (response.stop_reason === 'max_tokens') throw new TailorError('The tailored resume came back incomplete.', 502);
-    if (!response.parsed_output) throw new TailorError('The AI returned an unreadable resume. Try again.', 502);
-    return { output: response.parsed_output, model: response.model || MODEL.anthropic() };
-  },
-
-  async gemini(user) {
-    let last: TailorError | null = null;
-    for (const model of geminiModels()) {
-      try {
-        return { output: await callGemini(model, user), model };
-      } catch (err) {
-        // A refusal or a rejected key is the same on every model; anything else gets the next one.
-        if (!(err instanceof TailorError) || err.status === 422 || err.status === 503) throw err;
-        last = err;
-        console.warn('[OVERCLOCK] gemini', model, 'failed:', err.message);
-      }
-    }
-    throw last!;
-  },
-
-  async groq(user) {
-    return { output: parseTailored(await chatJson('groq', SYSTEM + JSON_RULE, user)), model: MODEL.groq() };
-  },
-
-  async grok(user) {
-    return { output: parseTailored(await chatJson('grok', SYSTEM + JSON_RULE, user)), model: MODEL.grok() };
-  },
-};
+/**
+ * One checked JSON reply from the configured AI (AI_PROVIDER first, then the others). A reply that misses the schema
+ * gets one more try: it is a bad roll, not a broken model.
+ */
+async function askJson<T extends z.ZodType>(system: string, schema: T, user: string) {
+  const rule = system + schemaRule(schema);
+  for (let attempt = 0; ; attempt++) {
+    const { text, model } = await completeJson(rule, user);
+    const parsed = schema.safeParse(parseJsonReply(text));
+    if (parsed.success) return { value: parsed.data as z.infer<T>, model };
+    console.warn('[OVERCLOCK]', model, 'reply missed the schema', attempt ? '' : '→ once more');
+    if (attempt) throw new TailorError('The AI returned an incomplete answer. Try again.', 502);
+  }
+}
 
 /**
- * Ask the configured AI for a tailored resume. Tries AI_PROVIDER first, then any other configured provider when
- * one is down, rate limited or rejects its key. Throws TailorError with an HTTP status for the route to return.
- * `model` ("gemini:gemini-3.1-pro-preview") is stored with the result.
+ * The model's plan for one posting: what goes first and which few words to swap. Throws TailorError with an HTTP
+ * status for the route to return. `model` ("gemini:gemini-3.8-flash") is stored with the result.
  */
-export async function tailorResume(
-  resumeText: string,
+export async function planTailoring(
+  master: TailoredResume,
   profile: ScoringProfile,
   job: TailorJob,
   portfolio?: Portfolio | null,
-): Promise<{ output: TailorOutput; model: string }> {
-  const providers = aiProviders();
-  if (!providers.length)
-    throw new TailorError(
-      'AI tailoring is not configured. Set GROQ_API_KEY, GEMINI_API_KEY, ANTHROPIC_API_KEY or XAI_API_KEY on the server.',
-      503,
-    );
+): Promise<{ plan: PlanOutput; model: string }> {
   const posting = [
     'JOB: ' + job.title + ' at ' + job.company,
     job.location ? 'LOCATION: ' + job.location : '',
@@ -379,76 +346,20 @@ export async function tailorResume(
     profile.current_role ? 'TARGET ROLES: ' + profile.current_role : '',
     'EXPERIENCE: ' + (profile.is_fresher ? 'fresher / intern' : (profile.experience_years ?? 0) + ' years'),
     profile.skills?.length ? 'CONFIRMED SKILLS: ' + profile.skills.join(', ') : '',
-    // Links and built projects from Preferences are facts from the profile: usable in contact lines and projects.
     ...(['portfolio', 'github', 'linkedin', 'website'] as const)
       .filter((k) => portfolio?.[k])
       .map((k) => k.toUpperCase() + ': ' + portfolio![k]),
-    ...(portfolio?.projects || []).map(
-      (p) => 'PROJECT YOU BUILT: ' + p.name + ' (' + p.url + ')' + (p.note ? ' - ' + p.note : ''),
-    ),
   ]
     .filter(Boolean)
     .join('\n');
-  const user = `<posting>\n${posting}\n</posting>\n\n<profile>\n${candidate}\n</profile>\n\n<resume>\n${resumeText}\n</resume>`;
-
-  let last: TailorError | null = null;
-  for (const provider of providers) {
-    try {
-      const { output, model } = await CALL[provider](user);
-      return { output: await reviewTailored(output, user), model: provider + ':' + model };
-    } catch (err) {
-      last = err instanceof TailorError ? err : new TailorError('AI error: ' + (err as Error).message, 502);
-      // A refusal is about the content; another provider will not see it differently.
-      if (last.status === 422) throw last;
-      console.warn('[OVERCLOCK]', provider, 'failed:', last.message, providers.length > 1 ? '→ next provider' : '');
-    }
-  }
-  throw last!;
+  const user = `<posting>\n${posting}\n</posting>\n\n<profile>\n${candidate}\n</profile>\n\n<resume>\n${numbered(master)}\n</resume>`;
+  const { value, model } = await askJson(PLAN, PlanOutput, user);
+  return { plan: value, model };
 }
 
-const REVIEW = `You are a hiring manager at the company in the posting, reading a resume and cover letter that were tailored for the role. You have not seen how they were written.
-
-Check, in this order:
-1. Truth: every employer, title, date, metric, link and skill must appear in <resume> or <profile>. Remove anything that does not.
-2. Shape: the draft must keep the resume's sections, entries, their order and the number of bullets under each. Put back anything that was moved, merged or cut; never reorder or rewrite whole bullets. Keep the drafter's keyword swaps and added skills wherever they are true: they are the point of the pass, so do not revert wording back to the original just because it changed.
-3. Plain writing: cut buzzwords and keyword stuffing; keep the posting's wording only where it is true.
-4. The cover letter must stay 180 to 260 words and only use resume facts.
-
-Return the full revised tailoring with the same fields. Keep gaps honest. In changes, keep the drafter's lines and add one line per fix you made, each starting with "Review: ". If nothing needs fixing, return the draft unchanged.`;
-
-/**
- * The second pair of eyes: a reviewer with fresh context critiques the draft against the posting and returns the
- * revision. A failed or unreadable review keeps the draft; the first call has already been paid for.
- */
-export async function reviewTailored(draft: TailorOutput, context: string): Promise<TailorOutput> {
-  try {
-    const { text } = await completeJson(
-      REVIEW + JSON_RULE,
-      context + '\n\n<draft>\n' + JSON.stringify(draft) + '\n</draft>',
-    );
-    const revised = parseTailored(text);
-    // A reviewer that undoes the keyword pass (Flash-Lite reverts every swap "to match the original") loses: the
-    // revision is kept only when it keeps the shape and finds at least as many of the posting's skills.
-    const wanted = extractSkills(context.split('</posting>')[0]);
-    const pct = (r: TailoredResume) => atsCoverage(resumeToText(r), wanted).pct;
-    return sameShape(draft.resume, revised.resume) && pct(revised.resume) >= pct(draft.resume) ? revised : draft;
-  } catch (err) {
-    console.warn('[OVERCLOCK] review skipped:', err instanceof Error ? err.message : err);
-    return draft;
-  }
-}
-
-/** Two resumes with the same sections, entries (in order) and bullets per entry: a keyword pass, not a rewrite. */
-export function sameShape(a: TailoredResume, b: TailoredResume): boolean {
-  const shape = (r: TailoredResume) =>
-    JSON.stringify([
-      r.skills.map((g) => g.group.toLowerCase()),
-      r.experience.map((e) => [e.company.toLowerCase(), e.dates, e.bullets.length]),
-      r.projects.map((p) => [p.name.toLowerCase(), p.bullets.length]),
-      r.education.map((e) => e.school.toLowerCase()),
-      r.extras.map((x) => [x.heading.toLowerCase(), x.items.length]),
-    ]);
-  return shape(a) === shape(b);
+/** A resume's text as master data, for users who have no master yet. The caller checks it word for word. */
+export async function structureResume(text: string): Promise<TailoredResume> {
+  return (await askJson(STRUCTURE, Resume, '<resume>\n' + text + '\n</resume>')).value;
 }
 
 /**
@@ -464,32 +375,6 @@ export function atsCoverage(resumeText: string, wanted: string[]): { pct: number
     found,
     missing: asks.filter((s) => !have.has(s)),
   };
-}
-
-/** Plain-text rendering, used for scoring and as the body of the PDF. */
-export function resumeToText(r: TailoredResume): string {
-  const lines: string[] = [r.name, r.headline, r.contact.join(' | '), '', r.summary];
-  if (r.skills.length) lines.push('', 'SKILLS', ...r.skills.map((g) => g.group + ': ' + g.items.join(', ')));
-  if (r.experience.length) {
-    lines.push('', 'EXPERIENCE');
-    for (const e of r.experience)
-      lines.push(
-        [e.title, e.company, e.location, e.dates].filter(Boolean).join(' | '),
-        ...e.bullets.map((b) => '- ' + b),
-      );
-  }
-  if (r.projects.length) {
-    lines.push('', 'PROJECTS');
-    for (const p of r.projects)
-      lines.push([p.name, p.stack, p.link].filter(Boolean).join(' | '), ...p.bullets.map((b) => '- ' + b));
-  }
-  if (r.education.length) {
-    lines.push('', 'EDUCATION');
-    for (const e of r.education) lines.push([e.degree, e.school, e.dates, e.details].filter(Boolean).join(' | '));
-  }
-  for (const x of r.extras)
-    if (x.items.length) lines.push('', x.heading.toUpperCase(), ...x.items.map((i) => '- ' + i));
-  return lines.join('\n').trim();
 }
 
 export function cosine(a: number[], b: number[]): number {
