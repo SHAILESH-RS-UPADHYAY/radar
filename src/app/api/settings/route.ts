@@ -7,6 +7,7 @@ import { loadSettingsProfile } from '@/lib/resume/profile';
 import { isSchemaMissing } from '@/lib/supabase/errors';
 import { cleanKit, cleanPortfolio, MAX_DREAM_COMPANIES } from '@/lib/validate';
 import { serverError } from '@/lib/api';
+import { syncVault } from '@/lib/pipeline/match';
 
 export const dynamic = 'force-dynamic';
 
@@ -121,8 +122,18 @@ export async function PATCH(req: Request) {
         if (error) return serverError('API /settings', error);
       }
     }
+    // A new bar (or auto-vault switched on) moves the jobs now, not at the next scan.
+    let vault: { added: number; removed: number } | null = null;
+    if ('vault_min_score' in update || 'auto_vault' in update) {
+      const { data: p } = await supabase
+        .from('user_profiles')
+        .select('vault_min_score, auto_vault, is_fresher, experience_years')
+        .eq('id', userId)
+        .single();
+      if (p) vault = await syncVault(supabase, userId, p);
+    }
     // Echo the saved profile so the page shows exactly what was stored (e.g. normalised skills).
-    return NextResponse.json({ ok: true, profile: await loadSettingsProfile(supabase, userId) });
+    return NextResponse.json({ ok: true, profile: await loadSettingsProfile(supabase, userId), vault });
   } catch (err) {
     return serverError('API /settings', err);
   }

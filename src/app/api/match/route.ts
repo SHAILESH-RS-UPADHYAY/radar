@@ -8,7 +8,8 @@ import type { ScanEvent } from '@/lib/autopilot/scan-events';
 import { runScrape } from '@/lib/pipeline/scrape';
 import { ensureCompaniesSeeded } from '@/lib/scraper/seed';
 
-export const maxDuration = 60;
+// A scan reads ~27k open jobs and saves ~16k scores (Dec 2026): past 60 s, so it was cut off and failed.
+export const maxDuration = 300;
 export const dynamic = 'force-dynamic';
 
 // A scan scores hundreds of jobs; a double click or a stuck button should not run it twice.

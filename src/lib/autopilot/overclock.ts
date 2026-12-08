@@ -10,7 +10,7 @@ import { toPortfolio } from '@/lib/resume/profile';
 import { atsCoverage, projectScore, resumeToText, tailorResume, TailorError, type TailorOutput } from '@/lib/ai/tailor';
 import { extractSkills } from '@/lib/scraper/utils';
 import { guardPosting } from '@/lib/vault/posting-guard';
-import { OVERCLOCK_MAX, OVERCLOCK_MIN } from '@/components/dashboard/types';
+import { OVERCLOCK_MIN } from '@/components/dashboard/types';
 
 const TAILORED_COLUMNS = 'id, job_id, content, base_score, projected_score, model, created_at';
 
@@ -197,14 +197,15 @@ export async function overclockMatch(
 const TAILOR_BUDGET_MS = 110_000;
 
 /**
- * Auto-OVERCLOCK for everyone who switched it on (migration 007): the best untailored 50–79 matches, up to each
+ * Auto-OVERCLOCK for everyone who switched it on (migration 007): the best untailored Discovery matches from 50 up to
+ * each user's Vault bar, up to each
  * user's daily cap. The cap counts every tailoring in the last 24h, manual ones included — it is a spend limit.
  */
 export async function autoOverclockAll(supabase: SupabaseClient, deadline: number) {
   const summary = { users: 0, tailored: 0, movedToVault: 0, stopped: null as string | null };
   const { data: users, error } = await supabase
     .from('user_profiles')
-    .select('id, overclock_daily_cap')
+    .select('id, overclock_daily_cap, vault_min_score')
     .eq('auto_overclock', true);
   if (error) return summary; // before migration 007 nobody can have it on
   summary.users = users?.length ?? 0;
@@ -222,9 +223,9 @@ export async function autoOverclockAll(supabase: SupabaseClient, deadline: numbe
       .from('match_scores')
       .select('id, job_id, jobs!inner(is_active)')
       .eq('user_id', user.id)
-      .in('status', ['new', 'saved'])
+      .eq('status', 'new')
       .gte('score', OVERCLOCK_MIN)
-      .lte('score', OVERCLOCK_MAX)
+      .lt('score', user.vault_min_score ?? 80)
       .eq('jobs.is_active', true)
       .order('score', { ascending: false })
       .limit(50);
