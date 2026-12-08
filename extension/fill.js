@@ -1112,23 +1112,13 @@
       .arm .j{font-size:10px;color:#c9a3ae;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
       .arm .row{margin-top:0}.arm button.go{background:#FF2A6D;border-color:#FF2A6D;color:#000}
       @keyframes drain{to{transform:scaleX(0)}}
-      .fuse{margin:10px 0 4px;padding:10px 10px 8px;border:1px solid rgba(255,176,0,.35);background:
-        linear-gradient(90deg,rgba(255,176,0,.06),transparent 60%),repeating-linear-gradient(135deg,transparent 0 6px,rgba(255,176,0,.035) 6px 7px);animation:in .25s ease}
-      .fuse .top{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
-      .fuse b{font-size:9px;letter-spacing:.3em;color:#FFB000}
-      .fuse .clock{font-size:30px;font-weight:800;color:#FFE7A8;font-variant-numeric:tabular-nums;text-shadow:0 0 18px rgba(255,140,0,.6)}
-      .fuse .clock small{font-size:11px;color:#a8874a;margin-left:2px}
-      .fuse .wire{position:relative;height:14px;margin:6px 0 8px}
-      .fuse .wire:before{content:"";position:absolute;left:0;right:0;top:6px;height:2px;
-        background:repeating-linear-gradient(90deg,#6b4b12 0 5px,#3a2806 5px 8px)}
-      .fuse .ash{position:absolute;right:0;top:6px;height:2px;background:#1a1408;width:0}
-      .fuse .spark{position:absolute;top:1px;width:12px;height:12px;margin-left:-6px;border-radius:50%;
-        background:radial-gradient(circle,#fff 0 18%,#FFD54A 30%,#FF7A00 55%,transparent 70%);
-        box-shadow:0 0 14px 4px rgba(255,140,0,.55);animation:spark .14s steps(2) infinite}
-      .fuse.held .spark{animation:none;filter:grayscale(1) brightness(.6);box-shadow:none}
-      .fuse.held .clock{color:#8a7a5a;text-shadow:none}
-      .fuse .why{font-size:10px;color:#a8874a;min-height:15px}
-      .fuse .row{margin-top:6px}.fuse button.go{background:#FFB000;border-color:#FFB000;color:#000}
+      .arm .track{height:3px;background:rgba(255,42,109,.18);margin:10px 0 14px}
+      .arm .fill{display:block;height:100%;width:100%;background:#FF2A6D;box-shadow:0 0 12px #FF2A6D;transition:width .1s linear}
+      .fuse .row{display:flex;gap:6px}.fuse .row .btn{flex:1;padding-left:4px;padding-right:4px}
+      .fuse.held{background:none;backdrop-filter:none;pointer-events:none;place-items:end start;padding:16px}
+      .fuse.held>div{pointer-events:auto;transform:scale(.8);transform-origin:left bottom;border-color:#00FF41}
+      .fuse.held .t{color:#8a8a8a;text-shadow:none}.fuse.held b{animation:none;color:#00FF41}
+      .fuse.held .fill{background:#555;box-shadow:none}
       @keyframes spark{50%{transform:scale(.7) rotate(40deg);opacity:.75}}
       .bye{pointer-events:none;transform-origin:50% 50%;animation:powerdown .85s cubic-bezier(.7,0,.3,1) forwards}
       .bye .state{color:#FF5555}.bye .title{color:#FF5555;animation:glitch .2s steps(1) infinite}
@@ -1393,33 +1383,30 @@
         });
       },
       /**
-       * HACK's auto-send: a burning fuse for `sec` seconds. HOLD pauses it (so does typing in the form), SEND NOW skips
+       * HACK's auto-send: a burning fuse for `sec` seconds. HOLD (or a click on the dimmed page) pauses it and moves the card to a corner, SEND NOW skips
        * the wait, ABORT leaves Submit to you. Resolves 'go' or 'abort'.
        */
       fuse(sec) {
         return new Promise((resolve) => {
           const box = document.createElement('div');
-          box.className = 'fuse';
-          box.innerHTML = `<div class="top"><b>// FUSE LIT · AUTO-SEND</b><span class="clock"></span></div>
-            <div class="wire"><i class="ash"></i><i class="spark"></i></div><div class="why"></div>
-            <div class="row"><button class="btn" data-k="hold">❚❚ HOLD</button><button class="btn" data-k="abort">✕ ABORT</button>
-            <button class="btn go" data-k="go">⚡ SEND NOW</button></div>`;
-          $('.body').insertBefore(box, $('.row'));
-          const [clock, ash, spark, why, hold] = ['.clock', '.ash', '.spark', '.why', '[data-k="hold"]'].map((s) =>
-            box.querySelector(s),
-          );
+          box.className = 'arm fuse';
+          box.innerHTML = `<div><i class="corner c1"></i><i class="corner c2"></i><i class="corner c3"></i><i class="corner c4"></i>
+            <b>// PAYLOAD ARMED · AUTO-SEND IN</b><div class="t"></div><div class="j"></div><div class="track"><i class="fill"></i></div>
+            <div class="row"><button class="btn" data-k="hold">⏸ HOLD</button><button class="btn" data-k="abort">✕ ABORT</button>
+            <button class="btn go" data-k="go">⚡ SEND NOW</button></div></div>`;
+          root.appendChild(box);
+          const [clock, fill, why, hold] = ['.t', '.fill', '.j', '[data-k="hold"]'].map((s) => box.querySelector(s));
           let left = sec * 10; // tenths
           let held = false;
           const paint = () => {
-            const burnt = 100 * (1 - left / (sec * 10));
-            ash.style.width = burnt + '%';
-            spark.style.left = 100 - burnt + '%';
-            clock.innerHTML = Math.ceil(left / 10) + '<small>s</small>';
+            fill.style.width = (100 * left) / (sec * 10) + '%';
+            const s = Math.ceil(left / 10);
+            clock.textContent = s >= 60 ? '1:00' : s >= 10 ? '0:' + s : String(s);
           };
           const setHeld = (on, reason) => {
             held = on;
             box.classList.toggle('held', on);
-            hold.textContent = on ? '▶ RESUME' : '❚❚ HOLD';
+            hold.textContent = on ? '▶ RESUME' : '⏸ HOLD';
             why.textContent = on ? reason : 'every field is filled · it sends itself unless you hold it';
           };
           const end = (how) => {
@@ -1448,6 +1435,8 @@
             const k = e.target.closest('button')?.dataset.k;
             if (k === 'hold') setHeld(!held, 'held: review it, then RESUME or SEND NOW');
             else if (k) end(k);
+            // A click on the dimmed page means you want the form: hold, and the card steps aside to a corner.
+            else if (e.target === box && !held) setHeld(true, 'held: review it, then RESUME or SEND NOW');
           });
         });
       },
