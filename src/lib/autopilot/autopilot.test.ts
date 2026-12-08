@@ -264,12 +264,13 @@ describe('loadOf', () => {
     row(70, 'filling'),
     row(60, 'skipped'),
   ];
-  it('fills ready jobs first, then near misses to tailor, then slots with no job yet', () => {
-    expect(loadOf(rows, 80, 'vault', 10)).toEqual({ ready: 2, tailor: 0, empty: 8 });
-    expect(loadOf(rows, 80, 'overclock', 10)).toEqual({ ready: 2, tailor: 1, empty: 7 });
+  it('fills sent jobs first, then ready ones, then near misses to tailor, then slots with no job yet', () => {
+    expect(loadOf(rows, 80, 'vault', 10)).toEqual({ sent: 1, ready: 1, tailor: 0, empty: 8 });
+    expect(loadOf(rows, 80, 'overclock', 10)).toEqual({ sent: 0, ready: 2, tailor: 1, empty: 7 });
   });
   it('never shows more than the count you set', () => {
-    expect(loadOf(rows, 80, 'overclock', 2)).toEqual({ ready: 2, tailor: 0, empty: 0 });
-    expect(loadOf(rows, 80, 'vault', 0)).toEqual({ ready: 0, tailor: 0, empty: 0 });
+    expect(loadOf(rows, 80, 'overclock', 2)).toEqual({ sent: 0, ready: 2, tailor: 0, empty: 0 });
+    expect(loadOf(rows, 80, 'vault', 1)).toEqual({ sent: 1, ready: 0, tailor: 0, empty: 0 });
+    expect(loadOf(rows, 80, 'vault', 0)).toEqual({ sent: 0, ready: 0, tailor: 0, empty: 0 });
   });
 });
