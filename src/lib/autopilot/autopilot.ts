@@ -300,7 +300,32 @@ export async function loadAutopilot(supabase: SupabaseClient, userId: string) {
 }
 
 const QUEUE_COLUMNS =
-  'id, match_id, rank, status, reason, form_url, ats_provider, tailored_id, attempts, started_at, finished_at, confirmation, match_scores!inner(score, jobs!inner(title, employer, location, apply_url, companies!inner(name, ats_identifier)))';
+  'id, match_id, rank, status, reason, form_url, ats_provider, tailored_id, attempts, started_at, finished_at, confirmation, match_scores!inner(score, jobs!inner(title, employer, location, apply_url, is_active, companies!inner(name, ats_identifier)))';
+
+/** A form left filling this long had its ZERO-DAY page closed: the 8-minute watchdog only runs while the page is open. */
+const STUCK_MS = 15 * 60_000;
+
+/**
+ * Today's rows that can no longer go anywhere: queued jobs whose posting closed after the queue was built (skipped),
+ * and forms left filling or submitting when the page closed (to NEEDS YOU, to check the tab). Pure.
+ */
+export function deadQueueRows(
+  rows: { id: string; status: string; started_at: string | null; match_scores: unknown }[],
+  now = Date.now(),
+) {
+  const first = (x: unknown) => (Array.isArray(x) ? x[0] : x) as Record<string, unknown> | undefined;
+  const open = (r: (typeof rows)[number]) => first(first(r.match_scores)?.jobs)?.is_active !== false;
+  return {
+    closed: rows.filter((r) => r.status === 'queued' && !open(r)).map((r) => r.id),
+    stuck: rows
+      .filter(
+        (r) =>
+          (r.status === 'filling' || r.status === 'submitting') &&
+          now - (Date.parse(r.started_at || '') || 0) > STUCK_MS,
+      )
+      .map((r) => r.id),
+  };
+}
 
 /** Today's jobs ZERO-DAY left to you (the dashboard's NEEDS YOU panel). Null when migration 010 has not run. */
 export async function parkedToday(supabase: SupabaseClient, userId: string) {
@@ -353,6 +378,23 @@ export async function todaysQueue(supabase: SupabaseClient, userId: string, buil
   let { data: queue, error } = await read();
   if (isSchemaMissing(error)) return null;
   if (error) throw new Error(error.message);
+
+  const { closed, stuck } = deadQueueRows(queue || []);
+  if (closed.length || stuck.length) {
+    const now = new Date().toISOString();
+    const set = (ids: string[], status: string, reason: string) =>
+      ids.length
+        ? supabase.from('apply_queue').update({ status, reason, finished_at: now }).in('id', ids)
+        : Promise.resolve({ error: null });
+    const results = await Promise.all([
+      set(closed, 'skipped', 'the posting closed before its turn'),
+      set(stuck, 'needs_you', 'stopped before it finished (the ZERO-DAY page was closed): check its form'),
+    ]);
+    const failed = results.find((r) => r.error)?.error;
+    if (failed) throw new Error(failed.message);
+    ({ data: queue, error } = await read());
+    if (error) throw new Error(error.message);
+  }
 
   if (refresh && queue?.length) {
     const { error: e } = await supabase

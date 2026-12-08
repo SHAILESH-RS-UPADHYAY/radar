@@ -5,7 +5,7 @@ import { matchUser, MatchError } from '@/lib/pipeline/match';
 import { retireClosedMatches, reviveReopenedMatches } from '@/lib/pipeline/verify';
 import { explainVectorError } from '@/lib/ai/embeddings';
 import type { ScanEvent } from '@/lib/autopilot/scan-events';
-import { runScrape } from '@/lib/pipeline/scrape';
+import { readAlertsIfStale, runScrape } from '@/lib/pipeline/scrape';
 import { ensureCompaniesSeeded } from '@/lib/scraper/seed';
 
 // A scan reads ~27k open jobs and saves ~16k scores (Dec 2026): past 60 s, so it was cut off and failed.
@@ -62,6 +62,12 @@ export async function POST(req: NextRequest) {
 
   // Closed postings leave your lists first, and reopened ones come back, so the scan shows only live jobs.
   const run = async (report: (e: ScanEvent) => void) => {
+    // Alert emails read in the last hour are skipped; older ones are read first so their jobs are scored now.
+    const alerts = await readAlertsIfStale(supabase).catch((e) => {
+      console.warn('[MATCH] alert emails not read:', e instanceof Error ? e.message : e);
+      return null;
+    });
+    if (alerts) console.log('[MATCH] alert emails brought', alerts.totalJobs, 'jobs,', alerts.embedded, 'new');
     const retired = await retireClosedMatches(supabase, userId);
     await reviveReopenedMatches(supabase, userId);
     report({ stage: 'retire', closed: retired });

@@ -124,32 +124,47 @@ function hashJob(j: ScrapedJob): string {
 /** Money columns are integers; some boards send decimals (Himalayas: 191276.23), which failed the whole batch. */
 const whole = (n: number | null | undefined) => (n == null || !Number.isFinite(n) ? null : Math.round(n));
 
-async function existingHashes(supabase: SupabaseClient, companyId: string): Promise<Map<string, string | null>> {
-  const map = new Map<string, string | null>();
+interface Known {
+  hash: string | null;
+  /** RADAR opened the posting and its page said closed (migration 023). */
+  closedAt: string | null;
+}
+
+async function existingJobs(supabase: SupabaseClient, companyId: string): Promise<Map<string, Known>> {
+  const map = new Map<string, Known>();
   for (let from = 0; ; from += 1000) {
     const { data, error } = await supabase
       .from('jobs')
-      .select('external_id, content_hash')
+      .select('external_id, content_hash, closed_at')
       .eq('company_id', companyId)
       .range(from, from + 999);
     if (error) throw new Error('Reading existing jobs failed: ' + error.message);
-    for (const row of data || []) map.set(row.external_id, row.content_hash);
+    for (const row of data || []) map.set(row.external_id, { hash: row.content_hash, closedAt: row.closed_at });
     if (!data || data.length < 1000) break;
   }
   return map;
 }
 
 /**
- * Keys of the jobs open right now on companies' own ATS feeds. A job board listing the same employer + title is a
- * copy: RADAR keeps the company's own posting and drops the board's (no second vector, no second card).
+ * Whether a job its source lists stays closed: RADAR saw its page closed and the text has not changed since. Boards
+ * keep listing dead postings for days, and writing them open again brought back jobs you had reported dead. A changed
+ * text is a re-post, so it opens again. Pure.
+ */
+export const staysClosed = (known: Known | undefined, hash: string) => !!known?.closedAt && known.hash === hash;
+
+/**
+ * Keys of the jobs open right now on companies' own ATS feeds, and of those whose own page RADAR found closed in the
+ * last month. A job board listing the same employer + title is a copy: RADAR keeps the company's own posting and drops
+ * the board's (no second vector, no second card), and a board copy of a posting the company closed is dead too.
  */
 async function atsJobKeys(supabase: SupabaseClient): Promise<Set<string>> {
   const keys = new Set<string>();
+  const month = new Date(Date.now() - 30 * DAY).toISOString();
   for (let from = 0; ; from += 1000) {
     const { data, error } = await supabase
       .from('jobs')
       .select('title, companies!inner(name, ats_provider)')
-      .eq('is_active', true)
+      .or(`is_active.eq.true,closed_at.gt.${month}`)
       .is('employer', null)
       .range(from, from + 999);
     if (error) {
@@ -195,10 +210,11 @@ async function scrapeOne(
     let deactivated = 0;
 
     if (unique.length > 0) {
-      const known = await existingHashes(supabase, company.id);
+      const known = await existingJobs(supabase, company.id);
       const rows = unique.map((j) => {
         const hash = hashJob(j);
-        const unchanged = known.get(j.external_id) === hash;
+        const unchanged = known.get(j.external_id)?.hash === hash;
+        const dead = staysClosed(known.get(j.external_id), hash);
         return {
           job: j,
           hash,
@@ -219,7 +235,8 @@ async function scrapeOne(
             department: j.department,
             employer: j.employer,
             posted_at: j.posted_at,
-            is_active: true,
+            is_active: !dead,
+            closed_at: dead ? known.get(j.external_id)!.closedAt : null,
             scraped_at: runStartedAt,
             content_hash: hash,
           },
@@ -364,6 +381,18 @@ async function scrapeWithin(
   }
 }
 
+/** Your job-alert emails, read now unless they were read within the hour, so a scan scores the jobs they brought. */
+export async function readAlertsIfStale(supabase: SupabaseClient, budgetMs = 60_000) {
+  const { data, error } = await supabase
+    .from('companies')
+    .select('id, last_scraped_at')
+    .eq('is_active', true)
+    .in('ats_provider', ALERT_PROVIDERS);
+  if (error) throw new Error('Reading alert sources failed: ' + error.message);
+  const due = (data || []).filter((c) => !c.last_scraped_at || Date.now() - Date.parse(c.last_scraped_at) > HOUR);
+  return due.length ? runScrape(supabase, { budgetMs, companyIds: due.map((c) => c.id) }) : null;
+}
+
 export async function runScrape(
   supabase: SupabaseClient,
   opts: { budgetMs?: number; companyIds?: string[] } = {},
@@ -409,6 +438,8 @@ export async function runScrape(
     if (data.length < 1000) break;
   }
   const companies = all.filter((c) => opts.companyIds?.length || dueForScrape(c));
+  // Your alert emails first: in a queue of 3,681 sources they waited their turn and went a day unread (2026-12-07).
+  companies.sort((a, b) => Number(ALERTS.has(b.ats_provider)) - Number(ALERTS.has(a.ats_provider)));
 
   const embedBudget = { left: Number(process.env.RADAR_MAX_EMBEDS_PER_RUN || 2000), until: deadline - 25_000 };
   // Read once per run, and only when a job board is scraped in it.

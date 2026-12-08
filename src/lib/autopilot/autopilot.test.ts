@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  deadQueueRows,
   cleanAutopilot,
   DEFAULT_AUTOPILOT,
   notEligible,
@@ -196,5 +197,26 @@ describe('queueFormUrl', () => {
         companies: { ats_provider: 'greenhouse', ats_identifier: 'stripe' },
       }),
     ).toBe('https://job-boards.greenhouse.io/embed/job_app?for=stripe&token=123');
+  });
+});
+
+describe('deadQueueRows', () => {
+  const now = Date.parse('2026-12-08T12:00:00Z');
+  const row = (id: string, status: string, active: boolean, started: string | null = null) => ({
+    id,
+    status,
+    started_at: started,
+    match_scores: { jobs: { is_active: active } },
+  });
+  it('skips queued jobs that closed, and frees forms left filling when the page closed', () => {
+    const rows = [
+      row('open', 'queued', true),
+      row('closed', 'queued', false),
+      row('fresh', 'filling', true, '2026-12-08T11:55:00Z'),
+      row('stuck', 'filling', true, '2026-12-08T11:00:00Z'),
+      row('sending', 'submitting', false, '2026-12-07T09:00:00Z'),
+      row('done', 'submitted', false, '2026-12-07T09:00:00Z'),
+    ];
+    expect(deadQueueRows(rows, now)).toEqual({ closed: ['closed'], stuck: ['stuck', 'sending'] });
   });
 });
