@@ -8,6 +8,7 @@ import { JobTitle, openOnClick, JobFacts } from './SkillChips';
 import { CoachPanel, kindsFor } from './CoachPanel';
 import { ACTIVE_STAGES, STAGE_META, opsSignals, timeAgo, type MatchAction, type MatchedJob } from './types';
 import { MAIL_ONLY, postingUrl } from '@/lib/apply/lane';
+import type { SentAnswer } from '@/lib/apply/sent';
 
 const SIGNAL_STYLE = {
   ok: 'border-phosphor/40 text-phosphor',
@@ -45,6 +46,43 @@ function closedReason(stage: string, kind: string | undefined): string | null {
   return null;
 }
 
+/** WHAT WAS SENT: the answers the form held as it went, read the first time you open it. */
+function SentAnswers({ id, load }: { id: string; load: (id: string) => Promise<SentAnswer[] | null> }) {
+  const [sent, setSent] = useState<SentAnswer[] | null | 'loading'>();
+  return (
+    <details
+      data-no-open
+      className="group/sent mt-3"
+      onToggle={(e) => {
+        if (!e.currentTarget.open || sent !== undefined) return;
+        setSent('loading');
+        load(id).then(setSent, () => setSent(null));
+      }}
+    >
+      <summary className="cursor-pointer list-none font-mono text-[10px] font-bold tracking-[0.2em] text-dim transition-colors hover:text-phosphor [&::-webkit-details-marker]:hidden">
+        <span className="inline-block transition-transform group-open/sent:rotate-90 motion-reduce:transition-none">
+          ▸
+        </span>{' '}
+        WHAT WAS SENT{Array.isArray(sent) && <span className="text-dim/70"> · {sent.length}</span>}
+      </summary>
+      <div className="mt-2 max-h-72 space-y-2 overflow-y-auto border-l-2 border-phosphor/25 pl-2 font-mono text-[11px] leading-relaxed">
+        {sent === 'loading' ? (
+          <p className="text-dim">reading…</p>
+        ) : Array.isArray(sent) && sent.length ? (
+          sent.map((x, i) => (
+            <div key={i}>
+              <p className="text-dim">{x.q}</p>
+              <p className="whitespace-pre-line text-ink">{x.a}</p>
+            </div>
+          ))
+        ) : (
+          <p className="text-dim">No record: RADAR keeps the answers of forms sent after this update.</p>
+        )}
+      </div>
+    </details>
+  );
+}
+
 /** One application in C2 · OPS: stage controls, notes, and the signals RADAR has picked up. */
 export function OpsCard({
   match,
@@ -53,8 +91,11 @@ export function OpsCard({
   onNotes,
   onAction,
   onOpen,
+  loadSent,
 }: {
   match: MatchedJob;
+  /** Reads what this application's form sent (WHAT WAS SENT); left out where there is no API (landing sample). */
+  loadSent?: (id: string) => Promise<SentAnswer[] | null>;
   /** Opens the JD terminal for this match. */
   onOpen?: (id: string) => void;
   /** False until migration 005 adds the stage columns. */
@@ -180,6 +221,8 @@ export function OpsCard({
             </div>
           );
         })()}
+
+      {loadSent && <SentAnswers id={match.id} load={loadSent} />}
 
       {editable &&
         (editing ? (

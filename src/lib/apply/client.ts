@@ -14,6 +14,7 @@ import {
 } from '@/lib/integrations/extension';
 import type { FilledField } from './answers';
 import type { HumanizeReport } from './humanize';
+import type { SentAnswer } from './sent';
 import { fillPacket, type FillPacket } from './bridge';
 
 type Api = ReturnType<typeof useApi>;
@@ -277,6 +278,23 @@ export async function rememberAnswer(api: Api, question: string, answer: string)
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ question, answer }),
   }).catch(() => {});
+}
+
+/** What the form held when it was sent (the extension's snapshot): kept on the application for C2 · OPS. */
+export async function saveSent(api: Api, matchId: string, answers: SentAnswer[]): Promise<void> {
+  if (!answers.length) return;
+  await api('/api/apply/sent', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ matchId, answers }),
+  }).catch(() => {});
+}
+
+/** The answers an application sent, or null when RADAR kept no record of them. */
+export async function loadSent(api: Api, matchId: string): Promise<SentAnswer[] | null> {
+  const res = await api('/api/apply/sent?matchId=' + encodeURIComponent(matchId));
+  if (!res.ok) return null;
+  return ((await res.json()) as { answers: SentAnswer[] | null }).answers;
 }
 
 /** Questions the form tab read (RADAR could not read them ahead): answered like any other, then sent back. */

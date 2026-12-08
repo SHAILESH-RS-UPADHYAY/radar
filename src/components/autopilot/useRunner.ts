@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { useApi } from '@/lib/hooks/use-api';
 import { autopilotExtension, launchInExtension, onExtension } from '@/lib/integrations/extension';
-import { answerPageQuestions, packForm, prepareForm, rememberAnswer } from '@/lib/apply/client';
+import { answerPageQuestions, packForm, prepareForm, rememberAnswer, saveSent } from '@/lib/apply/client';
 import { pileOf, type AutopilotSettings } from '@/lib/autopilot/autopilot';
 
 export type QueueStatus =
@@ -159,6 +159,7 @@ export function useRunner(
         if (e.type === 'applied') {
           active.current.delete(row.match_id);
           mark(row, 'submitted', null, e.confirmation ?? null);
+          if (e.sent?.length) void saveSent(api, row.match_id, e.sent);
           return;
         }
         if (e.type !== 'autopilot') return;

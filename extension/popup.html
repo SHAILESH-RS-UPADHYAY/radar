@@ -84,6 +84,22 @@
       .off .switch {
         color: #8fae95;
       }
+      /* REVIEW BEFORE SEND follows its own state, not RADAR's power. */
+      #review[aria-checked='true'] {
+        color: #00ff41;
+      }
+      #review[aria-checked='true']::after {
+        transform: translateX(20px);
+      }
+      #review[aria-checked='false'] {
+        color: #8fae95;
+      }
+      #review[aria-checked='false']::after {
+        transform: none;
+      }
+      .row-off .state {
+        color: #8fae95;
+      }
       .hint {
         margin: 4px 0 12px;
         color: #8fae95;
@@ -162,6 +178,11 @@
         <button class="switch" id="power" role="switch" aria-checked="true" aria-label="RADAR fills forms"></button>
       </div>
       <p class="hint" id="hint"></p>
+      <div class="power" id="review-row">
+        <span class="state">REVIEW BEFORE SEND</span>
+        <button class="switch" id="review" role="switch" aria-checked="true" aria-label="HACK waits for your SEND NOW"></button>
+      </div>
+      <p class="hint" id="review-hint"></p>
       <button class="btn" id="fill">↯ FILL THIS PAGE</button>
       <div class="kbd">Alt+Shift+R</div>
       <button class="btn warn" id="reset">RESET</button>

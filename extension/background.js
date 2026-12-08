@@ -275,7 +275,8 @@ const handlers = {
     const entry = await read(sender.tab.id);
     if (!entry) return null;
     const { packet, version, error, note, more, done, armedAt, report, auto } = entry;
-    return { packet, version, error, note, more, done, armedAt, report, auto };
+    const { review } = await chrome.storage.local.get('review');
+    return { packet, version, error, note, more, done, armedAt, report, auto, review: review !== false };
   },
   // From the form page: questions RADAR could not read ahead. RADAR's tab answers them (arm with `more`).
   async questions(msg, sender) {
@@ -419,8 +420,10 @@ const handlers = {
     return { ok: true };
   },
   // You pressed the employer's Submit: remembered across the confirmation page load.
+  // The form is about to be sent: what it holds rides along, so C2 · OPS can show it once the employer confirms.
   async armed(msg, sender) {
-    return { ok: !!(await update(sender.tab.id, { armedAt: Date.now() })) };
+    const sent = Array.isArray(msg.sent) ? { sent: msg.sent.slice(0, 80) } : {};
+    return { ok: !!(await update(sender.tab.id, { armedAt: Date.now(), ...sent })) };
   },
   // A form asks for the code the employer emailed: the RADAR tab reads it from your Gmail (its own session).
   async 'security-code'(msg, sender) {
@@ -435,7 +438,7 @@ const handlers = {
     const entry = await read(sender.tab.id);
     if (!entry || entry.done) return { ok: !!entry, already: !!entry };
     await write(sender.tab.id, { ...entry, done: true });
-    tellRadar(entry, { type: 'applied', confirmation: msg.confirmation || null });
+    tellRadar(entry, { type: 'applied', confirmation: msg.confirmation || null, sent: entry.sent || null });
     if (sender.frameId !== 0) tellPage(sender.tab.id, { type: 'frame-report', done: true });
     return { ok: true };
   },
@@ -455,13 +458,19 @@ const handlers = {
 const popupHandlers = {
   async state() {
     const all = await chrome.storage.session.get(null);
-    const { resume, off } = await chrome.storage.local.get(['resume', 'off']);
+    const { resume, off, review } = await chrome.storage.local.get(['resume', 'off', 'review']);
     return {
       on: !off,
+      review: review !== false,
       tabs: Object.entries(all).filter(([k, v]) => k.startsWith('tab:') && v && !v.done).length,
       resume: resume ? resume.name : null,
       version: chrome.runtime.getManifest().version,
     };
+  },
+  // REVIEW BEFORE SEND: HACK's fuse starts held, so a form leaves only after someone read it and pressed SEND NOW.
+  async review(msg) {
+    await chrome.storage.local.set({ review: !!msg.on });
+    return popupHandlers.state();
   },
   async power(msg) {
     if (msg.on) {
