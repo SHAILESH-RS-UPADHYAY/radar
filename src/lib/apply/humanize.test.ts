@@ -29,6 +29,8 @@ describe('aiTells', () => {
       invented('I live in Chandigarh, and my debugging sessions have occasionally confused local stray dogs.'),
     ).toBe(true);
     expect(invented('My mom still thinks RADAR is a weather app.')).toBe(true);
+    const crash = 'Unlike my code which usually decides to crash the moment I look away.';
+    expect(aiTells(crash).some((t) => t.startsWith('a joke that your own work fails'))).toBe(true);
     expect(invented('I keep models predictable when production traffic hits them.')).toBe(false);
   });
 

@@ -384,7 +384,15 @@ export function fillFromProfile(
   }
   if (field.type === 'select' || field.type === 'multiselect') {
     const eeo: [RegExp, string][] = [
-      [/\bgender\b|\bsex\b/, c.gender],
+      // "Male" is "Man" on forms that ask for gender identity (Magentic, 2026-12-09).
+      [
+        /\bgender\b|\bsex\b/,
+        field.options?.some((o) => /^man$/i.test(o.trim())) && /^male$/i.test(c.gender.trim())
+          ? 'Man'
+          : field.options?.some((o) => /^woman$/i.test(o.trim())) && /^female$/i.test(c.gender.trim())
+            ? 'Woman'
+            : c.gender,
+      ],
       [/pronoun/, c.pronouns],
       [/veteran/, c.veteranStatus],
       [/disabilit/, c.disabilityStatus],
