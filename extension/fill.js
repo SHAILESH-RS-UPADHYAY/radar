@@ -1119,6 +1119,10 @@
       .arm .t.tick{animation:tick .35s cubic-bezier(.2,1.6,.4,1)}
       .arm .bar{height:3px;background:#FF2A6D;box-shadow:0 0 12px #FF2A6D;margin:10px 0 14px;transform-origin:left;animation:drain 5s linear forwards}
       .arm .j{font-size:10px;color:#c9a3ae;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;animation:rise .4s .5s both}
+      .arm>div{pointer-events:auto;cursor:grab;touch-action:none;transition:scale .18s cubic-bezier(.2,.9,.3,1.2),box-shadow .18s}
+      .arm.held>div{cursor:grabbing;scale:1.035;box-shadow:0 0 0 1px #FF2A6D,0 30px 90px rgba(0,0,0,.8),0 0 70px rgba(255,42,109,.45)}
+      .arm.held .t{animation:glitch .25s steps(1) infinite}
+      .arm button{cursor:pointer}
       .arm .row{margin-top:0}.arm button.go{background:#FF2A6D;border-color:#FF2A6D;color:#000}
       .arm .row .btn{animation:rise .35s .55s both}.arm .row .btn+.btn{animation-delay:.62s}.arm .row .btn+.btn+.btn{animation-delay:.69s}
       .arm .track{height:3px;background:rgba(255,42,109,.18);margin:10px 0 14px}
@@ -1199,6 +1203,86 @@
       el.classList.remove('tick');
       void el.offsetWidth; // restarts the punch
       el.classList.add('tick');
+    };
+    // The armed card moves where you drag it, like the panel: it follows the pointer 1:1, stretches a little past
+    // the screen edge, and on release carries its throw and springs to rest inside the screen. The spot is remembered.
+    const ARM_KEY = 'radar:arm-pos';
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const draggable = (box) => {
+      const card = box.firstElementChild;
+      let x = 0;
+      let y = 0;
+      let raf = 0;
+      try {
+        ({ x = 0, y = 0 } = JSON.parse(localStorage.getItem(ARM_KEY) || '{}'));
+      } catch {
+        // the default spot
+      }
+      const set = () => (card.style.translate = `${x}px ${y}px`);
+      // How far the card may go each way from where the layout puts it.
+      const room = () => {
+        card.style.translate = '0px 0px';
+        const r = card.getBoundingClientRect();
+        set();
+        return { x0: 8 - r.left, x1: innerWidth - 8 - r.right, y0: 8 - r.top, y1: innerHeight - 8 - r.bottom };
+      };
+      const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+      // Past an edge it gives less and less, never more than 80px (a rubber band, not a wall).
+      const give = (d) => 80 * (1 - Math.exp(-d / 250));
+      const stretch = (v, lo, hi) => (v < lo ? lo - give(lo - v) : v > hi ? hi + give(v - hi) : v);
+      let b = room();
+      [x, y] = [clamp(x, b.x0, b.x1), clamp(y, b.y0, b.y1)];
+      set();
+      card.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('button') || e.button > 0) return;
+        cancelAnimationFrame(raf);
+        b = room();
+        card.setPointerCapture(e.pointerId);
+        box.classList.add('held');
+        const [sx, sy] = [e.clientX - x, e.clientY - y];
+        let [vx, vy, lt] = [0, 0, e.timeStamp];
+        const move = (m) => {
+          const dt = Math.max(1, m.timeStamp - lt);
+          const [nx, ny] = [stretch(m.clientX - sx, b.x0, b.x1), stretch(m.clientY - sy, b.y0, b.y1)];
+          // Smoothed velocity in px/ms, so one jittery frame does not decide the throw.
+          vx = vx * 0.6 + ((nx - x) / dt) * 0.4;
+          vy = vy * 0.6 + ((ny - y) / dt) * 0.4;
+          [x, y, lt] = [nx, ny, m.timeStamp];
+          set();
+        };
+        const up = () => {
+          card.removeEventListener('pointermove', move);
+          box.classList.remove('held');
+          // Where the throw would carry it, kept on screen.
+          const tx = clamp(calm ? x : x + vx * 160, b.x0, b.x1);
+          const ty = clamp(calm ? y : y + vy * 160, b.y0, b.y1);
+          try {
+            localStorage.setItem(ARM_KEY, JSON.stringify({ x: tx, y: ty }));
+          } catch {
+            // not remembered: fine
+          }
+          if (calm) return (([x, y] = [tx, ty]), set());
+          // A spring (stiffness 320, damping 28) that starts with the release velocity.
+          let [px, py] = [vx * 1000, vy * 1000];
+          let t0 = performance.now();
+          const step = (now) => {
+            const dt = Math.min(0.032, (now - t0) / 1000);
+            t0 = now;
+            px += (-320 * (x - tx) - 28 * px) * dt;
+            py += (-320 * (y - ty) - 28 * py) * dt;
+            x += px * dt;
+            y += py * dt;
+            set();
+            if (Math.abs(x - tx) + Math.abs(y - ty) > 0.4 || Math.abs(px) + Math.abs(py) > 8)
+              raf = requestAnimationFrame(step);
+            else (([x, y] = [tx, ty]), set());
+          };
+          raf = requestAnimationFrame(step);
+        };
+        card.addEventListener('pointermove', move);
+        card.addEventListener('pointerup', up, { once: true });
+        card.addEventListener('pointercancel', up, { once: true });
+      });
     };
     // It leaves the way it ended: 'go' collapses to a line and fires a shockwave, FREEZE or ABORT glitches it apart.
     const leave = (box, how) => {
@@ -1427,6 +1511,7 @@
           box.querySelector('.j').textContent = label;
           box.querySelector('.bar').style.animationDuration = sec + 's';
           root.appendChild(box);
+          draggable(box);
           let left = sec;
           let over = false;
           const t = box.querySelector('.t');
@@ -1464,6 +1549,7 @@
             <div class="row"><button class="btn" data-k="hold">⏸ HOLD</button><button class="btn" data-k="abort">✕ ABORT</button>
             <button class="btn go" data-k="go">⚡ SEND NOW</button></div></div>`;
           root.appendChild(box);
+          draggable(box);
           const [clock, fill, why, hold] = ['.t', '.fill', '.j', '[data-k="hold"]'].map((s) => box.querySelector(s));
           let left = sec * 10; // tenths
           let held = false;
