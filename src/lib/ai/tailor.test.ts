@@ -206,6 +206,9 @@ describe('AI providers (Anthropic · Gemini · Grok)', () => {
   });
 
   it('stops at a refusal, and explains a missing configuration', async () => {
+    // Later than any rest an earlier test gave a model or a provider.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() + 1_800_000);
     vi.stubEnv('ANTHROPIC_API_KEY', '');
     vi.stubEnv('GROQ_API_KEY', '');
     vi.stubEnv('GEMINI_API_KEY', 'g');
@@ -281,5 +284,50 @@ describe('AI providers (Anthropic · Gemini · Grok)', () => {
     fetchMock.mockImplementation(async () => (++calls > 5 ? reply(200, gemini('{"ok":true}')) : busy()));
     expect((await completeJson('s', 'u')).model).toBe('gemini:gemini-3.8-flash');
     expect(fetchMock).toHaveBeenCalledTimes(6);
+  });
+  it('starts the next provider when one hangs, and cancels the slower call', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(Date.now() + 10_800_000);
+    vi.stubEnv('ANTHROPIC_API_KEY', '');
+    vi.stubEnv('XAI_API_KEY', '');
+    vi.stubEnv('GEMINI_MODEL', '');
+    vi.stubEnv('GEMINI_API_KEY', 'g');
+    vi.stubEnv('GROQ_API_KEY', 'q');
+    vi.stubEnv('AI_PROVIDER', '');
+    let hung: AbortSignal | undefined;
+    const fetchMock = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+      if (!String(url).includes('googleapis')) return reply(200, grok('{"ok":true}'));
+      hung = init?.signal ?? undefined;
+      return new Promise<Response>((_, fail) => hung?.addEventListener('abort', () => fail(new Error('aborted'))));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const answer = completeJson('s', 'u');
+    await vi.advanceTimersByTimeAsync(19_000);
+    expect(fetchMock).toHaveBeenCalledTimes(1); // Gemini alone, still within its time
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect((await answer).model).toBe('groq:openai/gpt-oss-120b');
+    expect(hung?.aborted).toBe(true);
+  });
+
+  it('puts a provider that rate limited last for a minute', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() + 14_400_000);
+    vi.stubEnv('ANTHROPIC_API_KEY', '');
+    vi.stubEnv('GEMINI_API_KEY', '');
+    vi.stubEnv('XAI_API_KEY', 'x');
+    vi.stubEnv('GROQ_API_KEY', 'q');
+    vi.stubEnv('AI_PROVIDER', 'groq');
+    const fetchMock = vi.fn<(url: RequestInfo | URL) => Promise<Response>>(async (url) =>
+      String(url).includes('groq') ? reply(429, { error: { message: 'rate limit' } }) : reply(200, grok('{"ok":true}')),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    expect((await completeJson('s', 'u')).model).toBe('grok:grok-4.7');
+    fetchMock.mockClear();
+    await completeJson('s', 'u');
+    expect(String(fetchMock.mock.calls[0][0])).toContain('api.x.ai'); // Groq waits its turn
+    vi.setSystemTime(Date.now() + 61_000);
+    fetchMock.mockClear();
+    await completeJson('s', 'u');
+    expect(String(fetchMock.mock.calls[0][0])).toContain('groq'); // rested: first again
   });
 });

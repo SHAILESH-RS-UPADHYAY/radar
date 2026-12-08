@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applicationFormUrl, parseGreenhouseForm, parseLeverForm } from './form';
+import { currencyIn } from './fx';
 import {
   abroadPay,
   answerForm,
@@ -363,6 +364,30 @@ describe('abroadPay', () => {
       /^GBP 60k–80k/,
     );
     expect(abroadPay({ location: 'Bengaluru' }, 'text', own)).toBeNull();
+  });
+
+  it('asks in the currency the form names, per month when it says so, in its language (Multiplica, 2026-12-08)', () => {
+    const job = { location: 'Mexico City, Mexico City, Mexico (Remote)', rates: { MXN: 18.3 } };
+    const label = 'Indícanos tus Pretensiones Salariales (Pesos Mexicanos/ANTES DE DESCUENTOS/ al mes)';
+    const own = { expectedEur: '35000', expectedUsd: '40000' };
+    expect(abroadPay(job, 'textarea', own, label)).toBe('MXN 61k al mes, negociable');
+    expect(abroadPay(job, 'number', own, label)).toBe('61000');
+    expect(abroadPay(job, 'text', own, 'Expected yearly salary (MXN)')).toBe('MXN 732k a year; open to discussion');
+    // No rate today: the dollar figure, still true.
+    expect(abroadPay({ location: job.location }, 'text', own, label)).toBe('USD 3,300 al mes, negociable');
+    // New Mexico is in the US.
+    expect(abroadPay({ location: 'Albuquerque, New Mexico' }, 'text', own)).toBe('USD 40k a year; open to discussion');
+  });
+});
+
+describe('currencyIn', () => {
+  it('reads the currency from a code, a symbol, a name or a place', () => {
+    expect(currencyIn('Salary (Pesos Mexicanos)')).toBe('MXN');
+    expect(currencyIn('Expected salary in GBP')).toBe('GBP');
+    expect(currencyIn('£ per year')).toBe('GBP');
+    expect(currencyIn('Toronto, Canada')).toBe('CAD');
+    expect(currencyIn('London, Ontario, Canada')).toBe('CAD');
+    expect(currencyIn('Expected salary')).toBeNull();
   });
 });
 

@@ -13,6 +13,7 @@ import type { FormField } from './form';
 import { learnKey } from '@/lib/validate';
 import { humanize, STOCK_PHRASES, type HumanizeReport } from './humanize';
 import { locatedInIndia } from '@/lib/geo/city-companies';
+import { currencyIn, type Rates } from './fx';
 
 export interface Candidate {
   fullName: string;
@@ -153,7 +154,7 @@ function similarTaught(learned: Record<string, string>, label: string): string |
  * would you be able to start?" (OpenArt, missed on 2026-12-08), "are you able to join within the next 1-2 months?".
  */
 export const START_QUESTION =
-  /notice period|earliest\b.*\b(start|join|availab)|start date|date of joining|joining (date|time)|when (can|could|would|will) you (start|join|begin)|how (soon|quickly|early)\b.*\b(start|join|begin)|(able|available|availability|ready) to (start|join|begin)|can you (start|join)\b|time to join|start working/;
+  /notice period|earliest\b.*\b(start|join|availab)|start date|date of joining|joining (date|time)|when (can|could|would|will) you (start|join|begin)|how (soon|quickly|early)\b.*\b(start|join|begin)|(able|available|availability|ready) to (start|join|begin)|can you (start|join)\b|time to join|start working|disponibilidad (de|para) (incorporaci[oó]n|incorporarte|empezar|comenzar|iniciar)|fecha (de|para) (incorporaci[oó]n|inicio)|cu[aá]ndo (puedes|podr[ií]as) (empezar|comenzar|incorporarte)|preaviso/;
 /** A notice period that means now: "Immediately", "0", "0 days", "ASAP", "Immediate (no notice period)". */
 const IMMEDIATE = /^(0+( days?)?|immediate(ly)?\b.*|asap|right away|available now|now|no notice( period)?)$/i;
 
@@ -232,12 +233,25 @@ export interface JobSalary {
 /** Countries paid in euros, by name as job locations write them. */
 const EURO_PLACE =
   /\b(germany|deutschland|france|spain|españa|italy|netherlands|ireland|portugal|belgium|austria|finland|greece|luxembourg|estonia|latvia|lithuania|slovakia|slovenia|croatia|malta|cyprus|berlin|munich|paris|madrid|barcelona|amsterdam|dublin|lisbon|milan|vienna)\b/i;
-const money = (n: number) => (n >= 1000 ? Math.round(n / 1000) + 'k' : String(n));
-/** A job outside India: its posted range (salary fields or a "$120k – $160k" in the text), else market rate in USD. */
+const money = (n: number) => (n >= 10_000 ? Math.round(n / 1000) + 'k' : n.toLocaleString('en-US'));
+/** "What pay do you expect?", in English or Spanish. */
+const EXPECTED_PAY =
+  /expected|desired|salary expectation|compensation expectation|pretensi[oó]n(es)? salarial|expectativa salarial|salario (esperado|deseado|pretendido)|aspiraci[oó]n salarial/;
+/** A question written in Spanish: "¿Cuál es…?", "Indícanos tus pretensiones salariales". */
+const SPANISH =
+  /[¿¡ñ]|\b(tus?|cu[aá]l(es)?|cu[aá]nto|ind[ií]canos|pretensi[oó]n(es)?|salarial(es)?|expectativa|sueldo|disponibilidad)\b/i;
+/** Pay asked per month: "al mes", "monthly", "per month", "/month". */
+const MONTHLY = /\bmonthly\b|\bmensual(es|mente)?\b|\b(per|a|each|al|por|cada)\s+(month|mes)\b|\/\s*(month|mes)\b/i;
+/**
+ * A job outside India: what to ask, in the currency the question or posting uses and per month when it asks so.
+ * Your own euro or dollar figure first; a currency with no figure of yours gets the posted range, else your dollar
+ * figure at today's rate (`job.rates`), else the market rate.
+ */
 export function abroadPay(
-  job: { location?: string | null; description?: string; salary?: JobSalary },
+  job: { location?: string | null; description?: string; salary?: JobSalary; rates?: Rates | null },
   type: string,
   own: { expectedEur?: string; expectedUsd?: string } = {},
+  label = '',
 ): string | null {
   if (locatedInIndia(job.location) !== false) return null;
   const s = job.salary;
@@ -251,15 +265,33 @@ export function abroadPay(
       cur = m[1] === '€' ? 'EUR' : m[1] === '£' ? 'GBP' : 'USD';
     }
   }
-  cur ||= /€|\bEUR\b/.test(job.description || '') || EURO_PLACE.test(job.location || '') ? 'EUR' : 'USD';
-  // Your own figure for that currency wins over the posted range.
-  const mine = Number((cur === 'EUR' ? own.expectedEur : cur === 'USD' ? own.expectedUsd : '')?.replace(/[^\d.]/g, ''));
-  if (mine > 0) return type === 'number' ? String(mine) : `${cur} ${money(mine)} a year; open to discussion`;
+  cur ||=
+    /€|\bEUR\b/.test(job.description || '') || EURO_PLACE.test(job.location || '')
+      ? 'EUR'
+      : currencyIn(job.location) || 'USD';
+  // The form's own currency wins ("Pesos Mexicanos"); a posted range in another currency no longer fits.
+  const asked = currencyIn(label);
+  if (asked && asked !== cur) [cur, lo, hi] = [asked, null, null];
+  const num = (v?: string) => Number((v || '').replace(/[^\d.]/g, '')) || 0;
+  let mine = cur === 'EUR' ? num(own.expectedEur) : cur === 'USD' ? num(own.expectedUsd) : 0;
+  const rate = job.rates?.[cur];
+  if (!mine && !lo && !hi && num(own.expectedUsd)) {
+    // Your dollar figure at today's rate; with no rate, in dollars (still true, only the currency differs).
+    if (rate) mine = Math.round(num(own.expectedUsd) * rate);
+    else [cur, mine] = ['USD', num(own.expectedUsd)];
+  }
+  const monthly = MONTHLY.test(label);
+  const es = SPANISH.test(label);
+  const at = (n: number) => (monthly ? Math.round(n / 1200) * 100 : n);
+  const per = monthly ? (es ? 'al mes' : 'a month') : es ? 'al año' : 'a year';
+  const open = es ? ', negociable' : '; open to discussion';
+  if (mine > 0) return type === 'number' ? String(at(mine)) : `${cur} ${money(at(mine))} ${per}${open}`;
   // A number box gets one figure: the middle of the range.
-  if (type === 'number') return lo || hi ? String(Math.round(((lo || hi)! + (hi || lo)!) / 2)) : null;
-  if (lo && hi) return `${cur} ${money(lo)}–${money(hi)} a year, in line with the posted range; open to discussion`;
-  if (lo || hi) return `Around ${cur} ${money((lo || hi)!)} a year; open to discussion`;
-  return `Market rate for the role in ${cur}; open to discussion`;
+  if (type === 'number') return lo || hi ? String(at(Math.round(((lo || hi)! + (hi || lo)!) / 2))) : null;
+  if (lo && hi)
+    return `${cur} ${money(at(lo))}–${money(at(hi))} ${per}, ${es ? 'en línea con el rango publicado' : 'in line with the posted range'}${open}`;
+  if (lo || hi) return `${es ? 'Alrededor de' : 'Around'} ${cur} ${money(at((lo || hi)!))} ${per}${open}`;
+  return es ? `Salario de mercado para el puesto en ${cur}${open}` : `Market rate for the role in ${cur}${open}`;
 }
 
 /** A fact from your profile for one field, or null when the profile does not say. Pure, for tests. */
@@ -267,7 +299,7 @@ export function fillFromProfile(
   field: FormField,
   c: Candidate,
   resumeText: string,
-  job: { location?: string | null; description?: string; salary?: JobSalary } = {},
+  job: { location?: string | null; description?: string; salary?: JobSalary; rates?: Rates | null } = {},
 ): Pick<FilledField, 'value' | 'note'> | null {
   const label = (field.label + ' ' + field.name).toLowerCase();
   const text = (value: string) => (value ? { value } : null);
@@ -285,13 +317,27 @@ export function fillFromProfile(
       ? { value, note: need === 'yes' ? 'a job abroad: sponsorship needed' : 'no sponsorship needed' }
       : null;
   }
+  // Authorised to work where the job is: yes in India, no abroad. Like sponsorship, it outranks a taught answer (one
+  // form's "no" would land on the next form's job in India). A named country ("the United States") stays taught.
+  if (
+    /(authori[sz]ed|eligible|permitted|right) to work/.test(label) &&
+    /\b(country|where|located|location)\b/.test(label) &&
+    !/united states|\bu\.?s\.?a?\b|canada|united kingdom|\buk\b|\beu\b|europe/.test(label)
+  ) {
+    const india = locatedInIndia(job.location);
+    const value =
+      india === null ? '' : field.options?.length ? yesNo(field.options, india ? 'yes' : 'no') : india ? 'Yes' : 'No';
+    if (value) return { value, note: india ? 'a job in India: authorised to work' : 'a job abroad: needs a visa' };
+  }
   // A question you answered on an earlier form: your own words, before any rule or the AI.
   const taught = taughtFor(c.learned, field.label);
   // A bare country taught for "Location" ("india") loses to the city you live in: pickers turn it into Indianapolis.
   const bareCountry = taught && c.city && /^(india|bharat)$/i.test(taught.trim());
   // A pay figure taught for Indian forms (lakhs) never goes to a job abroad.
   const inrForAbroad = taught && /salary|compensation|ctc|\bpay\b/.test(label) && abroadPay(job, field.type);
-  if (taught && !bareCountry && !inrForAbroad) {
+  // The pay you expect comes from your kit's figures for the job's currency, never from another form's answer.
+  const kitPay = taught && EXPECTED_PAY.test(label) && (abroadPay(job, field.type, c, field.label) || c.expectedCtc);
+  if (taught && !bareCountry && !inrForAbroad && !kitPay) {
     const value = field.options?.length ? pickOption(field.options, taught) : taught;
     if (value) return { value, note: 'you taught RADAR this answer' };
   }
@@ -324,6 +370,10 @@ export function fillFromProfile(
     if (YES_NO_QUESTION.test(learnKey(field.label)))
       return now ? (field.options?.length ? option(yesNo(field.options, 'yes')) : text('Yes')) : null;
     if (field.options?.length) return option(now ? earliestOption(field.options) : pickOption(field.options, notice));
+    // "(0= Inmediata | 1= 1 semana | …)": the code the form itself gives for starting now.
+    const code = now && /(\d+)\s*=\s*(inmediat|immediat)/i.exec(field.label);
+    if (code) return text(code[1]);
+    if (now && SPANISH.test(field.label)) return text('Inmediata (sin preaviso)');
     return text(now ? (/notice/.test(label) ? 'Immediately (no notice period)' : 'Immediately') : notice);
   }
   if (field.type === 'select' || field.type === 'multiselect') {
@@ -370,9 +420,9 @@ export function fillFromProfile(
   const unit = (a: string) => c.currency || (/^\d+(\.\d+)?$/.test(a.trim()) && Number(a) < 200 ? 'LPA' : '');
   const pay = (amount: string) => text(amount ? [amount, unit(amount)].filter(Boolean).join(' ') : '');
   if (/current (ctc|salary|compensation|pay)/.test(label)) return pay(c.currentCtc);
-  if (/expected|desired|salary expectation|compensation expectation/.test(label)) {
-    // A job abroad is paid in its own currency: answer from the posted range, never in lakhs.
-    const abroad = abroadPay(job, field.type, c);
+  if (EXPECTED_PAY.test(label)) {
+    // A job abroad is paid in its own currency (or the one the form asks for): never in lakhs.
+    const abroad = abroadPay(job, field.type, c, field.label);
     return abroad ? { value: abroad, note: 'a job abroad: expectation in its currency' } : pay(c.expectedCtc);
   }
   // Where you are now; a preferred office is left to the AI, which reads the job's locations.
@@ -475,7 +525,15 @@ Rules:
 Reply with JSON only: {"letter":"<the letter, paragraphs separated by \n\n>"}`;
 
 export interface AnswerContext {
-  job: { title: string; company: string; location: string | null; description: string; salary?: JobSalary };
+  job: {
+    title: string;
+    company: string;
+    location: string | null;
+    description: string;
+    salary?: JobSalary;
+    /** USD rates for a job abroad: your dollar figure in the currency the form asks for. */
+    rates?: Rates | null;
+  };
   resumeText: string;
   tailoredText: string | null;
   /** When the answers must be ready (ms since epoch): HUMANIZE starts no round it cannot finish by then. */
@@ -575,7 +633,11 @@ export async function answerForm(
       : '',
     c.willingToRelocate ? `WILLING TO RELOCATE: ${c.willingToRelocate}` : '',
     noticeOf(c) ? `NOTICE PERIOD: ${noticeOf(c)}` : '',
-    c.expectedCtc ? `EXPECTED PAY: ${c.expectedCtc} ${c.currency}` : '',
+    abroadPay(ctx.job, 'text', c)
+      ? `EXPECTED PAY FOR THIS JOB (abroad, gross): ${abroadPay(ctx.job, 'text', c)}`
+      : c.expectedCtc
+        ? `EXPECTED PAY: ${c.expectedCtc} ${c.currency}`
+        : '',
     c.voiceNotes ? `IN MY OWN WORDS: ${c.voiceNotes}` : '',
     ...c.projects.map((p) => `PROJECT I BUILT: ${p.name} (${p.url})${p.note ? ' - ' + p.note : ''}`),
   ].filter(Boolean);

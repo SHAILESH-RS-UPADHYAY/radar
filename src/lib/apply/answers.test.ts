@@ -62,6 +62,11 @@ describe('when you can start, however it is asked', () => {
   it('answers the OpenArt question from the kit', () => {
     expect(ask(openArt, person())).toBe('Immediately');
   });
+  it("answers a Spanish form in Spanish, with the form's own code for now (Multiplica, 2026-12-08)", () => {
+    const scale = 'Indícanos tu disponibilidad de incorporación (0= Inmediata | 1= 1 semana | 2= 2 semanas)';
+    expect(ask(scale, person(), 'textarea')).toBe('0');
+    expect(ask('¿Cuál es tu disponibilidad para incorporarte?', person())).toBe('Inmediata (sin preaviso)');
+  });
   it('works it out from earlier answers when the kit is empty', () => {
     expect(noticeOf(person({ noticePeriod: '', learned: taughtStart }))).toBe('Immediately');
     expect(ask(openArt, person({ noticePeriod: '', learned: taughtStart }))).toBe('Immediately');
@@ -116,6 +121,28 @@ describe('when you can start, however it is asked', () => {
         }),
       ),
     ).toBe('60 days');
+  });
+});
+
+describe('facts that depend on where the job is', () => {
+  const where = 'Are you legally authorized to work in the country in which the job you are applying for is located?';
+  const learned = { [learnKey(where)]: 'yes', [learnKey('What are your salary expectations currently?')]: 'USD 40k' };
+  const at = (label: string, location: string) =>
+    fillFromProfile(
+      { name: 'q', label, type: 'text', required: false } as never,
+      person({ learned, expectedCtc: '15' }),
+      '',
+      {
+        location,
+      },
+    )?.value;
+  it("answers work authorisation from the job's country, over a taught answer", () => {
+    expect(at(where, 'Berlin, Germany')).toBe('No');
+    expect(at(where, 'Chandigarh, India')).toBe('Yes');
+    expect(at('Are you authorized to work in the United States?', 'Chandigarh, India')).toBeUndefined();
+  });
+  it("asks the kit's figure for the job's currency, never another form's taught pay", () => {
+    expect(at('What are your salary expectations currently?', 'Chandigarh, India')).toBe('15 INR');
   });
 });
 
