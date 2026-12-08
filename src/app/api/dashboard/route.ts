@@ -43,16 +43,43 @@ const DISCOVERY_SHOWN = 300;
 const DISCOVERY_READ = 1000;
 const ALERTS_READ = 300;
 
-/** Vault + applied: everything, even if the posting has since closed. Discovery: the best open jobs not yet acted on. */
-function load(supabase: SupabaseClient, userId: string, select: string) {
-  return Promise.all([
-    supabase
+/** Every application, a page at a time (one read returns at most 1000 rows). */
+async function allApplied(supabase: SupabaseClient, userId: string, select: string) {
+  const rows: any[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase
       .from('match_scores')
       .select(select)
       .eq('user_id', userId)
-      .in('status', ['saved', 'applied'])
-      .order('score', { ascending: false })
-      .limit(1000),
+      .eq('status', 'applied')
+      .order('id')
+      .range(from, from + 999);
+    if (error) return { data: null, error };
+    rows.push(...(data || []));
+    if (!data || data.length < 1000) return { data: rows, error: null };
+  }
+}
+
+/**
+ * Vault + applied: everything, even if the posting has since closed. Read apart: in one list by score, a low bar's
+ * thousands of Vault jobs pushed your lower-scored applications out of C2 · OPS (405 applied showed as ~140, Dec 2026).
+ * Discovery: the best open jobs not yet acted on.
+ */
+function load(supabase: SupabaseClient, userId: string, select: string) {
+  return Promise.all([
+    Promise.all([
+      supabase
+        .from('match_scores')
+        .select(select)
+        .eq('user_id', userId)
+        .eq('status', 'saved')
+        .order('score', { ascending: false })
+        .limit(1000),
+      allApplied(supabase, userId, select),
+    ]).then(([saved, applied]) => ({
+      data: [...((saved.data as any[]) || []), ...(applied.data || [])],
+      error: saved.error || applied.error,
+    })),
     supabase
       .from('match_scores')
       .select(select)
