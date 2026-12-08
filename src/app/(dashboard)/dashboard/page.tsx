@@ -31,7 +31,7 @@ import { RouteSwitch, type Route } from '@/components/dashboard/RouteSwitch';
 import { applyLane, postingKey, postingKeys } from '@/lib/apply/lane';
 import { Toast, type Notice } from '@/components/hud/Toast';
 import { OpsCard } from '@/components/dashboard/OpsCard';
-import { FunnelStrip } from '@/components/dashboard/FunnelStrip';
+import { OpsLedger } from '@/components/dashboard/OpsLedger';
 import { LinkedInPanel, UpskillPanel } from '@/components/dashboard/CoachPanel';
 import { DiscoveryCard } from '@/components/dashboard/DiscoveryCard';
 import { VaultCard } from '@/components/dashboard/VaultCard';
@@ -1642,7 +1642,7 @@ export default function DashboardPage() {
                 </div>
               )}
 
-              {applied.length > 0 && <FunnelStrip applied={applied} />}
+              {applied.length > 0 && <OpsLedger applied={applied} />}
 
               {applied.length === 0 ? (
                 <EmptyState
