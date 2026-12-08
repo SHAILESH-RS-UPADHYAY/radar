@@ -367,9 +367,22 @@ const handlers = {
     return { ok: true };
   },
   // From RADAR: bring a job's tab to the front (JUMP TO TAB), or close it (done, or skipped).
-  async focus(msg) {
-    const [tabId] = await tabsForMatch(msg.matchId, true);
-    if (tabId === undefined) return { ok: false, error: 'that tab was closed' };
+  async focus(msg, sender) {
+    const [held] = await tabsForMatch(msg.matchId, true);
+    // RADAR forgets its tabs when the browser or the extension restarts (an update too), and a closed tab is gone:
+    // then find the form by its address, or open it again next to RADAR, so the button always lands on the form.
+    const url = /^https:\/\//.test(msg.url || '') ? msg.url : null;
+    const tabId = held ?? (url ? (await chrome.tabs.query({})).find((t) => t.url === url)?.id : undefined);
+    if (tabId === undefined) {
+      if (!url) return { ok: false, error: 'that tab was closed' };
+      await chrome.tabs.create({
+        url,
+        windowId: sender.tab.windowId,
+        index: sender.tab.index + 1,
+        openerTabId: sender.tab.id,
+      });
+      return { ok: true, reopened: true };
+    }
     const tab = await chrome.tabs.update(tabId, { active: true });
     await chrome.windows.update(tab.windowId, { focused: true });
     return { ok: true };

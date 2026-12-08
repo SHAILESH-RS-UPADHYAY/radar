@@ -50,7 +50,7 @@ export function NeedsYou({
               <div className="flex shrink-0 flex-wrap gap-2">
                 <button
                   type="button"
-                  onClick={() => autopilotExtension.focus(r.match_id)}
+                  onClick={() => autopilotExtension.focus(r.match_id, r.form_url || r.match_scores.jobs.apply_url)}
                   className={btn + ' border-hud-amber/50 text-hud-amber'}
                 >
                   JUMP TO TAB
