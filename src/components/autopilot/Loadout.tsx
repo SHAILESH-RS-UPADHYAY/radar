@@ -17,7 +17,8 @@ const TONE = {
     fill: 'bg-phosphor/10',
     bar: 'bg-phosphor shadow-[0_0_10px_var(--color-phosphor)]',
     slot: {
-      ready: 'border-phosphor bg-phosphor shadow-[0_0_8px_var(--color-phosphor)]',
+      sent: 'border-phosphor bg-phosphor shadow-[0_0_8px_var(--color-phosphor)]',
+      ready: 'border-phosphor bg-phosphor/55',
       tailor: 'border-phosphor bg-phosphor/15',
       empty: 'border-phosphor/45',
       off: 'border-dim/15 bg-dim/10',
@@ -30,13 +31,16 @@ const TONE = {
     fill: 'bg-hud-amber/10',
     bar: 'bg-hud-amber shadow-[0_0_10px_var(--color-hud-amber)]',
     slot: {
-      ready: 'border-hud-amber bg-hud-amber shadow-[0_0_8px_var(--color-hud-amber)]',
+      sent: 'border-hud-amber bg-hud-amber shadow-[0_0_8px_var(--color-hud-amber)]',
+      ready: 'border-hud-amber bg-hud-amber/55',
       tailor: 'border-hud-amber bg-hud-amber/15',
       empty: 'border-hud-amber/45',
       off: 'border-dim/15 bg-dim/10',
     },
   },
 } as const;
+
+const SLOTS = ['sent', 'ready', 'tailor', 'empty'] as const;
 
 type Qty = Pick<AutopilotSettings, Pile>;
 type Look = 'magazine' | 'odometer';
@@ -83,7 +87,10 @@ function MagazinePile({ pile, settings, rows, bar, onChange }: Props & { pile: P
   const { range, note } = describe(pile, qty, bar);
   const load = loadOf(rows, bar, pile, qty);
   const id = 'loadout-' + pile;
+  // Where each kind of slot ends, in fill order.
+  const ends = [load.sent, load.sent + load.ready, load.sent + load.ready + load.tailor, qty];
   const legend = [
+    ['SENT', load.sent, t.slot.sent],
     ['READY', load.ready, t.slot.ready],
     ['TO TAILOR', load.tailor, t.slot.tailor],
     ['NO JOB YET', load.empty, t.slot.empty],
@@ -94,7 +101,7 @@ function MagazinePile({ pile, settings, rows, bar, onChange }: Props & { pile: P
         <label htmlFor={id} className={`font-mono text-[10px] font-bold tracking-[0.22em] ${t.text}`}>
           {NAME[pile]} <span className="font-normal text-dim">{range}</span>
         </label>
-        <span className="font-mono text-lg font-extrabold text-white">
+        <span className="shrink-0 whitespace-nowrap font-mono text-lg font-extrabold text-white">
           {qty}
           <span className="text-[10px] font-normal text-dim"> / {MAX}</span>
         </span>
@@ -106,8 +113,7 @@ function MagazinePile({ pile, settings, rows, bar, onChange }: Props & { pile: P
           className="absolute inset-0 grid grid-flow-col grid-cols-[repeat(25,minmax(0,1fr))] grid-rows-2 gap-x-[3px] gap-y-1"
         >
           {Array.from({ length: MAX }, (_, i) => {
-            const state =
-              i < load.ready ? 'ready' : i < load.ready + load.tailor ? 'tailor' : i < qty ? 'empty' : 'off';
+            const state = SLOTS.find((_, k) => i < ends[k]) ?? 'off';
             const moved = (i >= from && i < qty) || (i >= qty && i < from);
             return (
               <span
@@ -247,16 +253,20 @@ export function Loadout(props: Props) {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- every other visit opens on the odometer
     if (visits++ % 2) setLook('odometer');
-    const swap = (when: string) => {
-      if (document.visibilityState === 'visible' && !box.current?.matches(when))
+    let timer: ReturnType<typeof setTimeout>;
+    // Each swap restarts the clock, so coming back to the tab never swaps twice in a row.
+    const swap = (busy: string) => {
+      if (document.visibilityState === 'visible' && !box.current?.matches(busy))
         setLook((l) => (l === 'magazine' ? 'odometer' : 'magazine'));
+      clearTimeout(timer);
+      timer = setTimeout(() => swap(':hover, :focus-within'), SWAP_MS);
     };
     // Coming back from another tab swaps too; the clock waits while your pointer is on it.
-    const back = () => swap(':focus-within');
-    const tick = setInterval(() => swap(':hover, :focus-within'), SWAP_MS);
+    const back = () => document.visibilityState === 'visible' && swap(':focus-within');
+    timer = setTimeout(() => swap(':hover, :focus-within'), SWAP_MS);
     document.addEventListener('visibilitychange', back);
     return () => {
-      clearInterval(tick);
+      clearTimeout(timer);
       document.removeEventListener('visibilitychange', back);
     };
   }, []);

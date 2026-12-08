@@ -143,7 +143,7 @@ export const pileOf = (score: number, bar: number): Pile => (score >= bar ? 'vau
 /** Queue rows that hold one of today's slots: picked, and not parked, skipped or failed. */
 const HOLDS = new Set(['queued', 'prepared', 'filling', 'ready', 'submitting', 'submitted']);
 
-/** A pile's slots today, in fill order: jobs ready to go, near misses still to tailor, then slots no job fills yet. */
+/** A pile's slots today, in fill order: jobs sent, jobs ready to go, near misses still to tailor, then slots no job fills yet. */
 export function loadOf(
   rows: { status: string; tailored_id: string | null; match_scores: { score: number } }[],
   bar: number,
@@ -151,10 +151,12 @@ export function loadOf(
   qty: number,
 ) {
   const mine = rows.filter((r) => HOLDS.has(r.status) && pileOf(r.match_scores.score, bar) === pile);
+  const submitted = mine.filter((r) => r.status === 'submitted').length;
   const untailored = mine.filter((r) => pile === 'overclock' && r.status === 'queued' && !r.tailored_id).length;
-  const ready = Math.min(qty, mine.length - untailored);
-  const tailor = Math.min(qty - ready, untailored);
-  return { ready, tailor, empty: qty - ready - tailor };
+  const sent = Math.min(qty, submitted);
+  const ready = Math.min(qty - sent, mine.length - submitted - untailored);
+  const tailor = Math.min(qty - sent - ready, untailored);
+  return { sent, ready, tailor, empty: qty - sent - ready - tailor };
 }
 
 /** Why a match is not for autopilot today, or null when it is. Pure. */
