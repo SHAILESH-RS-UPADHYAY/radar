@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { closurePolicy, dueForScrape } from './scrape';
+import { closurePolicy, dueForScrape, staysClosed } from './scrape';
 
 describe('closurePolicy', () => {
   const hours = (p: string) => closurePolicy(p).graceMs / 3600_000;
@@ -24,5 +24,16 @@ describe('dueForScrape', () => {
     expect(dueForScrape({ ats_provider: 'jooble', last_scraped_at: ago(6) }, now)).toBe(false);
     expect(dueForScrape({ ats_provider: 'jooble', last_scraped_at: ago(12) }, now)).toBe(true);
     expect(dueForScrape({ ats_provider: 'jooble', last_scraped_at: null }, now)).toBe(true);
+  });
+});
+
+describe('staysClosed', () => {
+  it('keeps a posting RADAR found closed shut while its source lists the same text', () => {
+    expect(staysClosed({ hash: 'a', closedAt: '2026-12-08T10:00:00Z' }, 'a')).toBe(true);
+  });
+  it('opens a re-post (changed text), and anything RADAR never saw closed', () => {
+    expect(staysClosed({ hash: 'a', closedAt: '2026-12-08T10:00:00Z' }, 'b')).toBe(false);
+    expect(staysClosed({ hash: 'a', closedAt: null }, 'a')).toBe(false);
+    expect(staysClosed(undefined, 'a')).toBe(false);
   });
 });

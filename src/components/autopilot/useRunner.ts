@@ -39,6 +39,8 @@ export interface QueueRow {
 export const companyOf = (r: QueueRow) => r.match_scores.jobs.employer || r.match_scores.jobs.companies.name;
 
 const WATCHDOG_MS = 8 * 60_000;
+/** What the extension says when a form's posting is gone (background.js). */
+const GONE = 'the posting no longer exists';
 /** Seconds between two jobs on the same site, so no employer sees a burst. */
 const SAME_SITE_MS = 60_000;
 const hostOf = (r: QueueRow) => {
@@ -111,6 +113,17 @@ export function useRunner(api: ReturnType<typeof useApi>, rows: QueueRow[], sett
           mark(row, status, reason);
         };
         if (e.type === 'launched' && !e.ok) finish('failed', e.error || 'the tab could not open');
+        // A dead posting is nothing for you to do: it is skipped, and RADAR opens the link itself and closes the job for
+        // everyone when it reads closed too. Before, it waited in NEEDS YOU and came back in the next day's queue.
+        if (e.type === 'gone') {
+          void api('/api/apply/gone', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ matchId: row.match_id }),
+          });
+          finish('skipped', GONE);
+          return;
+        }
         // The employer confirmed (or you pressed "I submitted it"): the slot frees at once, not after the watchdog.
         if (e.type === 'applied') {
           active.current.delete(row.match_id);
@@ -122,7 +135,9 @@ export function useRunner(api: ReturnType<typeof useApi>, rows: QueueRow[], sett
           finish('ready');
           autopilotExtension.close(row.match_id);
         }
-        if (e.state === 'parked') finish('needs_you', (e.reasons || []).join(' · ') || 'needs you');
+        // The extension parks a dead posting's tab right after its 'gone' (handled above).
+        if (e.state === 'parked' && !(e.reasons || []).includes(GONE))
+          finish('needs_you', (e.reasons || []).join(' · ') || 'needs you');
       }),
     [api, mark],
   );

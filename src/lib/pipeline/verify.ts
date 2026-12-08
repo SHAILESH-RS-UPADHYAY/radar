@@ -112,14 +112,19 @@ type JobRef = CheckableJob & {
 };
 const providerOf = (j: JobRef) => (Array.isArray(j.companies) ? j.companies[0] : j.companies)?.ats_provider;
 
-/** Record checks: confirmed-open jobs get verified_at; closed ones leave every list and the job search. */
+/**
+ * Record checks: confirmed-open jobs get verified_at; closed ones leave every list and the job search, and stay closed
+ * while their source keeps listing them (closed_at, migration 023: the scraper honours it).
+ */
 export async function recordChecks(supabase: SupabaseClient, live: string[], closed: string[]) {
+  const now = new Date().toISOString();
   if (live.length) {
-    const { error } = await supabase.from('jobs').update({ verified_at: new Date().toISOString() }).in('id', live);
+    const { error } = await supabase.from('jobs').update({ verified_at: now, closed_at: null }).in('id', live);
     if (error) console.warn('[VERIFY] verified_at not saved:', error.message);
   }
   if (closed.length) {
-    await supabase.from('jobs').update({ is_active: false }).in('id', closed);
+    const { error } = await supabase.from('jobs').update({ is_active: false, closed_at: now }).in('id', closed);
+    if (error) console.warn('[VERIFY] closed jobs not saved:', error.message);
   }
 }
 
