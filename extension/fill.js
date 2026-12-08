@@ -2055,7 +2055,8 @@
         } else {
           if (fuseWhyLine) fuseWhyLine('fuse: every check passes now', 'ok');
           fuseLit = true;
-          const { review } = (await ask({ type: 'packet' })) || {};
+          // Held unless the switch is off: a reply that never came (DistantJob's fuse ran on 2026-12-09) holds it too.
+          const { review = true } = (await ask({ type: 'packet' })) || {};
           if ((await hud.fuse(FUSE_SECONDS, review)) === 'go') return exclusive(() => sendNow(hud));
           const after = await ask({ type: 'packet' });
           if (!after || after.done) return; // already logged: nothing left to do here
