@@ -196,15 +196,18 @@
   const selectAnswered = (el) =>
     !!el.value && !PLACEHOLDER.test(((el.selectedOptions && el.selectedOptions[0]) || {}).textContent?.trim() || '');
   // A search-and-pick box shows its choice beside the input (React Select: .select__control > .select__single-value).
+  const COMBO_CHOICE = '[class*="single-value"], [class*="singleValue"], [class*="multi-value"], [class*="multiValue"]';
+  const comboBox = (input) =>
+    input.closest('[class*="control"]') || input.closest('[class*="value-container"]') || input.parentElement;
   const comboHasValue = (input) => {
-    const box =
-      input.closest('[class*="control"]') || input.closest('[class*="value-container"]') || input.parentElement;
-    return !!(
-      box &&
-      box.querySelector(
-        '[class*="single-value"], [class*="singleValue"], [class*="multi-value"], [class*="multiValue"]',
-      )
-    );
+    const box = comboBox(input);
+    return !!(box && box.querySelector(COMBO_CHOICE));
+  };
+  /** The choice a search-and-pick box shows, as text ("Chandigarh, India"). */
+  const comboChoice = (input) => {
+    const box = comboBox(input);
+    const texts = box ? [...box.querySelectorAll(COMBO_CHOICE)].map((e) => e.textContent.trim()).filter(Boolean) : [];
+    return [...new Set(texts)].join(', ');
   };
 
   /** Every question in the form, in order. */
@@ -1562,9 +1565,10 @@
       },
       /**
        * HACK's auto-send: a burning fuse for `sec` seconds. HOLD pauses it (so does typing in the form), SEND NOW skips
-       * the wait, ABORT leaves Submit to you. Resolves 'go' or 'abort'.
+       * the wait, ABORT leaves Submit to you. With `review` (the popup's REVIEW BEFORE SEND, on unless you switch it
+       * off) it starts held, so nothing leaves before someone has read it. Resolves 'go' or 'abort'.
        */
-      fuse(sec) {
+      fuse(sec, review) {
         return new Promise((resolve) => {
           const box = document.createElement('div');
           box.className = 'arm fuse';
@@ -1608,7 +1612,7 @@
           const typed = (e) =>
             e.isTrusted && !held && !host.contains(e.target) && setHeld(true, 'held: you are editing the form');
           document.addEventListener('input', typed, true);
-          setHeld(false);
+          setHeld(!!review, 'held for your review: read every answer, then SEND NOW');
           clock.textContent = shown(); // the first number pops in with the card, not with a punch
           paint();
           const timer = setInterval(() => {
@@ -1684,6 +1688,31 @@
     }
   }
 
+  /** What the form holds as it is sent, question → answer, so C2 · OPS can show what went. Secrets and files stay out. */
+  function sentAnswers() {
+    const out = [];
+    for (const q of questions()) {
+      if (!q.label || q.kind === 'file' || q.el.type === 'password' || SECRET.test(q.label) || !answered(q)) continue;
+      const shown =
+        q.kind === 'checkbox'
+          ? 'ticked'
+          : q.kind === 'checkboxes'
+            ? q.els
+                .filter((b) => b.checked)
+                .map(choiceText)
+                .join(', ')
+            : q.kind === 'listbox'
+              ? q.el.textContent
+              : q.kind === 'combo' && !q.el.value.trim()
+                ? comboChoice(q.el)
+                : answerText(q);
+      const answer = String(shown || '').trim();
+      if (answer) out.push({ q: q.label.slice(0, 300), a: answer.slice(0, 4000) });
+      if (out.length === 80) break;
+    }
+    return out;
+  }
+
   /** What the form looks like now, to RADAR (toast) and to the panel (lines, NEEDS YOU). */
   function report(hud, lines) {
     noteLeft();
@@ -1703,7 +1732,7 @@
     const arm = () => {
       if (!armedAt) learnYours();
       armedAt = Date.now();
-      ask({ type: 'armed' });
+      ask({ type: 'armed', sent: sentAnswers() });
     };
     document.addEventListener(
       'click',
@@ -1838,7 +1867,7 @@
     const button = submitCandidates()[0];
     if (!button) return park(hud, ['no Submit button found: press it yourself']);
     hud.log('SYS', "fuse burned down: pressing the form's Submit", 'dim');
-    await ask({ type: 'armed' });
+    await ask({ type: 'armed', sent: sentAnswers() });
     const sentAt = Date.now();
     button.click();
     for (let i = 0; i < 60; i++) {
@@ -1906,7 +1935,7 @@
       if (!again || !again.ok) return park(hud, ['ZERO-DAY was stopped before Submit']);
     }
     ask({ type: 'autopilot', state: 'submitting' });
-    await ask({ type: 'armed' });
+    await ask({ type: 'armed', sent: sentAnswers() });
     if (hud) hud.log('SYS', "every check passed: pressing the form's Submit", 'dim');
     submitCandidates()[0].click();
     for (let i = 0; i < 60; i++) {
@@ -2026,7 +2055,8 @@
         } else {
           if (fuseWhyLine) fuseWhyLine('fuse: every check passes now', 'ok');
           fuseLit = true;
-          if ((await hud.fuse(FUSE_SECONDS)) === 'go') return exclusive(() => sendNow(hud));
+          const { review } = (await ask({ type: 'packet' })) || {};
+          if ((await hud.fuse(FUSE_SECONDS, review)) === 'go') return exclusive(() => sendNow(hud));
           const after = await ask({ type: 'packet' });
           if (!after || after.done) return; // already logged: nothing left to do here
           hud.note('Auto-send aborted. Review, then press Submit yourself; RADAR logs it.');

@@ -12,6 +12,11 @@ function paint(s) {
   $('hint').textContent = s.on
     ? 'It fills the forms RADAR opens and any page you hand it.'
     : 'It opens no form and touches no page until you switch it on.';
+  $('review').setAttribute('aria-checked', String(s.review));
+  $('review-row').classList.toggle('row-off', !s.review);
+  $('review-hint').textContent = s.review
+    ? 'HACK fills the form, then waits for your SEND NOW. Nothing leaves unread.'
+    : 'HACK sends by itself 60 s after every check passes, unless you hold it.';
   $('fill').disabled = !s.on || !pageTab;
   $('ver').textContent = 'v' + s.version;
   const lines = [
@@ -27,6 +32,14 @@ $('power').addEventListener('click', async () => {
   const on = $('power').getAttribute('aria-checked') !== 'true';
   paint(await send({ type: 'power', on }));
   $('msg').textContent = on ? 'On. RADAR fills forms again.' : 'Off. Every RADAR tab was let go.';
+});
+
+$('review').addEventListener('click', async () => {
+  const on = $('review').getAttribute('aria-checked') !== 'true';
+  paint(await send({ type: 'review', on }));
+  $('msg').textContent = on
+    ? 'Review on: every HACK waits for your SEND NOW.'
+    : 'Review off: the fuse sends by itself.';
 });
 
 $('fill').addEventListener('click', async () => {

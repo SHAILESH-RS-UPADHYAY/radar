@@ -5,6 +5,7 @@
 
 import { useEffect, useState } from 'react';
 import type { FillPacket } from '@/lib/apply/bridge';
+import type { SentAnswer } from '@/lib/apply/sent';
 
 /** A question the extension read on an open form that RADAR could not read ahead. */
 export interface PageQuestion {
@@ -30,6 +31,8 @@ export interface ExtensionEvent {
   /** autopilot: what a ZERO-DAY tab reached (ready = every check passed in DRY RUN), and why it parked. */
   state?: 'ready' | 'submitting' | 'parked';
   reasons?: string[];
+  /** applied: what the form held as it was sent (question → answer), for WHAT WAS SENT in C2 · OPS. */
+  sent?: SentAnswer[];
   /** applied: how the employer confirmed it. */
   confirmation?: { url: string; text: string } | null;
   /** learn: an answer you typed in the extension's panel, for RADAR to remember. */

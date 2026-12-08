@@ -10,7 +10,15 @@ import { isBoardUrl } from '@/lib/apply/employer';
 import { BootTrace } from '@/components/dashboard/BootTrace';
 import { onExtension, useExtension } from '@/lib/integrations/extension';
 import { jobKey } from '@/lib/scraper/utils';
-import { adoptPage, answerPageQuestions, oneClickApply, rememberAnswer, reportLanded } from '@/lib/apply/client';
+import {
+  adoptPage,
+  answerPageQuestions,
+  loadSent,
+  oneClickApply,
+  rememberAnswer,
+  reportLanded,
+  saveSent,
+} from '@/lib/apply/client';
 import { PER_COMPANY, type MatchStatus, type Stage } from '@/types';
 
 type OpsLane = Stage | 'closed' | 'attention';
@@ -806,6 +814,8 @@ export default function DashboardPage() {
             body: JSON.stringify({ ids: [e.matchId], status: 'applied' }),
           }).then(() => (tellOtherTabs(), fetchMatches()));
         else void setStatus([e.matchId], 'applied', e.tailoredId ?? null);
+        // The answers the form held as it went: kept for WHAT WAS SENT on its OPS card.
+        if (e.sent?.length) void saveSent(api, e.matchId, e.sent);
         setNotice({ tone: 'ok', text: 'Application confirmed · logged in C2 · OPS.' });
         if (runMatch?.id === e.matchId) nextRun();
       }
@@ -1808,6 +1818,7 @@ export default function DashboardPage() {
                                   >
                                     <OpsCard
                                       match={m}
+                                      loadSent={(id) => loadSent(api, id)}
                                       editable={opsReady}
                                       onStage={setStage}
                                       onNotes={setNotes}

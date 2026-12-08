@@ -18,8 +18,10 @@ These rules hold for every session and every Claude account that applies to jobs
   checkbox behaviour are changed in the extension's code, never by ticking them by hand.
 - Before a form sends, read every answer: facts must match the owner's materials, and written answers keep a light,
   true-fact humour. A wrong answer is held, never sent.
-- The fuse sends a form by itself 60 s after pre-flight passes. Unless you have already read every answer, press HOLD
-  the moment it lights, then SEND NOW once the form is right.
+- HACK's fuse starts held while the extension popup's REVIEW BEFORE SEND switch is on (the default): read every
+  answer, then press SEND NOW. With the switch off the fuse sends by itself 60 s after pre-flight passes, so press HOLD
+  the moment it lights unless you have read the form already.
+- Every sent form's answers are kept on its application: C2 · OPS shows them under WHAT WAS SENT.
 - The RADAR tab that started a HACK carries that form's questions to the server: do not reload or navigate it while a
   form is answering. Use another tab for UI checks.
 - After changing `extension/`, bump its version in `extension/manifest.json` and reload the extension once no form is
