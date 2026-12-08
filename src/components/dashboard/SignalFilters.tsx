@@ -20,7 +20,6 @@ import {
   activeCount,
   applyFilters,
   filterCommand,
-  isDefault,
   isPreset,
   parseFilters,
   presetFilters,
@@ -38,14 +37,17 @@ type Stated = Record<string, StatedExperience>;
 const toggle = <T,>(list: readonly T[], item: T) =>
   list.includes(item) ? list.filter((x) => x !== item) : [...list, item];
 
-/** Filters kept per list on this device (a per-viewer convenience: the defaults when storage is unavailable). */
+/**
+ * Filters per list. Only the sort order is kept on this device: a narrowing filter left on from an earlier visit
+ * would hide jobs without you noticing, so every visit starts with everything in view.
+ */
 export function useStoredFilters(key: string): [SignalFilters, (next: SignalFilters) => void] {
   const [filters, setFilters] = useState<SignalFilters>(DEFAULT_FILTERS);
   useEffect(() => {
     try {
       const stored = localStorage.getItem(key);
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- restoring saved filters after mount
-      if (stored) setFilters(parseFilters(stored));
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- restoring the saved sort after mount
+      if (stored) setFilters({ ...DEFAULT_FILTERS, sort: parseFilters(stored).sort });
     } catch {
       // storage unavailable: the defaults apply
     }
@@ -54,8 +56,8 @@ export function useStoredFilters(key: string): [SignalFilters, (next: SignalFilt
     (next: SignalFilters) => {
       setFilters(next);
       try {
-        if (isDefault(next)) localStorage.removeItem(key);
-        else localStorage.setItem(key, JSON.stringify(next));
+        if (next.sort === DEFAULT_FILTERS.sort) localStorage.removeItem(key);
+        else localStorage.setItem(key, JSON.stringify({ sort: next.sort }));
       } catch {
         // storage unavailable: the filters still apply for this visit
       }

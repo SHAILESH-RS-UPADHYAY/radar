@@ -125,7 +125,10 @@ function ShowMore({ left, onMore }: { left: number; onMore: () => void }) {
 }
 const byRecent = (a: MatchedJob, b: MatchedJob) => (b.status_changed_at || '').localeCompare(a.status_changed_at || '');
 
-const SECTIONS: { key: Section; label: string; hint: string }[] = [
+/** Discovery's lane picker: DRAGNET (every lane at once) is the default, so no lane's jobs sit out of sight. */
+type LaneTab = Section | 'all';
+const SECTIONS: { key: LaneTab; label: string; hint: string }[] = [
+  { key: 'all', label: 'DRAGNET', hint: 'every lane at once' },
   { key: 'dream', label: 'DREAM', hint: 'your picked companies' },
   { key: 'recommended', label: 'RECOMMENDED', hint: 'best fits elsewhere' },
   { key: 'startup', label: 'STARTUPS', hint: 'early-stage teams' },
@@ -248,7 +251,7 @@ export default function DashboardPage() {
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, [primaryTab]);
-  const [activeTab, setActiveTab] = useState<Section>('recommended');
+  const [activeTab, setActiveTab] = useState<LaneTab>('all');
   // C2 · OPS: which stage's pill is open (APPLIED by default: the biggest pile).
   const [opsLane, setOpsLane] = useState<OpsLane>('applied');
   const [opsReady, setOpsReady] = useState(true);
@@ -643,7 +646,8 @@ export default function DashboardPage() {
   const today = todaysTen(saved, undefined, sunk);
   const archived = applied.filter((m) => CLOSED_STAGES.includes(m.stage || 'applied'));
   const activeOps = applied.filter((m) => !CLOSED_STAGES.includes(m.stage || 'applied'));
-  const inLane = available.filter((m) => m.section === activeTab).sort(byScore);
+  const laneOf = (key: LaneTab) => (key === 'all' ? available : available.filter((m) => m.section === key));
+  const inLane = [...laneOf(activeTab)].sort(byScore);
   const discovery = applyFilters(inLane, discoveryFilters);
   // Companies whose other roles Discovery holds back, most first, and how often you applied to each.
   const appliedPerCompany = applied.reduce(
@@ -1038,7 +1042,7 @@ export default function DashboardPage() {
               <aside className={SIDEBAR}>
                 <RouteSwitch value={route} onChange={setRoute} counts={piles(discovery)} />
                 <HudPanel label="LANES" status={available.length + ' NEW'} bodyClassName="p-0">
-                  <div className="grid grid-cols-3 lg:grid-cols-1">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-1">
                     {SECTIONS.map((s) => {
                       const active = activeTab === s.key;
                       return (
@@ -1047,7 +1051,7 @@ export default function DashboardPage() {
                           onClick={() => setActiveTab(s.key)}
                           aria-pressed={active}
                           className={
-                            'relative flex flex-col gap-0.5 border-phosphor/10 px-4 py-4 text-left transition-colors max-lg:border-r max-lg:last:border-r-0 max-sm:px-2.5 lg:flex-row lg:items-center lg:justify-between lg:border-b lg:last:border-b-0 ' +
+                            'relative flex flex-col gap-0.5 border-phosphor/10 px-4 py-4 text-left transition-colors max-lg:border-r max-lg:last:border-r-0 max-sm:px-2.5 max-sm:even:border-r-0 max-sm:[&:nth-child(-n+2)]:border-b lg:flex-row lg:items-center lg:justify-between lg:border-b lg:last:border-b-0 ' +
                             (active ? 'bg-phosphor/[0.08]' : 'hover:bg-phosphor/[0.03]')
                           }
                         >
@@ -1070,7 +1074,7 @@ export default function DashboardPage() {
                               'font-mono text-2xl font-extrabold ' + (active ? 'text-phosphor' : 'text-white/80')
                             }
                           >
-                            {available.filter((m) => m.section === s.key).length}
+                            {laneOf(s.key).length}
                           </span>
                         </button>
                       );
@@ -1246,8 +1250,11 @@ export default function DashboardPage() {
 
               <div className="min-w-0">
                 <PageTitle kicker="// DISCOVERY" title="Live signals">
-                  New matches from the latest scan in the {SECTIONS.find((s) => s.key === activeTab)?.label} lane,
-                  strongest first.
+                  New matches from the latest scan{' '}
+                  {activeTab === 'all'
+                    ? 'across every lane'
+                    : `in the ${SECTIONS.find((s) => s.key === activeTab)?.label} lane`}
+                  , strongest first.
                 </PageTitle>
                 {!loading && inLane.length > 0 && (
                   <QueryBar
