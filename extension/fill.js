@@ -1772,6 +1772,8 @@
   }
 
   const FUSE_SECONDS = 60;
+  const CONSENTISH =
+    /agree|consent|acknowledg|certif|confirm|accept|understand|authori[sz]|privacy|terms|policy|accurate|attest/i;
   let fuseLit = false;
   let fuseWhy = '';
   let fuseWhyLine = null;
@@ -1966,6 +1968,18 @@
       }
       // HACK: once every answer is in and pre-flight is clean, light the fuse (once per tab).
       if (!AUTO && hud && !fuseLit && !arrived && !newStep && asking === 0 && !packet.partial) {
+        // HACK ticks required consents itself (owner's rule, 2026-12-08); an arbitration agreement stays yours.
+        for (const q of questions())
+          if (
+            q.kind === 'checkbox' &&
+            q.required &&
+            !answered(q) &&
+            CONSENTISH.test(q.label) &&
+            radarPreflight.consentClass(q.label) !== 'arbitration'
+          ) {
+            q.el.click();
+            hud.log('OK', 'consent ticked: ' + q.label.slice(0, 70), 'ok');
+          }
         let verdict;
         try {
           verdict = radarPreflight.preflight(snapshot(packet));

@@ -160,6 +160,10 @@ describe('fillFromProfile', () => {
       fillFromProfile(field('gender', 'Gender', 'select', ['Male', 'Female', 'Decline To Self Identify']), me, '')
         ?.value,
     ).toBe('Decline To Self Identify');
+    const male = { ...me, gender: 'Male' };
+    expect(fillFromProfile(field('sex', 'Sex', 'select', ['Female', 'I identify as male']), male, '')?.value).toBe(
+      'I identify as male',
+    );
     const schools = Array.from({ length: 80 }, (_, i) => 'University ' + i).concat('IIT Madras');
     expect(
       fillFromProfile(field('q', 'Which university?', 'select', schools), me, 'B.Tech, IIT Madras, 2021')?.value,

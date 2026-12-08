@@ -328,7 +328,7 @@ export function fillFromProfile(
   }
   if (field.type === 'select' || field.type === 'multiselect') {
     const eeo: [RegExp, string][] = [
-      [/\bgender\b/, c.gender],
+      [/\bgender\b|\bsex\b/, c.gender],
       [/pronoun/, c.pronouns],
       [/veteran/, c.veteranStatus],
       [/disabilit/, c.disabilityStatus],
@@ -336,7 +336,16 @@ export function fillFromProfile(
     ];
     for (const [test, kit] of eeo)
       if (test.test(label))
-        return option(pickOption(field.options, kit) || field.options?.find((o) => DECLINE.test(o)) || '');
+        return option(
+          // Whole word first: "Male" must never land on "Female".
+          (kit &&
+            field.options?.find((o) =>
+              new RegExp(`\\b${kit.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(o),
+            )) ||
+            pickOption(field.options, kit) ||
+            field.options?.find((o) => DECLINE.test(o)) ||
+            '',
+        );
     // A long list (universities, countries): the option your resume names, longest first.
     if ((field.options?.length || 0) > MAX_AI_OPTIONS) {
       const found = [...(field.options || [])]
