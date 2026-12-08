@@ -15,11 +15,13 @@ type Snapshot = {
   password: boolean;
   submits: number;
   coverage: number | null;
+  leaked?: string[];
 };
 type Preflight = {
   preflight: (s: Snapshot) => { submit: boolean; reasons: string[] };
   captchaIn: (x: { frames: { src: string }[]; solved: boolean }) => boolean;
   consentClass: (label: string) => string;
+  isPanelText: (value: string) => boolean;
 };
 let pf: Preflight;
 beforeAll(() => {
@@ -42,6 +44,16 @@ const clean: Snapshot = {
 };
 
 describe('preflight', () => {
+  it("never sends RADAR's own panel words as an answer", () => {
+    for (const leak of ['RADAR', ' radar ', 'RADAR remembers', 'type here: fills the form, RADAR remembers'])
+      expect(pf.isPanelText(leak)).toBe(true);
+    for (const real of ['I built RADAR, a job engine', 'Immediately', '']) expect(pf.isPanelText(real)).toBe(false);
+    expect(pf.preflight({ ...clean, leaked: ['When can you start a new role?'] })).toEqual({
+      submit: false,
+      reasons: [`RADAR's panel text is in "When can you start a new role?": not an answer`],
+    });
+  });
+
   it('submits a complete, clean form', () => {
     expect(pf.preflight(clean)).toEqual({ submit: true, reasons: [] });
     expect(pf.preflight({ ...clean, resume: 'kept', coverage: null }).submit).toBe(true);
