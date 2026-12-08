@@ -71,7 +71,23 @@ export function jobKey(employer: string, title: string): string {
       .replace(/\b(inc|llc|ltd|limited|gmbh|pvt|private|corp|corporation|co)\b/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
-  return norm(employer) + '|' + norm(title);
+  return companyKey(employer) + '|' + norm(title);
+}
+
+/**
+ * One company however it is written: "Mistral.Ai", "Mistral AI" and "Mistral" are one, "Baseten Labs" is Baseten,
+ * "TonicAI" is Tonic. Applications recorded under two spellings let RADAR apply to one role twice (Dec 2026).
+ */
+export function companyKey(name: string): string {
+  const plain = name.toLowerCase().replace(/[^a-z0-9]+/g, ' ');
+  const key = plain
+    .replace(
+      /\b(inc|llc|ltd|limited|gmbh|pvt|private|corp|corporation|co|company|technologies|technology|labs|hq|ai|io|the)\b/g,
+      ' ',
+    )
+    .replace(/\s+/g, '')
+    .replace(/(...)ai$/, '$1');
+  return key || plain.replace(/\s+/g, '');
 }
 
 export async function fetchText(url: string, timeoutMs = 20000): Promise<string> {

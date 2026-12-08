@@ -171,3 +171,18 @@ describe('jobKey', () => {
     expect(jobKey('Acme', 'Backend Engineer')).not.toBe(jobKey('Acme', 'Frontend Engineer'));
   });
 });
+
+describe('companyKey', () => {
+  it('reads one company however it is spelled', async () => {
+    const { companyKey, jobKey } = await import('./utils');
+    expect(companyKey('Mistral.Ai')).toBe(companyKey('Mistral'));
+    expect(companyKey('Baseten Labs')).toBe('baseten');
+    expect(companyKey('TonicAI')).toBe(companyKey('Tonic.ai'));
+    expect(companyKey('FirstWork')).toBe(companyKey('Firstwork'));
+    expect(companyKey('AI')).toBe('ai');
+    expect(companyKey('Stripe')).not.toBe(companyKey('Strip'));
+    expect(jobKey('Baseten', 'Software Engineer, Core Platform (Agent Infra)')).toBe(
+      jobKey('Baseten Labs', 'Software Engineer - Core Platform (Agent Infra)'),
+    );
+  });
+});

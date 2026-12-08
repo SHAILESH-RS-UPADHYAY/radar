@@ -58,7 +58,7 @@ describe('notEligible', () => {
         ...opts,
         applied: [{ company: 'acme', title: 'Backend Engineer' }],
       }),
-    ).toBe('applied in the last 60 days');
+    ).toBe('already applied to this role');
   });
   it('takes a 50–79 match when OVERCLOCK already tailored a resume for it', () => {
     expect(notEligible(job({ score: 70, tailored: true }), opts)).toBeNull();

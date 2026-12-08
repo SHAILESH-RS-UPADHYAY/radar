@@ -5,6 +5,8 @@ import { z } from 'zod';
 import { createServerClient } from '@/lib/supabase/client';
 import { employerFromPage, findsCompanyId } from '@/lib/apply/adopt';
 import { serverError } from '@/lib/api';
+import { postingKey, postingKeys } from '@/lib/apply/lane';
+import { jobKey } from '@/lib/scraper/utils';
 
 export const dynamic = 'force-dynamic';
 
@@ -40,6 +42,68 @@ export async function POST(req: NextRequest) {
 
   const employer = employerFromPage(url, page.siteName, page.title);
   const title = (page.heading || page.title.split(/\s[|\-–—]\s/)[0] || 'Job at ' + employer).trim().slice(0, 300);
+  // Applied already (this posting however it is linked, or the same role at the same company): say so, never twice.
+  // FirstWork's Ashby form was sent on 28 Nov and again from this button on 3 Dec.
+  const key = postingKey(url.href);
+  const role = jobKey(employer, title);
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase
+      .from('match_scores')
+      .select('id, applied_at, jobs!inner(title, employer, apply_url, resolved_url, companies!inner(name))')
+      .eq('user_id', userId)
+      .eq('status', 'applied')
+      .order('id')
+      .range(from, from + 999);
+    if (error) return serverError('API /apply/adopt', error);
+    const twin = (data || []).find((m) => {
+      const j = (Array.isArray(m.jobs) ? m.jobs[0] : m.jobs) as {
+        title: string;
+        employer: string | null;
+        apply_url: string;
+        resolved_url: string | null;
+        companies: { name: string } | { name: string }[];
+      };
+      const c = Array.isArray(j.companies) ? j.companies[0] : j.companies;
+      return (!!key && postingKeys(j).includes(key)) || jobKey(j.employer || c?.name || '', j.title) === role;
+    });
+    if (twin) {
+      const j = (Array.isArray(twin.jobs) ? twin.jobs[0] : twin.jobs) as { title: string };
+      return NextResponse.json({ matchId: twin.id, company: employer, title: j.title, appliedAt: twin.applied_at });
+    }
+    if (!data || data.length < 1000) break;
+  }
+
+  // A job RADAR already has for this posting: its match is used, so no second record of one job appears.
+  const id = url.pathname
+    .split('/')
+    .filter(Boolean)
+    .find((p) => /^[0-9a-f-]{8,}$|^\d{5,}$/i.test(p));
+  if (key && id) {
+    const { data: known } = await supabase
+      .from('jobs')
+      .select('id, apply_url, resolved_url')
+      .or(`apply_url.ilike.%${id}%,resolved_url.ilike.%${id}%`)
+      .limit(20);
+    const same = (known || []).find((j) => postingKeys(j).includes(key));
+    if (same) {
+      const { data: had } = await supabase
+        .from('match_scores')
+        .select('id')
+        .eq('user_id', userId)
+        .eq('job_id', same.id)
+        .maybeSingle();
+      const made = had
+        ? null
+        : await supabase
+            .from('match_scores')
+            .insert({ user_id: userId, job_id: same.id, score: 0, section: 'recommended', status: 'saved' })
+            .select('id')
+            .single();
+      if (made?.error) return serverError('API /apply/adopt', made.error);
+      return NextResponse.json({ matchId: had?.id ?? made!.data.id, company: employer, title });
+    }
+  }
+
   const externalId = 'page:' + createHash('sha256').update(url.href).digest('hex').slice(0, 24);
   const { data: job, error: jobError } = await supabase
     .from('jobs')

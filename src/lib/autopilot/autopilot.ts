@@ -120,7 +120,7 @@ export interface PickOptions {
   cities: string[];
   bar: number;
   years: number;
-  /** Company + title of everything applied to in the last 60 days. */
+  /** Company + title of everything ever applied to: a role is never applied to twice (HappyRobot, Oct and Dec 2026). */
   applied: { company: string; title: string }[];
   /** Applications per company (lowercase name), all time: at PER_COMPANY a company is done. */
   appliedPerCompany: Map<string, number>;
@@ -144,7 +144,7 @@ export function notEligible(c: QueueCandidate, o: Omit<PickOptions, 'limit'>): s
   // Below your Vault bar only with a resume OVERCLOCK already tailored for it (50 up to the bar).
   if (c.score < o.bar && !(c.tailored && c.score >= 50)) return 'below your bar';
   const key = jobKey(c.company, c.title);
-  if (o.applied.some((a) => jobKey(a.company, a.title) === key)) return 'applied in the last 60 days';
+  if (o.applied.some((a) => jobKey(a.company, a.title) === key)) return 'already applied to this role';
   if (c.postings?.some((p) => o.appliedPostings?.has(p))) return 'already applied to this posting';
   if ((o.appliedPerCompany.get(companyOf(c)) || 0) >= PER_COMPANY) return `${PER_COMPANY} applications there already`;
   return null;
@@ -258,7 +258,6 @@ export async function loadAutopilot(supabase: SupabaseClient, userId: string) {
   const { data: tailored } = await supabase.from('tailored_resumes').select('id, job_id').eq('user_id', userId);
   const tailoredByJob = new Map((tailored || []).map((t) => [t.job_id as string, t.id as string]));
 
-  const since = Date.now() - 60 * 86_400_000;
   const company = (r: Row) => r.jobs.employer || r.jobs.companies.name;
   // Only forms the extension can finish alone (Greenhouse, Lever, Ashby…): a job board's listing page has no form
   // and used to sit in a tab until the 8 minute timeout.
@@ -285,9 +284,7 @@ export async function loadAutopilot(supabase: SupabaseClient, userId: string) {
     cities,
     bar: profile.vault_min_score ?? 80,
     years: profile.is_fresher ? 0 : (profile.experience_years ?? 0),
-    applied: rows
-      .filter((r) => r.status === 'applied' && (!r.applied_at || Date.parse(r.applied_at) >= since))
-      .map((r) => ({ company: company(r), title: r.jobs.title })),
+    applied: rows.filter((r) => r.status === 'applied').map((r) => ({ company: company(r), title: r.jobs.title })),
     appliedPerCompany: new Map<string, number>(),
     appliedPostings: new Set(rows.filter((r) => r.status === 'applied').flatMap((r) => postingKeys(r.jobs))),
   };
