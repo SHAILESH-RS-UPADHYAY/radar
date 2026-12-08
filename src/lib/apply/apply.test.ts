@@ -1,3 +1,4 @@
+import { missingTool } from './answers';
 import { describe, expect, it } from 'vitest';
 import { applicationFormUrl, parseGreenhouseForm, parseLeverForm } from './form';
 import { currencyIn } from './fx';
@@ -417,5 +418,17 @@ describe('isCoverLetter', () => {
     expect(isCoverLetter({ label: 'Resume', name: 'resume', type: 'file', help: 'Resume and cover letter' })).toBe(
       false,
     );
+  });
+});
+
+describe('missingTool', () => {
+  const resume = 'Python, FastAPI, pgvector, LangChain, OpenAI, Gemini, RAG, Docker';
+  it('names a tool the materials never mention (Multiplica, 2026-12-09)', () => {
+    expect(missingTool('¿Tienes experiencia trabajando directamente con Dify?', resume)).toBe('Dify');
+    expect(missingTool('¿Tienes experiencia desarrollando flujos de automatización en n8n con lógica?', resume)).toBe(
+      'n8n',
+    );
+    expect(missingTool('Do you have experience with LangChain?', resume)).toBeNull();
+    expect(missingTool('Why do you want to work with us?', resume)).toBeNull();
   });
 });
