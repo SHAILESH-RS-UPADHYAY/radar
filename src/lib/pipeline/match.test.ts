@@ -54,11 +54,17 @@ describe('vaultMoves', () => {
     const rows = [row('a', 90), row('b', 85), row('c', 70), row('d', 69)];
     expect(vaultMoves(rows, 70, 1, new Set()).add.map((r) => r.id)).toEqual(['a', 'b', 'c']);
   });
-  it('sends what RADAR saved back once the bar rises past it, or the role is too senior', () => {
-    const saved = (id: string, score: number, exp?: string) =>
-      row(id, score, { status: 'saved', auto_saved: true, exp });
-    const rows = [saved('a', 92), saved('b', 78), saved('c', 95, '5+'), row('mine', 40, { status: 'saved' })];
-    expect(vaultMoves(rows, 80, 1, new Set()).drop).toEqual(['b', 'c']);
+  it('sends what RADAR saved back once the bar rises past it, the role is too senior or was applied to elsewhere', () => {
+    const saved = (id: string, score: number, more: Partial<VaultRow> & { title?: string; exp?: string } = {}) =>
+      row(id, score, { status: 'saved', auto_saved: true, ...more });
+    const rows = [
+      saved('a', 92),
+      saved('b', 78),
+      saved('c', 95, { exp: '5+' }),
+      saved('d', 90, { title: 'Backend Engineer' }),
+      row('mine', 40, { status: 'saved' }),
+    ];
+    expect(vaultMoves(rows, 80, 1, new Set(['acme|backend engineer'])).drop).toEqual(['b', 'c', 'd']);
   });
   it('leaves out early estimates, too-senior roles and roles already applied to', () => {
     const rows = [
