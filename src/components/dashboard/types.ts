@@ -23,6 +23,8 @@ export interface MatchedJob {
   resume_version_id: string | null;
   /** Newest thing RADAR learned about this application, e.g. a recruiter reply read from Gmail (migration 006). */
   last_event: OpsEvent | null;
+  /** Up to five recruiter mails and RADAR events, newest first (the first is `last_event`). */
+  events?: OpsEvent[];
   job: {
     id: string;
     title: string;

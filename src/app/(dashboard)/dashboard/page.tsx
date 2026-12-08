@@ -1796,6 +1796,13 @@ export default function DashboardPage() {
                                 style={{ background: color, boxShadow: `0 0 10px ${color}` }}
                               />
                             </div>
+                            {opsLane === 'attention' && (
+                              <p className="-mt-2 mb-4 font-mono text-[10px] leading-relaxed tracking-[0.12em] text-dim">
+                                Open applications from every stage that want a move: no word for a week (follow up),
+                                none for two weeks (likely ghosted), or a posting that closed. Each card stays in its
+                                own stage too.
+                              </p>
+                            )}
                             {list.length ? (
                               <div
                                 className={

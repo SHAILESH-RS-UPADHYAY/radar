@@ -112,6 +112,8 @@ export function OpsCard({
   const signals = opsSignals(match);
   const { job } = match;
   const open = onOpen ? () => onOpen(match.id) : undefined;
+  // The newest mail RADAR read about this application: one click from the card, not only from the hover panel.
+  const mail = match.events?.find((e) => e.url)?.url || match.last_event?.url || null;
 
   const saveNotes = () => {
     setEditing(false);
@@ -217,6 +219,30 @@ export function OpsCard({
                     OPEN IN GMAIL ↗
                   </a>
                 )}
+                {/* What came before, newest first: the whole thread of this application at a glance. */}
+                {(match.events?.length ?? 0) > 1 && (
+                  <ul className="mt-3 space-y-1 border-t border-phosphor/20 pt-2">
+                    {match.events!.slice(1).map((old, i) => (
+                      <li key={i} className="flex items-baseline gap-2 text-[10px]">
+                        <span className={'shrink-0 tracking-[0.15em] ' + eventMeta(old.kind).tone}>
+                          {eventMeta(old.kind).icon} {timeAgo(old.occurred_at)}
+                        </span>
+                        <span className="line-clamp-1 flex-1 text-ink/70">{readSummary(old.summary).subject}</span>
+                        {old.url && (
+                          <a
+                            href={old.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            aria-label="Open this mail in Gmail"
+                            className="shrink-0 text-phosphor hover:underline"
+                          >
+                            ↗
+                          </a>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             </div>
           );
@@ -300,6 +326,21 @@ export function OpsCard({
             SENT CV ⬇
           </a>
         )}
+        {mail && (
+          <a
+            href={mail}
+            target="_blank"
+            rel="noreferrer"
+            title="The newest recruiter mail about this application, in Gmail"
+            className={
+              button +
+              (match.resume_version_id ? '' : ' ml-auto') +
+              ' border-phosphor/40 text-phosphor hover:bg-phosphor/10'
+            }
+          >
+            ✉ MAIL ↗
+          </a>
+        )}
         <a
           href={postingUrl(job)}
           target="_blank"
@@ -311,7 +352,7 @@ export function OpsCard({
           }
           className={
             button +
-            (match.resume_version_id ? '' : ' ml-auto') +
+            (match.resume_version_id || mail ? '' : ' ml-auto') +
             ' border-hud-cyan/40 text-hud-cyan hover:bg-hud-cyan/10'
           }
         >

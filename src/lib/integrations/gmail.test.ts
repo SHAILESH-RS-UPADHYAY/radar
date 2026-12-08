@@ -101,6 +101,34 @@ describe('mail from an application RADAR never saw', () => {
     ).toBe('Forward Deployed Engineer');
     expect(roleFromMail('Your application for Backend Engineer, Payments', '')).toBe('Backend Engineer');
     expect(roleFromMail('Thank you for applying', 'We will review it soon.')).toBeNull();
+    // "Applying to Okta" names the company, not a role.
+    expect(roleFromMail('Thank you for applying to Okta!', '')).toBeNull();
+    expect(roleFromMail('Thanks for applying for Data Engineer at Okta', '')).toBe('Data Engineer');
+  });
+
+  it('picks the application sent before the mail when the role is not named, and one role in two spellings', () => {
+    const apps: Application[] = [
+      {
+        id: 'fde',
+        stage: 'applied',
+        title: 'Forward Deployed Engineer',
+        company: 'Scale AI',
+        applied_at: '2026-12-01T10:00:00Z',
+      },
+      {
+        id: 'swe',
+        stage: 'applied',
+        title: 'Software Engineer',
+        company: 'Scale AI',
+        applied_at: '2026-12-05T10:00:00Z',
+      },
+    ];
+    expect(matchApplication('Thank you for applying to Scale AI', apps, null, '2026-12-01T10:03:00Z')?.id).toBe('fde');
+    expect(matchApplication('Thank you for applying to Scale AI', apps)?.id).toBe('swe');
+    const reaktor: Application[] = [
+      { id: 'r', stage: 'applied', title: 'AI Developer - LLM Applications', company: 'Reaktor', applied_at: null },
+    ];
+    expect(matchApplication('Reaktor\nAI Developer (Helsinki)', reaktor, 'AI Developer (Helsinki)')?.id).toBe('r');
   });
 
   it('opens an application only from recruiting mail, never from a newsletter', () => {
@@ -197,5 +225,32 @@ describe('matchApplication, spellings seen in Dec 2026', () => {
   });
   it('still keeps other companies apart', () => {
     expect(matchApplication('Thanks for applying to Stripe', [app('Strip', 'Engineer')])).toBeNull();
+  });
+  it("files Clara's mail under Clara Lending: the first word, backed by the domain or the role", () => {
+    const clara = [app('Clara Lending', 'AI-Native Engineer, New Grad (Hybrid)')];
+    const receipt = 'no-reply@clara.team\nThank you: we received your application to join Clara';
+    expect(matchApplication(receipt, clara)?.id).toBe('Clara Lending');
+    const invite =
+      'Clara Recruiter <talent@mail.example.com>\nYour video interview and test for AI-Native Engineer, New Grad';
+    expect(matchApplication(invite, clara)?.id).toBe('Clara Lending');
+    // The first word alone, with neither the domain nor the role behind it, is not enough.
+    expect(matchApplication('Jobs <x@mail.example.com>\nThanks for applying to Clara', clara)).toBeNull();
+    // A common first word never stands for the company.
+    expect(matchApplication('open@open.dev\nThanks for applying', [app('Open Systems', 'Engineer, Data')])).toBeNull();
+  });
+});
+
+describe('classifyEmail, conditions are not verdicts', () => {
+  it("reads Clara's receipt as received, and a real rejection after thanks as a rejection", () => {
+    const body =
+      "We've received your application and will be in touch if your qualifications match the role. If you're not selected for this position, keep an eye on our jobs page.";
+    expect(classifyEmail('Thank you: we received your application to join Clara', '', body)).toBe('received');
+    expect(
+      classifyEmail(
+        'Thank you for applying to Northwind',
+        '',
+        'If you have any questions, write to us. We have decided to move forward with other candidates.',
+      ),
+    ).toBe('rejection');
   });
 });
