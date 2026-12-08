@@ -41,7 +41,13 @@ export function cityAliases(city: string): string[] {
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** A whole-word hit: "sf" in "San Francisco, SF" yes, in "transfer" no; "Pune / Remote" holds both segments. */
-const hasPlace = (location: string, alias: string) => new RegExp(`(^|[^a-z])${escape(alias)}($|[^a-z])`).test(location);
+// One pattern per alias, built once: the dashboard tests every job against every city chip on each render.
+const placePattern = new Map<string, RegExp>();
+const hasPlace = (location: string, alias: string) => {
+  let re = placePattern.get(alias);
+  if (!re) placePattern.set(alias, (re = new RegExp(`(^|[^a-z])${escape(alias)}($|[^a-z])`)));
+  return re.test(location);
+};
 
 export type PlaceFit =
   { kind: 'any' } | { kind: 'city'; city: string } | { kind: 'remote'; wanted: boolean } | { kind: 'elsewhere' };
@@ -67,7 +73,8 @@ export function placeFit(cities: string[], location: string | null | undefined, 
   });
   if (city) return { kind: 'city', city };
   if (wanted.some(isAnywhere)) return { kind: 'any' };
-  if (workType === 'remote' || hasPlace(loc, 'remote')) {
+  // A location of just "Anywhere" (no work type given) is a remote role too.
+  if (workType === 'remote' || hasPlace(loc, 'remote') || /^anywhere\b/.test(loc)) {
     const open = /\b(worldwide|global|anywhere|international)\b/.test(loc);
     // Remote, but only for people in places abroad ("Remote (United States)", "Remote (Germany, Portugal)") while every
     // place of yours is in India: not a job you can take from home, so it counts as elsewhere.
@@ -245,9 +252,30 @@ export function regionOf(place: string): string | null {
 
 export function canonicalCity(city: string): string {
   const lower = city.trim().toLowerCase();
+  const cities = Object.keys(CITY_ALIASES);
   return (
-    Object.keys(CITY_ALIASES).find((k) => k.toLowerCase() === lower || CITY_ALIASES[k].includes(lower)) || city.trim()
+    cities.find((k) => k.toLowerCase() === lower || CITY_ALIASES[k].includes(lower)) ||
+    // "New York City", "San Francisco Bay Area": the city whose name it holds, as placeFit reads it.
+    cities.find((k) => CITY_ALIASES[k].some((alias) => hasPlace(lower, alias))) ||
+    city.trim()
   );
+}
+
+let countryNames: Set<string> | undefined;
+/** A country ("Poland", "United States", "US") and not a city: the platform's own region names, or RADAR's regions. */
+export function isCountry(place: string): boolean {
+  if (!countryNames) {
+    const names = new Intl.DisplayNames(['en'], { type: 'region' });
+    countryNames = new Set();
+    for (let a = 65; a <= 90; a++)
+      for (let b = 65; b <= 90; b++) {
+        const code = String.fromCharCode(a, b);
+        const name = names.of(code);
+        if (name && name !== code && name !== 'Unknown Region') countryNames.add(name.toLowerCase());
+      }
+  }
+  // Singapore and Dubai are cities first.
+  return !isKnownCity(place) && (countryNames.has(place.trim().toLowerCase()) || regionOf(place) !== null);
 }
 
 type Tier = 'MNC' | 'Growth' | 'Startup';

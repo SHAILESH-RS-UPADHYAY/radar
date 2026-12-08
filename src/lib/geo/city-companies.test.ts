@@ -4,6 +4,7 @@ import {
   cityAliases,
   inStrictCity,
   isAnywhere,
+  isCountry,
   isKnownCity,
   knownCompaniesIn,
   locatedInIndia,
@@ -16,6 +17,23 @@ describe('city aliases', () => {
     expect(canonicalCity('Gurgaon')).toBe('Gurugram');
     expect(cityAliases('Bangalore')).toContain('bengaluru');
     expect(cityAliases('Atlantis')).toEqual(['atlantis']);
+  });
+  it('puts a longer name of a city under that city', () => {
+    expect(canonicalCity('New York City')).toBe('New York');
+    expect(canonicalCity('San Francisco Bay Area')).toBe('San Francisco');
+    expect(canonicalCity('Bangalore City')).toBe('Bangalore');
+    expect(canonicalCity('Atlantis')).toBe('Atlantis');
+  });
+});
+
+describe('isCountry', () => {
+  it('knows countries by name and RADAR regions, and keeps city-states as cities', () => {
+    expect(isCountry('Poland')).toBe(true);
+    expect(isCountry('United States')).toBe(true);
+    expect(isCountry('US')).toBe(true);
+    expect(isCountry('Singapore')).toBe(false);
+    expect(isCountry('Paris')).toBe(false);
+    expect(isCountry('Hong Kong')).toBe(false);
   });
 });
 
@@ -55,6 +73,9 @@ describe('placeFit: whole words, every segment', () => {
     expect(placeFit(['Pune'], 'Remote, India', null)).toEqual({ kind: 'remote', wanted: false });
     expect(placeFit(['Pune', 'Remote'], 'Remote', null)).toEqual({ kind: 'remote', wanted: true });
     expect(placeFit(['Pune'], 'Remoteville', null).kind).toBe('elsewhere');
+    // A location of just "Anywhere", with no work type, is remote as well.
+    expect(placeFit(['Pune', 'Remote'], 'Anywhere', null)).toEqual({ kind: 'remote', wanted: true });
+    expect(placeFit(['Pune'], 'Anywhereville', null).kind).toBe('elsewhere');
   });
 
   it('counts a remote role open only abroad as elsewhere when you live in India', () => {

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link, { useLinkStatus } from 'next/link';
 import { useRouter } from 'next/navigation';
 import { UserButton, useUser } from '@clerk/nextjs';
@@ -54,7 +54,7 @@ import { TailorPreview } from '@/components/dashboard/TailorPreview';
 import { JobTerminal } from '@/components/dashboard/JobTerminal';
 import { Modal } from '@/components/hud/Modal';
 import { Tour } from '@/components/dashboard/Tour';
-import { cityAliases, isAnywhere, placeFit } from '@/lib/geo/city-companies';
+import { canonicalCity, cityAliases, isAnywhere, isCountry, placeFit } from '@/lib/geo/city-companies';
 import {
   ACTION_STATUS,
   ACTIVE_STAGES,
@@ -96,13 +96,16 @@ const tellOtherTabs = () => {
 /** Where to look: everywhere (default), remote roles, the cities in Preferences, or one city. */
 type Place = 'global' | 'remote' | 'mine' | `city:${string}`;
 
-/** "London, England, United Kingdom / Remote" → "London"; null for remote or unknown. */
+/** "London, England, United Kingdom / Remote" → "London"; null for remote, a country ("United States") or unknown. */
 function mainCity(location: string | null): string | null {
   const first = (location || '')
     .split(/\s*(?:\/|;|\||·)\s*/)[0]
     .split(',')[0]
+    .replace(/\s*\(.*$/, '')
     .trim();
-  return first && !/^(remote|anywhere|worldwide|not specified|global|flexible)/i.test(first) ? first : null;
+  return first && !/^(remote|anywhere|worldwide|not specified|global|flexible)/i.test(first) && !isCountry(first)
+    ? first
+    : null;
 }
 
 const byScore = (a: MatchedJob, b: MatchedJob) => b.score - a.score;
@@ -569,18 +572,38 @@ export default function DashboardPage() {
   // Applications in C2 · OPS are always shown, wherever they are.
   const shown = place === 'global' ? matches : matches.filter((m) => m.status === 'applied' || inPlace(m));
   const hiddenByLocation = matches.length - shown.length;
-  // The cities your matches are in, busiest first: one click narrows the whole dashboard to one of them.
-  const topCities = Object.entries(
-    matches
-      .filter((m) => m.status !== 'applied')
-      .reduce<Record<string, number>>((acc, m) => {
-        const city = mainCity(m.job.location);
-        if (city) acc[city] = (acc[city] || 0) + 1;
-        return acc;
-      }, {}),
-  )
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 8);
+  // The other cities your matches are in, busiest first: one click narrows the whole dashboard to one of them. A chip
+  // counts what that click shows (the filter's own test), one city's names share a chip ("Bengaluru", "Bangalore
+  // City"), and a city already under YOUR CITIES gets none. Before, "New York 94" opened 364 jobs (Dec 2026).
+  const prefCities = vaultSettings?.location || '';
+  const topCities = useMemo(() => {
+    const yours = new Set(prefCities.split(',').map((c) => canonicalCity(c).toLowerCase()));
+    const byFirstCity = new Map<string, { name: string; n: number }>();
+    for (const m of matches) {
+      const city = m.status === 'applied' ? null : mainCity(m.job.location);
+      if (!city) continue;
+      const name = canonicalCity(city);
+      if (yours.has(name.toLowerCase())) continue;
+      const t = byFirstCity.get(name.toLowerCase()) ?? { name, n: 0 };
+      t.n += 1;
+      byFirstCity.set(name.toLowerCase(), t);
+    }
+    // A job that names two cities is in both, so the busiest by first city are counted again with the filter's test.
+    return [...byFirstCity.values()]
+      .sort((a, b) => b.n - a.n)
+      .slice(0, 12)
+      .map(
+        ({ name }) =>
+          [
+            name,
+            matches.filter(
+              (m) => m.status !== 'applied' && placeFit([name], m.job.location, m.job.work_type).kind === 'city',
+            ).length,
+          ] as const,
+      )
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 8);
+  }, [matches, prefCities]);
   // Every city in your preferences gets its own chip, even with no jobs yet (Mohali and Bangalore count once each).
   // "Remote" in your preferences is a work mode, not a city: the REMOTE button above covers it (as a chip it read 0).
   // "Worldwide" is everywhere: ANYWHERE covers it.
