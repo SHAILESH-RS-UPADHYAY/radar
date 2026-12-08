@@ -140,6 +140,23 @@ export type Pile = 'vault' | 'overclock';
 /** The pile a match is taken from: the Vault's at or above your bar, OVERCLOCK's under it. */
 export const pileOf = (score: number, bar: number): Pile => (score >= bar ? 'vault' : 'overclock');
 
+/** Queue rows that hold one of today's slots: picked, and not parked, skipped or failed. */
+const HOLDS = new Set(['queued', 'prepared', 'filling', 'ready', 'submitting', 'submitted']);
+
+/** A pile's slots today, in fill order: jobs ready to go, near misses still to tailor, then slots no job fills yet. */
+export function loadOf(
+  rows: { status: string; tailored_id: string | null; match_scores: { score: number } }[],
+  bar: number,
+  pile: Pile,
+  qty: number,
+) {
+  const mine = rows.filter((r) => HOLDS.has(r.status) && pileOf(r.match_scores.score, bar) === pile);
+  const untailored = mine.filter((r) => pile === 'overclock' && r.status === 'queued' && !r.tailored_id).length;
+  const ready = Math.min(qty, mine.length - untailored);
+  const tailor = Math.min(qty - ready, untailored);
+  return { ready, tailor, empty: qty - ready - tailor };
+}
+
 /** Why a match is not for autopilot today, or null when it is. Pure. */
 export function notEligible(c: QueueCandidate, o: Omit<PickOptions, 'limits'>): string | null {
   if (!c.isActive) return 'posting closed';
