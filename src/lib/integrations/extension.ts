@@ -107,7 +107,8 @@ export function launchInExtension(launch: {
 export const autopilotExtension = {
   /** On = START; off = PAUSE or KILL SWITCH (no tab may press Submit). */
   run: (on: boolean) => send({ type: 'switch', on }),
-  focus: (matchId: string) => send({ type: 'focus', matchId }),
+  /** Its tab to the front; the form opens again at `url` if that tab is gone. */
+  focus: (matchId: string, url: string) => send({ type: 'focus', matchId, url }),
   close: (matchId: string) => send({ type: 'close', matchId }),
   badge: (count: number) => send({ type: 'badge', count }),
   schedule: (enabled: boolean, time: string) => send({ type: 'schedule', enabled, time }),
