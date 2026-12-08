@@ -47,7 +47,9 @@ export type PlaceFit =
   { kind: 'any' } | { kind: 'city'; city: string } | { kind: 'remote'; wanted: boolean } | { kind: 'elsewhere' };
 
 /** "Worldwide" in your places means anywhere at all: no job is outside it. */
-export const isAnywhere = (place: string) => /^(worldwide|anywhere|global)$/i.test(place.trim());
+/** Typos count too: a saved "Worldwie" made a city chip with no jobs (Dec 2026). */
+export const isAnywhere = (place: string) =>
+  /^(world\s?\w*|anywhere|any\s?where|global|everywhere)$/i.test(place.trim());
 
 /**
  * Where a job sits relative to your places: cities, onboarding's regions ("India", "Europe"), "Worldwide" for

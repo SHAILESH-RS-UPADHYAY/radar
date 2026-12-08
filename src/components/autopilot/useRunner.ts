@@ -66,6 +66,13 @@ export function useRunner(api: ReturnType<typeof useApi>, rows: QueueRow[], sett
         method: 'PATCH',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ status, reason, confirmation }),
+      }).then((r) => {
+        // An open dashboard shows the application in C2 · OPS at once.
+        if (r.ok && status === 'submitted' && typeof BroadcastChannel !== 'undefined') {
+          const c = new BroadcastChannel('radar:matches');
+          c.postMessage('changed');
+          c.close();
+        }
       });
     },
     [api],
