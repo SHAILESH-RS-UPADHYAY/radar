@@ -25,7 +25,7 @@ RADAR       C2 · OPS: applied, with the resume that went out
   the ON/OFF switch, **↯ FILL THIS PAGE** and **RESET**. Off, a click opens that panel; RADAR opens no form and touches
   no page, ↯ HACK in RADAR says the extension is off, and the icon shows `OFF` until you switch it back on.
 - **✕ in a form tab's panel** closes RADAR on that tab at any time: the panel goes, nothing more is filled or sent, and
-  a burning fuse goes out. After an application is logged the panel offers **✕ CLOSE RADAR ON THIS TAB**, and the
+  a running auto-send countdown stops. After an application is logged the panel offers **✕ CLOSE RADAR ON THIS TAB**, and the
   pages you open next in that tab get no panel.
 - **RESET** (click it twice) lets go of every RADAR form tab and clears anything stuck: a ZERO-DAY switch left on, an
   adopted page that never got its answers. RADAR is on afterwards. Your resume PDF and the ZERO-DAY time stay.
