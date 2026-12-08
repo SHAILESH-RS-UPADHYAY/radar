@@ -295,6 +295,8 @@ export async function matchUser(
   report: (e: ScanEvent) => void = () => {},
   /** The open jobs, when the caller already read them (a cron run scores every user against one read). */
   pool?: PoolJob[],
+  /** Settles when a Gmail read running alongside the scan is done: it may add applications you sent elsewhere. */
+  inboxRead?: Promise<unknown>,
 ): Promise<UserMatchSummary> {
   const { data: profile, error: profileErr } = await supabase
     .from('user_profiles')
@@ -302,8 +304,9 @@ export async function matchUser(
     .eq('id', userId)
     .single();
   if (profileErr || !profile) throw new MatchError('Profile not found. Complete onboarding first.', 404);
-  // Your applications (sent by RADAR, found in Gmail, rejected ones too), read while the vector and scores are worked out.
-  const applications = loadApplied(supabase, userId);
+  // Your applications (sent by RADAR, found in Gmail, rejected ones too), read while the vector and scores are worked
+  // out, after the inbox read when one runs.
+  const applications = Promise.resolve(inboxRead).then(() => loadApplied(supabase, userId));
   applications.catch(() => {}); // awaited below; this only keeps an early failure from going unhandled
   report({
     stage: 'profile',

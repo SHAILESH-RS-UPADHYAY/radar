@@ -63,27 +63,27 @@ export async function POST(req: NextRequest) {
 
   // Closed postings leave your lists first, and reopened ones come back, so the scan shows only live jobs.
   const run = async (report: (e: ScanEvent) => void) => {
-    // Alert emails read in the last hour are skipped; older ones are read first so their jobs are scored now. Your own
-    // inbox likewise, so roles you applied to on other sites are known before the scan holds back repeats.
-    const [alerts, inbox] = await Promise.all([
-      readAlertsIfStale(supabase).catch((e) => {
-        console.warn('[MATCH] alert emails not read:', e instanceof Error ? e.message : e);
-        return null;
-      }),
-      syncGmailIfStale(supabase, userId).catch((e) => ({
+    // Your inbox (when its last read is over an hour old) is read alongside the whole scan, which waits for it only
+    // where it looks for roles you applied to: an application sent on another site is known by then.
+    const inbox = syncGmailIfStale(supabase, userId)
+      .catch((e) => ({
         linked: true,
         minutes: null,
         mails: 0,
         found: 0,
         error: 'Gmail not read: ' + (e instanceof Error ? e.message : String(e)),
-      })),
-    ]);
+      }))
+      .then((read) => report({ stage: 'inbox', ...read }));
+    // Alert emails read in the last hour are skipped; older ones are read first so their jobs are scored now.
+    const alerts = await readAlertsIfStale(supabase).catch((e) => {
+      console.warn('[MATCH] alert emails not read:', e instanceof Error ? e.message : e);
+      return null;
+    });
     if (alerts) console.log('[MATCH] alert emails brought', alerts.totalJobs, 'jobs,', alerts.embedded, 'new');
-    report({ stage: 'inbox', ...inbox });
     const retired = await retireClosedMatches(supabase, userId);
     await reviveReopenedMatches(supabase, userId);
     report({ stage: 'retire', closed: retired });
-    return { summary: await matchUser(supabase, userId, report), retired };
+    return { summary: await matchUser(supabase, userId, report, undefined, inbox), retired };
   };
 
   if (req.nextUrl.searchParams.get('stream') === '1') {
@@ -92,20 +92,25 @@ export async function POST(req: NextRequest) {
       async start(controller) {
         // Closing the console cancels the stream; the scan still finishes and saves, it just stops reporting.
         let open = true;
-        const send = (e: ScanEvent) => {
+        const write = (text: string) => {
           if (!open) return;
           try {
-            controller.enqueue(encoder.encode(JSON.stringify(e) + '\n'));
+            controller.enqueue(encoder.encode(text));
           } catch {
             open = false;
           }
         };
+        const send = (e: ScanEvent) => write(JSON.stringify(e) + '\n');
+        // A blank line every 10 s (the console skips them): proxies cut a stream that stays silent for long, and the
+        // console then lost every stage of a scan that went on to finish (a long first Gmail read, Dec 2026).
+        const beat = setInterval(() => write('\n'), 10_000);
         try {
           const { summary, retired } = await run(send);
           send({ stage: 'done', total: summary.total, vaulted: summary.vaulted, retired, message: summary.message });
         } catch (err) {
           send({ stage: 'error', ...failure(err) });
         } finally {
+          clearInterval(beat);
           try {
             controller.close();
           } catch {
