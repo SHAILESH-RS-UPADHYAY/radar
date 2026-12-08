@@ -513,6 +513,20 @@ export const isCoverLetter = (f: Pick<FormField, 'label' | 'name'> & Partial<Pic
   COVER.test(f.label + ' ' + f.name) || (f.type === 'textarea' && COVER.test(f.help || ''));
 
 /** Your own letter for one job: its "Dear Hiring Team" greeting names the company. Pure. */
+/**
+ * The tool an experience question names ("experience with Dify", "flujos en n8n") when your materials never mention
+ * it, else null. Multiplica's form got "He trabajado directamente con Dify" (2026-12-09). Pure.
+ */
+export function missingTool(label: string, materials: string): string | null {
+  if (!/experien|have you (used|worked|built)|familiar|has (usado|trabajado)/i.test(label)) return null;
+  const m = /\b(?:with|using|in|con|en|usando)\s+([A-Za-z][\w.+-]*\d*[\w.+-]*)/.exec(label);
+  const tool = m?.[1];
+  if (!tool || !/[A-Z0-9]/.test(tool) || tool.length < 2) return null;
+  const known = materials.toLowerCase();
+  const stem = tool.toLowerCase().replace(/s$/, '');
+  return known.includes(stem) ? null : tool;
+}
+
 export const namedLetter = (letter: string, company: string) =>
   company ? letter.trim().replace(/^Dear Hiring Team,/i, `Dear ${company} Hiring Team,`) : letter.trim();
 
@@ -724,6 +738,14 @@ export async function answerForm(
       { context: user, deadline: ctx.deadline, company: ctx.job.company },
     );
     for (const f of prose) f.value = values.get(f.name) ?? f.value;
+    // "Do you have experience with Dify?": a tool your materials never name gets an honest no, whatever the AI wrote.
+    for (const f of prose) {
+      const missing = missingTool(f.label, [ctx.resumeText, JSON.stringify(c)].join(' '));
+      if (missing && typeof f.value === 'string' && f.value)
+        f.value = SPANISH.test(f.label)
+          ? `No, todavía no he trabajado con ${missing}.`
+          : `No, I haven't worked with ${missing} yet.`;
+    }
     const coverLetter = cover.length ? own || (draft && values.get(LETTER)) || draft || null : null;
     if (coverLetter) putLetter(coverLetter);
     return { fields: filled, model, aiError: null, humanized: prose.length || draft ? report : null, coverLetter };
