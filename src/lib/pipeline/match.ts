@@ -445,7 +445,10 @@ export async function matchUser(
     throw new MatchError(e.message, 500);
   });
   const heldBy = new Map<string, Applied>();
+  // The jobs you applied to are your applications, not repeats of them: only other listings count as held back.
+  const own = new Set(applied.map((a) => a.job_id));
   for (const r of rows) {
+    if (own.has(r.job_id)) continue;
     const a = appliedTo(applied, nameOf.get(r.job_id) || '', titleOf.get(r.job_id) || '');
     if (a) heldBy.set(r.job_id, a);
   }

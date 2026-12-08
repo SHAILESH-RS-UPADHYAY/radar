@@ -9,6 +9,8 @@ import { companyKey } from '@/lib/scraper/utils';
  */
 export interface Applied {
   id?: string;
+  /** The job this application was sent to (a scan skips it: it is the application, not a repeat). */
+  job_id?: string;
   company: string;
   title: string;
   /** Read from Gmail: the title is what the mail said, often shorter than the posting's ("AI-Native Engineer"). */
@@ -108,7 +110,7 @@ export async function loadApplied(supabase: SupabaseClient, userId: string): Pro
   for (let from = 0; ; from += 1000) {
     const { data, error } = await supabase
       .from('match_scores')
-      .select('id, stage, applied_at, jobs!inner(title, employer, apply_url, companies!inner(name))')
+      .select('id, job_id, stage, applied_at, jobs!inner(title, employer, apply_url, companies!inner(name))')
       .eq('user_id', userId)
       .eq('status', 'applied')
       .order('id')
@@ -118,6 +120,7 @@ export async function loadApplied(supabase: SupabaseClient, userId: string): Pro
       const j = one(m.jobs) as { title: string; employer: string | null; apply_url: string; companies: unknown };
       out.push({
         id: m.id,
+        job_id: m.job_id,
         company: j.employer || (one(j.companies) as { name: string }).name,
         title: j.title,
         gmail: j.apply_url === MAIL_JOB_URL,
