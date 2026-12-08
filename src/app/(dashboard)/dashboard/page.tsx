@@ -81,11 +81,17 @@ interface VaultSettings {
   location: string | null;
 }
 
-const PLACE_KEY = 'radar:place';
 const VAULT_FILTERS_KEY = 'radar:vault-filters';
 const DISCOVERY_FILTERS_KEY = 'radar:discovery-filters';
-const LEGACY_CITY_FILTER_KEY = 'radar:only-my-cities';
 const STALE_MS = 48 * 3600_000;
+const SYNC_CHANNEL = 'radar:matches';
+/** Every other open RADAR tab reloads its lists (the one that made the change already shows it). */
+const tellOtherTabs = () => {
+  if (typeof BroadcastChannel === 'undefined') return;
+  const c = new BroadcastChannel(SYNC_CHANNEL);
+  c.postMessage('changed');
+  c.close();
+};
 
 /** Where to look: everywhere (default), remote roles, the cities in Preferences, or one city. */
 type Place = 'global' | 'remote' | 'mine' | `city:${string}`;
@@ -211,7 +217,10 @@ export default function DashboardPage() {
         body: JSON.stringify(body),
       });
       saving.current.add(req);
-      void req.catch(() => {}).finally(() => saving.current.delete(req));
+      void req
+        .then((r) => r.ok && tellOtherTabs())
+        .catch(() => {})
+        .finally(() => saving.current.delete(req));
       return req;
     },
     [api],
@@ -224,6 +233,8 @@ export default function DashboardPage() {
   const [discoveryFilters, setDiscoveryFilters] = useStoredFilters(DISCOVERY_FILTERS_KEY);
   // Discovery roles the server held back per company: past its share, or two applications there.
   const [heldBack, setHeldBack] = useState<Record<string, number>>({});
+  const [opsQuery, setOpsQuery] = useState('');
+  const [seniority, setSeniority] = useState<{ years: number | null; hidden: number }>({ years: null, hidden: 0 });
   const [vaultExp, setVaultExp] = useState<Record<string, StatedExperience>>({});
   const [primaryTab, setPrimaryTab] = useState<PrimaryTab>('DISCOVERY');
   // GHOST MODE (RADAR applies by itself) or MANUAL OVERRIDE (Indeed, LinkedIn, Workday, sites): one switch for every list.
@@ -364,6 +375,7 @@ export default function DashboardPage() {
       }
       setMatches(data.matches || []);
       setHeldBack(data.heldBack || {});
+      setSeniority({ years: data.years ?? null, hidden: data.tooSenior || 0 });
       setVaultSettings(data.settings || null);
       setOpsReady(data.opsReady !== false);
       const at: string | null = data.pipelineRunAt ?? null;
@@ -442,26 +454,8 @@ export default function DashboardPage() {
     void Promise.all([fetchFresh(), fetchTailored()]);
   }, [fetchFresh, fetchTailored]);
 
-  // The location view is a per-device preference; GLOBAL until you pick one.
-  useEffect(() => {
-    try {
-      const stored = localStorage.getItem(PLACE_KEY);
-      const legacy = localStorage.getItem(LEGACY_CITY_FILTER_KEY) === '1';
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- restoring a stored preference after mount
-      if (stored) setPlaceState(stored as Place);
-      else if (legacy) setPlaceState('mine');
-    } catch {
-      // storage unavailable: keep the default
-    }
-  }, []);
-  const setPlace = (next: Place) => {
-    setPlaceState(next);
-    try {
-      localStorage.setItem(PLACE_KEY, next);
-    } catch {
-      // storage unavailable: the choice still applies for this visit
-    }
-  };
+  // ANYWHERE on every visit (the owner's rule, Dec 2026): a remembered REMOTE once hid 530 jobs without a word.
+  const setPlace = (next: Place) => setPlaceState(next);
 
   const fetchVaultExp = useCallback(async () => {
     try {
@@ -589,7 +583,7 @@ export default function DashboardPage() {
     .slice(0, 8);
   // Every city in your preferences gets its own chip, even with no jobs yet (Mohali and Bangalore count once each).
   // "Remote" in your preferences is a work mode, not a city: the REMOTE button above covers it (as a chip it read 0).
-  // "Worldwide" is everywhere: GLOBAL covers it.
+  // "Worldwide" is everywhere: ANYWHERE covers it.
   const yourCities = [
     ...new Map(
       myCities.filter((c) => !/^remote$/i.test(c.trim()) && !isAnywhere(c)).map((c) => [cityAliases(c)[0], c]),
@@ -605,7 +599,7 @@ export default function DashboardPage() {
   );
   const emptyCity = place.startsWith('city:') && yourCities.some(([c, n]) => 'city:' + c === place && n === 0);
   const placeLabel =
-    place === 'global' ? 'GLOBAL' : place === 'remote' ? 'REMOTE' : place === 'mine' ? 'MY CITIES' : place.slice(5);
+    place === 'global' ? 'ANYWHERE' : place === 'remote' ? 'REMOTE' : place === 'mine' ? 'MY CITIES' : place.slice(5);
   const briefing = briefingId ? (matches.find((m) => m.id === briefingId) ?? null) : null;
 
   const available = shown.filter((m) => m.status === 'new');
@@ -783,7 +777,7 @@ export default function DashboardPage() {
             method: 'PATCH',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ ids: [e.matchId], status: 'applied' }),
-          }).then(() => fetchMatches());
+          }).then(() => (tellOtherTabs(), fetchMatches()));
         else void setStatus([e.matchId], 'applied', e.tailoredId ?? null);
         setNotice({ tone: 'ok', text: 'Application confirmed · logged in C2 · OPS.' });
         if (runMatch?.id === e.matchId) nextRun();
@@ -791,6 +785,27 @@ export default function DashboardPage() {
     };
   });
   useEffect(() => onExtension((e) => onExtensionEvent.current(e)), []);
+
+  // C2 · OPS stays current without a reload: coming back to this tab reads the lists again, and so does a change made
+  // in another RADAR tab (a form submitted from the extension reports to the tab that opened it, not to this one).
+  useEffect(() => {
+    let last = Date.now();
+    const refresh = () => {
+      if (Date.now() - last < 5_000) return;
+      last = Date.now();
+      void fetchMatches();
+    };
+    const onVisible = () => document.visibilityState === 'visible' && refresh();
+    const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(SYNC_CHANNEL);
+    if (channel) channel.onmessage = () => ((last = 0), refresh());
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', refresh);
+    return () => {
+      channel?.close();
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [fetchMatches]);
 
   const minScore = vaultSettings?.vault_min_score ?? 80;
   const TABS: { key: PrimaryTab; label: string; short: string; count: number | null }[] = [
@@ -1055,10 +1070,21 @@ export default function DashboardPage() {
                   tone={place === 'global' ? 'info' : 'ok'}
                   bodyClassName="p-5"
                 >
+                  {seniority.years !== null && (
+                    <p
+                      className="mb-3 font-mono text-[10px] tracking-[0.2em] text-dim"
+                      title="Set in Preferences: roles asking clearly more years than yours are hidden in every tab"
+                    >
+                      <span className="border border-phosphor/40 px-1.5 py-0.5 text-phosphor">
+                        FITS {seniority.years} YR
+                      </span>{' '}
+                      {seniority.hidden ? `${seniority.hidden} senior roles hidden` : 'no senior roles hidden'}
+                    </p>
+                  )}
                   <div className="flex flex-wrap gap-1.5" role="group" aria-label="Where to look">
                     {(
                       [
-                        ['global', 'GLOBAL'],
+                        ['global', 'ANYWHERE'],
                         ['remote', 'REMOTE'],
                         ...(myCities.length ? [['mine', 'MY CITIES']] : []),
                       ] as [Place, string][]
@@ -1597,19 +1623,47 @@ export default function DashboardPage() {
               ) : (
                 <>
                   {(() => {
-                    const lanes: [OpsLane, string, MatchedJob[]][] = [
-                      ...ACTIVE_STAGES.map((s): [OpsLane, string, MatchedJob[]] => [
-                        s,
-                        STAGE_META[s].label,
-                        applied.filter((m) => (m.stage || 'applied') === s),
-                      ]),
-                      ['closed', 'CLOSED', archived],
-                      ['attention', 'NEED ATTENTION', activeOps.filter((m) => opsSignals(m).length > 0)],
-                    ];
+                    // Every word you type must appear in the company, role, place, stage or notes.
+                    const words = opsQuery.toLowerCase().split(/\s+/).filter(Boolean);
+                    const hit = (m: MatchedJob) => {
+                      const hay = [m.job.company.name, m.job.title, m.job.location, m.stage, m.notes]
+                        .join(' ')
+                        .toLowerCase();
+                      return words.every((w) => hay.includes(w));
+                    };
+                    const lanes: [OpsLane, string, MatchedJob[]][] = (
+                      [
+                        ...ACTIVE_STAGES.map((s): [OpsLane, string, MatchedJob[]] => [
+                          s,
+                          STAGE_META[s].label,
+                          applied.filter((m) => (m.stage || 'applied') === s),
+                        ]),
+                        ['closed', 'CLOSED', archived],
+                        ['attention', 'NEED ATTENTION', activeOps.filter((m) => opsSignals(m).length > 0)],
+                      ] as [OpsLane, string, MatchedJob[]][]
+                    ).map(([k, label, items]) => [k, label, items.filter(hit)]);
                     const [, openLabel, list] = lanes.find(([k]) => k === opsLane) ?? lanes[0];
                     const color = LANE_COLOR[opsLane];
                     return (
                       <>
+                        <label className="mb-3 flex items-center gap-2 border border-phosphor/25 bg-black/60 px-3 py-2 focus-within:border-phosphor">
+                          <span className="font-mono text-[10px] font-bold tracking-[0.2em] text-phosphor">
+                            SEARCH://
+                          </span>
+                          <input
+                            type="search"
+                            value={opsQuery}
+                            onChange={(e) => setOpsQuery(e.target.value)}
+                            placeholder="company, role, city, stage, note…"
+                            aria-label="Search your applications"
+                            className="min-w-0 flex-1 bg-transparent font-mono text-sm text-white outline-none placeholder:text-dim/60"
+                          />
+                          {opsQuery && (
+                            <span className="font-mono text-[10px] text-dim">
+                              {lanes.reduce((n, [k, , items]) => n + (k === 'attention' ? 0 : items.length), 0)} found
+                            </span>
+                          )}
+                        </label>
                         <div
                           className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6"
                           role="tablist"

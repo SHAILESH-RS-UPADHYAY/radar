@@ -13,6 +13,7 @@ import { alertOwnership } from '@/lib/integrations/alert-owner';
 import { jobKey } from '@/lib/scraper/utils';
 import { PER_COMPANY, isOpenApplication } from '@/types';
 import { serverError } from '@/lib/api';
+import { tooSeniorFor } from '@/lib/ai/matcher';
 
 export const dynamic = 'force-dynamic';
 
@@ -111,7 +112,7 @@ export async function GET() {
   // Query builders are lazy; .then() starts this one now so it runs alongside the match queries.
   const profile = supabase
     .from('user_profiles')
-    .select('vault_min_score, auto_vault, last_matched_at, location')
+    .select('vault_min_score, auto_vault, last_matched_at, location, experience_years, is_fresher')
     .eq('id', userId)
     .maybeSingle()
     .then((r) => r);
@@ -148,9 +149,19 @@ export async function GET() {
   const appliedRoles = new Set(appliedRows.map((m) => jobKey(nameOf(m), m.jobs.title)));
   // A new signal posted months ago is an evergreen ad or a filled role (some boards still list 2-year-old ones).
   const ancient = (m: any) => m.jobs.posted_at && Date.now() - Date.parse(m.jobs.posted_at) > POSTING_MAX_AGE_MS;
+  // A role asking clearly more years than Preferences say (with 1 year: 3-5, 5+ and senior titles) is not shown in any
+  // tab. Your applications and what you saved yourself stay.
+  const me = (await profile).data;
+  const years = me?.is_fresher ? 0 : (me?.experience_years ?? 99);
+  let tooSenior = 0;
+  const senior = (m: any) =>
+    m.status !== 'applied' &&
+    !(m.status === 'saved' && !m.auto_saved) &&
+    tooSeniorFor(m.jobs.experience_required, years, m.jobs.title) &&
+    ++tooSenior > 0;
   const fresh = (m: any) =>
     m.status === 'applied' ||
-    (!appliedRoles.has(jobKey(nameOf(m), m.jobs.title)) && !(m.status === 'new' && ancient(m)));
+    (!appliedRoles.has(jobKey(nameOf(m), m.jobs.title)) && !(m.status === 'new' && ancient(m)) && !senior(m));
   // Alert jobs are shown only to the account whose inbox they came from (see alert-owner.ts).
   const owns = await ownsPromise;
   const fromAlerts = (m: any) => ALERT_SOURCE_KEYS.includes(m.jobs.companies.ats_provider);
@@ -264,6 +275,9 @@ export async function GET() {
     total: formatted.length,
     /** Discovery roles held back per company (lowercase name): past its share, or two applications there. */
     heldBack: Object.fromEntries(hidden),
+    /** Roles hidden for asking more years than Preferences say (each counted once per list it was checked in). */
+    tooSenior,
+    years: me?.is_fresher ? 0 : (me?.experience_years ?? null),
     opsReady,
     versionsReady,
     settings: settings || { vault_min_score: 80, auto_vault: true, last_matched_at: null, location: null },
