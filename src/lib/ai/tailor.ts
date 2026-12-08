@@ -218,7 +218,15 @@ async function post(
 // When the chosen Gemini model is retired, rate limited, busy or cut short, the next one writes: free-tier limits and
 // Google's "high demand" spells are per model. On 2026-12-08, 3.8 Flash was 503 for hours, 3.5 Flash-Lite took ~27 s
 // and 3.1 Flash-Lite answered in ~1 s.
-const GEMINI_FALLBACKS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+// When Flash is busy, the next-best writers first (Flash-Lite answers but writes flat essays), then the Lites.
+// gemini-4-hydrogen is a preview name: if Google retires it, it 404s, rests a minute and the rest carry on.
+const GEMINI_FALLBACKS = [
+  'gemini-3.8-flash',
+  'gemini-4-hydrogen',
+  'gemini-3-flash-preview',
+  'gemini-3.5-flash-lite',
+  'gemini-3.1-flash-lite',
+];
 /** A model that just said it is busy or out of quota rests this long (per server instance), so calls skip it. */
 const REST_MS = 60_000;
 const resting = new Map<string, number>();

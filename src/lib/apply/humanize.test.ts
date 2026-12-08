@@ -20,6 +20,10 @@ describe('aiTells', () => {
     );
     const coffee = 'I built AgentHub. My best code happens with too much coffee and too little sleep.';
     expect(aiTells(coffee).filter((t) => t.startsWith('a stock developer joke'))).toHaveLength(1);
+    const story = (s: string) => aiTells(s).some((t) => t.startsWith('a story'));
+    expect(story('My local RAG chatbot once got so good at refusing that it scared me.')).toBe(true);
+    expect(story('Once my code spent three hours parsing a Word file.')).toBe(true);
+    expect(story('It saves 80+ matches once the apply link checks out.')).toBe(false);
   });
 
   it('catches stock words, punctuation and closers', () => {

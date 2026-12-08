@@ -241,10 +241,12 @@ describe('AI providers (Anthropic · Gemini · Grok)', () => {
     vi.stubGlobal('fetch', fetchMock);
     const result = await planTailoring(r, profile, job);
     expect(result.model).toBe('groq:openai/gpt-oss-120b');
-    const urls = fetchMock.mock.calls.slice(0, 4).map((c) => String(c[0]));
-    // Flash, then each Flash-Lite (its own free quota), then Groq.
+    const urls = fetchMock.mock.calls.slice(0, 6).map((c) => String(c[0]));
+    // Flash, the next-best writers, then each Flash-Lite (its own free quota), then Groq.
     expect(urls.filter((u) => u.includes('googleapis')).map((u) => u.split('/models/')[1].split(':')[0])).toEqual([
       'gemini-3.8-flash',
+      'gemini-4-hydrogen',
+      'gemini-3-flash-preview',
       'gemini-3.5-flash-lite',
       'gemini-3.1-flash-lite',
     ]);
@@ -266,8 +268,8 @@ describe('AI providers (Anthropic · Gemini · Grok)', () => {
     );
     vi.stubGlobal('fetch', fetchMock);
     expect((await completeJson('s', 'u')).model).toBe('gemini:gemini-3.1-flash-lite');
-    expect(fetchMock).toHaveBeenCalledTimes(3);
-    // The two busy models rest for a minute, so the next call goes straight to the one that answered.
+    expect(fetchMock).toHaveBeenCalledTimes(5);
+    // The busy models rest for a minute, so the next call goes straight to the one that answered.
     fetchMock.mockClear();
     await completeJson('s', 'u');
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -276,8 +278,8 @@ describe('AI providers (Anthropic · Gemini · Grok)', () => {
     vi.setSystemTime(Date.now() + 120_000);
     let calls = 0;
     fetchMock.mockClear();
-    fetchMock.mockImplementation(async () => (++calls > 3 ? reply(200, gemini('{"ok":true}')) : busy()));
+    fetchMock.mockImplementation(async () => (++calls > 5 ? reply(200, gemini('{"ok":true}')) : busy()));
     expect((await completeJson('s', 'u')).model).toBe('gemini:gemini-3.8-flash');
-    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(fetchMock).toHaveBeenCalledTimes(6);
   });
 });
