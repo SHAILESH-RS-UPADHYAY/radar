@@ -18,7 +18,10 @@ window.addEventListener('message', (event) => {
   const msg = event.data;
   if (event.source !== window || !msg || msg.radar !== 'app') return;
   if (msg.type === 'ping') {
-    toPage({ type: 'pong', version: VERSION });
+    // `review`: whether the popup's REVIEW BEFORE SEND holds HACK's fuse (off: forms send 60 s after pre-flight).
+    if (alive())
+      chrome.storage.local.get('review', (s) => toPage({ type: 'pong', version: VERSION, review: s.review !== false }));
+    else toPage({ type: 'pong', version: VERSION });
     // The page is listening now: hand it a careers page you adopted before this tab existed.
     if (alive())
       chrome.runtime.sendMessage({ type: 'pending-adopt' }, (adopt) => {
