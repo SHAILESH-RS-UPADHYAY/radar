@@ -1103,23 +1103,58 @@
       @keyframes jolt{0%{transform:translate(1px,0);filter:drop-shadow(-2px 0 rgba(255,42,109,.5))}
         100%{transform:translate(-1px,0);filter:drop-shadow(2px 0 rgba(34,211,238,.5))}}
       @keyframes glitch{0%,96%{text-shadow:none}97%{text-shadow:-2px 0 #FF2A6D,2px 0 #22D3EE}98%{text-shadow:2px 0 #FF2A6D,-2px 0 #22D3EE}}
-      .arm{position:fixed;inset:0;z-index:9;display:grid;place-items:center;background:rgba(0,0,0,.72);backdrop-filter:blur(3px);animation:in .2s ease}
+      .arm{position:fixed;inset:0;z-index:9;display:grid;place-items:center start;padding:0 20px;pointer-events:none}
       .arm>div{position:relative;width:330px;max-width:calc(100vw - 32px);border:1px solid #FF2A6D;background:rgba(10,2,5,.96);padding:18px;
-        text-align:center;box-shadow:0 0 60px rgba(255,42,109,.35);animation:boot .5s steps(5) both}
-      .arm b{display:block;font-size:10px;letter-spacing:.32em;color:#FF2A6D;animation:glitch 1s steps(1) infinite}
-      .arm .t{font-size:58px;font-weight:800;line-height:1.1;margin:8px 0 2px;color:#fff;text-shadow:0 0 24px rgba(255,42,109,.8)}
-      .arm .bar{height:3px;background:#FF2A6D;margin:10px 0 14px;transform-origin:left;animation:drain 5s linear forwards}
-      .arm .j{font-size:10px;color:#c9a3ae;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        text-align:center;box-shadow:0 0 60px rgba(255,42,109,.35);pointer-events:auto;
+        animation:armIn .62s cubic-bezier(.2,.9,.25,1.1) both,breathe 1.1s ease-in-out .7s infinite alternate}
+      .arm>div:before{content:"";position:absolute;inset:0;pointer-events:none;
+        background:repeating-linear-gradient(0deg,rgba(255,255,255,.03) 0 1px,transparent 1px 3px)}
+      .arm>div:after{content:"";position:absolute;left:0;right:0;top:0;height:2px;pointer-events:none;opacity:0;
+        background:linear-gradient(90deg,transparent,#FF2A6D,#fff,#FF2A6D,transparent);animation:sweep .7s .45s ease-in-out both}
+      .arm .corner{animation:lock .4s .4s cubic-bezier(.3,1.6,.5,1) both}
+      .arm .c1{--x:-18px;--y:-18px}.arm .c2{--x:18px;--y:-18px}.arm .c3{--x:-18px;--y:18px}.arm .c4{--x:18px;--y:18px}
+      .arm b{display:block;font-size:10px;letter-spacing:.32em;color:#FF2A6D;animation:type .5s steps(28) .3s both,glitch 1s steps(1) infinite}
+      .arm .t{font-size:58px;font-weight:800;line-height:1.1;margin:8px 0 2px;color:#fff;text-shadow:0 0 24px rgba(255,42,109,.8);
+        animation:numIn .5s .38s cubic-bezier(.2,1.4,.4,1) both}
+      .arm .t.tick{animation:tick .35s cubic-bezier(.2,1.6,.4,1)}
+      .arm .bar{height:3px;background:#FF2A6D;box-shadow:0 0 12px #FF2A6D;margin:10px 0 14px;transform-origin:left;animation:drain 5s linear forwards}
+      .arm .j{font-size:10px;color:#c9a3ae;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;animation:rise .4s .5s both}
       .arm .row{margin-top:0}.arm button.go{background:#FF2A6D;border-color:#FF2A6D;color:#000}
-      @keyframes drain{to{transform:scaleX(0)}}
+      .arm .row .btn{animation:rise .35s .55s both}.arm .row .btn+.btn{animation-delay:.62s}.arm .row .btn+.btn+.btn{animation-delay:.69s}
       .arm .track{height:3px;background:rgba(255,42,109,.18);margin:10px 0 14px}
       .arm .fill{display:block;height:100%;width:100%;background:#FF2A6D;box-shadow:0 0 12px #FF2A6D;transition:width .1s linear}
+      .arm.fire>div,.arm.shatter>div{pointer-events:none}
+      .arm.fire>div{animation:fire .42s cubic-bezier(.6,0,.9,.4) forwards}
+      .arm.shatter>div{animation:shatter .55s forwards}
+      .ring{position:fixed;width:40px;height:40px;margin:-20px 0 0 -20px;border:2px solid #FF2A6D;border-radius:50%;pointer-events:none;
+        box-shadow:0 0 18px #FF2A6D,inset 0 0 12px #FF2A6D;animation:ring .6s .18s ease-out both}
+      @keyframes armIn{0%{opacity:0;transform:translateX(-110%) scaleY(.02);filter:brightness(4)}
+        40%{opacity:1;transform:translateX(0) scaleY(.02);filter:brightness(4)}65%{transform:translateX(0) scaleY(1.12);filter:brightness(1.6)}
+        82%{transform:translateX(0) scaleY(.95)}100%{transform:translateX(0) scaleY(1);filter:none}}
+      @keyframes breathe{to{box-shadow:0 0 90px rgba(255,42,109,.55)}}
+      @keyframes sweep{0%{top:0;opacity:0}15%,85%{opacity:1}100%{top:100%;opacity:0}}
+      @keyframes lock{from{opacity:0;transform:translate(var(--x),var(--y)) scale(1.8)}}
+      @keyframes type{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+      @keyframes numIn{from{opacity:0;transform:scale(2.4);filter:blur(10px)}}
+      @keyframes tick{from{transform:scale(1.3);text-shadow:0 0 40px #FF2A6D,0 0 4px #fff}}
+      @keyframes rise{from{opacity:0;transform:translateY(8px)}}
+      @keyframes drain{to{transform:scaleX(0)}}
+      @keyframes fire{25%{transform:scale(1.04,1.04);filter:brightness(2.5)}55%{transform:scale(1,.02);filter:brightness(4)}
+        100%{transform:scale(0,.02);filter:brightness(5);opacity:0}}
+      @keyframes ring{from{transform:scale(.1);opacity:1}to{transform:scale(10);opacity:0}}
+      @keyframes shatter{0%{animation-timing-function:steps(1)}
+        8%{clip-path:inset(12% 0 55% 0);transform:translateX(-14px) scaleY(1);filter:hue-rotate(205deg) brightness(1.6);animation-timing-function:steps(1)}
+        16%{clip-path:inset(62% 0 6% 0);transform:translateX(18px) scaleY(1);animation-timing-function:steps(1)}
+        24%{clip-path:inset(30% 0 40% 0);transform:translateX(-9px) scaleY(1);filter:hue-rotate(205deg) brightness(1.6) drop-shadow(3px 0 #22D3EE);animation-timing-function:steps(1)}
+        32%{clip-path:inset(0 0 74% 0);transform:translateX(24px) scaleY(1);animation-timing-function:steps(1)}
+        40%{clip-path:inset(80% 0 0 0);transform:translateX(-26px) scaleY(1);animation-timing-function:steps(1)}
+        50%{clip-path:inset(44% 0 44% 0);transform:translateX(30px) scaleY(.7);opacity:1;filter:hue-rotate(205deg) brightness(1.6);animation-timing-function:cubic-bezier(.5,0,1,.5)}
+        100%{clip-path:inset(50% 0 50% 0);transform:translateX(-150%) scaleY(.2);opacity:0;filter:hue-rotate(205deg) brightness(1.6)}}
       .fuse .row{display:flex;gap:6px}.fuse .row .btn{flex:1;padding-left:4px;padding-right:4px}
-      .fuse.held{background:none;backdrop-filter:none;pointer-events:none;place-items:end start;padding:16px}
-      .fuse.held>div{pointer-events:auto;transform:scale(.8);transform-origin:left bottom;border-color:#00FF41}
-      .fuse.held .t{color:#8a8a8a;text-shadow:none}.fuse.held b{animation:none;color:#00FF41}
+      .fuse.held>div{border-color:#00FF41;animation-play-state:paused}
+      .fuse.held .t{color:#8a8a8a;text-shadow:none}.fuse.held b{color:#00FF41;animation-play-state:paused}
       .fuse.held .fill{background:#555;box-shadow:none}
-      @keyframes spark{50%{transform:scale(.7) rotate(40deg);opacity:.75}}
+      @media (max-width:760px){.arm{place-items:end center;padding:0 0 12px}}
       .bye{pointer-events:none;transform-origin:50% 50%;animation:powerdown .85s cubic-bezier(.7,0,.3,1) forwards}
       .bye .state{color:#FF5555}.bye .title{color:#FF5555;animation:glitch .2s steps(1) infinite}
       .bye:before{content:"";position:absolute;inset:0;z-index:5;pointer-events:none;
@@ -1156,6 +1191,28 @@
     const $ = (s) => root.querySelector(s);
     const hud = $('.hud');
     let stopFuse = null;
+    // The armed card (ZERO-DAY's countdown, HACK's fuse) sits at the side: the form stays in view and editable.
+    // Each new second punches in.
+    const tickTo = (el, text) => {
+      if (el.textContent === String(text)) return;
+      el.textContent = text;
+      el.classList.remove('tick');
+      void el.offsetWidth; // restarts the punch
+      el.classList.add('tick');
+    };
+    // It leaves the way it ended: 'go' collapses to a line and fires a shockwave, FREEZE or ABORT glitches it apart.
+    const leave = (box, how) => {
+      if (how === 'go') {
+        const r = box.firstElementChild.getBoundingClientRect();
+        const ring = document.createElement('i');
+        ring.className = 'ring';
+        ring.style.left = r.left + r.width / 2 + 'px';
+        ring.style.top = r.top + r.height / 2 + 'px';
+        box.appendChild(ring);
+      }
+      box.classList.add(how === 'go' ? 'fire' : 'shatter');
+      setTimeout(() => box.remove(), still ? 0 : 800);
+    };
     // Swipe to close: drag the little face to the nest on the right. Let go early and it springs back; Enter works too.
     {
       const track = $('.swipe');
@@ -1355,7 +1412,10 @@
         root.querySelectorAll(`[data-act="${act}"]`).forEach((b) => b.addEventListener('click', fn));
       },
       note: (text) => ($('.note').textContent = text),
-      /** Before ZERO-DAY presses Submit: a 5 s countdown; resolves 'go' (time up or EXECUTE) or 'hold' (FREEZE). */
+      /**
+       * Before ZERO-DAY presses Submit: a 5 s countdown; resolves 'go' (time up or EXECUTE) or 'hold' (FREEZE, or you
+       * started changing the form).
+       */
       countdown(sec, label) {
         return new Promise((resolve) => {
           const box = document.createElement('div');
@@ -1368,14 +1428,23 @@
           box.querySelector('.bar').style.animationDuration = sec + 's';
           root.appendChild(box);
           let left = sec;
+          let over = false;
           const t = box.querySelector('.t');
           const end = (how) => {
+            if (over) return;
+            over = true;
             clearInterval(timer);
-            box.remove();
+            document.removeEventListener('input', edited, true);
+            document.removeEventListener('change', edited, true);
+            leave(box, how);
             resolve(how);
           };
+          // Your own change to the form (not RADAR's synthetic events) freezes it, so it never submits mid-edit.
+          const edited = (e) => e.isTrusted && !host.contains(e.target) && end('hold');
+          document.addEventListener('input', edited, true);
+          document.addEventListener('change', edited, true);
           t.textContent = left;
-          const timer = setInterval(() => (--left <= 0 ? end('go') : (t.textContent = left)), 1000);
+          const timer = setInterval(() => (--left <= 0 ? end('go') : tickTo(t, left)), 1000);
           box.addEventListener('click', (e) => {
             const k = e.target.closest('button')?.dataset.k;
             if (k) end(k);
@@ -1383,7 +1452,7 @@
         });
       },
       /**
-       * HACK's auto-send: a burning fuse for `sec` seconds. HOLD (or a click on the dimmed page) pauses it and moves the card to a corner, SEND NOW skips
+       * HACK's auto-send: a burning fuse for `sec` seconds. HOLD pauses it (so does typing in the form), SEND NOW skips
        * the wait, ABORT leaves Submit to you. Resolves 'go' or 'abort'.
        */
       fuse(sec) {
@@ -1398,10 +1467,14 @@
           const [clock, fill, why, hold] = ['.t', '.fill', '.j', '[data-k="hold"]'].map((s) => box.querySelector(s));
           let left = sec * 10; // tenths
           let held = false;
+          let over = false;
+          const shown = () => {
+            const s = Math.ceil(left / 10);
+            return s >= 60 ? '1:00' : s >= 10 ? '0:' + s : String(s);
+          };
           const paint = () => {
             fill.style.width = (100 * left) / (sec * 10) + '%';
-            const s = Math.ceil(left / 10);
-            clock.textContent = s >= 60 ? '1:00' : s >= 10 ? '0:' + s : String(s);
+            tickTo(clock, shown());
           };
           const setHeld = (on, reason) => {
             held = on;
@@ -1410,9 +1483,11 @@
             why.textContent = on ? reason : 'every field is filled · it sends itself unless you hold it';
           };
           const end = (how) => {
+            if (over) return;
+            over = true;
             clearInterval(timer);
             document.removeEventListener('input', typed, true);
-            box.remove();
+            leave(box, how);
             stopFuse = null;
             resolve(how);
           };
@@ -1424,6 +1499,7 @@
             e.isTrusted && !held && !host.contains(e.target) && setHeld(true, 'held: you are editing the form');
           document.addEventListener('input', typed, true);
           setHeld(false);
+          clock.textContent = shown(); // the first number pops in with the card, not with a punch
           paint();
           const timer = setInterval(() => {
             if (held) return;
@@ -1435,8 +1511,6 @@
             const k = e.target.closest('button')?.dataset.k;
             if (k === 'hold') setHeld(!held, 'held: review it, then RESUME or SEND NOW');
             else if (k) end(k);
-            // A click on the dimmed page means you want the form: hold, and the card steps aside to a corner.
-            else if (e.target === box && !held) setHeld(true, 'held: review it, then RESUME or SEND NOW');
           });
         });
       },
