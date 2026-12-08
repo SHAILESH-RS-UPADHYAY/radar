@@ -240,6 +240,8 @@ const EXPECTED_PAY =
 /** A question written in Spanish: "¿Cuál es…?", "Indícanos tus pretensiones salariales". */
 const SPANISH =
   /[¿¡ñ]|\b(tus?|cu[aá]l(es)?|cu[aá]nto|ind[ií]canos|pretensi[oó]n(es)?|salarial(es)?|expectativa|sueldo|disponibilidad)\b/i;
+/** A posting written for India: rupees, lakhs, CTC or India named. */
+const INDIAN_POSTING = /₹|\b(inr|lpa|ctc|lakhs?|india|indian)\b/i;
 /** Pay asked per month: "al mes", "monthly", "per month", "/month". */
 const MONTHLY = /\bmonthly\b|\bmensual(es|mente)?\b|\b(per|a|each|al|por|cada)\s+(month|mes)\b|\/\s*(month|mes)\b/i;
 /**
@@ -253,7 +255,11 @@ export function abroadPay(
   own: { expectedEur?: string; expectedUsd?: string } = {},
   label = '',
 ): string | null {
-  if (locatedInIndia(job.location) !== false) return null;
+  // A remote or unstated place pays in lakhs when the posting or the question reads Indian ("Expected CTC"), or when
+  // there is no posting to read: DistantJob's "Remote" (a Canadian agency) got "15 LPA" (2026-12-09).
+  const india = locatedInIndia(job.location);
+  const lakhs = india === null && (!job.description || INDIAN_POSTING.test(job.description + ' ' + label));
+  if (india === true || lakhs) return null;
   const s = job.salary;
   let lo = s?.min ?? null;
   let hi = s?.max ?? null;

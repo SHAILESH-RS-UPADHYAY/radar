@@ -366,6 +366,17 @@ describe('abroadPay', () => {
     expect(abroadPay({ location: 'Bengaluru' }, 'text', own)).toBeNull();
   });
 
+  it('answers a remote job in dollars unless the posting reads Indian (DistantJob, 2026-12-09)', () => {
+    const own = { expectedEur: '35000', expectedUsd: '40000' };
+    const distantJob = { location: 'Remote', description: 'a fully remote, long-term opportunity' };
+    expect(abroadPay(distantJob, 'text', own)).toBe('USD 40k a year; open to discussion');
+    expect(abroadPay({ location: 'Remote', description: 'CTC up to 18 LPA' }, 'text', own)).toBeNull();
+    expect(abroadPay({ location: '', description: 'Work from anywhere in India' }, 'text', own)).toBeNull();
+    expect(abroadPay({ location: 'Remote', description: 'Paid in € monthly' }, 'text', own)).toBe(
+      'EUR 35k a year; open to discussion',
+    );
+  });
+
   it('asks in the currency the form names, per month when it says so, in its language (Multiplica, 2026-12-08)', () => {
     const job = { location: 'Mexico City, Mexico City, Mexico (Remote)', rates: { MXN: 18.3 } };
     const label = 'Indícanos tus Pretensiones Salariales (Pesos Mexicanos/ANTES DE DESCUENTOS/ al mes)';
