@@ -14,3 +14,143 @@ describe('taughtFor', () => {
     expect(taughtFor({ [learnKey('City of birth')]: 'X' }, 'City')).toBeUndefined();
   });
 });
+
+import { earliestOption, fillFromProfile, noticeOf, pastAnswers, START_QUESTION, type Candidate } from './answers';
+
+const person = (over: Partial<Candidate> = {}): Candidate => ({
+  fullName: 'Asha Rao',
+  email: 'asha@example.com',
+  phone: '',
+  city: 'Chandigarh',
+  linkedin: '',
+  github: '',
+  portfolio: '',
+  website: '',
+  currentCompany: 'Northwind',
+  currentTitle: 'AI Engineer',
+  noticePeriod: 'Immediately',
+  currentCtc: '',
+  expectedCtc: '',
+  currency: 'INR',
+  workAuthorization: '',
+  needsSponsorship: '',
+  willingToRelocate: '',
+  gender: '',
+  pronouns: '',
+  veteranStatus: '',
+  disabilityStatus: '',
+  voiceNotes: '',
+  experienceYears: 1,
+  skills: [],
+  targetRoles: [],
+  projects: [],
+  ...over,
+});
+const ask = (label: string, c: Candidate, type = 'text', options?: string[]) =>
+  fillFromProfile({ name: 'q', label, type, required: false, ...(options ? { options } : {}) } as never, c, '')?.value;
+
+// What the owner had taught RADAR by 2026-12-08, in five different wordings.
+const taughtStart = {
+  [learnKey('How soon can you join after receiving offer?')]: 'immediately',
+  [learnKey('What is your earliest possible desired start date?')]: 'Immediately (no notice period)',
+  [learnKey('If employed, what is your notice period or earliest possible start?')]: '0',
+  [learnKey('Are you able to join within the next 1-2 months?')]: 'Yes',
+};
+
+describe('when you can start, however it is asked', () => {
+  const openArt = 'If you were to join OpenArt, how soon would you be able to start?';
+  it('answers the OpenArt question from the kit', () => {
+    expect(ask(openArt, person())).toBe('Immediately');
+  });
+  it('works it out from earlier answers when the kit is empty', () => {
+    expect(noticeOf(person({ noticePeriod: '', learned: taughtStart }))).toBe('Immediately');
+    expect(ask(openArt, person({ noticePeriod: '', learned: taughtStart }))).toBe('Immediately');
+    expect(ask(openArt, person({ noticePeriod: '' }))).toBeUndefined();
+  });
+  it('recognises the question in many wordings', () => {
+    for (const q of [
+      'How soon would you be able to start?',
+      'When could you join us?',
+      'What is your earliest availability to join?',
+      'Expected date of joining',
+      'What is your availability to start?',
+      'How quickly can you begin?',
+      'Are you ready to start immediately?',
+      'Notice period',
+      'When can you start?',
+      'Earliest start date',
+    ])
+      expect(START_QUESTION.test(q.toLowerCase()), q).toBe(true);
+    expect(START_QUESTION.test('why do you want to join openart')).toBe(false);
+  });
+  it('picks the earliest choice a list offers, and says yes to "can you join within…"', () => {
+    expect(ask(openArt, person(), 'select', ['2+ months', '1 month', 'Within 2 weeks', 'Immediately'])).toBe(
+      'Immediately',
+    );
+    expect(ask('How soon can you join?', person(), 'select', ['1 month', '15 days', '2 months'])).toBe('15 days');
+    expect(ask('Are you able to join within the next 1-2 months?', person(), 'select', ['Yes', 'No'])).toBe('Yes');
+    expect(ask('What is your notice period?', person())).toBe('Immediately (no notice period)');
+  });
+  it('keeps a real notice period, and leaves yes/no to you when you cannot start now', () => {
+    expect(ask('How soon could you start?', person({ noticePeriod: '30 days' }))).toBe('30 days');
+    expect(ask('Can you start within 2 weeks?', person({ noticePeriod: '30 days' }), 'select', ['Yes', 'No'])).toBe(
+      undefined,
+    );
+  });
+  it('never treats a past date as your availability', () => {
+    expect(ask('Start date (month / year)', person())).toBeUndefined();
+    expect(ask('When did you start at your current company?', person())).toBeUndefined();
+  });
+  it('helpers: earliest option and a mixed history', () => {
+    expect(earliestOption(['3 months', 'Less than 2 weeks', '1 month'])).toBe('Less than 2 weeks');
+    expect(earliestOption(['Select one'])).toBe('');
+    expect(
+      noticeOf(
+        person({
+          noticePeriod: '',
+          learned: {
+            'notice period': '60 days',
+            'how soon can you join': '60 days',
+            'when can you start': 'immediately',
+          },
+        }),
+      ),
+    ).toBe('60 days');
+  });
+});
+
+describe('the same question in other words', () => {
+  const taught = { [learnKey('Do you have any outside business activity (advisory, consulting)?')]: 'No' };
+  it('reuses a short answer when nearly every meaningful word matches', () => {
+    expect(taughtFor(taught, 'Do you have any outside business activities, advisory or consulting?')).toBe('No');
+  });
+  it('never mixes questions that differ in a key word, a figure or a company', () => {
+    expect(
+      taughtFor({ [learnKey('Do you have experience with Python?')]: 'Yes' }, 'Do you have experience with Java?'),
+    ).toBeUndefined();
+    expect(
+      taughtFor({ [learnKey('Can you start within 30 days?')]: 'Yes' }, 'Can you start within 90 days?'),
+    ).toBeUndefined();
+    const essay =
+      'Roboflow turns computer vision into practical developer tools, and I have shipped the same kind of pipeline';
+    expect(
+      taughtFor(
+        { [learnKey('Why do you want to join the team at Roboflow?')]: essay },
+        'Why do you want to join the team at OpenArt?',
+      ),
+    ).toBeUndefined();
+    expect(
+      taughtFor(
+        { [learnKey('Are you legally authorized to work in the US?')]: 'No' },
+        'Are you legally authorized to work in India?',
+      ),
+    ).toBeUndefined();
+  });
+  it('hands the AI your closest earlier answers first', () => {
+    const memory = pastAnswers({ ...taughtStart, ...taught }, [
+      'If you were to join OpenArt, how soon would you be able to start?',
+    ]);
+    expect(memory[0]).toMatch(/how soon can you join after receiving offer\nA: immediately/);
+    expect(memory.some((m) => m.includes('outside business'))).toBe(false);
+  });
+});
