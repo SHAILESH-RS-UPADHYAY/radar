@@ -232,11 +232,16 @@ const RULES: [MailKind, RegExp][] = [
 const INVITED =
   /\b(schedul\w* (an? |your )?(interview|call|chat|time)|invit\w* (you )?(to|for) (an? |the )?(interview|call|chat)|interview (invitation|invite|request|scheduled|confirmation)|your availability|book a (time|slot)|calendly\.com|phone screen)\b/i;
 
+// A condition, not a verdict: Clara's receipt said "If you're not selected for this position, keep an eye on our jobs
+// page", and RADAR filed it as a rejection (2026-11-28). The clause runs to the next comma or sentence end.
+const CONDITIONAL = /\b(if|should|in case|in the event|unless|whether)\b[^.!?,;]*/gi;
+
 export function classifyEmail(subject: string, snippet: string, body = ''): MailKind | null {
   const head = subject + '\n' + snippet;
   const rule = (kind: MailKind) => RULES.find(([k]) => k === kind)![1];
   if (rule('offer').test(head)) return 'offer';
-  if (rule('rejection').test(head + '\n' + body) || /\bunfortunately\b/i.test(head)) return 'rejection';
+  const verdicts = (head + '\n' + body).replace(CONDITIONAL, ' ');
+  if (rule('rejection').test(verdicts) || /\bunfortunately\b/i.test(head)) return 'rejection';
   if (rule('expired').test(head)) return 'expired';
   // A confirmation stays a confirmation unless it really invites you to talk.
   if (rule('received').test(head) && !INVITED.test(head)) return 'received';
@@ -292,7 +297,8 @@ export function employerFromMail(from: string, subject: string): string | null {
 const ROLE_PATTERNS = [
   /\b(?:for|to) (?:the|our) (.{3,80}?) (?:position|role|opening|job|vacancy)\b/i,
   /\bapplication for (?:the )?(.{3,80}?)(?: (?:position|role|opening)\b| at\b|[.,!]|$)/im,
-  /\bapplying (?:for|to) (?:the )?(.{3,80}?)(?: (?:position|role)\b| at\b|[.,!]|$)/im,
+  // "Applying for" names a role; "applying to Okta" names the company (122 mail applications got the company as role).
+  /\bapplying for (?:the )?(.{3,80}?)(?: (?:position|role)\b| at\b|[.,!]|$)/im,
   /\b(?:position|role) of (.{3,80}?)(?: at\b|[.,!]|$)/im,
 ];
 
@@ -320,10 +326,14 @@ const words = (s: string) =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
+/** A role without its place or team: "AI-Native Engineer, New Grad (Hybrid)" → "ai native engineer new grad". */
+const roleCore = (title: string) => words(title.split(/\s+[(–—|-]/)[0]);
+/** One role in two spellings: one inside the other, or the same core ("AI Developer (Helsinki)", "AI Developer - LLM"). */
 const sameRole = (a: string, b: string) => {
   const x = words(a);
   const y = words(b);
-  return !!x && !!y && (x.includes(y) || y.includes(x));
+  const core = roleCore(a);
+  return !!x && !!y && (x.includes(y) || y.includes(x) || (core.includes(' ') && core === roleCore(b)));
 };
 /** The company in the mail as a whole word, however it is spelled there ("Tonic.ai", "Tonic AI", "Baseten Labs"). */
 const namesCompany = (hay: string, company: string) => {
@@ -335,21 +345,43 @@ const namesCompany = (hay: string, company: string) => {
   );
 };
 
+/** First words too common to stand for a company on their own ("Open" of OpenAI-like names, "Data", "Global"…). */
+const COMMON_FIRST =
+  /^(open|data|global|smart|first|next|digital|united|american|blue|green|true|deep|super|cloud|tech|group|health|bank|capital|systems|solutions|software|services|network|media|energy|power|north|south|east|west|prime|alpha|nova|bright|clear|future|modern|human|general|your|team)$/;
 /**
  * The application an email is about: the company must appear as a whole word in the sender, subject or snippet.
- * With several roles at one company, the role the email names wins, else the latest application. An email that
- * names a role none of them has is about another application (null), so it is not filed under the wrong one.
+ * Failing that, the company's own first word does ("Clara" for Clara Lending) when the sender's domain or the role
+ * backs it up. With several roles at one company, the role the email names wins, else the latest application sent
+ * by the mail's date `at` (a receipt never comes before its application). An email that names a role none of them has
+ * is about another application (null), so it is not filed under the wrong one.
  */
-export function matchApplication(text: string, apps: Application[], role: string | null = null): Application | null {
+export function matchApplication(
+  text: string,
+  apps: Application[],
+  role: string | null = null,
+  at: string | null = null,
+): Application | null {
   const hay = words(text);
-  const hits = apps.filter((a) => namesCompany(hay, a.company));
+  let hits = apps.filter((a) => namesCompany(hay, a.company));
+  if (!hits.length) {
+    const domain = /@([a-z0-9-]+)\.[a-z.]+/i.exec(text.split('\n')[0])?.[1]?.toLowerCase();
+    hits = apps.filter((a) => {
+      const first = words(a.company).split(' ')[0] || '';
+      if (first.length < 4 || COMMON_FIRST.test(first) || !new RegExp('(^| )' + first + '( |$)').test(hay))
+        return false;
+      const core = roleCore(a.title);
+      return domain === first || (core.includes(' ') && hay.includes(core)) || (!!role && sameRole(a.title, role));
+    });
+  }
   if (!hits.length) return null;
   const byTitle = hits.find(
     (a) => (words(a.title) && hay.includes(words(a.title))) || (role && sameRole(a.title, role)),
   );
   if (byTitle) return byTitle;
   if (role && hits.every((a) => a.title !== 'Application')) return null;
-  return [...hits].sort((a, b) => (b.applied_at || '').localeCompare(a.applied_at || ''))[0];
+  const latest = [...hits].sort((a, b) => (b.applied_at || '').localeCompare(a.applied_at || ''));
+  const by = at ? Date.parse(at) + 600_000 : Infinity; // ten minutes for clocks and slow ATS writes
+  return latest.find((a) => !a.applied_at || Date.parse(a.applied_at) <= by) ?? latest[0];
 }
 
 const ORDER: Stage[] = ['applied', 'screening', 'interview', 'offer'];
@@ -556,7 +588,7 @@ export async function syncGmail(supabase: SupabaseClient, userId: string): Promi
       if (!kind) continue;
       const at = messageDate(msg);
       const role = roleFromMail(subject, body);
-      let app = matchApplication([from, subject, msg.snippet].join('\n'), apps, role);
+      let app = matchApplication([from, subject, msg.snippet].join('\n'), apps, role, at);
       if (!app) {
         const company = isRecruitingMail(from, subject + '\n' + (msg.snippet || ''))
           ? employerFromMail(from, subject)

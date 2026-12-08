@@ -197,6 +197,7 @@ export async function GET() {
     notes: m.notes ?? null,
     resume_version_id: m.resume_version_id ?? null,
     last_event: null as OpsEvent | null,
+    events: [] as OpsEvent[],
     job: {
       id: m.jobs.id,
       title: m.jobs.title,
@@ -230,7 +231,7 @@ export async function GET() {
     },
   }));
 
-  // Latest recruiter reply / RADAR event per application. The table arrives with migration 006.
+  // Recruiter replies and RADAR events per application, newest first (five each). The table arrives with migration 006.
   const applied = formatted.filter((m) => m.status === 'applied');
   if (versionsReady && applied.length) {
     const [{ data: events }, { data: inbox }] = await Promise.all([
@@ -243,17 +244,22 @@ export async function GET() {
           applied.map((m) => m.id),
         )
         .order('occurred_at', { ascending: false })
-        .limit(500),
+        .limit(3000),
       supabase.from('gmail_links').select('email').eq('user_id', userId).maybeSingle(),
     ]);
     // A reply read from Gmail links to the message itself, in the inbox it came from.
     const mailUrl = (id: string) =>
       'https://mail.google.com/mail/u/?authuser=' + encodeURIComponent(inbox?.email || '') + '#all/' + id;
-    const latest = new Map<string, OpsEvent>();
-    for (const { match_id, external_id, ...e } of events || [])
-      if (!latest.has(match_id))
-        latest.set(match_id, { ...e, url: e.source === 'gmail' && external_id ? mailUrl(external_id) : null });
-    for (const m of applied) m.last_event = latest.get(m.id) ?? null;
+    const recent = new Map<string, OpsEvent[]>();
+    for (const { match_id, external_id, ...e } of events || []) {
+      const list = recent.get(match_id) ?? [];
+      if (list.length < 5) list.push({ ...e, url: e.source === 'gmail' && external_id ? mailUrl(external_id) : null });
+      recent.set(match_id, list);
+    }
+    for (const m of applied) {
+      m.events = recent.get(m.id) ?? [];
+      m.last_event = m.events[0] ?? null;
+    }
   }
 
   // Last finished run of the automatic loop, so the dashboard can say when jobs were last refreshed.
