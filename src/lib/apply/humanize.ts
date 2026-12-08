@@ -55,6 +55,7 @@ export const STOCK_PHRASES = [
   'deeply',
   'truly',
   'commitment to',
+  'deep appreciation',
   'at the intersection of',
 ];
 // A single word matches its usual forms (leverage → leveraged, leveraging; passion → passionate), never another
@@ -76,6 +77,10 @@ const TELLS: [RegExp, string][] = [
   [/thank you for (considering|your consideration)|i look forward to/i, 'a stock closing'],
   [/\b(taught|teaching|teaches) me\b/i, 'a lesson tacked on ("taught me")'],
   [/\bthe (hard|tricky|tough|real|interesting|fun) part (was|is)\b/i, 'a staged run-up ("the hard part was")'],
+  [
+    /\b(coffee|caffeine|pizza|stack ?overflow|works on my machine|sleepless|sleep-deprived|(too little|no) sleep)\b/i,
+    'a stock developer joke (coffee, sleep, Stack Overflow): build the dry line on a fact from the materials, or cut it',
+  ],
 ];
 
 /** An answer whose first word is the company's name ("Kaizen replaces…" for Kaizenlabs) describes them, not you. */
@@ -128,9 +133,9 @@ const VALIDATOR = `You review answers a candidate is about to submit on a job ap
 
 Look for: stock or inflated wording, generic praise of the company, rule-of-three lists, sentences that all have the same shape or length, hedging, a neat summary line or a lesson ("taught me") at the end, an opening that describes the company instead of the candidate, over-polished or formal tone, phrases no one types into a form, buzzwords, dashes, exclamation marks, lists, markdown.
 
-Check every claim, story, incident, person and number against the candidate's materials given above the answers. Anything they do not state is invented, and an invented detail is a lie on an application: quote it as an issue. A joke may exaggerate how a real fact felt, but a new event, person, number or detail inside it is invented too.
+Check every claim, story, incident, person and number against the candidate's materials given above the answers. Anything they do not state is invented, and an invented detail is a lie on an application: quote it as an issue. A joke may exaggerate how a real fact felt, but a new event, person, number, habit or detail inside it is invented too. Work the materials credit to a team ("worked with the US team on…") written as the candidate's alone ("I cut") is an overclaim: quote it.
 
-An answer about the candidate, why this company, why a startup, a project or what they want next must carry one dry, self-aware line of humour resting on a fact from the materials. Without one it reads flat: say "no personality: add one dry line built on <a fact you pick>". Never ask for humour on technical, factual, legal, visa or salary questions.
+An answer about the candidate, why this company, why a startup, a project or what they want next must carry one dry, self-aware line of humour resting on a fact from the materials. Without one it reads flat: say 'no personality: add one dry line built on "<exact words from the materials>"'. Never ask for humour on technical, factual, legal, visa or salary questions.
 
 Do not nitpick. If a sharp recruiter would believe a person typed it in a couple of minutes, it is human: no issues. Otherwise quote the exact words or describe the exact pattern for each issue.
 
@@ -140,9 +145,10 @@ const FIXER = `You rewrite job-application answers so they read like the candida
 
 Rules:
 - Fix every issue listed for an answer. Keep every fact, number, name and claim the materials support; add none they do not. A detail the review calls invented goes, even if the answer gets shorter.
+- Work the materials credit to a team stays the team's: "we" or "with the US team", never "I cut".
 - Answer the question asked, from the candidate's side. The first sentence is about the candidate, never a description of the company.
 - First person, plain words, contractions where natural. Mix short and longer sentences. One concrete detail beats three adjectives. No summary line at the end.
-- Where the question invites personality, the answer carries one dry line of humour that rests on a fact in the materials (it may exaggerate how that fact felt, never add an event, person or number). Add one when the review asks for it. Never on technical, factual, legal, visa or salary questions.
+- Where the question invites personality, the answer carries one dry line of humour that rests on a fact in the materials (it may exaggerate how that fact felt, never add an event, person or number). When the review asks for one, build it on the words it quotes. No stock developer jokes (coffee, caffeine, sleep, pizza, Stack Overflow). Never on technical, factual, legal, visa or salary questions.
 - Keep the length the answer had (or shorter). No dashes, exclamation marks, semicolons, lists, markdown or emojis.
 
 Reply with JSON only: {"answers":[{"name":"<name>","value":"<the rewritten answer>"}]}`;

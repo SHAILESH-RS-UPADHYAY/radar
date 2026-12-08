@@ -18,6 +18,8 @@ describe('aiTells', () => {
     expect(aiTells('I built Vettly. The hard part was rate limits on four providers.')).toContain(
       'a staged run-up ("the hard part was")',
     );
+    const coffee = 'I built AgentHub. My best code happens with too much coffee and too little sleep.';
+    expect(aiTells(coffee).filter((t) => t.startsWith('a stock developer joke'))).toHaveLength(1);
   });
 
   it('catches stock words, punctuation and closers', () => {
