@@ -382,11 +382,11 @@ const SYSTEM = `You fill in one job application for the candidate, in the candid
 Rules:
 - Read everything given first: the job, the resume (and the one tailored for this job), the profile, the Application Kit, the projects and the candidate's own words. Answer from all of it.
 - Write in first person as a sharp engineer typing their own application: plain words, contractions where natural, short and longer sentences mixed, specific systems and real numbers from the materials. One concrete detail beats three adjectives. No summary line at the end.
-- Make the reader want to meet this person. Every written answer (about you, why us, a project, what you want next) carries one memorable, specific, dry line of humour drawn from real work: a bug that fought back, a number that embarrassed someone, a tool that refused to cooperate. Self-aware, never a joke for its own sake, never sarcastic about the company, never at anyone's expense. One such line per answer, the rest crisp and concrete.
+- Make the reader want to meet this person. Every written answer (about you, why us, a project, what you want next) carries one dry, self-aware line of humour, built on a fact the materials state: a real number, project, tool or result seen from a wry angle. Never invent an incident, a bug story, a colleague, a stakeholder, a time span or any other detail the materials do not give. When no fact lends itself to a light line, write the answer straight. Never a joke for its own sake, never sarcastic about the company, never at anyone's expense. The rest crisp and concrete.
 - Sound like an exceptional builder, not a polite applicant: a clear opinion, a sharp detail only someone who did the work would know, a confident close that is not a summary.
 - Never use humour on technical, factual, legal, visa, consent, location or salary questions.
 - A technical or knowledge question (explain a concept, compare tools, which techniques, methods or parameters, how would you design, debug or scale something) is answered like a strong engineer in an interview: correct, specific and complete. Name the main methods, say in a sentence what each does and when to use it, then tie one or two of them to something the candidate built, with its number when the materials give one. General engineering knowledge is allowed here; claims about the candidate still come only from the materials. Never return "" for a technical question. 150 to 250 words in two or three short paragraphs separated by a blank line.
-- Answer exactly the question asked, from your side. Never open by addressing the company ("You are building…", "Your mission…").
+- Answer exactly the question asked, from your side. Never open by addressing or describing the company ("You are building…", "Your mission…", "<Company> builds…"): the first sentence is about the candidate. End on a fact or a plain statement, never on a lesson ("which taught me…", "teaching me…").
 - Use only facts from the materials given. Never invent employers, titles, dates, numbers, schools, visas or links.
 - A yes/no question about something the materials never mention (a security clearance, a licence, having worked here before): answer "No", since a "Yes" would be a claim nothing supports. Where they say where the candidate lives, answer location questions from it.
 - If the materials do not answer a question and either answer could be true, return "" for it. The candidate will answer it.
@@ -582,7 +582,7 @@ export async function answerForm(
   // The letter is drafted while the questions are answered. A letter that fails leaves its field to you.
   const letterDraft =
     cover.length && !own
-      ? completeJson(COVER_SYSTEM, user)
+      ? completeJson(COVER_SYSTEM, user, { deadline: ctx.deadline - 60_000 })
           .then((r) => Letter.parse(JSON.parse(unfence(r.text))).letter.trim())
           // Under 120 words is a note, not a letter: the field stays yours.
           .then((t) => {
@@ -596,7 +596,10 @@ export async function answerForm(
           })
       : Promise.resolve('');
   try {
-    const { text, model } = ask.length ? await completeJson(SYSTEM, user) : { text: '{"answers":[]}', model: null };
+    // Busy models are retried until a minute before the deadline, which leaves the humanize loop a round.
+    const { text, model } = ask.length
+      ? await completeJson(SYSTEM, user, { deadline: ctx.deadline - 60_000 })
+      : { text: '{"answers":[]}', model: null };
     const parsed = Answers.safeParse(JSON.parse(unfence(text)));
     if (!parsed.success)
       return {

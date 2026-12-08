@@ -66,7 +66,8 @@ function fakeModel(opts: { flagRounds: number; fix?: (a: string) => string; fail
     const isReview = system.startsWith('You review');
     calls.push(isReview ? 'review' : 'fix');
     if (isReview) {
-      const answers = JSON.parse(user) as { name: string }[];
+      // The reviewer gets the materials first, then the answers.
+      const answers = JSON.parse(user.split('<answers>\n')[1].split('\n</answers>')[0]) as { name: string }[];
       const flag = reviews++ < opts.flagRounds;
       return {
         model: 'fake',

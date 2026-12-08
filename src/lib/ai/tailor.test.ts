@@ -12,6 +12,7 @@ import { SIM_CEIL, SIM_FLOOR } from '@/lib/ai/matcher';
 import {
   aiEngine,
   aiProviders,
+  completeJson,
   cosine,
   parseJsonReply,
   planTailoring,
@@ -129,6 +130,7 @@ describe('AI providers (Anthropic · Gemini · Grok)', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
+    vi.useRealTimers();
   });
 
   it('orders providers: AI_PROVIDER first, then any other with a key', () => {
@@ -222,6 +224,9 @@ describe('AI providers (Anthropic · Gemini · Grok)', () => {
   });
 
   it('falls back to Groq when every Gemini model is rate limited', async () => {
+    // Later than any rest an earlier test gave a model.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() + 3_600_000);
     vi.stubEnv('ANTHROPIC_API_KEY', '');
     vi.stubEnv('XAI_API_KEY', '');
     vi.stubEnv('GEMINI_MODEL', '');
@@ -236,12 +241,43 @@ describe('AI providers (Anthropic · Gemini · Grok)', () => {
     vi.stubGlobal('fetch', fetchMock);
     const result = await planTailoring(r, profile, job);
     expect(result.model).toBe('groq:openai/gpt-oss-120b');
-    const urls = fetchMock.mock.calls.slice(0, 3).map((c) => String(c[0]));
-    // Flash, then Flash-Lite (its own free quota), then Groq.
+    const urls = fetchMock.mock.calls.slice(0, 4).map((c) => String(c[0]));
+    // Flash, then each Flash-Lite (its own free quota), then Groq.
     expect(urls.filter((u) => u.includes('googleapis')).map((u) => u.split('/models/')[1].split(':')[0])).toEqual([
       'gemini-3.8-flash',
       'gemini-3.5-flash-lite',
+      'gemini-3.1-flash-lite',
     ]);
     expect(urls.at(-1)).toBe('https://api.groq.com/openai/v1/chat/completions');
+  });
+
+  it('rests a busy Gemini model, and waits a round when every model is busy', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() + 7_200_000);
+    vi.stubEnv('ANTHROPIC_API_KEY', '');
+    vi.stubEnv('XAI_API_KEY', '');
+    vi.stubEnv('GROQ_API_KEY', '');
+    vi.stubEnv('GEMINI_MODEL', '');
+    vi.stubEnv('GEMINI_API_KEY', 'g');
+    vi.stubEnv('AI_PROVIDER', '');
+    const busy = () => reply(503, { error: { message: 'This model is currently experiencing high demand.' } });
+    const fetchMock = vi.fn<(url: RequestInfo | URL) => Promise<Response>>(async (url) =>
+      String(url).includes('gemini-3.1-flash-lite') ? reply(200, gemini('{"ok":true}')) : busy(),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    expect((await completeJson('s', 'u')).model).toBe('gemini:gemini-3.1-flash-lite');
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    // The two busy models rest for a minute, so the next call goes straight to the one that answered.
+    fetchMock.mockClear();
+    await completeJson('s', 'u');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    // Every model busy: one more round after a short wait.
+    vi.setSystemTime(Date.now() + 120_000);
+    let calls = 0;
+    fetchMock.mockClear();
+    fetchMock.mockImplementation(async () => (++calls > 3 ? reply(200, gemini('{"ok":true}')) : busy()));
+    expect((await completeJson('s', 'u')).model).toBe('gemini:gemini-3.8-flash');
+    expect(fetchMock).toHaveBeenCalledTimes(4);
   });
 });

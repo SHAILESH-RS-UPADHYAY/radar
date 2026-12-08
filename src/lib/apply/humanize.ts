@@ -74,6 +74,7 @@ const TELLS: [RegExp, string][] = [
   [/^\s*(as an?\b|i am writing|i'?m writing|with (over|more than) \d+)/i, 'a stock opening'],
   [/^\s*(you('re| are)\b|your (team|company|mission|work|product)\b)/i, 'opens by addressing the company'],
   [/thank you for (considering|your consideration)|i look forward to/i, 'a stock closing'],
+  [/\b(taught|teaching|teaches) me\b/i, 'a lesson tacked on ("taught me")'],
 ];
 
 /** Everything in one answer that reads machine-written, by RADAR's own rules. Pure, for tests. */
@@ -109,9 +110,11 @@ export function scrub(text: string): string {
     .trim();
 }
 
-const VALIDATOR = `You review answers a candidate is about to submit on a job application, and you are strict: your job is to catch anything that would make a recruiter think an AI wrote it.
+const VALIDATOR = `You review answers a candidate is about to submit on a job application, and you are strict: your job is to catch anything that would make a recruiter think an AI wrote it, and anything the candidate's materials do not back up.
 
-Look for: stock or inflated wording, generic praise of the company, rule-of-three lists, sentences that all have the same shape or length, hedging, a neat summary line at the end, over-polished or formal tone, phrases no one types into a form, buzzwords, dashes, exclamation marks, lists, markdown.
+Look for: stock or inflated wording, generic praise of the company, rule-of-three lists, sentences that all have the same shape or length, hedging, a neat summary line or a lesson ("taught me") at the end, an opening that describes the company instead of the candidate, over-polished or formal tone, phrases no one types into a form, buzzwords, dashes, exclamation marks, lists, markdown.
+
+Check every claim, story, incident, person, number and joke against the candidate's materials given above the answers. Anything they do not state is invented, and an invented detail is a lie on an application: quote it as an issue.
 
 Do not nitpick. If a sharp recruiter would believe a person typed it in a couple of minutes, it is human: no issues. Otherwise quote the exact words or describe the exact pattern for each issue.
 
@@ -120,10 +123,10 @@ Reply with JSON only: {"reviews":[{"name":"<name>","human":true or false,"issues
 const FIXER = `You rewrite job-application answers so they read like the candidate typed them, in their own voice.
 
 Rules:
-- Fix every issue listed for an answer. Keep every fact, number, name and claim; add none that the candidate's materials do not support.
+- Fix every issue listed for an answer. Keep every fact, number, name and claim the materials support; add none they do not. A detail the review calls invented goes, even if the answer gets shorter.
 - Answer the question asked, from the candidate's side. Never open by addressing the company ("You are building…").
 - First person, plain words, contractions where natural. Mix short and longer sentences. One concrete detail beats three adjectives. No summary line at the end.
-- A light, dry touch of humour is fine only where the question invites personality. Never on factual, legal, visa or salary questions.
+- Keep a dry line of humour only where the question invites personality and the line rests on a fact in the materials. Never on factual, legal, visa or salary questions.
 - Keep the length the answer had (or shorter). No dashes, exclamation marks, semicolons, lists, markdown or emojis.
 
 Reply with JSON only: {"answers":[{"name":"<name>","value":"<the rewritten answer>"}]}`;
@@ -173,7 +176,13 @@ export async function humanize(
     }
     let reviewed = false;
     try {
-      const review = Review.safeParse(JSON.parse(unfence((await complete(VALIDATOR, JSON.stringify(answers))).text)));
+      // The reviewer reads the materials too, so it can catch a detail they do not back up.
+      const { text } = await complete(
+        VALIDATOR,
+        `${opts.context}\n\n<answers>\n${JSON.stringify(answers)}\n</answers>`,
+        { deadline: opts.deadline },
+      );
+      const review = Review.safeParse(JSON.parse(unfence(text)));
       if (review.success) {
         reviewed = true;
         for (const r of review.data.reviews)
@@ -199,6 +208,7 @@ export async function humanize(
       const { text } = await complete(
         FIXER,
         `${opts.context}\n\n<answers_to_fix>\n${JSON.stringify(flagged)}\n</answers_to_fix>`,
+        { deadline: opts.deadline },
       );
       const rewrite = Rewrite.safeParse(JSON.parse(unfence(text)));
       if (!rewrite.success) break;
