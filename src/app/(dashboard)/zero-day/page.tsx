@@ -1,12 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { UserButton } from '@clerk/nextjs';
 import { RadarLogo } from '@/components/hud/RadarLogo';
 import { HudPanel, StatusLight } from '@/components/hud/Hud';
 import { Toast, type Notice } from '@/components/hud/Toast';
 import { NeedsYou, QueueBoard } from '@/components/autopilot/Board';
+import { Loadout } from '@/components/autopilot/Loadout';
 import { useRunner, type QueueRow } from '@/components/autopilot/useRunner';
 import { useApi } from '@/lib/hooks/use-api';
 import { autopilotExtension, useExtension } from '@/lib/integrations/extension';
@@ -59,7 +60,7 @@ export default function AutopilotPage() {
   const save = async (change: Partial<AutopilotSettings>) => {
     if (!today) return;
     const next = { ...today.settings, ...change };
-    setToday({ ...today, settings: next });
+    setToday((t) => (t ? { ...t, settings: { ...t.settings, ...change } } : t));
     const res = await api('/api/autopilot', {
       method: 'PATCH',
       headers: { 'content-type': 'application/json' },
@@ -67,6 +68,19 @@ export default function AutopilotPage() {
     });
     if (!res.ok) return setNotice({ tone: 'alert', text: 'Could not save that setting.' });
     autopilotExtension.schedule(next.enabled, next.schedule);
+  };
+  // A drag or a run of taps changes a count many times: the screen follows each one, the server gets the last.
+  const pending = useRef<Partial<AutopilotSettings>>({});
+  const saveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const saveSoon = (change: Partial<AutopilotSettings>) => {
+    setToday((t) => (t ? { ...t, settings: { ...t.settings, ...change } } : t));
+    pending.current = { ...pending.current, ...change };
+    clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => {
+      const all = pending.current;
+      pending.current = {};
+      void save(all);
+    }, 400);
   };
 
   const start = async () => {
@@ -201,25 +215,10 @@ export default function AutopilotPage() {
                   <span>{s.dryRun ? 'ON · TAP FOR LIVE' : 'SUBMITS · 5 s COUNTDOWN'}</span>
                 </button>
 
+                <div className="mt-5">
+                  <Loadout settings={s} rows={rows} bar={today.bar} onChange={saveSoon} />
+                </div>
                 <div className="mt-5 grid grid-cols-2 gap-3">
-                  {(
-                    [
-                      ['vault', 'GHOST MODE / DAY'],
-                      ['overclock', 'OVERCLOCK / DAY'],
-                    ] as const
-                  ).map(([k, text]) => (
-                    <label key={k}>
-                      <span className={label}>{text}</span>
-                      <input
-                        type="number"
-                        min={0}
-                        max={50}
-                        value={s[k]}
-                        onChange={(e) => void save({ [k]: Number(e.target.value) })}
-                        className={field}
-                      />
-                    </label>
-                  ))}
                   <label>
                     <span className={label}>TABS AT ONCE</span>
                     <input

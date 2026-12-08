@@ -871,3 +871,93 @@ body {
     letter-spacing: 0.18em;
   }
 }
+
+/* ---- ZERO-DAY loadout (components/autopilot/Loadout): magazine and odometer ---- */
+.loadout-in {
+  animation: log-in 0.35s ease-out;
+}
+.loadout-slot {
+  transition:
+    background-color 0.25s ease,
+    border-color 0.25s ease,
+    box-shadow 0.25s ease;
+  animation: loadout-slot 0.3s ease-out both;
+}
+@keyframes loadout-slot {
+  from {
+    opacity: 0;
+    transform: scaleY(0.3);
+  }
+}
+/* The range sits over the slots, unseen; its keyboard focus ring still shows. */
+.loadout-range {
+  appearance: none;
+  background: transparent;
+  margin: 0;
+}
+.loadout-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 44px;
+  background: transparent;
+}
+.loadout-range::-moz-range-thumb {
+  width: 14px;
+  height: 44px;
+  background: transparent;
+  border: 0;
+}
+.loadout-reel {
+  transition: transform 0.6s cubic-bezier(0.2, 0.9, 0.25, 1.18);
+}
+.loadout-bar {
+  transition: width 0.45s cubic-bezier(0.2, 0.9, 0.2, 1);
+}
+.loadout-shake-a {
+  animation: loadout-shake-a 0.32s ease;
+}
+.loadout-shake-b {
+  animation: loadout-shake-b 0.32s ease;
+}
+/* Two copies of one shake, so each press at a limit restarts it. */
+@keyframes loadout-shake-a {
+  20% {
+    transform: translateX(-6px);
+  }
+  40% {
+    transform: translateX(5px);
+  }
+  60% {
+    transform: translateX(-3px);
+  }
+  80% {
+    transform: translateX(2px);
+  }
+}
+@keyframes loadout-shake-b {
+  20% {
+    transform: translateX(-6px);
+  }
+  40% {
+    transform: translateX(5px);
+  }
+  60% {
+    transform: translateX(-3px);
+  }
+  80% {
+    transform: translateX(2px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loadout-in,
+  .loadout-slot,
+  .loadout-shake-a,
+  .loadout-shake-b {
+    animation: none;
+  }
+  .loadout-slot,
+  .loadout-reel,
+  .loadout-bar {
+    transition: none;
+  }
+}

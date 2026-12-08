@@ -3,6 +3,7 @@ import {
   deadQueueRows,
   cleanAutopilot,
   DEFAULT_AUTOPILOT,
+  loadOf,
   notEligible,
   pickQueue,
   runDate,
@@ -245,5 +246,30 @@ describe('deadQueueRows', () => {
       row('done', 'submitted', false, '2026-12-07T09:00:00Z'),
     ];
     expect(deadQueueRows(rows, now)).toEqual({ closed: ['closed'], stuck: ['stuck', 'sending'] });
+  });
+});
+
+describe('loadOf', () => {
+  const row = (score: number, status: string, tailored: string | null = null) => ({
+    status,
+    tailored_id: tailored,
+    match_scores: { score },
+  });
+  const rows = [
+    row(92, 'submitted'),
+    row(85, 'queued'),
+    row(81, 'needs_you'),
+    row(79, 'queued'),
+    row(75, 'queued', 't1'),
+    row(70, 'filling'),
+    row(60, 'skipped'),
+  ];
+  it('fills ready jobs first, then near misses to tailor, then slots with no job yet', () => {
+    expect(loadOf(rows, 80, 'vault', 10)).toEqual({ ready: 2, tailor: 0, empty: 8 });
+    expect(loadOf(rows, 80, 'overclock', 10)).toEqual({ ready: 2, tailor: 1, empty: 7 });
+  });
+  it('never shows more than the count you set', () => {
+    expect(loadOf(rows, 80, 'overclock', 2)).toEqual({ ready: 2, tailor: 0, empty: 0 });
+    expect(loadOf(rows, 80, 'vault', 0)).toEqual({ ready: 0, tailor: 0, empty: 0 });
   });
 });
