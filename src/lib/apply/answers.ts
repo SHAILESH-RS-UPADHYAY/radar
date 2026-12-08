@@ -84,10 +84,106 @@ export function taughtFor(learned: Record<string, string> | undefined, label: st
   if (!learned) return undefined;
   const key = learnKey(label);
   if (learned[key]) return learned[key];
-  if (key.length < 60) return undefined;
-  const head = key.slice(0, 60);
-  const hit = Object.keys(learned).find((k) => k.length >= 60 && k.slice(0, 60) === head);
-  return hit ? learned[hit] : undefined;
+  if (key.length >= 60) {
+    const head = key.slice(0, 60);
+    const hit = Object.keys(learned).find((k) => k.length >= 60 && k.slice(0, 60) === head);
+    if (hit) return learned[hit];
+  }
+  return similarTaught(learned, label);
+}
+
+/** A question answered yes or no: "Are you able to join within the next 1-2 months?", "Can you start in 30 days?". */
+export const YES_NO_QUESTION = /^(are|is|do|does|did|have|has|can|could|will|would|were|was|shall)\b/;
+const FILLER = new Set(
+  'the a an and or of to in on at for with by from your you yours are is do does did have has can could will would were was be been this that these those what which who whom whose when where why how any if please our we us its it as per so not'.split(
+    ' ',
+  ),
+);
+/** One word's plain form: "activities" → activity, "roles" → role, "joining" → join (business, status stay). */
+const stem = (w: string) =>
+  w.length < 4
+    ? w
+    : w.endsWith('ies')
+      ? w.slice(0, -3) + 'y'
+      : /(ss|us)$/.test(w)
+        ? w
+        : /(ches|shes|xes|zes)$/.test(w)
+          ? w.slice(0, -2)
+          : w.endsWith('s')
+            ? w.slice(0, -1)
+            : w.endsWith('ing') && w.length > 5
+              ? w.slice(0, -3)
+              : w.endsWith('ed') && w.length > 4
+                ? w.slice(0, -2)
+                : w;
+/** The words that carry a question's meaning, in their plain form ("activities" and "activity" are one word). */
+const meaning = (question: string) =>
+  learnKey(question)
+    .split(' ')
+    .filter((w) => w && !FILLER.has(w))
+    .map(stem);
+/** Every figure a question names ("within 30 days", "1-2 months"): two questions with different figures differ. */
+const figures = (question: string) => (learnKey(question).match(/\d+/g) || []).sort().join(',');
+
+/**
+ * The same question in other words, answered on an earlier form: "Do you have any outside business activities or
+ * advisory roles?" after "Do you have any outside business activity (advisory, consulting)?". Counts only when the
+ * two share nearly all their meaningful words, ask yes/no alike and name the same figures, and only for a short
+ * answer: a long one was written for the company that asked, so it is never carried to another this way.
+ */
+function similarTaught(learned: Record<string, string>, label: string): string | undefined {
+  const want = meaning(label);
+  if (want.length < 3) return undefined;
+  const yesNo = YES_NO_QUESTION.test(learnKey(label));
+  let best: string | undefined;
+  let top = 0;
+  for (const [question, answer] of Object.entries(learned)) {
+    if (answer.length > 60 || YES_NO_QUESTION.test(question) !== yesNo || figures(question) !== figures(label))
+      continue;
+    const have = new Set(meaning(question));
+    const shared = want.filter((w) => have.has(w)).length;
+    const overlap = shared / new Set([...want, ...have]).size;
+    if (overlap > top) [best, top] = [answer, overlap];
+  }
+  return top >= 0.8 ? best : undefined;
+}
+
+/**
+ * When you can start, however the form asks: "notice period", "earliest start date", "date of joining", "how soon
+ * would you be able to start?" (OpenArt, missed on 2026-12-08), "are you able to join within the next 1-2 months?".
+ */
+export const START_QUESTION =
+  /notice period|earliest\b.*\b(start|join|availab)|start date|date of joining|joining (date|time)|when (can|could|would|will) you (start|join|begin)|how (soon|quickly|early)\b.*\b(start|join|begin)|(able|available|availability|ready) to (start|join|begin)|can you (start|join)\b|time to join|start working/;
+/** A notice period that means now: "Immediately", "0", "0 days", "ASAP", "Immediate (no notice period)". */
+const IMMEDIATE = /^(0+( days?)?|immediate(ly)?\b.*|asap|right away|available now|now|no notice( period)?)$/i;
+
+/**
+ * Your notice period: the Application Kit's, else what you said on earlier forms when they asked when you could
+ * start ("immediately", "0", "Immediately (no notice period)" all mean now). Empty when neither says.
+ */
+export function noticeOf(c: Pick<Candidate, 'noticePeriod' | 'learned'>): string {
+  if (c.noticePeriod?.trim()) return c.noticePeriod.trim();
+  const said = Object.entries(c.learned || {})
+    .filter(([q, a]) => START_QUESTION.test(q) && !YES_NO_QUESTION.test(q) && a.trim() && a.length <= 40)
+    .map(([, a]) => a.trim());
+  if (!said.length) return '';
+  const now = said.filter((a) => IMMEDIATE.test(a)).length;
+  return now * 2 >= said.length ? 'Immediately' : said.filter((a) => !IMMEDIATE.test(a)).at(-1)!;
+}
+
+/** The earliest choice a start-date list offers: "Immediately" or "ASAP", else the fewest days, weeks or months. */
+export function earliestOption(options: string[]): string {
+  const now = options.find((o) =>
+    /\b(immediate(ly)?|asap|right away|straight away|available now)\b|^\s*0\s*(days?)?\b|less than (1|one|2|two) weeks?/i.test(
+      o,
+    ),
+  );
+  if (now) return now;
+  const days = (o: string) => {
+    const m = /(\d+)\s*\+?\s*(?:-\s*\d+\s*)?(day|week|month)/i.exec(o);
+    return m ? Number(m[1]) * ({ d: 1, w: 7, m: 30 } as Record<string, number>)[m[2][0].toLowerCase()] : Infinity;
+  };
+  return [...options].filter((o) => days(o) < Infinity).sort((a, b) => days(a) - days(b))[0] || '';
 }
 
 /** "How did you hear about us?" taught as "Company website" on a form whose list says "Careers Page" (or only Other). */
@@ -219,6 +315,17 @@ export function fillFromProfile(
     return field.options?.length
       ? option(pickOption(field.options, c.willingToRelocate))
       : text(c.willingToRelocate === 'yes' ? 'Yes' : 'No');
+  // When you can start, however it is asked. "Start date month / year" in an employment block is a past date.
+  if (START_QUESTION.test(label) && !/\b(month|year)\b|\bdid you\b|employment|graduat/.test(label)) {
+    const notice = noticeOf(c);
+    if (!notice) return null;
+    const now = IMMEDIATE.test(notice);
+    // "Are you able to join within the next 1-2 months?": yes when you can start now; otherwise it stays open.
+    if (YES_NO_QUESTION.test(learnKey(field.label)))
+      return now ? (field.options?.length ? option(yesNo(field.options, 'yes')) : text('Yes')) : null;
+    if (field.options?.length) return option(now ? earliestOption(field.options) : pickOption(field.options, notice));
+    return text(now ? (/notice/.test(label) ? 'Immediately (no notice period)' : 'Immediately') : notice);
+  }
   if (field.type === 'select' || field.type === 'multiselect') {
     const eeo: [RegExp, string][] = [
       [/\bgender\b/, c.gender],
@@ -241,19 +348,15 @@ export function fillFromProfile(
     return null;
   }
 
-  // An employment block's "Company name" is where you work now, never the company you are applying to.
+  // An employment block's "Company name" is where you work now, never the company you are applying to. A question
+  // about it ("When did you start at your current company?", "Why are you leaving…") is not asking its name.
   if (
-    /current (company|employer)|\borg\b|organi[sz]ation/.test(label) ||
+    (/current (company|employer)|\borg\b|organi[sz]ation/.test(label) &&
+      !/^(when|since when|how|why|what made|did|do)\b/.test(field.label.toLowerCase().trim())) ||
     /^(company|employer)( name)?\s*\*?$/.test(field.label.toLowerCase().trim())
   )
     return text(c.currentCompany);
   if (/current (title|role|position)|job title/.test(label)) return text(c.currentTitle);
-  // "Start date month / year" in an employment block is a past date, not your availability.
-  if (
-    /notice period|earliest.*start|start date|when can you (start|join)|available to start/.test(label) &&
-    !/\b(month|year)\b/.test(label)
-  )
-    return text(/^0+( days?)?$/i.test(c.noticePeriod.trim()) ? 'Immediate (no notice period)' : c.noticePeriod);
   // A bare small number with no currency is lakhs a year (how Indian forms ask): say so.
   const unit = (a: string) => c.currency || (/^\d+(\.\d+)?$/.test(a.trim()) && Number(a) < 200 ? 'LPA' : '');
   const pay = (amount: string) => text(amount ? [amount, unit(amount)].filter(Boolean).join(' ') : '');
@@ -295,9 +398,31 @@ Rules:
 - Pay for a job outside India is in that job's currency (USD unless the posting says otherwise), taken from the range in the job text when it has one; for a job in India use the candidate's figure in LPA.
 - Pay and notice answers carry their unit: "8 LPA", "Immediate (no notice period)", never a bare number.
 - A field that lists options: the value must be exactly one of the options (multi-select: an array of them).
+- answers_i_gave_before are the candidate's own answers on earlier forms. A question here that asks the same thing in other words gets that same answer, in the shape this field needs (a listed option, yes or no, or the same words). An answer written about another company never answers a question about this one.
 - Never write: ${STOCK_PHRASES.join(', ')}. No emojis, exclamation marks, dashes, semicolons, lists or markdown.
 
 Reply with JSON only: {"answers":[{"name":"<field name>","value":"<text>" or ["<option>", ...]}]}`;
+
+/**
+ * Your answers from earlier forms that are closest to these questions, best first: what the AI reads so the same
+ * question in other words gets the same answer. Pure.
+ */
+export function pastAnswers(learned: Record<string, string> | undefined, questions: string[], max = 12): string[] {
+  if (!learned || !questions.length) return [];
+  const asked = questions.map((q) => new Set(meaning(q)));
+  return Object.entries(learned)
+    .map(([question, answer]) => {
+      const words = meaning(question);
+      const closeness = Math.max(
+        ...asked.map((a) => words.filter((w) => a.has(w)).length / Math.max(new Set([...words, ...a]).size, 1)),
+      );
+      return { question, answer, closeness };
+    })
+    .filter((p) => p.closeness >= 0.25)
+    .sort((a, b) => b.closeness - a.closeness)
+    .slice(0, max)
+    .map((p) => `Q: ${p.question}\nA: ${p.answer.slice(0, 300)}`);
+}
 
 const COVER =
   /cover[\s_-]?letter|motivation(al)? letter|letter of motivation|anschreiben|message to the hiring (team|manager)/i;
@@ -420,6 +545,10 @@ export async function answerForm(
     };
   }
 
+  const memory = pastAnswers(
+    c.learned,
+    ask.map((f) => f.label),
+  );
   const candidate = [
     `NAME: ${c.fullName}`,
     c.currentTitle || c.currentCompany ? `NOW: ${[c.currentTitle, c.currentCompany].filter(Boolean).join(' at ')}` : '',
@@ -432,7 +561,7 @@ export async function answerForm(
       ? `NEEDS VISA SPONSORSHIP FOR THIS JOB: ${sponsorshipFor(ctx.job.location, c.needsSponsorship)}`
       : '',
     c.willingToRelocate ? `WILLING TO RELOCATE: ${c.willingToRelocate}` : '',
-    c.noticePeriod ? `NOTICE PERIOD: ${c.noticePeriod}` : '',
+    noticeOf(c) ? `NOTICE PERIOD: ${noticeOf(c)}` : '',
     c.expectedCtc ? `EXPECTED PAY: ${c.expectedCtc} ${c.currency}` : '',
     c.voiceNotes ? `IN MY OWN WORDS: ${c.voiceNotes}` : '',
     ...c.projects.map((p) => `PROJECT I BUILT: ${p.name} (${p.url})${p.note ? ' - ' + p.note : ''}`),
@@ -444,6 +573,7 @@ export async function answerForm(
     ctx.tailoredText
       ? `<resume_tailored_for_this_job>\n${ctx.tailoredText.slice(0, 4000)}\n</resume_tailored_for_this_job>`
       : '',
+    memory.length ? `<answers_i_gave_before>\n${memory.join('\n\n')}\n</answers_i_gave_before>` : '',
     `<questions>\n${JSON.stringify(ask.map((f) => ({ name: f.name, label: f.label, type: f.type, required: f.required, ...(f.options ? { options: f.options } : {}), ...(f.help ? { help: f.help } : {}) })))}\n</questions>`,
   ]
     .filter(Boolean)

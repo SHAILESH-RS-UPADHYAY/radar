@@ -72,7 +72,8 @@ export const learnKey = (question: string) =>
     .replace(/[^a-z0-9]+/g, ' ')
     .trim()
     .slice(0, 200);
-const MAX_LEARNED = 200;
+// 200 until 2026-12-08: the owner had hit it, so every new answer pushed out an old one.
+const MAX_LEARNED = 1000;
 
 /** An Application Kit from the browser (or the database) → every field present, trimmed and capped. */
 // The extension panel's own text, learned by mistake before 1.9.2.
