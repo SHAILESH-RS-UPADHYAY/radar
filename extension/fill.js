@@ -1852,9 +1852,11 @@
   }
 
   async function autoFinish(packet, hud) {
-    // Only the consent classes you pre-approved are ticked; arbitration and anything else never are.
+    // Only the consent classes you pre-approved are ticked; arbitration never is. 'other' covers any box that reads as
+    // a consent ("I agree", "I acknowledge"), never a required box that asks something else.
     for (const q of questions()) {
-      const pre = AUTO.consents.includes(radarPreflight.consentClass(q.label));
+      const cls = radarPreflight.consentClass(q.label);
+      const pre = AUTO.consents.includes(cls) && (cls !== 'other' || CONSENTISH.test(q.label));
       if (q.kind === 'checkbox' && q.required && !answered(q) && pre) q.el.click();
     }
     await sleep(600);

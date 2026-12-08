@@ -12,6 +12,8 @@ import { useRunner, type QueueRow } from '@/components/autopilot/useRunner';
 import { useApi } from '@/lib/hooks/use-api';
 import { autopilotExtension, useExtension } from '@/lib/integrations/extension';
 import { CONSENTS, type AutopilotSettings } from '@/lib/autopilot/autopilot';
+import { isAnywhere } from '@/lib/geo/city-companies';
+import { ModeBanner } from '@/components/autopilot/ModeBanner';
 
 interface Today {
   settings: AutopilotSettings;
@@ -27,6 +29,7 @@ const CONSENT_LABEL: Record<(typeof CONSENTS)[number], string> = {
   privacy: 'Privacy notice / data processing',
   accurate: '"My information is accurate"',
   talent_pool: 'Keep me in the talent pool',
+  other: 'Any other consent ("I agree", "I acknowledge")',
 };
 const field =
   'w-full border border-phosphor/25 bg-black px-3 py-2 font-mono text-xs text-phosphor outline-none focus:border-phosphor';
@@ -113,6 +116,8 @@ export default function AutopilotPage() {
   const rows = runner.view;
   const count = (...s: QueueRow['status'][]) => rows.filter((r) => s.includes(r.status)).length;
   const s = today?.settings;
+  // "Anywhere" in the cities ZERO-DAY uses means every place counts: the remote and India-only switches add nothing.
+  const anywhere = !!s && (s.cities.length ? s.cities : (today?.cities ?? [])).some(isAnywhere);
 
   return (
     <div className="relative min-h-screen bg-void">
@@ -141,14 +146,7 @@ export default function AutopilotPage() {
         <h1 className="mt-2 font-mono text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
           ZERO-DAY<span className="caret-blink text-phosphor">_</span>
         </h1>
-        <p className="mt-2 text-sm text-dim">
-          Today&apos;s jobs in your exact cities, filled and checked one after another in background tabs.{' '}
-          <span className="text-hud-amber">
-            {s?.dryRun
-              ? 'DRY RUN: nothing is ever submitted.'
-              : 'LIVE: every form that passes pre-flight is submitted after a 5 s countdown you can FREEZE.'}
-          </span>
-        </p>
+        {s && <ModeBanner dryRun={s.dryRun} />}
 
         {error ? (
           <div className="mt-8 max-w-xl">
@@ -282,20 +280,34 @@ export default function AutopilotPage() {
                     ['remote', 'Include remote roles'],
                     ['countryOnly', 'Include "India"-only postings'],
                   ] as const
-                ).map(([k, text]) => (
-                  <label
-                    key={k}
-                    className="mt-3 flex cursor-pointer items-center gap-2 font-mono text-[11px] text-phosphor/80"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={s[k]}
-                      onChange={(e) => void save({ [k]: e.target.checked })}
-                      className="accent-phosphor"
-                    />
-                    {text}
-                  </label>
-                ))}
+                ).map(([k, text]) => {
+                  const moot = anywhere && k !== 'enabled';
+                  return (
+                    <label
+                      key={k}
+                      title={moot ? 'ANYWHERE is in your cities, so every place already counts' : undefined}
+                      className={
+                        'mt-3 flex items-center gap-2 font-mono text-[11px] ' +
+                        (moot ? 'cursor-not-allowed text-dim/60' : 'cursor-pointer text-phosphor/80')
+                      }
+                    >
+                      <input
+                        type="checkbox"
+                        checked={moot || s[k]}
+                        disabled={moot}
+                        onChange={(e) => void save({ [k]: e.target.checked })}
+                        className="accent-phosphor"
+                      />
+                      {text}
+                    </label>
+                  );
+                })}
+                {anywhere && (
+                  <p className="mt-2 font-mono text-[10px] leading-relaxed text-hud-cyan/80">
+                    ANYWHERE is in your cities: every place counts, remote and India-only roles included. Name cities
+                    above to narrow it.
+                  </p>
+                )}
                 <p className={label + ' mt-5'}>CONSENTS YOU PRE-APPROVE (ARBITRATION: NEVER)</p>
                 {CONSENTS.map((c) => (
                   <label

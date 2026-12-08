@@ -18,8 +18,11 @@ import { isSchemaMissing } from '@/lib/supabase/errors';
 import { ALERT_PROVIDERS, BOARD_PROVIDERS, PER_COMPANY, isOpenApplication } from '@/types';
 import { applyLane, postingKeys } from '@/lib/apply/lane';
 
-/** Consents you can pre-approve, one class at a time. Arbitration and anything else always stay yours. */
-export const CONSENTS = ['privacy', 'accurate', 'talent_pool'] as const;
+/**
+ * Consents you can pre-approve, one class at a time. 'other' is any further consent box ("I agree", "I acknowledge");
+ * an arbitration agreement always stays yours.
+ */
+export const CONSENTS = ['privacy', 'accurate', 'talent_pool', 'other'] as const;
 export type Consent = (typeof CONSENTS)[number];
 
 export interface AutopilotSettings {
