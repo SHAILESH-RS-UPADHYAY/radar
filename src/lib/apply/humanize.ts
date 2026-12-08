@@ -86,6 +86,12 @@ const TELLS: [RegExp, string][] = [
     /\b(once (got|had|was|spent|tried|asked|told|made|broke|crashed|took|went)|I once|I saw how|I remember|one time|true story)\b|(^|[.?]\s+)once (my|our|a|an|the)\b/i,
     'a story ("once got…", "I saw how…"): the materials state facts, not this, so keep to what they say',
   ],
+  // Local colour the materials never give: "my remote debugging sessions have occasionally confused local stray
+  // dogs" went into Sibill's "why you" essay (2026-12-09).
+  [
+    /\b(stray|dogs?|cats?|cows?|monkeys?|pets?|neighbou?rs?|roommates?|flatmates?|mom|mum|mother|dad|father|parents|grandma|grandmother|chai|monsoon|power (cuts?|outages?))\b|\b(have|has) (occasionally|sometimes|often|been known to)\b/i,
+    'a detail or habit the materials never state (animals, family, neighbours, chai, weather, "have occasionally…"): build the dry line on a fact they give, or cut it',
+  ],
 ];
 
 /** An answer whose first word is the company's name ("Kaizen replaces…" for Kaizenlabs) describes them, not you. */

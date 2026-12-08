@@ -24,6 +24,12 @@ describe('aiTells', () => {
     expect(story('My local RAG chatbot once got so good at refusing that it scared me.')).toBe(true);
     expect(story('Once my code spent three hours parsing a Word file.')).toBe(true);
     expect(story('It saves 80+ matches once the apply link checks out.')).toBe(false);
+    const invented = (s: string) => aiTells(s).some((t) => t.startsWith('a detail or habit'));
+    expect(
+      invented('I live in Chandigarh, and my debugging sessions have occasionally confused local stray dogs.'),
+    ).toBe(true);
+    expect(invented('My mom still thinks RADAR is a weather app.')).toBe(true);
+    expect(invented('I keep models predictable when production traffic hits them.')).toBe(false);
   });
 
   it('catches stock words, punctuation and closers', () => {
