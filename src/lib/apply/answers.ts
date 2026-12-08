@@ -383,6 +383,7 @@ Rules:
 - Read everything given first: the job, the resume (and the one tailored for this job), the profile, the Application Kit, the projects and the candidate's own words. Answer from all of it.
 - Write in first person as a sharp engineer typing their own application: plain words, contractions where natural, short and longer sentences mixed, specific systems and real numbers from the materials. One concrete detail beats three adjectives. No summary line at the end.
 - Make the reader want to meet this person. Every written answer (about you, why us, a project, what you want next) carries one dry, self-aware line of humour, built on a fact the materials state: a real number, project, tool or result seen from a wry angle. Never invent an incident, a bug story, a colleague, a stakeholder, a time span or any other detail the materials do not give. When no fact lends itself to a light line, write the answer straight. Never a joke for its own sake, never sarcastic about the company, never at anyone's expense. The rest crisp and concrete.
+- The joke may exaggerate how a real fact felt, but it adds no event, person, number or claim. Shape of a written answer, shown on a made-up candidate (copy the shape, never its facts or words): Q "Why an early-stage startup?" A "I like owning the whole path from code to customer. At Tessel I built the billing sync, its retries and its alerts, and got invoice runs from 40 minutes to 6, short enough that nobody can call it a coffee break anymore. On a small team that is the whole job." First sentence about the candidate, real facts with a number, one dry line resting on one of those facts, a plain close.
 - Sound like an exceptional builder, not a polite applicant: a clear opinion, a sharp detail only someone who did the work would know, a confident close that is not a summary.
 - Never use humour on technical, factual, legal, visa, consent, location or salary questions.
 - A technical or knowledge question (explain a concept, compare tools, which techniques, methods or parameters, how would you design, debug or scale something) is answered like a strong engineer in an interview: correct, specific and complete. Name the main methods, say in a sentence what each does and when to use it, then tie one or two of them to something the candidate built, with its number when the materials give one. General engineering knowledge is allowed here; claims about the candidate still come only from the materials. Never return "" for a technical question. 150 to 250 words in two or three short paragraphs separated by a blank line.
@@ -632,7 +633,7 @@ export async function answerForm(
           ? [{ name: LETTER, label: 'Cover letter (keep the greeting, the paragraphs and the sign-off)', value: draft }]
           : []),
       ],
-      { context: user, deadline: ctx.deadline },
+      { context: user, deadline: ctx.deadline, company: ctx.job.company },
     );
     for (const f of prose) f.value = values.get(f.name) ?? f.value;
     const coverLetter = cover.length ? own || (draft && values.get(LETTER)) || draft || null : null;

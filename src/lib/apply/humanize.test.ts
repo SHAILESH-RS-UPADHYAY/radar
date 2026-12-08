@@ -11,6 +11,15 @@ describe('aiTells', () => {
     expect(aiTells(HUMAN)).toEqual([]);
   });
 
+  it('catches an answer that opens on the company, and a staged "hard part"', () => {
+    const kaizen = 'Kaizen replaces legacy federal software with AI-native systems. I build agents at WebVory.';
+    expect(aiTells(kaizen, 'Kaizenlabs')).toContain('opens by describing the company: start from your side');
+    expect(aiTells('I build agents at WebVory, and Kaizen is next.', 'Kaizenlabs')).toEqual([]);
+    expect(aiTells('I built Vettly. The hard part was rate limits on four providers.')).toContain(
+      'a staged run-up ("the hard part was")',
+    );
+  });
+
   it('catches stock words, punctuation and closers', () => {
     const tells = aiTells(AI);
     for (const t of [
