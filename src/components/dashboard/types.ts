@@ -63,9 +63,8 @@ export interface TailoredSummary {
   jobs?: { title: string; employer: string | null; companies: { name: string } | null } | null;
 }
 
-/** Near-miss band OVERCLOCK works on: good enough to be worth it, not yet a strong match. */
+/** Where OVERCLOCK's near-miss band starts; it ends just under your Vault bar. */
 export const OVERCLOCK_MIN = 50;
-export const OVERCLOCK_MAX = 79;
 
 export type MatchAction = 'SAVE' | 'REMOVE_SAVE' | 'REMOVE_APPLY' | 'DISMISS' | 'MARK_APPLIED';
 

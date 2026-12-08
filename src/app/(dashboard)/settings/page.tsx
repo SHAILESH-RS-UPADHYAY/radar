@@ -323,6 +323,19 @@ export default function SettingsPage() {
           failedRef.current = false;
           setChanged(true);
           markSaved(label);
+          // A new bar moves jobs between the Vault and Discovery on the spot; say how many went each way.
+          const moved = d.vault as { added: number; removed: number } | null;
+          if (moved && (moved.added || moved.removed)) {
+            const jobs = (n: number) => n + (n === 1 ? ' job' : ' jobs');
+            const went = [
+              moved.added && jobs(moved.added) + ' moved into your Vault',
+              moved.removed && (moved.added ? moved.removed : jobs(moved.removed)) + ' went back to Discovery',
+            ].filter(Boolean);
+            setNotice({
+              tone: 'ok',
+              text: `Bar at ${d.profile?.vault_min_score ?? patch.vault_min_score}%: ${went.join(' and ')}.`,
+            });
+          }
           // Take the server's copy only once nothing newer is queued behind this save.
           if (inFlight.current === 1 && d.profile) setProfile(d.profile);
         } catch (err) {
@@ -832,7 +845,7 @@ export default function SettingsPage() {
                 name="AUTOPILOT"
                 status={profile.auto_vault ? (profile.auto_overclock ? 'ARMED · OVERCLOCK' : 'ARMED') : 'OFF'}
                 tone={profile.auto_vault ? 'ok' : 'idle'}
-                hint="After every scan, new matches at or above this score are saved to your Vault for you."
+                hint="Matches at or above this score go to your Vault, except roles asking for more experience than you have. The rest stay in Discovery. A change here moves the jobs at once."
               >
                 <button
                   type="button"
@@ -898,8 +911,9 @@ export default function SettingsPage() {
                     <span>
                       <span className="block text-sm text-ink">Auto-OVERCLOCK near misses</span>
                       <span className="mt-1 block text-xs leading-relaxed text-dim">
-                        Every day the AI tailors your resume for the best 50–79% matches; any that project past your bar
-                        move into the Vault with the tailored CV attached. Each one is a paid API call.
+                        Every day the AI tailors your resume for the best matches between 50% and your bar; any that
+                        project past the bar move into the Vault with the tailored CV attached. Each one is a paid API
+                        call.
                       </span>
                     </span>
                     <span

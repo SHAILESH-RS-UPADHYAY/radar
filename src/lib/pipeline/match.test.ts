@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pickForVault, titleKey, titleTwins } from './match';
+import { titleKey, titleTwins, vaultMoves, type VaultRow } from './match';
 
 describe('titleTwins', () => {
   it('reads a title without its team, place or level suffix', () => {
@@ -30,16 +30,44 @@ describe('titleTwins', () => {
   });
 });
 
-describe('pickForVault', () => {
-  const c = (id: string, company: string, score: number) => ({ id, company, score });
-  it('keeps the best per company up to the cap, counting what the company already holds', () => {
-    const list = [c('a1', 'amazon', 90), c('a2', 'amazon', 95), c('a3', 'amazon', 85), c('e1', 'elevenlabs', 88)];
-    expect(pickForVault(list, new Map(), 2)).toEqual(['a2', 'a1', 'e1']);
-    expect(pickForVault(list, new Map([['elevenlabs', 2]]), 2)).toEqual(['a2', 'a1']);
+describe('vaultMoves', () => {
+  const row = (
+    id: string,
+    score: number,
+    more: Partial<VaultRow> & { title?: string; exp?: string } = {},
+  ): VaultRow => ({
+    id,
+    job_id: 'j' + id,
+    status: 'new',
+    auto_saved: false,
+    score,
+    reasoning: null,
+    jobs: {
+      title: more.title ?? 'AI Engineer ' + id,
+      employer: null,
+      experience_required: more.exp ?? null,
+      companies: { name: 'Acme' },
+    },
+    ...more,
   });
-  it('counts applications: one application leaves room for one more role, two leave none', () => {
-    const list = [c('e1', 'elevenlabs', 99), c('e2', 'elevenlabs', 97), c('s1', 'sarvam', 80)];
-    expect(pickForVault(list, new Map([['elevenlabs', 1]]))).toEqual(['e1', 's1']);
-    expect(pickForVault(list, new Map([['elevenlabs', 2]]))).toEqual(['s1']);
+  it('takes every new match at or above the bar, however many one company has', () => {
+    const rows = [row('a', 90), row('b', 85), row('c', 70), row('d', 69)];
+    expect(vaultMoves(rows, 70, 1, new Set()).add.map((r) => r.id)).toEqual(['a', 'b', 'c']);
+  });
+  it('sends what RADAR saved back once the bar rises past it, or the role is too senior', () => {
+    const saved = (id: string, score: number, exp?: string) =>
+      row(id, score, { status: 'saved', auto_saved: true, exp });
+    const rows = [saved('a', 92), saved('b', 78), saved('c', 95, '5+'), row('mine', 40, { status: 'saved' })];
+    expect(vaultMoves(rows, 80, 1, new Set()).drop).toEqual(['b', 'c']);
+  });
+  it('leaves out early estimates, too-senior roles and roles already applied to', () => {
+    const rows = [
+      row('est', 88, { reasoning: 'Early estimate from open jobs with the same title · Title matches' }),
+      row('senior', 88, { title: 'Senior AI Engineer' }),
+      row('twin', 88, { title: 'Backend Engineer' }),
+      row('ok', 88),
+    ];
+    const applied = new Set(['acme|backend engineer']);
+    expect(vaultMoves(rows, 80, 1, applied).add.map((r) => r.id)).toEqual(['ok']);
   });
 });

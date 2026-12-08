@@ -59,7 +59,6 @@ import {
   ACTIVE_STAGES,
   CLOSED_STAGES,
   STAGE_META,
-  OVERCLOCK_MAX,
   OVERCLOCK_MIN,
   opsSignals,
   postingClosed,
@@ -634,14 +633,9 @@ export default function DashboardPage() {
     new Map<string, number>(),
   );
   const heldList = Object.entries(heldBack).sort((a, b) => b[1] - a[1]);
+  // OVERCLOCK: the Discovery jobs from 50% up to your bar, the ones a tailored resume can lift into the Vault.
   const candidates = shown
-    .filter(
-      (m) =>
-        (m.status === 'new' || m.status === 'saved') &&
-        m.job.is_active &&
-        m.score >= OVERCLOCK_MIN &&
-        m.score <= OVERCLOCK_MAX,
-    )
+    .filter((m) => m.status === 'new' && m.job.is_active && m.score >= OVERCLOCK_MIN && m.score < bar)
     .sort(byScore);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- a new view starts at its first page
   useEffect(() => setPageSize(PAGE), [primaryTab, activeTab, route]);
@@ -1495,9 +1489,8 @@ export default function DashboardPage() {
               </aside>
 
               <div className="min-w-0">
-                <PageTitle kicker="// OVERCLOCK" title="Push near-misses past 80">
-                  Jobs scoring {OVERCLOCK_MIN}–{OVERCLOCK_MAX}%. Tailor your resume to one, then INFILTRATE it from the
-                  Vault.
+                <PageTitle kicker="// OVERCLOCK" title={'Push near-misses past ' + bar}>
+                  Jobs scoring {OVERCLOCK_MIN}–{bar - 1}%. Tailor your resume to one, then INFILTRATE it from the Vault.
                 </PageTitle>
                 {!overclockReady && (
                   <div className="mb-6">
@@ -1513,7 +1506,7 @@ export default function DashboardPage() {
                   <EmptyState
                     label="OVERCLOCK://IDLE"
                     title="No near-misses right now."
-                    body="Jobs scoring 50–79% show up here after a scan. Strong matches are already in your Vault."
+                    body={`Jobs scoring ${OVERCLOCK_MIN}–${bar - 1}% show up here after a scan. Strong matches are already in your Vault.`}
                   />
                 ) : (
                   <div className="space-y-4">
