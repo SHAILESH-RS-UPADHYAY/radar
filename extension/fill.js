@@ -1474,8 +1474,9 @@
             // Chrome keys its saved entries on a field's name and does not always honour autocomplete="off": a fresh
             // name per box leaves it nothing to offer.
             input.name = 'radar-teach-' + Math.random().toString(36).slice(2, 10);
-            // Only what you type or paste counts. Browser autofill fires no keystrokes: on 8 Dec 2026 it put "RADAR" in
-            // every box, the boxes copied it into the form and the fuse armed. Anything filled that way is wiped.
+            // Only what you type, paste or dictate counts. On 8 Dec 2026 browser autofill put "RADAR" in every box, the
+            // boxes copied it into the form and the fuse armed. Typing, pasting and dictation arrive as InputEvents with
+            // an inputType; autofill arrives as a bare "input" Event and marks the box :autofill, so it is wiped.
             let typed = false;
             const autofilled = () => {
               try {
@@ -1484,14 +1485,14 @@
                 return input.matches(':-webkit-autofill');
               }
             };
-            input.addEventListener('keydown', (e) => (typed = typed || (e.isTrusted && e.key.length === 1)));
-            input.addEventListener('paste', () => (typed = true));
-            input.addEventListener('input', () => {
-              if (!typed || autofilled() || radarPreflight.isPanelText(input.value)) {
+            input.addEventListener('input', (e) => {
+              if (!e.inputType || autofilled()) {
                 input.value = '';
+                typed = false;
                 return;
               }
-              if (mirror) mirror(el, input.value);
+              typed = true;
+              if (mirror && !radarPreflight.isPanelText(input.value)) mirror(el, input.value);
             });
             let taught = '';
             const commit = () => {
