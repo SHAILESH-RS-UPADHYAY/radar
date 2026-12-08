@@ -86,6 +86,11 @@ const TELLS: [RegExp, string][] = [
     /\b(once (got|had|was|spent|tried|asked|told|made|broke|crashed|took|went)|I once|I saw how|I remember|one time|true story)\b|(^|[.?]\s+)once (my|our|a|an|the)\b/i,
     'a story ("once got…", "I saw how…"): the materials state facts, not this, so keep to what they say',
   ],
+  // A joke that your own work breaks: "unlike my code which usually decides to crash the moment I look away" (Magentic).
+  [
+    /\bmy (own )?(code|bugs?|tests?|builds?|laptop|scripts?|apps?)\b[^.]*\b(crash|crashes|break|breaks|fails?|explodes?|dies)\b/i,
+    'a joke that your own work fails: it is invented and it sells you short, so build the line on a real result',
+  ],
   // Local colour the materials never give: "my remote debugging sessions have occasionally confused local stray
   // dogs" went into Sibill's "why you" essay (2026-12-09).
   [
