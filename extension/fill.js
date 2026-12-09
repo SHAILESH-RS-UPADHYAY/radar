@@ -676,6 +676,8 @@
     if (!/\b(career|website|job board|online|internet|other|elsewhere|search)\b/.test(w)) return null;
     return (
       options.find((o) => /^(company website|careers? (page|site|website)|company careers?|website)\b/.test(t(o))) ||
+      // "Search Engine/ Our Website" (Speechmatics, 2026-12-09).
+      options.find((o) => /\b(our|company|corporate) (website|careers?)\b|\bcareers? (page|site)\b/.test(t(o))) ||
       options.find((o) => /^(other|elsewhere)\b/.test(t(o))) ||
       null
     );
