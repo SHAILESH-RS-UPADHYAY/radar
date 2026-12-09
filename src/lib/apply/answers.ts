@@ -398,7 +398,11 @@ export function fillFromProfile(
   const inrForAbroad = taught && /salary|compensation|ctc|\bpay\b/.test(label) && abroadPay(job, field.type);
   // The pay you expect comes from your kit's figures for the job's currency, never from another form's answer.
   const kitPay = taught && EXPECTED_PAY.test(label) && (abroadPay(job, field.type, c, field.label) || c.expectedCtc);
-  if (taught && !bareCountry && !inrForAbroad && !kitPay) {
+  // Every RADAR job comes from the company's own board: a taught "LinkedIn job post" went to StackOne (2026-12-10).
+  const sourceQ =
+    field.type !== 'url' &&
+    /\b(how|where) did you (first )?(hear|find out|find|learn (about|of)|come across|come to know)\b/.test(label);
+  if (taught && !bareCountry && !inrForAbroad && !kitPay && !(sourceQ && /linkedin|referr|friend/i.test(taught))) {
     const value = field.options?.length ? pickOption(field.options, taught) : taught;
     if (value) return { value, note: 'you taught RADAR this answer' };
   }
