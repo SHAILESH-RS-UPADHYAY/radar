@@ -392,6 +392,11 @@ it('teamCredit keeps a long sentence that says more than the figure', () => {
   expect(teamCredit(s)).toBe(s.replace(/\.$/, ', together with the US engineers.'));
 });
 
+it('dropUnsupportedFigures keeps a sentence with a.m. and p.m. times', () => {
+  const s = 'Sí, puedo trabajar de 9:00 a.m. a 6:00 p.m. desde Chandigarh.';
+  expect(dropUnsupportedFigures(s, '')).toBe(s);
+});
+
 it('teamCredit does not tell the streaming work twice', () => {
   expect(teamCredit('I worked with the US team on async FastAPI streaming. My p95 went from 1.2s to 660ms.')).toBe(
     'I worked with the US team on async FastAPI streaming. Together we brought p95 latency from 1.2s to 660ms.',

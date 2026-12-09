@@ -653,16 +653,20 @@ const CLOUD =
   /\b(AWS|ECS|EKS|RDS|S3|Lambda|Bedrock|SageMaker|Step Functions|DynamoDB|CloudFormation|GCP|BigQuery|Azure|Kubernetes|Terraform)\b/g;
 export function dropUnsupportedFigures(text: string, sources: string): string {
   const known = new Set(sources.match(/\d+(?:\.\d+)?/g) || []);
-  return text
-    .replace(/(?:[^.!?]|\.(?=\d))+(?:[.!?]+|$)\s*/g, (s) => {
-      if (/\b(in half|halved|doubled|tripled|\d+x (faster|more|less))\b/i.test(s)) return '';
-      const nums = s.match(/\d+(?:\.\d+)?/g) || [];
-      // So does a cloud service your materials never name: "ECS, RDS and S3 in production" (TribalScale, 2026-12-09).
-      const tech = s.match(CLOUD) || [];
-      if (tech.some((x) => !new RegExp(`\\b${x}\\b`, 'i').test(sources))) return '';
-      return nums.every((n) => known.has(n)) ? s : '';
-    })
-    .trim();
+  return (
+    text
+      // "a.m." and "p.m." do not end a sentence, and a time of day ("9:00 a.m.", echoed from the question) is not a
+      // claimed figure: the cut left "m. m." in front of an answer (Multiplica, 2026-12-09).
+      .replace(/(?:[^.!?]|\.(?=\d)|(?<=(?:^|[\s(.])[a-zA-Z])\.)+(?:[.!?]+|$)\s*/g, (s) => {
+        if (/\b(in half|halved|doubled|tripled|\d+x (faster|more|less))\b/i.test(s)) return '';
+        const nums = s.replace(/\b\d{1,2}:\d{2}\b/g, '').match(/\d+(?:\.\d+)?/g) || [];
+        // So does a cloud service your materials never name: "ECS, RDS and S3 in production" (TribalScale, 2026-12-09).
+        const tech = s.match(CLOUD) || [];
+        if (tech.some((x) => !new RegExp(`\\b${x}\\b`, 'i').test(sources))) return '';
+        return nums.every((n) => known.has(n)) ? s : '';
+      })
+      .trim()
+  );
 }
 
 /** Fact checks every answer gets, taught or AI-written, on every path out of prefill. */
