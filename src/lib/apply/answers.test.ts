@@ -240,3 +240,10 @@ describe('CGPA and the careers-page rule', () => {
     expect(fillFromProfile(f, person(), '')).toBeNull();
   });
 });
+
+describe('start date worded as "starting date"', () => {
+  it('"Next available starting date" is when you can start: now', () => {
+    const f = { name: 'd', label: 'Next available starting date', type: 'text', required: false } as never;
+    expect(fillFromProfile(f, person({ noticePeriod: 'Immediately' }), '')?.value).toBe('Immediately');
+  });
+});
