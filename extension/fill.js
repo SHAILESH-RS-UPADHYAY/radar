@@ -960,13 +960,16 @@
         }
     const used = new Set();
     const pass = { filled: 0, kept: 0, pdf: 'none' };
+    // The resume goes first: Workable reads it and writes its own Address ("Patiala, India") over what RADAR filled
+    // (MediaRadar, 2026-12-09), so RADAR's answers come after that read.
+    pass.pdf = attach(packet.resume || (await keptResume()));
+    if (pass.pdf === 'attached' && /(^|\.)workable\.com$/.test(location.hostname)) await sleep(4000);
     for (const field of packet.fields) {
       const { status, q } = await fillField(field);
       if (q) used.add(q.el);
       if (status === 'filled' || status === 'kept') pass[status]++;
     }
     pass.filled += await sweep(profileMap(packet), used);
-    pass.pdf = attach(packet.resume || (await keptResume()));
     attachCover(packet.cover);
     return pass;
   }
