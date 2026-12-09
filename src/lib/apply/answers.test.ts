@@ -309,3 +309,9 @@ describe('current salary asked in another currency', () => {
     expect(v).toBe('420');
   });
 });
+
+it('"Current Annual CTC (With Break-up)" is your taught 4.5 LPA', () => {
+  const f = { name: 'q', label: 'Current Annual CTC (With Break-up)', type: 'text', required: true } as never;
+  const c = { ...person(), currency: '', learned: { 'current salary': '4.5' } };
+  expect(fillFromProfile(f, c, '', { location: 'Gurugram, India' })?.value).toBe('4.5 LPA');
+});

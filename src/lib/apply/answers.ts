@@ -540,13 +540,15 @@ export function fillFromProfile(
   // A bare small number with no currency is lakhs a year (how Indian forms ask): say so.
   const unit = (a: string) => c.currency || (/^\d+(\.\d+)?$/.test(a.trim()) && Number(a) < 200 ? 'LPA' : '');
   const pay = (amount: string) => text(amount ? [amount, unit(amount)].filter(Boolean).join(' ') : '');
-  if (/current (ctc|salary|compensation|pay)/.test(label)) {
+  if (/current (annual |yearly |fixed |base |total )?(ctc|salary|compensation|pay)/.test(label)) {
     // The kit's figure, else the one you taught ("4.5 LPA"). Asked in dollars a month, it was given your expectation
     // instead (Paired, "Current Salary (Monthly in USD)" got 3,300, 2026-12-10): convert the lakhs.
     const lakhs =
       c.currentCtc ||
       Object.entries(c.learned || {}).find(
-        ([k, v]) => /current (ctc|salary|compensation|pay)/.test(k) && /^\d+(\.\d+)?( lpa)?$/i.test(v.trim()),
+        ([k, v]) =>
+          /current (annual |yearly |fixed |base |total )?(ctc|salary|compensation|pay)/.test(k) &&
+          /^\d+(\.\d+)?( lpa)?$/i.test(v.trim()),
       )?.[1] ||
       '';
     const asked = currencyIn(field.label);
