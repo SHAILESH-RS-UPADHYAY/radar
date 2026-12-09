@@ -415,6 +415,14 @@ it('TAKE_HOME marks a take-home question as yours', () => {
   expect(TAKE_HOME.test('Why do you want to work at Composio?')).toBe(false);
 });
 
+it('dropInventedScene cuts a 3 a.m. pager joke written in words', () => {
+  expect(
+    dropInventedScene(
+      'I build agents that teams run every day without paging anybody at three in the morning. At WebVory I built AgentHub.',
+    ),
+  ).toBe('At WebVory I built AgentHub.');
+});
+
 it("dropInventedScene cuts a joke at people's expense and keeps the fact", () => {
   expect(
     dropInventedScene(
