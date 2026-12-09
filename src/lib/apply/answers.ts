@@ -457,6 +457,16 @@ export function fillFromProfile(
         .find((o) => resumeText.toLowerCase().includes(o.toLowerCase()));
       return found ? { value: found, note: 'found in your resume' } : null;
     }
+    // Where you live, as a search list: Greenhouse's "Location (City)" got the job's "New York" from the AI (PathAI,
+    // Turing, 2026-12-09). A list of offices that does not name your city stays with the AI.
+    if (
+      c.city &&
+      /^(current )?location\b|^city\b|where are you (located|based)/.test(field.label.toLowerCase().trim())
+    ) {
+      if (!field.options?.length) return text(c.city);
+      const mine = pickOption(field.options, c.city);
+      if (mine) return option(mine);
+    }
     return null;
   }
 
