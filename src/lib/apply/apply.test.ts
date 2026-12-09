@@ -564,3 +564,9 @@ describe('team credit', () => {
     expect(teamCredit('Then I reduced p95 latency.')).toBe('Then we reduced p95 latency.');
   });
 });
+
+describe('notice wording', () => {
+  it('"How much notice do you need" is a start question', () => {
+    expect(START_QUESTION.test('how much notice do you need to provide in order to start a new position')).toBe(true);
+  });
+});
