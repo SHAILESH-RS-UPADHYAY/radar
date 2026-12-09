@@ -846,8 +846,9 @@
     if (!q) return { status: 'missing' };
     // A written answer already on the page that you did not type here is the site's saved draft (Workable restores one
     // from another application, naming another company; Ottimate kept an old "Python and Angular" headline): RADAR's
-    // answer for this job replaces it, in a text box as in a textarea.
-    if (answered(q) && !((q.kind === 'textarea' || q.kind === 'text') && !userTyped.has(q.el)))
+    // answer for this job replaces it, in a text box as in a textarea. A search box too: Greenhouse brought back
+    // "New York, New York, United States" for Location (City) from another application (PathAI, 2026-12-09).
+    if (answered(q) && !(['textarea', 'text', 'combo'].includes(q.kind) && !userTyped.has(q.el)))
       return { status: 'kept', q };
     // The packet's field landed on the wrong control: a phone number or an email never answers a written question.
     if (q.kind === 'textarea' && values.length === 1 && /^(\+?[\d\s()-]{7,}|\S+@\S+\.\S+)$/.test(values[0].trim()))
