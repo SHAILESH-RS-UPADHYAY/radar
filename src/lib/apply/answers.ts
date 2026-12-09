@@ -723,6 +723,9 @@ export async function answerForm(
       let value: string | string[] = '';
       if (f.type === 'multiselect') value = (Array.isArray(raw) ? raw : [raw]).filter((v) => f.options?.includes(v));
       else if (f.type === 'select') value = f.options?.includes(String(raw)) ? String(raw) : '';
+      // "Languages you speak fluently": French got ticked for Lemrock (2026-12-09). You speak English and Hindi.
+      if (Array.isArray(value) && /languages?\b.*\b(speak|fluent)|\bfluent\b.*languages?/i.test(f.label))
+        value = value.filter((v) => /^(english|hindi)\b/i.test(v.trim()));
       // "Yes, I currently reside in the hiring region" for a US-remote job (Talkdesk, 2026-12-09): you live in India.
       if (typeof value === 'string' && RESIDE_HERE.test(value) && locatedInIndia(ctx.job.location) === false)
         value = f.options?.find((o) => /relocat/i.test(o) && !RESIDE_HERE.test(o)) || '';
