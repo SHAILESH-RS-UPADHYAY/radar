@@ -268,3 +268,22 @@ describe('right to work asked as "do not require sponsorship"', () => {
     );
   });
 });
+
+describe('where you found the job, when the careers option starts with the company name', () => {
+  it('"How did you find about the position?" picks "XM Careers Website" over "Other job websites"', () => {
+    const f = {
+      name: 's',
+      label: 'How did you find about the position?',
+      type: 'select',
+      required: true,
+      options: [
+        'Linkedin',
+        'Other job websites',
+        'Universities - Career Offices',
+        'XM Careers Website',
+        'XM Employee (referral)',
+      ],
+    } as never;
+    expect(fillFromProfile(f, person(), '')?.value).toBe('XM Careers Website');
+  });
+});
