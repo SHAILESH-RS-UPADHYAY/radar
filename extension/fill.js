@@ -111,7 +111,7 @@
     ['linkedin', /linkedin/],
     ['github', /github/],
     ['portfolio', /portfolio|personal (site|website)|^website/],
-    ['location', /^(current )?location\b|^city\b|where are you (based|located)/],
+    ['location', /^(current )?location\b|^city\b|^address$|where are you (based|located)/],
     ['company', /^current (company|employer)|^company$|^organi[sz]ation/],
     ['country', /^country( of residence| territory)?\b/],
   ];
@@ -922,8 +922,18 @@
   async function sweep(map, used) {
     let n = 0;
     for (const q of questions()) {
-      if (used.has(q.el) || !['text', 'combo', 'listbox'].includes(q.kind) || answered(q)) continue;
+      if (used.has(q.el) || !['text', 'combo', 'listbox'].includes(q.kind)) continue;
       const k = keyOf(q.label);
+      // A place the site filled from your resume that is not your city ("Patiala, India" on Workable's Address,
+      // MediaRadar 2026-12-09) is replaced; anything else already answered stays.
+      const wrongPlace =
+        k === 'location' &&
+        map[k] &&
+        !userTyped.has(q.el) &&
+        q.kind !== 'listbox' &&
+        !norm(q.el.value).includes(norm(map[k]).split(' ')[0]);
+      if (answered(q) && !wrongPlace) continue;
+      if (wrongPlace) setValue(q.el, '');
       if (k && map[k] && (await answer(q, [map[k]]))) n++;
     }
     return n;
