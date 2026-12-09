@@ -535,3 +535,13 @@ describe('source questions', () => {
     );
   });
 });
+
+describe('school name', () => {
+  const field = (name: string, label: string) =>
+    ({ name, label, type: 'text', required: true }) as Parameters<typeof fillFromProfile>[0];
+  it('a School Name box gets the university from the resume', () => {
+    const resume = 'EDUCATION\nChandigarh University | B.E. Computer Science Engineering | 2022 - 2026';
+    expect(fillFromProfile(field('school', 'School Name'), me, resume)?.value).toBe('Chandigarh University');
+    expect(fillFromProfile(field('gy', 'School graduation year'), me, resume)?.value).not.toBe('Chandigarh University');
+  });
+});
