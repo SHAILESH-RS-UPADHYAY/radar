@@ -154,7 +154,7 @@ function similarTaught(learned: Record<string, string>, label: string): string |
  * would you be able to start?" (OpenArt, missed on 2026-12-08), "are you able to join within the next 1-2 months?".
  */
 export const START_QUESTION =
-  /notice period|earliest\b.*\b(start|join|availab)|start date|date of joining|joining (date|time)|when (can|could|would|will) you (start|join|begin)|how (soon|quickly|early)\b.*\b(start|join|begin)|(able|available|availability|ready) to (start|join|begin)|can you (start|join)\b|time to join|start working|disponibilidad (de|para) (incorporaci[oó]n|incorporarte|empezar|comenzar|iniciar)|fecha (de|para) (incorporaci[oó]n|inicio)|cu[aá]ndo (puedes|podr[ií]as) (empezar|comenzar|incorporarte)|preaviso/;
+  /notice period|how much notice|notice (do|would) you (need|have|require)|earliest\b.*\b(start|join|availab)|start date|date of joining|joining (date|time)|when (can|could|would|will) you (start|join|begin)|how (soon|quickly|early)\b.*\b(start|join|begin)|(able|available|availability|ready) to (start|join|begin)|can you (start|join)\b|time to join|start working|disponibilidad (de|para) (incorporaci[oó]n|incorporarte|empezar|comenzar|iniciar)|fecha (de|para) (incorporaci[oó]n|inicio)|cu[aá]ndo (puedes|podr[ií]as) (empezar|comenzar|incorporarte)|preaviso/;
 /** A notice period that means now: "Immediately", "0", "0 days", "ASAP", "Immediate (no notice period)". */
 const IMMEDIATE = /^(0+( days?)?|immediate(ly)?\b.*|asap|right away|available now|now|no notice( period)?)$/i;
 
