@@ -27,6 +27,7 @@ import {
   YOUR_CALL,
   TAKE_HOME,
   IF_OTHER,
+  neverUsed,
   type Candidate,
 } from './answers';
 import { fillPacket } from './bridge';
@@ -741,4 +742,15 @@ describe('true p95 and no invented scenes', () => {
       'It took 251 tests.',
     );
   });
+});
+
+it('neverUsed picks "Never used one" for tools missing from the resume', () => {
+  const f = {
+    label:
+      'Which best describes your hands-on experience with an LLM observability or eval tool (e.g. Langfuse, LangSmith, Braintrust)?',
+    value: 'Use one regularly today',
+    options: ['Never used one', 'Used one at a previous job', 'Use one regularly today'],
+  };
+  expect(neverUsed(f, 'FastAPI, pgvector, RAG')).toBe('Never used one');
+  expect(neverUsed(f, 'Tracing with LangSmith')).toBe(null);
 });
