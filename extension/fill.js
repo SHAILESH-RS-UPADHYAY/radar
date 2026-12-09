@@ -942,9 +942,12 @@
           (b.shadowRoot?.querySelector('button') || b).click();
           await sleep(500);
           // Its spl-dialog asks "Would you like to delete this entry? No / Yes".
-          const ok = deepAll(document, 'spl-dialog spl-button')
-            .map((x) => x.shadowRoot?.querySelector('button') || x)
-            .find((x) => visible(x) && /^\s*yes\s*$/i.test(x.getRootNode().host?.textContent || x.textContent));
+          // Only those dialogs: the resume's own delete dialog sits hidden on the page too (M3USA lost its resume).
+          const ok = deepAll(document, 'spl-dialog')
+            .filter((d) => /delete this entry/i.test(d.textContent))
+            .flatMap((d) => [...d.querySelectorAll('spl-button')])
+            .filter((x) => /^\s*yes\s*$/i.test(x.textContent))
+            .map((x) => x.shadowRoot?.querySelector('button') || x)[0];
           if (ok) {
             ok.click();
             await sleep(500);
