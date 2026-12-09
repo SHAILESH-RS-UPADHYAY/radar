@@ -195,3 +195,8 @@ it('a notice period in days is a number', () => {
   const f = { name: 'n', label: 'Current Notice period (in days)', type: 'text', required: true } as never;
   expect(fillFromProfile(f, person({ noticePeriod: 'Immediately' }), '')?.value).toBe('0');
 });
+
+it('an Address box gets your city', () => {
+  const f = { name: 'address', label: 'Address', type: 'text', required: false } as never;
+  expect(fillFromProfile(f, person(), '')?.value).toBe(person().city);
+});
