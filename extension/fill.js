@@ -340,6 +340,9 @@
         // A restored answer longer than the box allows is not an answer: the form refuses it (Luxasia, 2026-12-09).
         // So is one filled to the limit that stops mid-sentence: it was cut off.
         if (q.el.maxLength > 0 && q.el.value.length > q.el.maxLength) return false;
+        // A link box holding words is not answered: the form refuses it ("Company careers page" in a Loom URL box,
+        // Secfix 2026-12-10), so it stays owed and the fuse waits.
+        if (q.el.type === 'url' && q.el.value.trim() && !/^https?:\/\/\S+\.\S+/i.test(q.el.value.trim())) return false;
         if (q.el.maxLength > 40 && q.el.value.length >= q.el.maxLength - 3 && !/[.!?)]\s*$/.test(q.el.value))
           return false;
         return !!q.el.value.trim() && !radarPreflight.isPanelText(q.el.value);
