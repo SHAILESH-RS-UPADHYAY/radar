@@ -362,6 +362,12 @@ describe('abroadPay', () => {
     ).toMatch(/^USD 120k–160k/);
     expect(abroadPay({ location: 'London', description: 'Pay: £60,000 - £80,000' }, 'text')).toMatch(/^GBP 60k–80k/);
     expect(abroadPay({ location: 'Remote (US)', description: 'Range $90k to $110k' }, 'number')).toBe('100000');
+    expect(
+      abroadPay({ location: 'Heidelberg', description: 'We build LLMs.' }, 'text', {
+        expectedEur: '35000',
+        expectedUsd: '40000',
+      }),
+    ).toMatch(/^EUR 35k/);
     expect(abroadPay({ location: 'Bengaluru' }, 'text')).toBeNull();
   });
 
