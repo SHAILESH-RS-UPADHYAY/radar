@@ -486,7 +486,7 @@ export function fillFromProfile(
     // Turing, 2026-12-09). A list of offices that does not name your city stays with the AI.
     if (
       c.city &&
-      /^(current )?location\b|^city\b|where are you (located|based)/.test(field.label.toLowerCase().trim())
+      /^(current )?location\b|^city\b|where are you (currently )?(located|based)/.test(field.label.toLowerCase().trim())
     ) {
       if (!field.options?.length) return text(c.city);
       const mine = pickOption(field.options, c.city);
@@ -525,7 +525,7 @@ export function fillFromProfile(
   const where = field.label.toLowerCase().trim();
   if (
     field.type === 'text' &&
-    /^(current )?location\b|^city\b|^address\s*\*?$|where are you (located|based)/.test(where)
+    /^(current )?location\b|^city\b|^address\s*\*?$|where are you (currently )?(located|based)/.test(where)
   )
     return text(c.city);
   return null;
@@ -657,12 +657,20 @@ export function teamCredit(text: string): string {
 
 /** A scene the materials never give, told as a joke ("debugging at a funeral", "paged at 3 AM"): the sentence goes. */
 export function dropInventedScene(text: string): string {
-  return text
-    .replace(
-      /(^|(?<=[.!?]\s))[^.!?]*\b(funeral|wedding|honeymoon|hospital|vacation|holiday|birthday|3 ?a\.?m\b|midnight|meetings? (usually |often |always )?(go|run|last|drag)s? on|my (boss|manager|cat|dog|mom|mum|dad|wife|husband|girlfriend|boyfriend|family))\b[^.!?]*[.!?]\s*/gi,
-      '',
-    )
-    .trim();
+  return (
+    text
+      // A joke at people's expense: ", which is much faster than explaining things to humans who just nod" (Trainline,
+      // 2026-12-10). The comparison clause goes and the sentence keeps its fact.
+      .replace(
+        /,[^,.!?]*\b(than|unlike)\b[^.!?]*\b(humans?|people|colleagues?|co-?workers?|teammates?|managers?|recruiters?|interviewers?)\b[^.!?]*(?=[.!?])/gi,
+        '',
+      )
+      .replace(
+        /(^|(?<=[.!?]\s))[^.!?]*\b(funeral|wedding|honeymoon|hospital|vacation|holiday|birthday|3 ?a\.?m\b|midnight|meetings? (usually |often |always )?(go|run|last|drag)s? on|my (boss|manager|cat|dog|mom|mum|dad|wife|husband|girlfriend|boyfriend|family))\b[^.!?]*[.!?]\s*/gi,
+        '',
+      )
+      .trim()
+  );
 }
 
 /**

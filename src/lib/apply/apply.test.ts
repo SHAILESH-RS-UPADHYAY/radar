@@ -415,6 +415,14 @@ it('TAKE_HOME marks a take-home question as yours', () => {
   expect(TAKE_HOME.test('Why do you want to work at Composio?')).toBe(false);
 });
 
+it("dropInventedScene cuts a joke at people's expense and keeps the fact", () => {
+  expect(
+    dropInventedScene(
+      'I use coding agents to write my test suites, which is much faster than explaining things to humans who just nod. EVES writes the prompts.',
+    ),
+  ).toBe('I use coding agents to write my test suites. EVES writes the prompts.');
+});
+
 it('teamCredit does not tell the streaming work twice', () => {
   expect(teamCredit('I worked with the US team on async FastAPI streaming. My p95 went from 1.2s to 660ms.')).toBe(
     'I worked with the US team on async FastAPI streaming. Together we brought p95 latency from 1.2s to 660ms.',
