@@ -311,7 +311,8 @@ export function abroadPay(
   // The form's own currency wins ("Pesos Mexicanos"); a posted range in another currency no longer fits.
   const asked = currencyIn(label);
   if (asked && asked !== cur) [cur, lo, hi] = [asked, null, null];
-  const num = (v?: string) => Number((v || '').replace(/[^\d.]/g, '')) || 0;
+  // "40k" is forty thousand: Serko's expected salary went as "40" (2026-12-10).
+  const num = (v?: string) => (Number((v || '').replace(/[^\d.]/g, '')) || 0) * (/\d\s*k\b/i.test(v || '') ? 1000 : 1);
   let mine = cur === 'EUR' ? num(own.expectedEur) : cur === 'USD' ? num(own.expectedUsd) : 0;
   const rate = job.rates?.[cur];
   // Your dollar figure at today's rate, even over a posted range: iwoca's "GBP 60k–85k, in line with the posted range"
@@ -521,6 +522,10 @@ export function fillFromProfile(
     return null;
   }
 
+  // "Are you currently a government or public official, or were you referred by one?" got "Webvory" through its
+  // "organisation" (Serko, 2026-12-10).
+  if (/government|public official|state-owned|politically exposed/.test(label) && !/employer|work(ed)? for/.test(label))
+    return text('No');
   // An employment block's "Company name" is where you work now, never the company you are applying to. A question
   // about it ("When did you start at your current company?", "Why are you leaving…") is not asking its name.
   if (
@@ -566,12 +571,21 @@ export function fillFromProfile(
           /^\d+(\.\d+)?( lpa)?$/i.test(v.trim()),
       )?.[1] ||
       '';
-    const asked = currencyIn(field.label);
+    // A job abroad asks in its own money: Serko (Seattle) got a bare "4.5" (2026-12-10).
+    const asked =
+      currencyIn(field.label) ||
+      (locatedInIndia(job.location) === false
+        ? (job.salary?.currency || '').toUpperCase() || currencyIn(job.location) || 'USD'
+        : null);
     const r = job.rates;
     if (lakhs && /^\d+(\.\d+)?( lpa)?$/i.test(lakhs.trim()) && asked && asked !== 'INR' && r?.INR && r[asked]) {
       const yearly = ((parseFloat(lakhs) * 100_000) / r.INR) * r[asked];
       const monthly = /month/i.test(field.label);
-      const value = String(Math.round((monthly ? yearly / 12 : yearly) / 10) * 10);
+      const n = Math.round((monthly ? yearly / 12 : yearly) / 10) * 10;
+      const value =
+        (field.type as string) === 'number' || currencyIn(field.label)
+          ? String(n)
+          : `${asked} ${n.toLocaleString('en-US')} ${monthly ? 'a month' : 'a year'}`;
       return { value, note: `your current ${parseFloat(lakhs)} LPA in ${asked}${monthly ? ' a month' : ''}` };
     }
     return pay(lakhs);
