@@ -1,4 +1,4 @@
-import { missingTool, RESIDE_HERE } from './answers';
+import { missingTool, NEVER_NAME, RESIDE_HERE } from './answers';
 import { describe, expect, it } from 'vitest';
 import { applicationFormUrl, parseGreenhouseForm, parseLeverForm } from './form';
 import { currencyIn } from './fx';
@@ -447,5 +447,13 @@ describe('RESIDE_HERE', () => {
   it('spots an option saying you live where the job is (Talkdesk, 2026-12-09)', () => {
     expect(RESIDE_HERE.test('Yes, I currently reside in the hiring region.')).toBe(true);
     expect(RESIDE_HERE.test('No, but I am willing to relocate')).toBe(false);
+  });
+});
+
+describe('NEVER_NAME', () => {
+  it('catches employers the owner never names', () => {
+    expect(NEVER_NAME.test('I built an NLP pipeline for IOTA')).toBe(true);
+    expect(NEVER_NAME.test('at FAR Labs')).toBe(true);
+    expect(NEVER_NAME.test('a quota of iotas')).toBe(false);
   });
 });

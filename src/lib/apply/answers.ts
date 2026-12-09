@@ -457,6 +457,7 @@ const Answers = z.object({
 const SYSTEM = `You fill in one job application for the candidate, in the candidate's own voice.
 
 Rules:
+- Never name IOTA, FAR Labs or Dizzaract anywhere, even when the resume mentions them: use WebVory, RADAR, Vettly and the other projects instead.
 - Read everything given first: the job, the resume (and the one tailored for this job), the profile, the Application Kit, the projects and the candidate's own words. Answer from all of it.
 - Write in first person as a sharp engineer typing their own application: plain words, contractions where natural, short and longer sentences mixed, specific systems and real numbers from the materials. One concrete detail beats three adjectives. No summary line at the end.
 - Make the reader want to meet this person. Every written answer (about you, why us, a project, what you want next) carries one dry, self-aware line of humour, built on a fact the materials state: a real number, project, tool or result seen from a wry angle. Never invent an incident, a bug story, a colleague, a stakeholder, a time span or any other detail the materials do not give. No stock developer jokes (coffee, caffeine, sleep, pizza, Stack Overflow, "works on my machine"): they rest on no fact. When no fact lends itself to a light line, write the answer straight. Never a joke for its own sake, never sarcastic about the company, never at anyone's expense. The rest crisp and concrete.
@@ -517,6 +518,9 @@ export const isCoverLetter = (f: Pick<FormField, 'label' | 'name'> & Partial<Pic
   COVER.test(f.label + ' ' + f.name) || (f.type === 'textarea' && COVER.test(f.help || ''));
 
 /** Your own letter for one job: its "Dear Hiring Team" greeting names the company. Pure. */
+/** Employers you never name in an application. */
+export const NEVER_NAME = /\b(iota|far ?labs|dizzaract)\b/i;
+
 /** An option saying you already live where the job is. */
 export const RESIDE_HERE =
   /\b(currently )?(reside|live|located|based) in (the )?(hiring region|this (country|region|location)|the country)\b/i;
@@ -760,6 +764,9 @@ export async function answerForm(
           ? `No, todavía no he trabajado con ${missing}.`
           : `No, I haven't worked with ${missing} yet.`;
     }
+    // Names you never mention, even though the resume text holds them (Light got an IOTA story, 2026-12-09).
+    for (const f of prose)
+      if (typeof f.value === 'string' && NEVER_NAME.test(f.value)) Object.assign(f, { value: '', by: 'you' });
     const coverLetter = cover.length ? own || (draft && values.get(LETTER)) || draft || null : null;
     if (coverLetter) putLetter(coverLetter);
     return { fields: filled, model, aiError: null, humanized: prose.length || draft ? report : null, coverLetter };
