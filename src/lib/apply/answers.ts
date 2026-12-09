@@ -460,6 +460,7 @@ const Answers = z.object({
 const SYSTEM = `You fill in one job application for the candidate, in the candidate's own voice.
 
 Rules:
+- A headline, summary or bio names only tools and languages the materials name: never copy the job's stack into it (Ottimate got "Python and Angular" for someone who has never used Angular).
 - Never name IOTA, FAR Labs or Dizzaract anywhere, even when the resume mentions them: use WebVory, RADAR, Vettly and the other projects instead.
 - Read everything given first: the job, the resume (and the one tailored for this job), the profile, the Application Kit, the projects and the candidate's own words. Answer from all of it.
 - Write in first person as a sharp engineer typing their own application: plain words, contractions where natural, short and longer sentences mixed, specific systems and real numbers from the materials. One concrete detail beats three adjectives. No summary line at the end.
