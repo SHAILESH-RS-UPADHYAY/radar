@@ -232,7 +232,7 @@ export interface JobSalary {
 }
 /** Countries paid in euros, by name as job locations write them. */
 const EURO_PLACE =
-  /\b(germany|deutschland|france|spain|españa|italy|netherlands|ireland|portugal|belgium|austria|finland|greece|luxembourg|estonia|latvia|lithuania|slovakia|slovenia|croatia|malta|cyprus|berlin|munich|paris|madrid|barcelona|amsterdam|dublin|lisbon|milan|vienna|heidelberg|hamburg|frankfurt|cologne|köln|stuttgart|düsseldorf|dusseldorf|leipzig|dresden|nuremberg|karlsruhe|rotterdam|utrecht|eindhoven|the hague|lyon|toulouse|marseille|nice|rome|turin|torino|bologna|valencia|seville|bilbao|porto|brussels|antwerp|ghent|helsinki|athens|tallinn|riga|vilnius|ljubljana|bratislava|zagreb|graz|salzburg|cork|galway)\b/i;
+  /\b(germany|deutschland|france|spain|españa|italy|netherlands|ireland|portugal|belgium|austria|finland|greece|luxembourg|estonia|latvia|lithuania|slovakia|slovenia|croatia|malta|cyprus|berlin|munich|paris|madrid|barcelona|amsterdam|dublin|lisbon|milan|vienna|bulgaria|sofia|plovdiv|heidelberg|hamburg|frankfurt|cologne|köln|stuttgart|düsseldorf|dusseldorf|leipzig|dresden|nuremberg|karlsruhe|rotterdam|utrecht|eindhoven|the hague|lyon|toulouse|marseille|nice|rome|turin|torino|bologna|valencia|seville|bilbao|porto|brussels|antwerp|ghent|helsinki|athens|tallinn|riga|vilnius|ljubljana|bratislava|zagreb|graz|salzburg|cork|galway)\b/i;
 const money = (n: number) => (n >= 10_000 ? Math.round(n / 1000) + 'k' : n.toLocaleString('en-US'));
 /** "What pay do you expect?", in English or Spanish. */
 const EXPECTED_PAY =
