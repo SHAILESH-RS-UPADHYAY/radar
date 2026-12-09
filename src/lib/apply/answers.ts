@@ -546,6 +546,9 @@ export const isCoverLetter = (f: Pick<FormField, 'label' | 'name'> & Partial<Pic
 export const NEVER_NAME = /\b(iota|far ?labs|dizzaract)\b/i;
 
 /** An option saying you already live where the job is. */
+/** A question asking whether you already live where the job is. */
+export const RESIDE_THERE =
+  /\b(currently )?(reside|live|located|based) (in|near) (the )?(location|city|country|area|region|office)\b.{0,40}\b(role|job|position)\b.{0,20}\b(posted|located|based)\b/i;
 export const RESIDE_HERE =
   /\b(currently )?(reside|live|located|based) in (the )?(hiring region|this (country|region|location)|the country)\b/i;
 
@@ -606,6 +609,11 @@ function factGuards(
     for (const f of filled)
       if (typeof f.value === 'string' && RESIDE_HERE.test(f.value))
         f.value = f.options?.find((o) => /relocat/i.test(o) && !RESIDE_HERE.test(o)) || '';
+  // "Do you currently reside in the location where the role is posted?" → Yes for Amsterdam (TomTom, 2026-12-09).
+  if (locatedInIndia(ctx.job.location) !== true)
+    for (const f of filled)
+      if (typeof f.value === 'string' && /^\s*yes\b/i.test(f.value) && RESIDE_THERE.test(f.label))
+        f.value = f.options?.length ? f.options.find((o) => /^\s*no\b/i.test(o)) || '' : 'No';
   // "Which location are you based in?" → "Another European Country" for someone in India (CoreView, 2026-12-09).
   if (locatedInIndia(c.city) === true)
     for (const f of filled)
