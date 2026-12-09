@@ -156,6 +156,16 @@ describe('fillFromProfile', () => {
     expect(
       fillFromProfile(field('q', 'Will you require visa sponsorship?', 'select', ['Yes', 'No']), me, '')?.value,
     ).toBe('No');
+    // "Authorized ... without the need for sponsorship" asks the opposite (Parspec, 2026-12-09).
+    const parspec =
+      'Are you currently authorized to work in the United States on a full-time basis without the need for sponsorship now or in the future?';
+    expect(
+      fillFromProfile(field('q', parspec, 'select', ['Yes', 'No - I would need sponsorship']), me, '')?.value,
+    ).toBe('Yes');
+    const abroad = { ...me, needsSponsorship: 'yes' as const };
+    expect(
+      fillFromProfile(field('q', parspec, 'select', ['Yes', 'No - I would need sponsorship']), abroad, '')?.value,
+    ).toBe('No - I would need sponsorship');
   });
   it('declines EEO questions unless the kit says otherwise, and finds a school from the resume', () => {
     expect(
