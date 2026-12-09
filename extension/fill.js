@@ -2285,6 +2285,19 @@
       hud.log('SYS', "opened the form with the page's own Apply button", 'dim');
       await formAppears(entry.packet, inFrame, 6);
     }
+    // The employer's thank-you page after a form RADAR filled (Greenhouse /confirmation, Lever /thanks): that is the
+    // send, logged by itself instead of waiting for ✓ I SUBMITTED IT.
+    if (entry.report && !fromFrame) {
+      for (let i = 0; i < 8 && !hasForm(entry.packet); i++) {
+        if (confirmedPath() || confirmations() > 0) {
+          const text = pageText().replace(/\s+/g, ' ').slice(0, 300);
+          const res = await ask({ type: 'submitted', confirmation: { url: location.href, text } });
+          if (res && res.ok) return hud.done(LOGGED);
+          break;
+        }
+        await new Promise((r) => setTimeout(r, 1000));
+      }
+    }
     if (!(await formAppears(entry.packet, inFrame, 3)) && !fromFrame) {
       hud.state('WAITING');
       hud.log(
