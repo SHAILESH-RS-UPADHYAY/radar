@@ -90,6 +90,9 @@ const pickOption = (options: string[] | undefined, wanted: string): string => {
     options.find((o) => o.toLowerCase() === w) ||
     options.find((o) => o.toLowerCase().startsWith(w)) ||
     options.find((o) => o.toLowerCase().includes(w)) ||
+    // A taught "career page" shares "career" with "University / Career Fair" (Aries, 2026-12-10): the company's own
+    // site comes first.
+    (/\bcareers? (page|site|website)\b/.test(w) && sourceOption(options, w)) ||
     byWords(options, w) ||
     sourceOption(options, w) ||
     ''
