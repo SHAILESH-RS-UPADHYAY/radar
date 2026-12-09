@@ -932,14 +932,24 @@
   async function fillPass(packet) {
     scope = formRoot();
     // SmartRecruiters' resume parser opens experience and education entries with wrong dates, missing titles and
-    // broken text (M3USA, SIXT, AmpleInsight, 2026-12-09). Cancel them: the attached resume carries the true history.
+    // broken text, even a name the owner keeps off forms (M3USA, SIXT, AmpleInsight, 2026-12-09). Cancel saves them as
+    // cards, so cancel, then delete every card: the attached resume carries the true history.
     if (/(^|\.)smartrecruiters\.com$/.test(location.hostname))
-      for (const b of deepAll(document, 'button, spl-button').filter((x) =>
-        /^Cancel adding (experience|education) entry/.test(x.getAttribute('aria-label') || ''),
-      )) {
-        (b.shadowRoot?.querySelector('button') || b).click();
-        await sleep(300);
-      }
+      for (const re of [/^Cancel adding (experience|education) entry/, /^Delete (experience|education)\b/])
+        for (let i = 0; i < 12; i++) {
+          const b = deepAll(document, 'button, spl-button').find((x) => re.test(x.getAttribute('aria-label') || ''));
+          if (!b) break;
+          (b.shadowRoot?.querySelector('button') || b).click();
+          await sleep(500);
+          // A confirm step, if SmartRecruiters asks one.
+          const ok = deepAll(document, '[role="dialog"] button, [role="alertdialog"] button').find((x) =>
+            /^(delete|remove|yes|confirm)/i.test(text(x)),
+          );
+          if (ok) {
+            ok.click();
+            await sleep(500);
+          }
+        }
     const used = new Set();
     const pass = { filled: 0, kept: 0, pdf: 'none' };
     for (const field of packet.fields) {
