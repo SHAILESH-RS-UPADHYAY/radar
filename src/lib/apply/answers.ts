@@ -316,8 +316,12 @@ export function fillFromProfile(
   if (field.type === 'file') return isCoverLetter(field) ? null : { value: 'resume.pdf', note: 'your resume PDF' };
   // Sponsorship depends on where the job is, so it outranks an answer taught on another form.
   if (/sponsor/.test(label)) {
-    const need = sponsorshipFor(job.location, c.needsSponsorship);
+    let need = sponsorshipFor(job.location, c.needsSponsorship);
     if (!need) return null;
+    // "Are you authorized to work in the US without the need for sponsorship?" asks the opposite: needing sponsorship
+    // is "No" there (Parspec got "Yes", 2026-12-09).
+    const inverse = /(authori[sz]ed|eligible|permitted|able|right) to work/.test(label) && /without/.test(label);
+    if (inverse) need = need === 'yes' ? 'no' : 'yes';
     const value = field.options?.length ? yesNo(field.options, need) : need === 'yes' ? 'Yes' : 'No';
     return value
       ? { value, note: need === 'yes' ? 'a job abroad: sponsorship needed' : 'no sponsorship needed' }
