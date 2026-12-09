@@ -801,8 +801,10 @@
     const q = el && questionOf(el);
     if (!q) return { status: 'missing' };
     // A written answer already on the page that you did not type here is the site's saved draft (Workable restores one
-    // from another application, naming another company): RADAR's answer for this job replaces it.
-    if (answered(q) && !(q.kind === 'textarea' && !userTyped.has(q.el))) return { status: 'kept', q };
+    // from another application, naming another company; Ottimate kept an old "Python and Angular" headline): RADAR's
+    // answer for this job replaces it, in a text box as in a textarea.
+    if (answered(q) && !((q.kind === 'textarea' || q.kind === 'text') && !userTyped.has(q.el)))
+      return { status: 'kept', q };
     // The packet's field landed on the wrong control: a phone number or an email never answers a written question.
     if (q.kind === 'textarea' && values.length === 1 && /^(\+?[\d\s()-]{7,}|\S+@\S+\.\S+)$/.test(values[0].trim()))
       return { status: 'missing', q };
