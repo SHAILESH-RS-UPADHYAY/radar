@@ -490,6 +490,17 @@ describe('made-up meetings', () => {
   });
 });
 
+describe('location search list', () => {
+  it('"Location (City)" with no options gets where you live', () => {
+    const box = { name: 'lc', label: 'Location (City)', type: 'select', required: true } as Parameters<
+      typeof fillFromProfile
+    >[0];
+    expect(fillFromProfile(box, { ...me, city: 'Chandigarh, India' }, '')?.value).toBe('Chandigarh, India');
+    const offices = { ...box, options: ['Madrid', 'London', 'New York'] } as Parameters<typeof fillFromProfile>[0];
+    expect(fillFromProfile(offices, { ...me, city: 'Chandigarh, India' }, '')).toBeNull();
+  });
+});
+
 describe('taught place', () => {
   it('a bare yes or no never answers Location', () => {
     expect(taughtFor({ location: 'No' }, 'Location')).toBeUndefined();
