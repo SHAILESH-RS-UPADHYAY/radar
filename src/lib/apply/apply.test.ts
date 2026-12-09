@@ -26,6 +26,7 @@ import {
   tooThin,
   YOUR_CALL,
   TAKE_HOME,
+  IF_OTHER,
   type Candidate,
 } from './answers';
 import { fillPacket } from './bridge';
@@ -407,6 +408,13 @@ it('dropUnaskedStatus keeps a tax line only where the question asks about it', (
   expect(
     dropUnaskedStatus('I live in Chandigarh, India and do not hold local US legal or tax status.', 'Anything else?'),
   ).toBe('');
+});
+
+it('IF_OTHER marks an "if you answered Other, please specify" follow-up', () => {
+  expect(IF_OTHER.test("If you answered 'Other', please specify")).toBe(true);
+  expect(IF_OTHER.test('If other, please specify')).toBe(true);
+  expect(IF_OTHER.test('Other comments')).toBe(false);
+  expect(IF_OTHER.test('If you selected another European country or other, please specify')).toBe(false);
 });
 
 it('TAKE_HOME marks a take-home question as yours', () => {

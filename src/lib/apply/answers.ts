@@ -65,6 +65,9 @@ export const YOUR_CALL =
 /** "Complete the Takehome" Yes/No (Composio, 2026-12-10): hours of your own work, so only you can say Yes. */
 export const TAKE_HOME =
   /\b(take[- ]?home|home assignment|coding (assignment|challenge|exercise|test)|technical (assignment|exercise|test))\b/i;
+/** "If you answered 'Other', please specify": only for an "Other" given above (EDITED got "India", 2026-12-10). */
+export const IF_OTHER =
+  /^if (you )?(answered|selected|chose|picked|ticked|have (chosen|selected))\s+['"‘’]?other\b|^if other\b/i;
 const DECLINE = /decline|don.?t wish|prefer not|not to (say|answer|disclose)|rather not/i;
 const MAX_AI_OPTIONS = 60;
 
@@ -875,9 +878,25 @@ export async function answerForm(
       return { ...f, value: '', by: 'you', note: 'a legal consent: your decision' };
     if (TAKE_HOME.test(f.label) && !c.learned?.[learnKey(f.label)])
       return { ...f, value: '', by: 'you', note: 'a take-home: only you can do it' };
+    if (IF_OTHER.test(f.label.trim())) return { ...f, value: '', by: 'profile', note: 'only for an "Other" answer' };
     const fact = fillFromProfile(f, c, ctx.resumeText, ctx.job);
     if (fact && (Array.isArray(fact.value) ? fact.value.length : fact.value)) return { ...f, ...fact, by: 'profile' };
     return { ...f, value: '', by: 'you' };
+  });
+
+  // The "Other" RADAR chose for where you found the job is the company's careers page: say so where it asks.
+  filled.forEach((f, i) => {
+    if (!IF_OTHER.test(f.label.trim())) return;
+    const before = filled
+      .slice(0, i)
+      .reverse()
+      .find((p) => (Array.isArray(p.value) ? p.value.length : p.value));
+    if (
+      before &&
+      /^other\b/i.test(String(before.value)) &&
+      /\b(hear|find|found|learn|come across|source)\b/i.test(before.label)
+    )
+      Object.assign(f, { value: 'Company careers page', note: 'found on the company careers page' });
   });
 
   // A cover letter is its own piece of writing: one letter for the job, put in the box or attached as a PDF.
