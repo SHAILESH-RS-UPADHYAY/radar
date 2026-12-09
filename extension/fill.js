@@ -931,6 +931,15 @@
   /** One pass over the form as it is now. Safe to repeat: it never overwrites an answer. */
   async function fillPass(packet) {
     scope = formRoot();
+    // SmartRecruiters' resume parser opens experience and education entries with wrong dates, missing titles and
+    // broken text (M3USA, SIXT, AmpleInsight, 2026-12-09). Cancel them: the attached resume carries the true history.
+    if (/(^|\.)smartrecruiters\.com$/.test(location.hostname))
+      for (const b of deepAll(document, 'button').filter((x) =>
+        /^Cancel adding (experience|education) entry/.test(x.getAttribute('aria-label') || ''),
+      )) {
+        b.click();
+        await sleep(300);
+      }
     const used = new Set();
     const pass = { filled: 0, kept: 0, pdf: 'none' };
     for (const field of packet.fields) {
