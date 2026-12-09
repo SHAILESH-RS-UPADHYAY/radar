@@ -543,6 +543,47 @@ export function dropSourceClaim(text: string): string {
     .trim();
 }
 
+/** Fact checks every answer gets, taught or AI-written, on every path out of prefill. */
+function factGuards(
+  filled: FilledField[],
+  c: Candidate,
+  ctx: { job: { location: string | null }; resumeText: string },
+) {
+  // "Yes, I currently reside in the hiring region" for a job abroad, from the AI or from a taught "willing to
+  // relocate: Yes" (Talkdesk, US remote, 2026-12-09): you live in India.
+  if (locatedInIndia(ctx.job.location) !== true)
+    for (const f of filled)
+      if (typeof f.value === 'string' && RESIDE_HERE.test(f.value))
+        f.value = f.options?.find((o) => /relocat/i.test(o) && !RESIDE_HERE.test(o)) || '';
+  // "Which location are you based in?" → "Another European Country" for someone in India (CoreView, 2026-12-09).
+  if (locatedInIndia(c.city) === true)
+    for (const f of filled)
+      if (
+        f.options?.length &&
+        typeof f.value === 'string' &&
+        /\b(based|located|location|reside|live)\b/i.test(f.label) &&
+        FAR_AWAY.test(f.value) &&
+        !/india/i.test(f.value)
+      )
+        f.value =
+          f.options.find((o) => /india/i.test(o)) ||
+          f.options.find((o) => /\b(asia|apac)\b/i.test(o)) ||
+          f.options.find((o) => /^other\b/i.test(o.trim())) ||
+          '';
+  // A chat handle the AI made up from your email ("Telegram nickname" → "shaileshrs_upadhyay", Boosta 2026-12-09):
+  // only your own words answer it.
+  for (const f of filled)
+    if (f.by === 'ai' && /telegram|skype|discord|wechat|whatsapp|signal (handle|username)/i.test(f.label))
+      Object.assign(f, { value: '', by: 'you' });
+  // "Are you a 2027 Spring Graduate?" got Yes from someone who graduated in 2026 (Rescale, 2026-12-09).
+  for (const f of filled) {
+    const fit = gradFits(f.label, ctx.resumeText);
+    if (fit === null || typeof f.value !== 'string') continue;
+    const pick = f.options?.find((o) => (fit ? /^yes\b/i : /^no\b/i).test(o.trim()));
+    if (pick || !f.options?.length) f.value = pick || (fit ? 'Yes' : 'No');
+  }
+}
+
 /** A place answer that is not India: Europe, the US, the UK. */
 export const FAR_AWAY = /europ|\bEU\b|\bEEA\b|united states|\bUSA?\b|north america|\bUK\b|united kingdom/i;
 
@@ -673,6 +714,7 @@ export async function answerForm(
   };
   if ((!ask.length && !cover.length) || ctx.draft === false) {
     if (own && cover.length) putLetter(own);
+    factGuards(filled, c, ctx);
     return {
       fields: filled,
       model: null,
@@ -787,39 +829,7 @@ export async function answerForm(
           ? `No, todavía no he trabajado con ${missing}.`
           : `No, I haven't worked with ${missing} yet.`;
     }
-    // "Yes, I currently reside in the hiring region" for a job abroad, from the AI or from a taught "willing to
-    // relocate: Yes" (Talkdesk, US remote, 2026-12-09): you live in India.
-    if (locatedInIndia(ctx.job.location) !== true)
-      for (const f of filled)
-        if (typeof f.value === 'string' && RESIDE_HERE.test(f.value))
-          f.value = f.options?.find((o) => /relocat/i.test(o) && !RESIDE_HERE.test(o)) || '';
-    // "Which location are you based in?" → "Another European Country" for someone in India (CoreView, 2026-12-09).
-    if (locatedInIndia(c.city) === true)
-      for (const f of filled)
-        if (
-          f.options?.length &&
-          typeof f.value === 'string' &&
-          /\b(based|located|location|reside|live)\b/i.test(f.label) &&
-          FAR_AWAY.test(f.value) &&
-          !/india/i.test(f.value)
-        )
-          f.value =
-            f.options.find((o) => /india/i.test(o)) ||
-            f.options.find((o) => /\b(asia|apac)\b/i.test(o)) ||
-            f.options.find((o) => /^other\b/i.test(o.trim())) ||
-            '';
-    // A chat handle the AI made up from your email ("Telegram nickname" → "shaileshrs_upadhyay", Boosta 2026-12-09):
-    // only your own words answer it.
-    for (const f of filled)
-      if (f.by === 'ai' && /telegram|skype|discord|wechat|whatsapp|signal (handle|username)/i.test(f.label))
-        Object.assign(f, { value: '', by: 'you' });
-    // "Are you a 2027 Spring Graduate?" got Yes from someone who graduated in 2026 (Rescale, 2026-12-09).
-    for (const f of filled) {
-      const fit = gradFits(f.label, ctx.resumeText);
-      if (fit === null || typeof f.value !== 'string') continue;
-      const pick = f.options?.find((o) => (fit ? /^yes\b/i : /^no\b/i).test(o.trim()));
-      if (pick || !f.options?.length) f.value = pick || (fit ? 'Yes' : 'No');
-    }
+    factGuards(filled, c, ctx);
     // "I saw the posting on Hacker News" for a job RADAR found on Common Crawl (EDITED, 2026-12-09): a made-up source.
     for (const f of prose) if (typeof f.value === 'string') f.value = dropSourceClaim(f.value);
     // Names you never mention, even though the resume text holds them (Light got an IOTA story, 2026-12-09).
