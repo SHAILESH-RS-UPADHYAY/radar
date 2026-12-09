@@ -420,6 +420,9 @@ export function fillFromProfile(
     // "(0= Inmediata | 1= 1 semana | …)": the code the form itself gives for starting now.
     const code = now && /(\d+)\s*=\s*(inmediat|immediat)/i.exec(field.label);
     if (code) return text(code[1]);
+    // "(in days)" takes the count: 0 for now (Ema, 2026-12-09).
+    if (/\bin days\b|\(days\)|number of days/.test(label))
+      return now ? text('0') : /\d+/.test(notice) ? text(notice.match(/\d+/)![0]) : null;
     if (now && SPANISH.test(field.label)) return text('Inmediata (sin preaviso)');
     return text(now ? (/notice/.test(label) ? 'Immediately (no notice period)' : 'Immediately') : notice);
   }
