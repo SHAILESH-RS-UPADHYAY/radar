@@ -208,7 +208,9 @@ const sourceOption = (options: string[], w: string): string => {
   return (
     options.find((o) => /^(company website|careers? (page|site|website)|company careers?|website)\b/.test(t(o))) ||
     // "XM Careers Website" (XM, 2026-12-10) and "Search Engine/ Our Website": the company's own site, its name first.
-    options.find((o) => /\b(our|company|corporate) (website|careers?)\b|\bcareers? (page|site|website)\b/.test(t(o))) ||
+    options.find((o) =>
+      /\b(our|company|corporate) (website|careers?)\b|\bcareer'?s? (page|site|website)\b/.test(t(o)),
+    ) ||
     options.find((o) => /^(other|elsewhere)\b/.test(t(o))) ||
     ''
   );
