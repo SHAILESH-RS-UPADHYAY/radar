@@ -829,6 +829,15 @@
         if (!m) return false;
         text = String(Number(m[1].replace(',', '.')) * (m[2] ? 1000 : 1));
       }
+      // A box with a length limit takes whole sentences that fit, never a cut-off word (Luxasia's 127, 2026-12-09).
+      const max = q.el.maxLength > 0 ? q.el.maxLength : 0;
+      if (max && text.length > max) {
+        const fit = (text.match(/[^.!?]+[.!?]+(\s|$)/g) || []).reduce(
+          (s, x) => ((s + x).trim().length <= max ? s + x : s),
+          '',
+        );
+        text = fit.trim() || text.slice(0, max).replace(/\s+\S*$/, '');
+      }
       // A date picker ("Pick date...", type=date) takes a date, not "15 days": today plus the notice period.
       const picker = q.el.type === 'date' || /pick date|mm\s*\/\s*dd|dd\s*\/\s*mm|yyyy/i.test(q.el.placeholder || '');
       if (picker && !/\d{1,4}[/-]\d{1,2}[/-]\d{1,4}/.test(text)) {
@@ -1002,7 +1011,14 @@
           required: q.required,
           ...(q.options && q.options.length ? { options: q.options.slice(0, 200).map((o) => o.slice(0, 300)) } : {}),
           // A box's hint can be the only sign it wants a cover letter ("Add a cover letter or anything else…").
-          ...(q.el.placeholder ? { help: q.el.placeholder.slice(0, 300) } : {}),
+          ...(q.el.placeholder || q.el.maxLength > 0
+            ? {
+                help: [q.el.placeholder, q.el.maxLength > 0 ? `At most ${q.el.maxLength} characters.` : '']
+                  .filter(Boolean)
+                  .join(' ')
+                  .slice(0, 300),
+              }
+            : {}),
         })),
       };
       const sent = await ask(request);
