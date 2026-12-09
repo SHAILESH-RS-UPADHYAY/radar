@@ -360,8 +360,10 @@ export function fillFromProfile(
     if (field.type === 'email' || /\be-?mail\b/.test(label)) return text(c.email);
     if (field.type === 'tel' || /\bphone|mobile\b/.test(label)) return text(c.phone);
   }
-  if (/linkedin/.test(label)) return text(c.linkedin);
-  if (/github/.test(label)) return text(c.github);
+  // "How did you hear about us? (eg LinkedIn, Friend)" names LinkedIn as a source, not a profile link.
+  const source = /\b(hear|heard|find|found|learn|source)\b/.test(label);
+  if (/linkedin/.test(label) && !source) return text(c.linkedin);
+  if (/github/.test(label) && !source) return text(c.github);
   // "Portfolio" the link, not "a Vista portfolio company": a long question about companies is never your URL.
   if (/portfolio/.test(label) && !/compan|employ|fund|invest/.test(label)) return text(c.portfolio || c.website);
   if (/\b(website|personal site|blog)\b/.test(label)) return text(c.website || c.portfolio);

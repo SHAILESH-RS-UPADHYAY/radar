@@ -345,6 +345,15 @@ describe('taught answers on choice questions', () => {
     };
     expect(fillFromProfile(f, me2, '')?.value).toBe('Job Board (Indeed, ZipRecruiter)');
   });
+  it('a "how did you hear (eg LinkedIn)" question never gets the LinkedIn URL', () => {
+    const f = {
+      name: 'h',
+      label: 'How did you hear about Hex? (eg LinkedIn, Friend, Product Hunt, etc.)',
+      type: 'text' as const,
+      required: true,
+    };
+    expect(fillFromProfile(f, me, '')?.value || '').not.toMatch(/linkedin\.com/);
+  });
 });
 
 describe('employment blocks', () => {
