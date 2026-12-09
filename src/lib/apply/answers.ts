@@ -686,6 +686,20 @@ export function dropUnsupportedFigures(text: string, sources: string): string {
   );
 }
 
+/**
+ * A tax or residency status said where nobody asked: "I … do not hold a US tax ID or local residency status." for
+ * "Any other relevant information?" (Composio, 2026-12-10). It stays only when the question is about that status.
+ */
+export function dropUnaskedStatus(text: string, label: string): string {
+  if (/\b(tax|resid|payroll|invoic|rfc|honorarios|contractor|legal status|work permit|visa)/i.test(label)) return text;
+  return text
+    .replace(
+      /(^|(?<=[.!?]\s))[^.!?]*\b(tax id|tax number|residency status|payroll|recibo por honorarios|RFC)\b[^.!?]*[.!?]\s*/gi,
+      '',
+    )
+    .trim();
+}
+
 /** Fact checks every answer gets, taught or AI-written, on every path out of prefill. */
 function factGuards(
   filled: FilledField[],
@@ -700,6 +714,7 @@ function factGuards(
         dropInventedScene(teamCredit(dropSourceClaim(f.value))),
         ctx.resumeText + ' ' + P95_TRUE,
       );
+  for (const f of filled) if (typeof f.value === 'string') f.value = dropUnaskedStatus(f.value, f.label);
   // "Yes, I currently reside in the hiring region" for a job abroad, from the AI or from a taught "willing to
   // relocate: Yes" (Talkdesk, US remote, 2026-12-09): you live in India.
   if (locatedInIndia(ctx.job.location) !== true)

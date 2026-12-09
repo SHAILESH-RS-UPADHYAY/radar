@@ -4,6 +4,7 @@ import {
   dropUnsupportedFigures,
   START_QUESTION,
   teamCredit,
+  dropUnaskedStatus,
   dropInventedScene,
   FAR_AWAY,
   gradFits,
@@ -395,6 +396,13 @@ it('teamCredit keeps a long sentence that says more than the figure', () => {
 it('dropUnsupportedFigures keeps a sentence with a.m. and p.m. times', () => {
   const s = 'Sí, puedo trabajar de 9:00 a.m. a 6:00 p.m. desde Chandigarh.';
   expect(dropUnsupportedFigures(s, '')).toBe(s);
+});
+
+it('dropUnaskedStatus keeps a tax line only where the question asks about it', () => {
+  const s = 'I live in Chandigarh, India and do not hold a US tax ID or local residency status.';
+  expect(dropUnaskedStatus(s, 'Any other relevant information?')).toBe('');
+  expect(dropUnaskedStatus('I enjoy agents. ' + s, 'Anything else?')).toBe('I enjoy agents.');
+  expect(dropUnaskedStatus(s, 'Do you have a US tax ID?')).toBe(s);
 });
 
 it('teamCredit does not tell the streaming work twice', () => {
