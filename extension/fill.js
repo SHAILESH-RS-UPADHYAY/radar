@@ -668,6 +668,9 @@
     // (Trainline, 2026-12-10): try the answer without its bracket.
     if (!strict && /\S\s*\(/.test(wanted))
       return pickCombo(input, wanted.replace(/\s*\(.*$/, '').trim(), loose, strict);
+    // A gender-identity list says "Man" and "Woman" where your profile says "Male" (Trainline's survey, 2026-12-10).
+    const identity = { male: 'Man', female: 'Woman' }[w];
+    if (!strict && identity) return pickCombo(input, identity, loose, strict);
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     setValue(input, '');
     return false;
