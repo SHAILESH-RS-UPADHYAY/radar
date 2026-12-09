@@ -338,7 +338,14 @@ export function fillFromProfile(
     if (!need) return null;
     // "Are you authorized to work in the US without the need for sponsorship?" asks the opposite: needing sponsorship
     // is "No" there (Parspec got "Yes", 2026-12-09).
-    const inverse = /(authori[sz]ed|eligible|permitted|able|right) to work/.test(label) && /without/.test(label);
+    // So does "Do you have right to work in the UK (i.e. do not require sponsorship?)" (Skin Analytics got "Yes",
+    // 2026-12-10). A question that opens by asking whether you need sponsorship keeps its own sense.
+    const inverse =
+      /(authori[sz]ed|eligible|permitted|able|right) to work/.test(label) &&
+      /without|\b(do not|don'?t|not) (require|need)\b|\bno need\b/.test(label) &&
+      !/^\W*(will|do|would|does) you (now or in the future |currently |ever )?(require|need)\b/.test(
+        field.label.toLowerCase().trim(),
+      );
     if (inverse) need = need === 'yes' ? 'no' : 'yes';
     const value = field.options?.length ? yesNo(field.options, need) : need === 'yes' ? 'Yes' : 'No';
     return value
