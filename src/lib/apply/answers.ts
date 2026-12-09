@@ -236,7 +236,7 @@ const EURO_PLACE =
 const money = (n: number) => (n >= 10_000 ? Math.round(n / 1000) + 'k' : n.toLocaleString('en-US'));
 /** "What pay do you expect?", in English or Spanish. */
 const EXPECTED_PAY =
-  /expected|desired|salary expectation|compensation expectation|pretensi[oó]n(es)? salarial|expectativa salarial|salario (esperado|deseado|pretendido)|aspiraci[oó]n salarial/;
+  /\b(expected|desired)\b[^?.]{0,25}\b(ctc|salary|pay|compensation|package|remuneration|base|annual|rate|range|income|wage|stipend|lpa)|(salary|pay|compensation|ctc) expectation|pretensi[oó]n(es)? salarial|expectativa salarial|salario (esperado|deseado|pretendido)|aspiraci[oó]n salarial/;
 /** A question written in Spanish: "¿Cuál es…?", "Indícanos tus pretensiones salariales". */
 const SPANISH =
   /[¿¡ñ]|\b(tus?|cu[aá]l(es)?|cu[aá]nto|ind[ií]canos|pretensi[oó]n(es)?|salarial(es)?|expectativa|sueldo|disponibilidad)\b/i;
