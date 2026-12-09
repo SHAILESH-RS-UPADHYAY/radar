@@ -10,7 +10,7 @@
 import { z } from 'zod';
 import { completeJson, unfence } from '@/lib/ai/tailor';
 import type { FormField } from './form';
-import { learnKey } from '@/lib/validate';
+import { JOB_SPECIFIC, learnKey } from '@/lib/validate';
 import { humanize, STOCK_PHRASES, type HumanizeReport } from './humanize';
 import { locatedInIndia } from '@/lib/geo/city-companies';
 import { currencyIn, type Rates } from './fx';
@@ -82,7 +82,7 @@ const pickOption = (options: string[] | undefined, wanted: string): string => {
  * policy note in brackets), so after the exact key, a taught question sharing its first 60 characters counts.
  */
 export function taughtFor(learned: Record<string, string> | undefined, label: string): string | undefined {
-  if (!learned) return undefined;
+  if (!learned || JOB_SPECIFIC.test(label)) return undefined;
   const key = learnKey(label);
   if (learned[key]) return learned[key];
   if (key.length >= 60) {

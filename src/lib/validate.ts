@@ -66,6 +66,10 @@ const EMPTY_KIT: ApplicationKit = {
 };
 
 /** How a question is remembered: the same words, whatever their case, punctuation or asterisks. */
+/** A question whose answer belongs to one job (a cover letter, "why us?"): never learned, never reused elsewhere. */
+export const JOB_SPECIFIC =
+  /cover ?letter|motivation letter|why (do you want|are you (interested|excited)|would you like|join|us\b)|why .{0,30}\b(company|team|role)\b|interest(s|ed)? you (about|in) (this|the|our)/i;
+
 export const learnKey = (question: string) =>
   question
     .toLowerCase()
