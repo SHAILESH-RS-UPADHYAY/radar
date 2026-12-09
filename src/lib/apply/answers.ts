@@ -65,6 +65,18 @@ export const YOUR_CALL =
 /** "Complete the Takehome" Yes/No (Composio, 2026-12-10): hours of your own work, so only you can say Yes. */
 export const TAKE_HOME =
   /\b(take[- ]?home|home assignment|coding (assignment|challenge|exercise|test)|technical (assignment|exercise|test))\b/i;
+/** The "never used one" option of a question about tools named "(e.g. …)", when none of them is in the resume. */
+export function neverUsed(f: { label: string; value: unknown; options?: string[] }, resume: string): string | null {
+  const list = f.label.match(/\((?:e\.?g\.?|such as|like)\s*,?\s*([^)]+)\)/i)?.[1];
+  const never = f.options?.find((o) => /^(never|none|no experience|not yet|i have not|i haven.t)\b/i.test(o.trim()));
+  if (!list || !never || typeof f.value !== 'string' || f.value === never) return null;
+  const tools = list
+    .split(/,|\bor\b|\band\b/)
+    .map((s) => s.replace(/etc\.?|\./gi, '').trim())
+    .filter((s) => s.length > 1);
+  const r = resume.toLowerCase();
+  return tools.length && !tools.some((tool) => r.includes(tool.toLowerCase())) ? never : null;
+}
 /** "If you answered 'Other', please specify": only for an "Other" given above (EDITED got "India", 2026-12-10). */
 export const IF_OTHER =
   /^if (you )?(answered|selected|chose|picked|ticked|have (chosen|selected))\s+['"‘’]?other\b|^if other\b/i;
@@ -740,6 +752,12 @@ function factGuards(
         ctx.resumeText + ' ' + P95_TRUE,
       );
   for (const f of filled) if (typeof f.value === 'string') f.value = dropUnaskedStatus(f.value, f.label);
+  // "Experience with an LLM observability tool (e.g. Langfuse, LangSmith…)?" got "Use one regularly today" with none of
+  // them in your resume (TextYess, 2026-12-10): a tool you never named is a tool you have not used.
+  for (const f of filled) {
+    const never = neverUsed(f, ctx.resumeText);
+    if (never) Object.assign(f, { value: never, note: 'none of these tools is in your resume' });
+  }
   // "Yes, I currently reside in the hiring region" for a job abroad, from the AI or from a taught "willing to
   // relocate: Yes" (Talkdesk, US remote, 2026-12-09): you live in India.
   if (locatedInIndia(ctx.job.location) !== true)
