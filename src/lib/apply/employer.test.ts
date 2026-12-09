@@ -6,6 +6,9 @@ describe('employer posting lookup', () => {
     expect(isBoardUrl('https://in.indeed.com/viewjob?jk=1')).toBe(true);
     expect(isBoardUrl('https://4dayweek.io/job/x')).toBe(true);
     expect(isBoardUrl('https://job-boards.greenhouse.io/bloomreach/jobs/1')).toBe(false);
+    expect(isBoardUrl('https://jobs.ashbyhq.com/reducto?utm_source=Qp0OepaMn9')).toBe(true);
+    expect(isBoardUrl('https://jobs.ashbyhq.com/reducto/aac35219-c38c-4490-8050-cee52e7dcf6b')).toBe(false);
+    expect(isBoardUrl('https://jobs.lever.co/acme')).toBe(true);
   });
 
   it('turns a company name into board slugs', () => {
@@ -33,4 +36,8 @@ describe('employer posting lookup', () => {
     );
     expect(await findEmployerPosting('Bloomreach', 'Chief Pilot', get)).toBeNull();
   });
+});
+
+it('titleScore reads ML as machine learning', () => {
+  expect(titleScore('ML Engineer', 'Machine Learning Engineer')).toBe(1);
 });
