@@ -937,21 +937,24 @@
     if (/(^|\.)smartrecruiters\.com$/.test(location.hostname))
       for (const re of [/^Cancel adding (experience|education) entry/, /^Delete (experience|education)\b/])
         for (let i = 0; i < 12; i++) {
-          const b = deepAll(document, 'button, spl-button').find((x) => re.test(x.getAttribute('aria-label') || ''));
+          // Only a shown button: a hidden "Cancel adding" stays on the page for good.
+          const b = deepAll(document, 'spl-button').find(
+            (x) => re.test(x.getAttribute('aria-label') || '') && visible(x.shadowRoot?.querySelector('button') || x),
+          );
           if (!b) break;
           (b.shadowRoot?.querySelector('button') || b).click();
           await sleep(500);
-          // Its spl-dialog asks "Would you like to delete this entry? No / Yes".
-          // Only those dialogs: the resume's own delete dialog sits hidden on the page too (M3USA lost its resume).
-          const ok = deepAll(document, 'spl-dialog')
-            .filter((d) => /delete this entry/i.test(d.textContent))
-            .flatMap((d) => [...d.querySelectorAll('spl-button')])
-            .filter((x) => /^\s*yes\s*$/i.test(x.textContent))
-            .map((x) => x.shadowRoot?.querySelector('button') || x)[0];
-          if (ok) {
-            ok.click();
-            await sleep(500);
-          }
+          if (re.source.startsWith('^Cancel')) continue;
+          // The card's own spl-dialog asks "Would you like to delete this entry? No / Yes". It is the nearest one
+          // up the tree: the resume's delete dialog says the same words (M3USA lost its resume to it).
+          let dialog = null;
+          for (let p = b; p && !dialog; p = p.parentElement || p.getRootNode().host)
+            dialog = p.querySelector?.('spl-dialog[title="Experience"], spl-dialog[title="Education"]') || null;
+          const yes =
+            dialog && [...dialog.querySelectorAll('spl-button')].find((x) => /^\s*yes\s*$/i.test(x.textContent));
+          if (!yes) break;
+          (yes.shadowRoot?.querySelector('button') || yes).click();
+          await sleep(500);
         }
     const used = new Set();
     const pass = { filled: 0, kept: 0, pdf: 'none' };
