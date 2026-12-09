@@ -312,7 +312,10 @@ export function abroadPay(
   const asked = currencyIn(label);
   if (asked && asked !== cur) [cur, lo, hi] = [asked, null, null];
   // "40k" is forty thousand: Serko's expected salary went as "40" (2026-12-10).
-  const num = (v?: string) => (Number((v || '').replace(/[^\d.]/g, '')) || 0) * (/\d\s*k\b/i.test(v || '') ? 1000 : 1);
+  const num = (v?: string) => {
+    const n = Number((v || '').replace(/[^\d.]/g, '')) || 0;
+    return n && n < 1000 ? n * 1000 : n;
+  };
   let mine = cur === 'EUR' ? num(own.expectedEur) : cur === 'USD' ? num(own.expectedUsd) : 0;
   const rate = job.rates?.[cur];
   // Your dollar figure at today's rate, even over a posted range: iwoca's "GBP 60k–85k, in line with the posted range"
