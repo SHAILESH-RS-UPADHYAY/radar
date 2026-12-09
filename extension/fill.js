@@ -941,10 +941,10 @@
           if (!b) break;
           (b.shadowRoot?.querySelector('button') || b).click();
           await sleep(500);
-          // A confirm step, if SmartRecruiters asks one.
-          const ok = deepAll(document, '[role="dialog"] button, [role="alertdialog"] button').find((x) =>
-            /^(delete|remove|yes|confirm)/i.test((x.textContent || '').trim()),
-          );
+          // Its spl-dialog asks "Would you like to delete this entry? No / Yes".
+          const ok = deepAll(document, 'spl-dialog spl-button')
+            .map((x) => x.shadowRoot?.querySelector('button') || x)
+            .find((x) => visible(x) && /^\s*yes\s*$/i.test(x.getRootNode().host?.textContent || x.textContent));
           if (ok) {
             ok.click();
             await sleep(500);
