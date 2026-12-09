@@ -513,6 +513,10 @@ export const isCoverLetter = (f: Pick<FormField, 'label' | 'name'> & Partial<Pic
   COVER.test(f.label + ' ' + f.name) || (f.type === 'textarea' && COVER.test(f.help || ''));
 
 /** Your own letter for one job: its "Dear Hiring Team" greeting names the company. Pure. */
+/** An option saying you already live where the job is. */
+export const RESIDE_HERE =
+  /\b(currently )?(reside|live|located|based) in (the )?(hiring region|this (country|region|location)|the country)\b/i;
+
 /**
  * The tool an experience question names ("experience with Dify", "flujos en n8n") when your materials never mention
  * it, else null. Multiplica's form got "He trabajado directamente con Dify" (2026-12-09). Pure.
@@ -719,6 +723,9 @@ export async function answerForm(
       let value: string | string[] = '';
       if (f.type === 'multiselect') value = (Array.isArray(raw) ? raw : [raw]).filter((v) => f.options?.includes(v));
       else if (f.type === 'select') value = f.options?.includes(String(raw)) ? String(raw) : '';
+      // "Yes, I currently reside in the hiring region" for a US-remote job (Talkdesk, 2026-12-09): you live in India.
+      if (typeof value === 'string' && RESIDE_HERE.test(value) && locatedInIndia(ctx.job.location) === false)
+        value = f.options?.find((o) => /relocat/i.test(o) && !RESIDE_HERE.test(o)) || '';
       else value = (Array.isArray(raw) ? raw.join(', ') : raw).trim().slice(0, 2000);
       // A written question answered with a bare name ("RADAR") is no answer: leave it for you, never send it.
       if (typeof value === 'string' && tooThin(f, value)) value = '';
