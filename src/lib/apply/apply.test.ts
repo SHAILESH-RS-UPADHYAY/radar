@@ -9,6 +9,7 @@ import {
   missingTool,
   NEVER_NAME,
   RESIDE_HERE,
+  RESIDE_THERE,
 } from './answers';
 import { describe, expect, it } from 'vitest';
 import { applicationFormUrl, parseGreenhouseForm, parseLeverForm } from './form';
@@ -466,6 +467,17 @@ describe('missingTool', () => {
     );
     expect(missingTool('Do you have experience with LangChain?', resume)).toBeNull();
     expect(missingTool('Why do you want to work with us?', resume)).toBeNull();
+  });
+});
+
+describe('RESIDE_THERE', () => {
+  it('asks whether you live where the job is', () => {
+    expect(
+      RESIDE_THERE.test(
+        'Do you currently reside in the location where the role is posted? We do not support relocation',
+      ),
+    ).toBe(true);
+    expect(RESIDE_THERE.test('Are you willing to relocate?')).toBe(false);
   });
 });
 
