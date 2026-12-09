@@ -386,6 +386,12 @@ it('drops a sentence naming a cloud service the resume never names', () => {
   ).toBe('I manage deploys with Docker.');
 });
 
+it('teamCredit does not tell the streaming work twice', () => {
+  expect(teamCredit('I worked with the US team on async FastAPI streaming. My p95 went from 1.2s to 660ms.')).toBe(
+    'I worked with the US team on async FastAPI streaming. Together we brought p95 latency from 1.2s to 660ms.',
+  );
+});
+
 describe('abroadPay', () => {
   it('a European currency starts from your euro figure', () => {
     const job = { location: 'Poland - Remote', description: 'B2B', rates: { EUR: 0.9, PLN: 3.8 } };
