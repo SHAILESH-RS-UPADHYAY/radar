@@ -943,7 +943,7 @@
           await sleep(500);
           // A confirm step, if SmartRecruiters asks one.
           const ok = deepAll(document, '[role="dialog"] button, [role="alertdialog"] button').find((x) =>
-            /^(delete|remove|yes|confirm)/i.test(text(x)),
+            /^(delete|remove|yes|confirm)/i.test((x.textContent || '').trim()),
           );
           if (ok) {
             ok.click();
