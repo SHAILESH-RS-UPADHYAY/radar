@@ -837,10 +837,13 @@
       // A box with a length limit takes whole sentences that fit, never a cut-off word (Luxasia's 127, 2026-12-09).
       const max = q.el.maxLength > 0 ? q.el.maxLength : 0;
       if (max && text.length > max) {
-        const fit = (text.match(/[^.!?]+[.!?]+(\s|$)/g) || []).reduce(
-          (s, x) => ((s + x).trim().length <= max ? s + x : s),
-          '',
-        );
+        // Sentences end at . ! ? before a space: "1.2s" and "99.9%" stay whole. Only leading sentences are kept
+        // (Dwelly got "2 seconds to 660 milliseconds. 9%." from the old split, 2026-12-09).
+        let fit = '';
+        for (const s of text.split(/(?<=[.!?])\s+/)) {
+          if ((fit ? fit + ' ' + s : s).length > max) break;
+          fit = fit ? fit + ' ' + s : s;
+        }
         // One long sentence: keep it up to its last comma that fits, ended as a sentence.
         const clause = text.slice(0, max - 1).replace(/,[^,]*$/, '');
         text =
