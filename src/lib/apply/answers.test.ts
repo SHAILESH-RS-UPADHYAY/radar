@@ -320,3 +320,15 @@ it('"How did you come to know about Plane?" is the careers page, never an invent
   const f = { name: 'q', label: 'How did you come to know about Plane?', type: 'textarea', required: true } as never;
   expect(fillFromProfile(f, person(), '')?.value).toMatch(/career/i);
 });
+
+it('"Paste a link to something you built" is RADAR with its repo', () => {
+  const f = {
+    name: 'q',
+    label: 'Paste a link to something you built that ran in production, and tell us what it did.',
+    type: 'textarea',
+    required: true,
+  } as never;
+  expect(fillFromProfile(f, person(), '')?.value).toMatch(
+    /RADAR[\s\S]*github\.com\/SHAILESH-RS-UPADHYAY\/radar[\s\S]*AgentHub/,
+  );
+});

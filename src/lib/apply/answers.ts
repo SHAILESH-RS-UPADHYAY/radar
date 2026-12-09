@@ -540,6 +540,21 @@ export function fillFromProfile(
   // A bare small number with no currency is lakhs a year (how Indian forms ask): say so.
   const unit = (a: string) => c.currency || (/^\d+(\.\d+)?$/.test(a.trim()) && Number(a) < 200 ? 'LPA' : '');
   const pay = (amount: string) => text(amount ? [amount, unit(amount)].filter(Boolean).join(' ') : '');
+  // "Paste a link to something you built that ran in production…": the owner wants RADAR and its extension named,
+  // with the public repo (2026-12-10).
+  if (
+    /\blink\b[^?]{0,40}\b(you|you've|you have) (built|shipped|made|created)\b|\bsomething you (built|shipped|made)\b[^?]{0,60}\b(link|url|repo|demo)\b/i.test(
+      field.label,
+    )
+  )
+    return {
+      value:
+        'RADAR, my job search engine: https://github.com/SHAILESH-RS-UPADHYAY/radar\n\n' +
+        'Every 6 hours it collects jobs from 30+ sources (company ATS feeds on Greenhouse, Lever, Ashby and Workday, plus job boards), checks each apply link, and scores every job 0 to 100 against my resume. Jobs at 80 or more go to a Vault. Its Chrome extension opens an application form already filled: details, written answers and resume, and it holds the form so I can read it before it sends. Recruiter replies in Gmail move each application forward on its own.\n\n' +
+        'I depend on it every day for my own job search, and it has sent well over a hundred applications for me. It runs on Next.js, Supabase and Vercel Cron, with 230+ tests.\n\n' +
+        'At work I also built AgentHub at WebVory: the operations team runs scheduled AI agent workflows on it, and no agent acts until a person approves the step. It has 251 tests and 99.9% uptime.',
+      note: 'RADAR and its extension, as you asked',
+    };
   if (/current (annual |yearly |fixed |base |total )?(ctc|salary|compensation|pay)/.test(label)) {
     // The kit's figure, else the one you taught ("4.5 LPA"). Asked in dollars a month, it was given your expectation
     // instead (Paired, "Current Salary (Monthly in USD)" got 3,300, 2026-12-10): convert the lakhs.
