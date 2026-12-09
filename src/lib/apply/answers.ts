@@ -531,6 +531,15 @@ export const RESIDE_HERE =
  * The tool an experience question names ("experience with Dify", "flujos en n8n") when your materials never mention
  * it, else null. Multiplica's form got "He trabajado directamente con Dify" (2026-12-09). Pure.
  */
+/** Does "are you a 2027 graduate?" fit the resume's graduation year? null when the label names no class year. */
+export function gradFits(label: string, resume: string): boolean | null {
+  const asked = /\b(20\d\d)\b[^?]{0,30}\bgraduat|\bgraduat\w*[^?]{0,30}\b(20\d\d)\b|\bclass of (20\d\d)\b/i.exec(label);
+  if (!asked || !/^(are|will|do|is)\b/i.test(label.trim())) return null;
+  const edu = /education/i.exec(resume);
+  const range = edu && /\b(?:19|20)\d\d\s*[–-]\s*((?:19|20)\d\d)\b/.exec(resume.slice(edu.index, edu.index + 500));
+  return range ? range[1] === (asked[1] || asked[2] || asked[3]) : null;
+}
+
 export function missingTool(label: string, materials: string): string | null {
   if (!/experien|have you (used|worked|built)|familiar|has (usado|trabajado)/i.test(label)) return null;
   const m = /\b(?:with|using|in|con|en|usando)\s+([A-Za-z][\w.+-]*\d*[\w.+-]*)/.exec(label);
@@ -774,6 +783,13 @@ export async function answerForm(
     for (const f of filled)
       if (f.by === 'ai' && /telegram|skype|discord|wechat|whatsapp|signal (handle|username)/i.test(f.label))
         Object.assign(f, { value: '', by: 'you' });
+    // "Are you a 2027 Spring Graduate?" got Yes from someone who graduated in 2026 (Rescale, 2026-12-09).
+    for (const f of filled) {
+      const fit = gradFits(f.label, ctx.resumeText);
+      if (fit === null || typeof f.value !== 'string') continue;
+      const pick = f.options?.find((o) => (fit ? /^yes\b/i : /^no\b/i).test(o.trim()));
+      if (pick || !f.options?.length) f.value = pick || (fit ? 'Yes' : 'No');
+    }
     // Names you never mention, even though the resume text holds them (Light got an IOTA story, 2026-12-09).
     for (const f of prose)
       if (typeof f.value === 'string' && NEVER_NAME.test(f.value)) Object.assign(f, { value: '', by: 'you' });

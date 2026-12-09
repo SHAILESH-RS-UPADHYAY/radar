@@ -1,4 +1,4 @@
-import { missingTool, NEVER_NAME, RESIDE_HERE } from './answers';
+import { gradFits, missingTool, NEVER_NAME, RESIDE_HERE } from './answers';
 import { describe, expect, it } from 'vitest';
 import { applicationFormUrl, parseGreenhouseForm, parseLeverForm } from './form';
 import { currencyIn } from './fx';
@@ -470,5 +470,14 @@ describe('NEVER_NAME', () => {
     expect(NEVER_NAME.test('I built an NLP pipeline for IOTA')).toBe(true);
     expect(NEVER_NAME.test('at FAR Labs')).toBe(true);
     expect(NEVER_NAME.test('a quota of iotas')).toBe(false);
+  });
+});
+
+describe('gradFits', () => {
+  const resume = 'EDUCATION\nB.E. Computer Science Chandigarh University 2022 – 2026';
+  it('compares the class year with the resume', () => {
+    expect(gradFits('Are you a 2027 Spring Graduate who can commit 20 hours per week?', resume)).toBe(false);
+    expect(gradFits('Are you graduating in 2026?', resume)).toBe(true);
+    expect(gradFits('Graduation Year', resume)).toBeNull();
   });
 });
