@@ -578,8 +578,8 @@
       }
       const source = sourceFallback(options, w, t);
       if (source) return source;
-      // A place with no word match: the first suggestion only if it does not merely share a prefix with it.
-      return loose && i >= 8 ? options.find((o) => !t(o).startsWith(w.slice(0, 4))) : null;
+      // A place is never guessed: "Chandigarh, India" once picked "New York" this way (Ultralytics, 2026-12-09).
+      return null;
     };
     const choose = async (hit) => {
       hit.scrollIntoView({ block: 'nearest' });
@@ -609,6 +609,19 @@
       await sleep(100);
       const hit = best(optionsNow(), i);
       if (hit) return choose(hit);
+    }
+    // A place search that knows only the city ("Chandigarh" for "Chandigarh, India"): search the city alone and
+    // take a suggestion that names it.
+    if (loose && wanted.includes(',')) {
+      const city = norm(wanted.split(',')[0]);
+      setValue(input, wanted.split(',')[0].trim());
+      for (let i = 0; i < 40; i++) {
+        await sleep(100);
+        const hit = optionsNow().find((o) =>
+          new RegExp('(^|[^a-z0-9])' + city + '($|[^a-z0-9])').test(norm(o.textContent)),
+        );
+        if (hit) return choose(hit);
+      }
     }
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     setValue(input, '');
