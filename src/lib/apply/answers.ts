@@ -500,9 +500,13 @@ export function fillFromProfile(
     const abroad = abroadPay(job, field.type, c, field.label);
     return abroad ? { value: abroad, note: 'a job abroad: expectation in its currency' } : pay(c.expectedCtc);
   }
-  // Where you are now; a preferred office is left to the AI, which reads the job's locations.
+  // Where you are now (Workable's "Address" came prefilled "Patiala, India" from the resume, MediaRadar 2026-12-09);
+  // a preferred office is left to the AI, which reads the job's locations.
   const where = field.label.toLowerCase().trim();
-  if (field.type === 'text' && /^(current )?location\b|^city\b|where are you (located|based)/.test(where))
+  if (
+    field.type === 'text' &&
+    /^(current )?location\b|^city\b|^address\s*\*?$|where are you (located|based)/.test(where)
+  )
     return text(c.city);
   return null;
 }
