@@ -612,6 +612,7 @@ describe('RESIDE_THERE', () => {
       ),
     ).toBe(true);
     expect(RESIDE_THERE.test('Are you willing to relocate?')).toBe(false);
+    expect(RESIDE_THERE.test('Are you currently based in the country this role is based in?')).toBe(true);
   });
 });
 
