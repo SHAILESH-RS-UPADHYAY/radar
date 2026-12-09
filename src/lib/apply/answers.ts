@@ -294,6 +294,9 @@ export function abroadPay(
   const rate = job.rates?.[cur];
   // Your dollar figure at today's rate, even over a posted range: iwoca's "GBP 60k–85k, in line with the posted range"
   // was not your number (2026-12-09). With no rate and no range, in dollars (true, only the currency differs).
+  // A European currency starts from your euro figure: PubNub's PLN came from USD 40k as 14k a month (2026-12-09).
+  if (!mine && num(own.expectedEur) && rate && job.rates?.EUR && /^(PLN|SEK|NOK|DKK|CZK|HUF|RON|CHF|GBP)$/.test(cur))
+    mine = Math.round((num(own.expectedEur) * rate) / job.rates.EUR);
   if (!mine && num(own.expectedUsd)) {
     if (rate) mine = Math.round(num(own.expectedUsd) * rate);
     else if (!lo && !hi) [cur, mine] = ['USD', num(own.expectedUsd)];

@@ -378,6 +378,13 @@ describe('employment blocks', () => {
 });
 
 describe('abroadPay', () => {
+  it('a European currency starts from your euro figure', () => {
+    const job = { location: 'Poland - Remote', description: 'B2B', rates: { EUR: 0.9, PLN: 3.8 } };
+    const own = { expectedEur: '35000', expectedUsd: '40000' };
+    expect(abroadPay(job, 'text', own, 'Expected monthly compensation (in PLN)')).toBe(
+      'PLN 12k a month; open to discussion',
+    );
+  });
   it('answers a job abroad in its currency from the posted range, and India in lakhs', () => {
     expect(
       abroadPay({ location: 'San Francisco', salary: { min: 120000, max: 160000, currency: 'USD' } }, 'text'),
