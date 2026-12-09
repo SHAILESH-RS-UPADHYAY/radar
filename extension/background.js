@@ -276,7 +276,7 @@ const handlers = {
     if (!entry) return null;
     const { packet, version, error, note, more, done, armedAt, report, auto } = entry;
     const { review } = await chrome.storage.local.get('review');
-    return { packet, version, error, note, more, done, armedAt, report, auto, review: review !== false };
+    return { packet, version, error, note, more, done, armedAt, report, auto, review: review === true };
   },
   // From the form page: questions RADAR could not read ahead. RADAR's tab answers them (arm with `more`).
   async questions(msg, sender) {
@@ -461,7 +461,7 @@ const popupHandlers = {
     const { resume, off, review } = await chrome.storage.local.get(['resume', 'off', 'review']);
     return {
       on: !off,
-      review: review !== false,
+      review: review === true,
       tabs: Object.entries(all).filter(([k, v]) => k.startsWith('tab:') && v && !v.done).length,
       resume: resume ? resume.name : null,
       version: chrome.runtime.getManifest().version,

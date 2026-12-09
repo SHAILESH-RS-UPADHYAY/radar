@@ -2083,7 +2083,7 @@
           if (fuseWhyLine) fuseWhyLine('fuse: every check passes now', 'ok');
           fuseLit = true;
           // Held unless the switch is off: a reply that never came (DistantJob's fuse ran on 2026-12-09) holds it too.
-          const { review = true } = (await ask({ type: 'packet' })) || {};
+          const { review = false } = (await ask({ type: 'packet' })) || {};
           if ((await hud.fuse(FUSE_SECONDS, review)) === 'go') return exclusive(() => sendNow(hud));
           const after = await ask({ type: 'packet' });
           if (!after || after.done) return; // already logged: nothing left to do here
@@ -2207,9 +2207,21 @@
       const res = await ask({ type: 'submitted' });
       if (res && res.ok) hud.done(LOGGED);
     });
-    hud.on('submit', () => {
-      const b = submitButton();
-      if (b) b.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'center' });
+    // ▼ SUBMIT: a form with every check passing is sent now (and logged); otherwise it takes you to the first required
+    // question still empty, and says what is left.
+    hud.on('submit', async () => {
+      let verdict = { submit: false, reasons: [] };
+      try {
+        verdict = radarPreflight.preflight(snapshot(entry.packet));
+      } catch {}
+      if (verdict.submit) return exclusive(() => sendNow(hud));
+      const gap = questions().find((q) => q.required && !answered(q));
+      const target = (gap && gap.el) || submitButton();
+      if (target) {
+        target.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'center' });
+        if (gap && gap.el.focus) gap.el.focus({ preventScroll: true });
+      }
+      hud.log('YOU', 'not sent yet: ' + (verdict.reasons.join(' · ') || 'a required question is empty'), 'you');
     });
 
     AUTO = entry.auto;
