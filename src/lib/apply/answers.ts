@@ -734,9 +734,6 @@ export async function answerForm(
       // "Languages you speak fluently": French got ticked for Lemrock (2026-12-09). You speak English and Hindi.
       if (Array.isArray(value) && /languages?\b.*\b(speak|fluent)|\bfluent\b.*languages?/i.test(f.label))
         value = value.filter((v) => /^(english|hindi)\b/i.test(v.trim()));
-      // "Yes, I currently reside in the hiring region" for a US-remote job (Talkdesk, 2026-12-09): you live in India.
-      if (typeof value === 'string' && RESIDE_HERE.test(value) && locatedInIndia(ctx.job.location) === false)
-        value = f.options?.find((o) => /relocat/i.test(o) && !RESIDE_HERE.test(o)) || '';
       else value = (Array.isArray(raw) ? raw.join(', ') : raw).trim().slice(0, 2000);
       // A written question answered with a bare name ("RADAR") is no answer: leave it for you, never send it.
       if (typeof value === 'string' && tooThin(f, value)) value = '';
@@ -764,6 +761,12 @@ export async function answerForm(
           ? `No, todavía no he trabajado con ${missing}.`
           : `No, I haven't worked with ${missing} yet.`;
     }
+    // "Yes, I currently reside in the hiring region" for a job abroad, from the AI or from a taught "willing to
+    // relocate: Yes" (Talkdesk, US remote, 2026-12-09): you live in India.
+    if (locatedInIndia(ctx.job.location) !== true)
+      for (const f of filled)
+        if (typeof f.value === 'string' && RESIDE_HERE.test(f.value))
+          f.value = f.options?.find((o) => /relocat/i.test(o) && !RESIDE_HERE.test(o)) || '';
     // Names you never mention, even though the resume text holds them (Light got an IOTA story, 2026-12-09).
     for (const f of prose)
       if (typeof f.value === 'string' && NEVER_NAME.test(f.value)) Object.assign(f, { value: '', by: 'you' });
