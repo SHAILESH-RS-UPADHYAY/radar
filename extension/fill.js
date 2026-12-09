@@ -331,6 +331,8 @@
         return !PLACEHOLDER.test(q.el.textContent.trim()) && !!q.el.textContent.trim();
       default:
         // RADAR's own panel words in a field are a leak, not an answer: the field still needs one.
+        // A restored answer longer than the box allows is not an answer: the form refuses it (Luxasia, 2026-12-09).
+        if (q.el.maxLength > 0 && q.el.value.length > q.el.maxLength) return false;
         return !!q.el.value.trim() && !radarPreflight.isPanelText(q.el.value);
     }
   }
