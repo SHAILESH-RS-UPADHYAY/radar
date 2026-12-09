@@ -490,6 +490,13 @@ describe('made-up meetings', () => {
   });
 });
 
+describe('taught city', () => {
+  it('a city taught for "Location" never beats where you live', () => {
+    expect(taughtFor({ location: 'New York' }, 'Location (City)')).toBeUndefined();
+    expect(taughtFor({ location: 'New York' }, 'Location')).toBeUndefined();
+  });
+});
+
 describe('location search list', () => {
   it('"Location (City)" with no options gets where you live', () => {
     const box = { name: 'lc', label: 'Location (City)', type: 'select', required: true } as Parameters<
@@ -504,7 +511,7 @@ describe('location search list', () => {
 describe('taught place', () => {
   it('a bare yes or no never answers Location', () => {
     expect(taughtFor({ location: 'No' }, 'Location')).toBeUndefined();
-    expect(taughtFor({ location: 'Chandigarh, India' }, 'Location')).toBe('Chandigarh, India');
+    expect(taughtFor({ country: 'No' }, 'Country')).toBeUndefined();
   });
 });
 
