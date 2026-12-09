@@ -560,6 +560,18 @@ export function dropSourceClaim(text: string): string {
     .trim();
 }
 
+/**
+ * The p95 latency drop was team work with the US engineers: "I cut our p95 latency" becomes "we cut", so a solo claim
+ * never goes out (Adaptyv, 2026-12-09).
+ */
+export function teamCredit(text: string): string {
+  return text.replace(
+    /\bI\s+(cut|brought|reduced|lowered|dropped|took|slashed|improved|optimi[sz]ed)\b(?=[^.!?]{0,120}\b(p95|latency)\b)/gi,
+    (_m: string, verb: string, _w: string, at: number, all: string) =>
+      (at === 0 || /[.!?]\s*$/.test(all.slice(0, at)) ? 'We ' : 'we ') + verb.toLowerCase(),
+  );
+}
+
 /** Fact checks every answer gets, taught or AI-written, on every path out of prefill. */
 function factGuards(
   filled: FilledField[],
@@ -848,11 +860,12 @@ export async function answerForm(
     }
     factGuards(filled, c, ctx);
     // "I saw the posting on Hacker News" for a job RADAR found on Common Crawl (EDITED, 2026-12-09): a made-up source.
-    for (const f of prose) if (typeof f.value === 'string') f.value = dropSourceClaim(f.value);
+    for (const f of prose) if (typeof f.value === 'string') f.value = teamCredit(dropSourceClaim(f.value));
     // Names you never mention, even though the resume text holds them (Light got an IOTA story, 2026-12-09).
     for (const f of prose)
       if (typeof f.value === 'string' && NEVER_NAME.test(f.value)) Object.assign(f, { value: '', by: 'you' });
-    const coverLetter = cover.length ? own || (draft && values.get(LETTER)) || draft || null : null;
+    const letter = cover.length ? own || (draft && values.get(LETTER)) || draft || null : null;
+    const coverLetter = letter && teamCredit(dropSourceClaim(letter));
     if (coverLetter) putLetter(coverLetter);
     return { fields: filled, model, aiError: null, humanized: prose.length || draft ? report : null, coverLetter };
   } catch (err) {

@@ -1,4 +1,13 @@
-import { dropSourceClaim, taughtFor, FAR_AWAY, gradFits, missingTool, NEVER_NAME, RESIDE_HERE } from './answers';
+import {
+  dropSourceClaim,
+  taughtFor,
+  teamCredit,
+  FAR_AWAY,
+  gradFits,
+  missingTool,
+  NEVER_NAME,
+  RESIDE_HERE,
+} from './answers';
 import { describe, expect, it } from 'vitest';
 import { applicationFormUrl, parseGreenhouseForm, parseLeverForm } from './form';
 import { currencyIn } from './fx';
@@ -543,5 +552,15 @@ describe('school name', () => {
     const resume = 'EDUCATION\nChandigarh University | B.E. Computer Science Engineering | 2022 - 2026';
     expect(fillFromProfile(field('school', 'School Name'), me, resume)?.value).toBe('Chandigarh University');
     expect(fillFromProfile(field('gy', 'School graduation year'), me, resume)?.value).not.toBe('Chandigarh University');
+  });
+});
+
+describe('team credit', () => {
+  it('the p95 drop is credited to the team', () => {
+    expect(teamCredit('I cut our LLM p95 latency from 1.2s to 660ms.')).toBe(
+      'We cut our LLM p95 latency from 1.2s to 660ms.',
+    );
+    expect(teamCredit('I built AgentHub.')).toBe('I built AgentHub.');
+    expect(teamCredit('Then I reduced p95 latency.')).toBe('Then we reduced p95 latency.');
   });
 });
