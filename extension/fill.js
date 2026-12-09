@@ -269,6 +269,24 @@
     return out;
   }
 
+  // The choice a question holds now, as text ("No", "Yes, I am a U.S. person").
+  function chosenText(q) {
+    if (q.kind === 'buttons')
+      return (q.els.find((b) => b.getAttribute('aria-pressed') === 'true') || {}).textContent || '';
+    if (q.kind === 'radio') {
+      const on = q.els.find((b) => b.checked);
+      return on ? choiceText(on) : '';
+    }
+    if (q.kind === 'select') return (q.el.selectedOptions[0] || {}).textContent || '';
+    if (q.kind === 'listbox') return q.el.textContent || '';
+    return q.el.value || '';
+  }
+  // A requirement you answered No to (Apex: U.S. person for export control; Foodics: 3+ years; Parallel: French):
+  // the form would only be turned down, so it never sends by itself.
+  const MUST_HAVE =
+    /\bU\.?S\.? person|export control|security clearance|citizenship (is )?required|fluen(t|cy)|native (speaker|level)|minimum of \d|at least [3-9]\+? years|\b[3-9]\+ years/i;
+  const notEligible = () => questions().find((q) => MUST_HAVE.test(q.label) && /^\s*no\b/i.test(chosenText(q)));
+
   function answered(q) {
     switch (q.kind) {
       case 'buttons':
@@ -2066,6 +2084,12 @@
                 break;
               }
           }
+        const blocker = notEligible();
+        if (blocker) {
+          const msg = 'not eligible, held: ' + blocker.label.slice(0, 90);
+          if (msg !== fuseWhy) (fuseWhyLine ||= hud.live('YOU', ''))((fuseWhy = msg), 'you');
+          continue;
+        }
         let verdict;
         try {
           verdict = radarPreflight.preflight(snapshot(packet));
