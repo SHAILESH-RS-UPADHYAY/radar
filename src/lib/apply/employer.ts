@@ -6,9 +6,15 @@
 export const BOARD_HOST =
   /(^|\.)(indeed\.[a-z.]+|linkedin\.com|naukri\.com|foundit\.in|instahyre\.com|cutshort\.io|adzuna\.[a-z.]+|jooble\.org|arbeitnow\.[a-z.]+|himalayas\.app|jobicy\.com|4dayweek\.io|themuse\.com|remoteok\.com|remotive\.com|weworkremotely\.com|workingnomads\.com|hasjob\.co|wellfound\.com|glassdoor\.[a-z.]+)$/i;
 
+/** An ATS board's front page, no job on it: an HN post linked "jobs.ashbyhq.com/reducto?utm_source=…" (2026-12-10). */
+const ATS_HOST = /^(jobs\.ashbyhq\.com|jobs\.(eu\.)?lever\.co|(job-)?boards(\.eu)?\.greenhouse\.io)$/i;
+
 export const isBoardUrl = (url: string) => {
   try {
-    return BOARD_HOST.test(new URL(url).hostname);
+    const u = new URL(url);
+    return (
+      BOARD_HOST.test(u.hostname) || (ATS_HOST.test(u.hostname) && u.pathname.split('/').filter(Boolean).length === 1)
+    );
   } catch {
     return false;
   }
@@ -34,8 +40,13 @@ export function slugsFor(company: string): string[] {
 
 /** How alike two titles are, 0–1: exact after normalising is 1, else shared words over all words. */
 export function titleScore(a: string, b: string): number {
-  const x = norm(a);
-  const y = norm(b);
+  // "ML Engineer" on HN is Reducto's "Machine Learning Engineer".
+  const words = (s: string) =>
+    norm(s)
+      .replace(/\bml\b/g, 'machine learning')
+      .replace(/\bswe\b/g, 'software engineer');
+  const x = words(a);
+  const y = words(b);
   if (x === y) return 1;
   const wa = new Set(x.split(' '));
   const wb = new Set(y.split(' '));
