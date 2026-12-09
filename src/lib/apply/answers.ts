@@ -603,7 +603,7 @@ export function teamCredit(text: string): string {
 export function dropInventedScene(text: string): string {
   return text
     .replace(
-      /(^|(?<=[.!?]\s))[^.!?]*\b(funeral|wedding|honeymoon|hospital|vacation|holiday|birthday|3 ?a\.?m\b|midnight|my (boss|manager|cat|dog|mom|mum|dad|wife|husband|girlfriend|boyfriend|family))\b[^.!?]*[.!?]\s*/gi,
+      /(^|(?<=[.!?]\s))[^.!?]*\b(funeral|wedding|honeymoon|hospital|vacation|holiday|birthday|3 ?a\.?m\b|midnight|meetings? (usually |often |always )?(go|run|last|drag)s? on|my (boss|manager|cat|dog|mom|mum|dad|wife|husband|girlfriend|boyfriend|family))\b[^.!?]*[.!?]\s*/gi,
       '',
     )
     .trim();

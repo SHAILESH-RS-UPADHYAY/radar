@@ -480,6 +480,16 @@ describe('open questions belong to one job', () => {
   });
 });
 
+describe('made-up meetings', () => {
+  it('drops a sentence about how long meetings run', () => {
+    expect(
+      dropInventedScene(
+        'EVES transcribes calls live. It is lucky since those engineering meetings usually go on for two hours. I ship.',
+      ),
+    ).toBe('EVES transcribes calls live. I ship.');
+  });
+});
+
 describe('taught place', () => {
   it('a bare yes or no never answers Location', () => {
     expect(taughtFor({ location: 'No' }, 'Location')).toBeUndefined();
