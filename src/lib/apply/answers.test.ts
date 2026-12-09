@@ -10,8 +10,8 @@ describe('taughtFor', () => {
     expect(taughtFor(learned, q)).toBe('No');
   });
   it('short questions still need the exact text', () => {
-    expect(taughtFor({ [learnKey('City')]: 'Chandigarh' }, 'City')).toBe('Chandigarh');
-    expect(taughtFor({ [learnKey('City of birth')]: 'X' }, 'City')).toBeUndefined();
+    expect(taughtFor({ [learnKey('State')]: 'Chandigarh' }, 'State')).toBe('Chandigarh');
+    expect(taughtFor({ [learnKey('State of birth')]: 'X' }, 'State')).toBeUndefined();
   });
 });
 
