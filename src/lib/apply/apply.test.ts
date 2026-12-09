@@ -470,6 +470,13 @@ describe('missingTool', () => {
   });
 });
 
+describe('taught place', () => {
+  it('a bare yes or no never answers Location', () => {
+    expect(taughtFor({ location: 'No' }, 'Location')).toBeUndefined();
+    expect(taughtFor({ location: 'Chandigarh, India' }, 'Location')).toBe('Chandigarh, India');
+  });
+});
+
 describe('RESIDE_THERE', () => {
   it('asks whether you live where the job is', () => {
     expect(

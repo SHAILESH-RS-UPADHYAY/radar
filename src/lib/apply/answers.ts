@@ -83,6 +83,18 @@ const pickOption = (options: string[] | undefined, wanted: string): string => {
  */
 export function taughtFor(learned: Record<string, string> | undefined, label: string): string | undefined {
   if (!learned || JOB_SPECIFIC.test(label)) return undefined;
+  const found = taughtRaw(learned, label);
+  // A bare "No" taught for "Location" (Ultralytics, 2026-12-09) answers nothing: a place is not yes or no.
+  if (
+    found &&
+    /^(yes|no)$/i.test(found.trim()) &&
+    /^(location|city|country|address|current location)$/.test(learnKey(label))
+  )
+    return undefined;
+  return found;
+}
+
+function taughtRaw(learned: Record<string, string>, label: string): string | undefined {
   const key = learnKey(label);
   if (learned[key]) return learned[key];
   if (key.length >= 60) {
