@@ -481,3 +481,15 @@ describe('gradFits', () => {
     expect(gradFits('Graduation Year', resume)).toBeNull();
   });
 });
+
+describe('pay questions', () => {
+  it('"behaved differently than expected" is not a salary question', () => {
+    const f = {
+      name: 'b',
+      label: 'Tell us about a time an AI/LLM system you built behaved differently than expected',
+      type: 'textarea' as const,
+      required: true,
+    };
+    expect(fillFromProfile(f, me, '')?.value || '').not.toMatch(/USD|EUR|LPA|40k/);
+  });
+});
