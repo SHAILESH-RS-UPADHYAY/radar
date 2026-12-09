@@ -470,6 +470,16 @@ describe('missingTool', () => {
   });
 });
 
+describe('open questions belong to one job', () => {
+  it('never reuses "Additional Information" or "Why <company>"', () => {
+    expect(taughtFor({ 'additional information': 'x' }, 'Additional Information')).toBeUndefined();
+    expect(
+      taughtFor({ 'anything else you d like to share': 'x' }, "Anything else you'd like to share?"),
+    ).toBeUndefined();
+    expect(taughtFor({ 'why anthropic': 'x' }, 'Why Anthropic?')).toBeUndefined();
+  });
+});
+
 describe('taught place', () => {
   it('a bare yes or no never answers Location', () => {
     expect(taughtFor({ location: 'No' }, 'Location')).toBeUndefined();

@@ -615,6 +615,11 @@ function factGuards(
   c: Candidate,
   ctx: { job: { location: string | null }; resumeText: string },
 ) {
+  // A taught paragraph gets the same checks as a written one: "reducing p95 latency by 45%" with no team named
+  // (Clay Labs, 2026-12-09, taught on Powerline).
+  for (const f of filled)
+    if (typeof f.value === 'string' && f.value.length > 80 && /\s/.test(f.value))
+      f.value = dropInventedScene(teamCredit(dropSourceClaim(f.value)));
   // "Yes, I currently reside in the hiring region" for a job abroad, from the AI or from a taught "willing to
   // relocate: Yes" (Talkdesk, US remote, 2026-12-09): you live in India.
   if (locatedInIndia(ctx.job.location) !== true)
