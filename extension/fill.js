@@ -674,6 +674,22 @@
     // (Trainline, 2026-12-10): try the answer without its bracket.
     if (!strict && /\S\s*\(/.test(wanted))
       return pickCombo(input, wanted.replace(/\s*\(.*$/, '').trim(), loose, strict);
+    // "Company careers page" in a list that filters on the typed words finds nothing in "EDITED career's page"
+    // (EDITED, 2026-12-10): search "career" and take the company's own page, else its website, else "Other".
+    if (!strict && /\b(careers?|website)\b/.test(w) && !['career', 'website', 'other'].includes(w))
+      for (const [typed, want] of [
+        ['career', /\bcareer s? (page|site|website)\b|\bcareers? (page|site|website)\b/],
+        ['website', /\b(company|our|corporate) website\b|^website\b/],
+        ['other', /^other\b/],
+      ]) {
+        setValue(input, typed);
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Unidentified', bubbles: true }));
+        for (let i = 0; i < 20; i++) {
+          await sleep(100);
+          const hit = optionsNow().find((o) => want.test(norm(o.textContent)));
+          if (hit) return choose(hit);
+        }
+      }
     // A gender-identity list says "Man" and "Woman" where your profile says "Male" (Trainline's survey, 2026-12-10).
     const identity = { male: 'Man', female: 'Woman' }[w];
     if (!strict && identity) return pickCombo(input, identity, loose, strict);
@@ -746,7 +762,9 @@
       // "Search Engine/ Our Website" (Speechmatics, 2026-12-09).
       // "XM Careers Website" (XM, 2026-12-10): the company's name comes first.
       options.find((o) =>
-        /\b(our|company|corporate) (website|careers?)\b|\bcareers? (page|site|website)\b/.test(t(o)),
+        /\b(our|company|corporate) (website|careers?)\b|\bcareers? (page|site|website)\b|\bcareer s (page|site)\b/.test(
+          t(o),
+        ),
       ) ||
       options.find((o) => /^(other|elsewhere)\b/.test(t(o))) ||
       null

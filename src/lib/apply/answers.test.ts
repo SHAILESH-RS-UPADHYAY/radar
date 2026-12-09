@@ -287,3 +287,16 @@ describe('where you found the job, when the careers option starts with the compa
     expect(fillFromProfile(f, person(), '')?.value).toBe('XM Careers Website');
   });
 });
+
+describe('"EDITED career\'s page" is the careers page', () => {
+  it('picks it over "Other"', () => {
+    const f = {
+      name: 's',
+      label: 'How did you hear about this role?',
+      type: 'select',
+      required: true,
+      options: ['Indeed', 'Linkedin jobs', 'Otta', "EDITED career's page", 'Glassdoor', 'Other'],
+    } as never;
+    expect(fillFromProfile(f, person(), '')?.value).toBe("EDITED career's page");
+  });
+});
