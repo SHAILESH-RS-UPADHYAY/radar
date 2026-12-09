@@ -2036,6 +2036,15 @@
   const FUSE_SECONDS = 60;
   const CONSENTISH =
     /agree|consent|acknowledg|certif|confirm|accept|understand|authori[sz]|privacy|terms|policy|accurate|attest/i;
+  // A "consent" that states a fact about you is not a consent: Masabi's "I confirm that I currently live in the
+  // country this role is advertised in and that I have the legal right to work there" was ticked for a UK job
+  // (2026-12-10). It stays yours, and the form waits.
+  const FALSE_FACT =
+    /\b(i )?(currently )?(live|reside|am based|am located) in (the|this) (country|location|region|city)\b|\b(legal )?right to work\b|\bauthori[sz]ed to work\b|\bwork permit\b|\b(citizen|permanent resident)\b/i;
+  const blockText = (el) =>
+    (
+      el.closest('[class*="fieldEntry"], fieldset, .field, .application-question') || el.parentElement?.parentElement
+    )?.innerText?.slice(0, 800) || '';
   let fuseLit = false;
   let fuseWhy = '';
   let fuseWhyLine = null;
@@ -2115,7 +2124,14 @@
     for (const q of questions()) {
       const cls = radarPreflight.consentClass(q.label);
       const pre = AUTO.consents.includes(cls) && (cls !== 'other' || CONSENTISH.test(q.label));
-      if (q.kind === 'checkbox' && q.required && !answered(q) && pre) q.el.click();
+      if (
+        q.kind === 'checkbox' &&
+        q.required &&
+        !answered(q) &&
+        pre &&
+        !FALSE_FACT.test(q.label + ' ' + blockText(q.el))
+      )
+        q.el.click();
     }
     await sleep(600);
     const verdict = radarPreflight.preflight(snapshot(packet));
@@ -2240,7 +2256,8 @@
             q.required &&
             !answered(q) &&
             CONSENTISH.test(q.label) &&
-            radarPreflight.consentClass(q.label) !== 'arbitration'
+            radarPreflight.consentClass(q.label) !== 'arbitration' &&
+            !FALSE_FACT.test(q.label + ' ' + blockText(q.el))
           ) {
             q.el.click();
             hud.log('OK', 'consent ticked: ' + q.label.slice(0, 70), 'ok');
@@ -2251,7 +2268,8 @@
             q.required &&
             !answered(q) &&
             CONSENTISH.test(q.label) &&
-            radarPreflight.consentClass(q.label) !== 'arbitration'
+            radarPreflight.consentClass(q.label) !== 'arbitration' &&
+            !FALSE_FACT.test(q.label + ' ' + blockText(q.el))
           ) {
             for (const yes of ['Yes', 'I acknowledge', 'I agree', 'Acknowledge', 'Agree', 'I consent', 'I accept'])
               if (await answer(q, [yes])) {
