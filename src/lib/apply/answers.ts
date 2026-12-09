@@ -368,9 +368,26 @@ export function fillFromProfile(
   }
   // "How did you first hear about this opportunity / about iwoca and this role": every RADAR job comes from the
   // company's own job board, so the careers page is the true answer however the question is worded.
-  if (/\b(how|where) did you (first )?(hear|find|learn|come across)\b/.test(label)) {
+  // Not "How did you learn it and what was the result?", a video question (Secfix, 2026-12-10), and never in a link
+  // box: "Company careers page" went into its Loom URL.
+  if (
+    field.type !== 'url' &&
+    /\b(how|where) did you (first )?(hear|find out|find|learn (about|of)|come across)\b/.test(label)
+  ) {
     const value = field.options?.length ? sourceOption(field.options, 'career page') : 'Company careers page';
     if (value) return { value, note: 'found on the company careers page' };
+  }
+  // Your CGPA is only the figure you taught (on your university's 10-point scale): the AI wrote 8.5 (Secfix,
+  // 2026-12-10). Another scale ("out of 4") needs a conversion only you can make, so it stays yours.
+  if (/\b(c?gpa|grade point average)\b/.test(label)) {
+    if (/\b(4(\.0)?[- ]point|out of 4|4(\.0)? scale)\b/.test(label)) return null;
+    const taughtGpa = Object.entries(c.learned || {})
+      .filter(([k, v]) => /\bc?gpa\b/.test(k) && /^\d{1,2}(\.\d{1,2})?$/.test(v.trim()) && Number(v) <= 10)
+      .sort(([a], [b]) => Number(/\bcgpa\b/.test(b)) - Number(/\bcgpa\b/.test(a)))[0]?.[1]
+      ?.trim();
+    if (!taughtGpa) return null;
+    const value = field.options?.length ? pickOption(field.options, taughtGpa) : taughtGpa;
+    return value ? { value, note: 'the CGPA you taught RADAR' } : null;
   }
   // "School Name" / "University" as a text box: the institution your resume names (Quora left it to NEEDS YOU).
   if (

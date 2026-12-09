@@ -214,3 +214,29 @@ it('"From which amount are you considering offers? (EUR)" is a pay question in e
   expect(v).toMatch(/EUR/);
   expect(v).not.toMatch(/USD/);
 });
+
+describe('CGPA and the careers-page rule', () => {
+  const learned = { 'cgpa gpa': '7.6', 'what is your gpa': '7' };
+  it('a CGPA question gets the taught CGPA, never a made-up one', () => {
+    const f = {
+      name: 'g',
+      label: 'What is your final bachelor CGPA? Please convert it to the 10-point scale (e.g. 9.2 / 10).',
+      type: 'text',
+      required: true,
+    } as never;
+    expect(fillFromProfile(f, person({ learned }), '')?.value).toBe('7.6');
+  });
+  it('a GPA out of 4 stays yours', () => {
+    const f = { name: 'g', label: 'GPA (out of 4.0)', type: 'text', required: true } as never;
+    expect(fillFromProfile(f, person({ learned }), '')).toBeNull();
+  });
+  it('"how did you learn it" in a video question is not asking where you found the job', () => {
+    const f = {
+      name: 'v',
+      label: 'Video (link via Loom): What is one skill you learned? How did you learn it and what was the result?',
+      type: 'url',
+      required: true,
+    } as never;
+    expect(fillFromProfile(f, person(), '')).toBeNull();
+  });
+});
