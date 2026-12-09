@@ -533,6 +533,16 @@ export const RESIDE_HERE =
  * The tool an experience question names ("experience with Dify", "flujos en n8n") when your materials never mention
  * it, else null. Multiplica's form got "He trabajado directamente con Dify" (2026-12-09). Pure.
  */
+/** Removes a sentence that says where you saw the job ("I saw the posting on Hacker News"): RADAR never knows it. */
+export function dropSourceClaim(text: string): string {
+  return text
+    .replace(
+      /(^|(?<=[.!?]\s))[^.!?]*\b(saw|found|came across|spotted|noticed|read)\b[^.!?]*\b(hacker news|linkedin|indeed|glassdoor|wellfound|angellist|twitter|reddit|y combinator|yc)\b[^.!?]*[.!?]\s*/gi,
+      '',
+    )
+    .trim();
+}
+
 /** A place answer that is not India: Europe, the US, the UK. */
 export const FAR_AWAY = /europ|\bEU\b|\bEEA\b|united states|\bUSA?\b|north america|\bUK\b|united kingdom/i;
 
@@ -810,6 +820,8 @@ export async function answerForm(
       const pick = f.options?.find((o) => (fit ? /^yes\b/i : /^no\b/i).test(o.trim()));
       if (pick || !f.options?.length) f.value = pick || (fit ? 'Yes' : 'No');
     }
+    // "I saw the posting on Hacker News" for a job RADAR found on Common Crawl (EDITED, 2026-12-09): a made-up source.
+    for (const f of prose) if (typeof f.value === 'string') f.value = dropSourceClaim(f.value);
     // Names you never mention, even though the resume text holds them (Light got an IOTA story, 2026-12-09).
     for (const f of prose)
       if (typeof f.value === 'string' && NEVER_NAME.test(f.value)) Object.assign(f, { value: '', by: 'you' });
