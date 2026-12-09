@@ -377,6 +377,15 @@ describe('employment blocks', () => {
   });
 });
 
+it('drops a sentence naming a cloud service the resume never names', () => {
+  expect(
+    dropUnsupportedFigures(
+      'I have worked with ECS, RDS and S3 in production. I manage deploys with Docker.',
+      'Docker FastAPI',
+    ),
+  ).toBe('I manage deploys with Docker.');
+});
+
 describe('abroadPay', () => {
   it('a European currency starts from your euro figure', () => {
     const job = { location: 'Poland - Remote', description: 'B2B', rates: { EUR: 0.9, PLN: 3.8 } };

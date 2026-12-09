@@ -625,12 +625,17 @@ export function dropInventedScene(text: string): string {
  * A sentence with a figure your materials never give goes: "backed by 230 tests" for RADAR and "cut my boilerplate
  * time in half" (Quora, 2026-12-09). Numbers are matched as written in the resume; "in half" or "doubled" never are.
  */
+const CLOUD =
+  /\b(AWS|ECS|EKS|RDS|S3|Lambda|Bedrock|SageMaker|Step Functions|DynamoDB|CloudFormation|GCP|BigQuery|Azure|Kubernetes|Terraform)\b/g;
 export function dropUnsupportedFigures(text: string, sources: string): string {
   const known = new Set(sources.match(/\d+(?:\.\d+)?/g) || []);
   return text
     .replace(/(?:[^.!?]|\.(?=\d))+(?:[.!?]+|$)\s*/g, (s) => {
       if (/\b(in half|halved|doubled|tripled|\d+x (faster|more|less))\b/i.test(s)) return '';
       const nums = s.match(/\d+(?:\.\d+)?/g) || [];
+      // So does a cloud service your materials never name: "ECS, RDS and S3 in production" (TribalScale, 2026-12-09).
+      const tech = s.match(CLOUD) || [];
+      if (tech.some((x) => !new RegExp(`\\b${x}\\b`, 'i').test(sources))) return '';
       return nums.every((n) => known.has(n)) ? s : '';
     })
     .trim();
