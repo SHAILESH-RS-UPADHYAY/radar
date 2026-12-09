@@ -200,3 +200,17 @@ it('an Address box gets your city', () => {
   const f = { name: 'address', label: 'Address', type: 'text', required: false } as never;
   expect(fillFromProfile(f, person(), '')?.value).toBe(person().city);
 });
+
+it('"From which amount are you considering offers? (EUR)" is a pay question in euros', () => {
+  const f = {
+    name: 'p',
+    label: 'From which amount are you considering offers? (EUR)',
+    type: 'text',
+    required: true,
+  } as never;
+  const v = String(
+    fillFromProfile(f, person({ expectedEur: '35000' } as never), '', { location: 'Armenia (Remote)' })?.value,
+  );
+  expect(v).toMatch(/EUR/);
+  expect(v).not.toMatch(/USD/);
+});
