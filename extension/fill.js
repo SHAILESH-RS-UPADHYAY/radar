@@ -502,7 +502,11 @@
   // Writing (React-controlled inputs need the native setter, then the events React listens to)
   // =====================================================================================================
 
+  // Every box RADAR wrote in on this page: a written answer that is not here, and that you did not type, is a draft
+  // the site restored.
+  const radarWrote = new WeakSet();
   function setValue(el, value) {
+    radarWrote.add(el);
     let proto = el;
     let desc;
     while ((proto = Object.getPrototypeOf(proto)) && !(desc = Object.getOwnPropertyDescriptor(proto, 'value')));
@@ -969,6 +973,11 @@
           await sleep(500);
         }
     const used = new Set();
+    // Workable brings back what an earlier try at this job wrote in its own questions, so they read as answered and
+    // the old text was sent ("m. m." on Multiplica, 2026-12-09): those restored drafts are cleared and asked again.
+    if (/(^|\.)workable\.com$/.test(location.hostname))
+      for (const el of scope.querySelectorAll('textarea[name^="QA_"], input[type="text"][name^="QA_"]'))
+        if (el.value && !radarWrote.has(el) && !userTyped.has(el)) setValue(el, '');
     const pass = { filled: 0, kept: 0, pdf: 'none' };
     // The resume goes first: Workable reads it and writes its own Address ("Patiala, India") over what RADAR filled
     // (MediaRadar, 2026-12-09), so RADAR's answers come after that read.
