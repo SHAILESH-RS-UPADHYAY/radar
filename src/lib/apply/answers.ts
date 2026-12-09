@@ -822,6 +822,18 @@ function factGuards(
     const never = neverUsed(f, ctx.resumeText);
     if (never) Object.assign(f, { value: never, note: 'none of these tools is in your resume' });
   }
+  // "Are you an LM Studio user?" got Yes from the AI; your resume names Ollama (LM Studio, 2026-12-10). A product you
+  // never named is one you do not use.
+  for (const f of filled) {
+    const product =
+      /^(are|were) you (a|an|already a|already an|currently a|currently an) (.+?) (user|customer)\b/i.exec(
+        f.label.trim(),
+      )?.[3];
+    if (!product || typeof f.value !== 'string' || !/^yes\b/i.test(f.value.trim())) continue;
+    if (ctx.resumeText.toLowerCase().includes(product.toLowerCase())) continue;
+    const no = f.options?.length ? f.options.find((o) => /^no\b/i.test(o.trim())) : 'No';
+    if (no) Object.assign(f, { value: no, note: `${product} is not in your resume` });
+  }
   // "Yes, I currently reside in the hiring region" for a job abroad, from the AI or from a taught "willing to
   // relocate: Yes" (Talkdesk, US remote, 2026-12-09): you live in India.
   if (locatedInIndia(ctx.job.location) !== true)
