@@ -195,7 +195,12 @@
     if (inBox.length > 1) return inBox;
     return el.name ? [...document.getElementsByName(el.name)].filter((b) => b.type === el.type) : [el];
   };
-  const choiceText = (box) => ((box.closest('label') || labelOf(box.id) || {}).textContent || box.value || '').trim();
+  const choiceText = (box) =>
+    (
+      (box.closest('label, [role="radio"], [role="checkbox"]') || labelOf(box.id) || {}).textContent ||
+      box.value ||
+      ''
+    ).trim();
   const PLACEHOLDER = /^(select|choose|please|pick|--|—)/i;
   const selectAnswered = (el) =>
     !!el.value && !PLACEHOLDER.test(((el.selectedOptions && el.selectedOptions[0]) || {}).textContent?.trim() || '');
@@ -231,7 +236,13 @@
       } else if (el.type === 'radio' || el.type === 'checkbox') {
         const els = groupOf(el);
         els.forEach((b) => seen.add(b));
-        if (!els.some((b) => visible(b) || visible(b.closest('label') || labelOf(b.id)))) continue; // behind buttons
+        // Workable hides the input inside a visible role="radio" box with its label beside it (MediaRadar, 2026-12-09).
+        if (
+          !els.some(
+            (b) => visible(b) || visible(b.closest('label, [role="radio"], [role="checkbox"]') || labelOf(b.id)),
+          )
+        )
+          continue; // behind buttons
         const kind = el.type === 'radio' ? 'radio' : els.length > 1 ? 'checkboxes' : 'checkbox';
         q = { kind, el, els, options: els.map(choiceText) };
       } else if (!isShown(el)) continue;
