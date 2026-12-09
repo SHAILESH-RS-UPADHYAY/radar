@@ -749,8 +749,14 @@ function factGuards(
   // "Do you currently reside in the location where the role is posted?" → Yes for Amsterdam (TomTom, 2026-12-09).
   if (locatedInIndia(ctx.job.location) !== true)
     for (const f of filled)
-      if (typeof f.value === 'string' && /^\s*yes\b/i.test(f.value) && RESIDE_THERE.test(f.label))
-        f.value = f.options?.length ? f.options.find((o) => /^\s*no\b/i.test(o)) || '' : 'No';
+      if (typeof f.value === 'string' && RESIDE_THERE.test(f.label)) {
+        // A box gets a plain "No" with where you live: "Chandigarh, India" alone left the question unanswered
+        // (EDITED, 2026-12-10).
+        if (!f.options?.length && f.value.trim() && !/^\s*no\b/i.test(f.value))
+          f.value = c.city ? `No, I live in ${c.city}` : 'No';
+        else if (/^\s*yes\b/i.test(f.value))
+          f.value = f.options?.length ? f.options.find((o) => /^\s*no\b/i.test(o)) || '' : 'No';
+      }
   // "Which location are you based in?" → "Another European Country" for someone in India (CoreView, 2026-12-09).
   if (locatedInIndia(c.city) === true)
     for (const f of filled)
