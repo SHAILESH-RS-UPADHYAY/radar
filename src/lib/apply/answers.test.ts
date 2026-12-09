@@ -247,3 +247,24 @@ describe('start date worded as "starting date"', () => {
     expect(fillFromProfile(f, person({ noticePeriod: 'Immediately' }), '')?.value).toBe('Immediately');
   });
 });
+
+describe('right to work asked as "do not require sponsorship"', () => {
+  const ask = (label: string) =>
+    fillFromProfile(
+      { name: 'w', label, type: 'select', required: true, options: ['Yes', 'No'] } as never,
+      person(),
+      '',
+      {
+        location: 'London',
+      },
+    )?.value;
+  it('"Do you have right to work in the UK (i.e. do not require sponsorship?)" is No for a job abroad', () => {
+    expect(ask('Do you have right to work in the UK (i.e. do not require sponsorship?)')).toBe('No');
+  });
+  it('"Will you require sponsorship?" stays Yes, even when it explains "if you do not require"', () => {
+    expect(ask('Will you now or in the future require sponsorship?')).toBe('Yes');
+    expect(ask('Do you require sponsorship? Answer No if you do not require it and are authorized to work')).toBe(
+      'Yes',
+    );
+  });
+});
