@@ -522,3 +522,16 @@ describe('job-specific answers', () => {
     expect(taughtFor({ 'cover letter': 'I would love to do that work at Seeq.' }, 'Cover Letter')).toBeUndefined();
   });
 });
+
+describe('source questions', () => {
+  const field = (name: string, label: string) =>
+    ({ name, label, type: 'text', required: false }) as Parameters<typeof fillFromProfile>[0];
+  it('any wording of "how did you hear" gets the careers page, never "heard of us before"', () => {
+    expect(fillFromProfile(field('q1', 'How did you hear about iwoca and/or this role?'), me, '')?.value).toBe(
+      'Company careers page',
+    );
+    expect(fillFromProfile(field('q2', 'Have you heard about Boosta before?'), me, '')?.value).not.toBe(
+      'Company careers page',
+    );
+  });
+});
