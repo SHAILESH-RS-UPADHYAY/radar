@@ -464,6 +464,16 @@ const handlers = {
     chrome.tabs.sendMessage(sender.tab.id, { type: 'teach', question: msg.question, value: msg.value }).catch(() => {});
     return { ok: true };
   },
+  // From a RADAR tab: REVIEW BEFORE SEND on or off, the popup's switch (every fuse starts held while it is on).
+  async 'review-mode'(msg, sender) {
+    if (
+      !/^https:\/\/radar-[a-z0-9-]+\.vercel\.app\//.test(sender.tab?.url || '') &&
+      !/^http:\/\/localhost[:/]/.test(sender.tab?.url || '')
+    )
+      return { ok: false };
+    await chrome.storage.local.set({ review: !!msg.on });
+    return { ok: true, review: !!msg.on };
+  },
   // From a RADAR tab: load the extension's files again (picks up an update of an unpacked install).
   async reload() {
     setTimeout(() => chrome.runtime.reload(), 100);

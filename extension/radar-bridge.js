@@ -52,7 +52,7 @@ window.addEventListener('message', (event) => {
       () => void chrome.runtime.lastError,
     );
   // ZERO-DAY's controls: plain relays to the worker.
-  if (['switch', 'focus', 'close', 'badge', 'schedule', 'reload'].includes(msg.type))
+  if (['switch', 'focus', 'close', 'badge', 'schedule', 'reload', 'review-mode'].includes(msg.type))
     return chrome.runtime.sendMessage(msg, () => void chrome.runtime.lastError);
   if (msg.type === 'launch')
     chrome.runtime.sendMessage(
