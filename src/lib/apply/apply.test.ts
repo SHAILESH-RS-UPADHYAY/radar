@@ -386,6 +386,12 @@ it('drops a sentence naming a cloud service the resume never names', () => {
   ).toBe('I manage deploys with Docker.');
 });
 
+it('teamCredit keeps a long sentence that says more than the figure', () => {
+  const s =
+    "Pogo's mission to help people earn from their own data matches what I like building, and my FastAPI work brought p95 latency from 1.2s to 660ms.";
+  expect(teamCredit(s)).toBe(s.replace(/\.$/, ', together with the US engineers.'));
+});
+
 it('teamCredit does not tell the streaming work twice', () => {
   expect(teamCredit('I worked with the US team on async FastAPI streaming. My p95 went from 1.2s to 660ms.')).toBe(
     'I worked with the US team on async FastAPI streaming. Together we brought p95 latency from 1.2s to 660ms.',
