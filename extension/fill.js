@@ -332,7 +332,10 @@
       default:
         // RADAR's own panel words in a field are a leak, not an answer: the field still needs one.
         // A restored answer longer than the box allows is not an answer: the form refuses it (Luxasia, 2026-12-09).
+        // So is one filled to the limit that stops mid-sentence: it was cut off.
         if (q.el.maxLength > 0 && q.el.value.length > q.el.maxLength) return false;
+        if (q.el.maxLength > 40 && q.el.value.length >= q.el.maxLength - 3 && !/[.!?)]\s*$/.test(q.el.value))
+          return false;
         return !!q.el.value.trim() && !radarPreflight.isPanelText(q.el.value);
     }
   }
@@ -838,7 +841,11 @@
           (s, x) => ((s + x).trim().length <= max ? s + x : s),
           '',
         );
-        text = fit.trim() || text.slice(0, max).replace(/\s+\S*$/, '');
+        // One long sentence: keep it up to its last comma that fits, ended as a sentence.
+        const clause = text.slice(0, max - 1).replace(/,[^,]*$/, '');
+        text =
+          fit.trim() ||
+          (clause.length > 20 && clause.length < max ? clause + '.' : text.slice(0, max).replace(/\s+\S*$/, ''));
       }
       // A date picker ("Pick date...", type=date) takes a date, not "15 days": today plus the notice period.
       const picker = q.el.type === 'date' || /pick date|mm\s*\/\s*dd|dd\s*\/\s*mm|yyyy/i.test(q.el.placeholder || '');
