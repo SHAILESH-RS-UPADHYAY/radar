@@ -1,4 +1,4 @@
-import { dropSourceClaim, FAR_AWAY, gradFits, missingTool, NEVER_NAME, RESIDE_HERE } from './answers';
+import { dropSourceClaim, taughtFor, FAR_AWAY, gradFits, missingTool, NEVER_NAME, RESIDE_HERE } from './answers';
 import { describe, expect, it } from 'vitest';
 import { applicationFormUrl, parseGreenhouseForm, parseLeverForm } from './form';
 import { currencyIn } from './fx';
@@ -514,5 +514,11 @@ describe('dropSourceClaim', () => {
       'At WebVory, I built streaming services.',
     );
     expect(dropSourceClaim('I built RADAR. I found the role on LinkedIn. It works.')).toBe('I built RADAR. It works.');
+  });
+});
+
+describe('job-specific answers', () => {
+  it('a learned cover letter is never reused on another job', () => {
+    expect(taughtFor({ 'cover letter': 'I would love to do that work at Seeq.' }, 'Cover Letter')).toBeUndefined();
   });
 });
