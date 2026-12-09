@@ -616,10 +616,13 @@ export function teamCredit(text: string): string {
       (s, _w, at: number, all: string) =>
         /\b(we|our team|the team|us team|us engineers|teamed|together)\b/i.test(s)
           ? s
-          : // The streaming work already told just before: only the figure, or it reads twice (Trellis, 2026-12-09).
-            /fastapi streaming/i.test(all.slice(0, at))
-            ? ' Together we brought p95 latency from 1.2s to 660ms.'
-            : ' ' + P95_TRUE,
+          : // A long sentence says more than the figure (why this company): keep it, credit the team (Pogo, 2026-12-09).
+            s.trim().length > 110
+            ? s.replace(/\s*([.!?]?)\s*$/, ', together with the US engineers$1')
+            : // The streaming work already told just before: only the figure, or it reads twice (Trellis, 2026-12-09).
+              /fastapi streaming/i.test(all.slice(0, at))
+              ? ' Together we brought p95 latency from 1.2s to 660ms.'
+              : ' ' + P95_TRUE,
     )
     .replace(/\s{2,}/g, ' ')
     .trim();
