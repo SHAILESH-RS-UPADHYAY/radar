@@ -362,7 +362,8 @@ export function fillFromProfile(
   if (
     !field.options?.length &&
     /\b(school|university|college|institution)\b/.test(label) &&
-    !/\b(year|date|gpa|grade|degree|major|field|discipline|location|city|country|high school)\b/.test(label)
+    (/\b(school|university|college) name\b|name of (your )?(school|university|college)/.test(label) ||
+      !/\b(year|date|gpa|grade|degree|major|field|discipline|location|city|country|high school)\b/.test(label))
   ) {
     const school = resumeText.match(
       /[A-Z][\w.&' -]{2,60}?\b(University|College|Institute of Technology|Institute)\b[\w ,.'-]{0,30}?(?=\s*([^\w\s]|\n|\d|$))/,
