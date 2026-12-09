@@ -767,6 +767,11 @@ export async function answerForm(
       for (const f of filled)
         if (typeof f.value === 'string' && RESIDE_HERE.test(f.value))
           f.value = f.options?.find((o) => /relocat/i.test(o) && !RESIDE_HERE.test(o)) || '';
+    // A chat handle the AI made up from your email ("Telegram nickname" → "shaileshrs_upadhyay", Boosta 2026-12-09):
+    // only your own words answer it.
+    for (const f of filled)
+      if (f.by === 'ai' && /telegram|skype|discord|wechat|whatsapp|signal (handle|username)/i.test(f.label))
+        Object.assign(f, { value: '', by: 'you' });
     // Names you never mention, even though the resume text holds them (Light got an IOTA story, 2026-12-09).
     for (const f of prose)
       if (typeof f.value === 'string' && NEVER_NAME.test(f.value)) Object.assign(f, { value: '', by: 'you' });
