@@ -476,12 +476,13 @@
     );
     const after = last ? all.filter((b) => last.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) : all;
     const pool = after.length ? after : all;
-    return (
+    const pick =
       pool.find((b) => /submit application|^submit$/i.test(text(b))) ||
       pool.find((b) => b.type === 'submit') ||
       (SR && pool.find((b) => /^next$/i.test(text(b)))) ||
-      null
-    );
+      null;
+    // An <spl-button> host ignores a click: its own <button> inside takes it (M3USA stayed on step 1, 2026-12-09).
+    return pick?.shadowRoot?.querySelector('button') || pick;
   }
 
   function fileInput() {
