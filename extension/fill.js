@@ -2049,6 +2049,20 @@
           ) {
             q.el.click();
             hud.log('OK', 'consent ticked: ' + q.label.slice(0, 70), 'ok');
+          } else if (
+            // The same acknowledgement asked as a dropdown or Yes/No buttons (CoreView, 2026-12-09): its yes.
+            q.kind !== 'checkbox' &&
+            q.kind !== 'textarea' &&
+            q.required &&
+            !answered(q) &&
+            CONSENTISH.test(q.label) &&
+            radarPreflight.consentClass(q.label) !== 'arbitration'
+          ) {
+            for (const yes of ['Yes', 'I acknowledge', 'I agree', 'Acknowledge', 'Agree', 'I consent', 'I accept'])
+              if (await answer(q, [yes])) {
+                hud.log('OK', 'consent answered: ' + q.label.slice(0, 70), 'ok');
+                break;
+              }
           }
         let verdict;
         try {
