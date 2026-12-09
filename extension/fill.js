@@ -111,7 +111,7 @@
     ['linkedin', /linkedin/],
     ['github', /github/],
     ['portfolio', /portfolio|personal (site|website)|^website/],
-    ['location', /^(current )?location\b|^city\b|^address$|where are you (based|located)/],
+    ['location', /^(current )?location\b|^city\b|^address$|where are you (currently )?(based|located)/],
     ['company', /^current (company|employer)|^company$|^organi[sz]ation/],
     ['country', /^country( of residence| territory)?\b/],
   ];
@@ -664,6 +664,10 @@
         if (hit) return choose(hit);
       }
     }
+    // A list that filters on the typed words knows "Immediately available", not "Immediately (no notice period)"
+    // (Trainline, 2026-12-10): try the answer without its bracket.
+    if (!strict && /\S\s*\(/.test(wanted))
+      return pickCombo(input, wanted.replace(/\s*\(.*$/, '').trim(), loose, strict);
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     setValue(input, '');
     return false;
