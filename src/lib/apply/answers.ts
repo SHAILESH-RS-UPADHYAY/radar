@@ -352,6 +352,12 @@ export function fillFromProfile(
     const value = field.options?.length ? pickOption(field.options, taught) : taught;
     if (value) return { value, note: 'you taught RADAR this answer' };
   }
+  // "How did you first hear about this opportunity / about iwoca and this role": every RADAR job comes from the
+  // company's own job board, so the careers page is the true answer however the question is worded.
+  if (/\b(how|where) did you (first )?(hear|find|learn|come across)\b/.test(label)) {
+    const value = field.options?.length ? sourceOption(field.options, 'career page') : 'Company careers page';
+    if (value) return { value, note: 'found on the company careers page' };
+  }
   if (field.name === 'first_name' || /\bfirst name\b/.test(label)) return text(first || '');
   if (field.name === 'last_name' || /\b(last|family) name\b/.test(label)) return text(rest.join(' '));
   if (field.name === 'name' || /^(full )?name\b/.test(field.label.toLowerCase())) return text(c.fullName);
