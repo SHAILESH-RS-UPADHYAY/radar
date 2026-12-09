@@ -917,6 +917,12 @@
             : `${p(d.getMonth() + 1)}/${p(d.getDate())}/${d.getFullYear()}`;
       }
       await typeInto(q.el, text);
+      // A box that keeps only digits turned "USD 40k a year" into "40" (Serko's Workable salary, 2026-12-10): give it
+      // the whole number instead.
+      if (/^\d+$/.test(q.el.value) && /\d\s*k\b/i.test(text) && q.el.value !== text) {
+        const m = /(\d+(?:\.\d+)?)\s*k\b/i.exec(text.replace(/,(?=\d{3}\b)/g, ''));
+        if (m) await typeInto(q.el, String(Math.round(Number(m[1]) * 1000)));
+      }
       if (picker) q.el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
       ok = true;
     }
