@@ -611,8 +611,15 @@ export function teamCredit(text: string): string {
       (_m: string, verb: string, _w: string, at: number, all: string) =>
         (at === 0 || /[.!?]\s*$/.test(all.slice(0, at)) ? 'We ' : 'we ') + verb.toLowerCase(),
     )
-    .replace(/(?:[^.!?]|\.(?=\d))*\b(p95|660 ?ms)\b(?:[^.!?]|\.(?=\d))*(?:[.!?]|$)/gi, (s) =>
-      /\b(we|our team|the team|us team|us engineers|teamed|together)\b/i.test(s) ? s : ' ' + P95_TRUE,
+    .replace(
+      /(?:[^.!?]|\.(?=\d))*\b(p95|660 ?ms)\b(?:[^.!?]|\.(?=\d))*(?:[.!?]|$)/gi,
+      (s, _w, at: number, all: string) =>
+        /\b(we|our team|the team|us team|us engineers|teamed|together)\b/i.test(s)
+          ? s
+          : // The streaming work already told just before: only the figure, or it reads twice (Trellis, 2026-12-09).
+            /fastapi streaming/i.test(all.slice(0, at))
+            ? ' Together we brought p95 latency from 1.2s to 660ms.'
+            : ' ' + P95_TRUE,
     )
     .replace(/\s{2,}/g, ' ')
     .trim();
