@@ -1,4 +1,4 @@
-import { FAR_AWAY, gradFits, missingTool, NEVER_NAME, RESIDE_HERE } from './answers';
+import { dropSourceClaim, FAR_AWAY, gradFits, missingTool, NEVER_NAME, RESIDE_HERE } from './answers';
 import { describe, expect, it } from 'vitest';
 import { applicationFormUrl, parseGreenhouseForm, parseLeverForm } from './form';
 import { currencyIn } from './fx';
@@ -505,5 +505,14 @@ describe('abroadPay with a rate', () => {
   it('your own figure beats the posted range', () => {
     const job = { location: 'London', description: 'Pay: £60,000 - £85,000', rates: { GBP: 0.8 } as never };
     expect(abroadPay(job, 'text', { expectedUsd: '40000' })).toMatch(/^GBP 32k a year/);
+  });
+});
+
+describe('dropSourceClaim', () => {
+  it('removes a made-up "where I saw it" sentence', () => {
+    expect(dropSourceClaim('I saw the posting on Hacker News. At WebVory, I built streaming services.')).toBe(
+      'At WebVory, I built streaming services.',
+    );
+    expect(dropSourceClaim('I built RADAR. I found the role on LinkedIn. It works.')).toBe('I built RADAR. It works.');
   });
 });
