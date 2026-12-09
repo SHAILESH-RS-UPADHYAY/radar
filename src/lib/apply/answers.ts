@@ -480,7 +480,14 @@ export function fillFromProfile(
     /^(company|employer)( name)?\s*\*?$/.test(field.label.toLowerCase().trim())
   )
     return text(c.currentCompany);
-  if (/current (title|role|position)|job title/.test(label)) return text(c.currentTitle);
+  // Only a question asking the title itself: "What's your biggest blocker in your current role?" got "AI Backend
+  // Engineer" (Neno, 2026-12-09).
+  if (
+    /current (title|role|position)|job title/.test(label) &&
+    (field.label.trim().split(/\s+/).length <= 5 ||
+      /^(what'?s |what is )?your (current )?(job )?(title|role|position)\b/i.test(field.label.trim()))
+  )
+    return text(c.currentTitle);
   // A bare small number with no currency is lakhs a year (how Indian forms ask): say so.
   const unit = (a: string) => c.currency || (/^\d+(\.\d+)?$/.test(a.trim()) && Number(a) < 200 ? 'LPA' : '');
   const pay = (amount: string) => text(amount ? [amount, unit(amount)].filter(Boolean).join(' ') : '');

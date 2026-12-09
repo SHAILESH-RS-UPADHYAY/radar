@@ -181,3 +181,12 @@ describe('the same question in other words', () => {
     expect(memory.some((m) => m.includes('outside business'))).toBe(false);
   });
 });
+
+describe('current role', () => {
+  it('a question about the current role is not asking the title', () => {
+    const q = (label: string) =>
+      fillFromProfile({ name: 'q', label, type: 'textarea', required: true } as never, person(), '');
+    expect(q("What's your biggest blocker in your current role that's stopping you?")).toBeNull();
+    expect(q('Current title')?.value).toBe('AI Engineer');
+  });
+});
