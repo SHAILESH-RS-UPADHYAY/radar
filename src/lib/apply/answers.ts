@@ -281,10 +281,11 @@ export function abroadPay(
   const num = (v?: string) => Number((v || '').replace(/[^\d.]/g, '')) || 0;
   let mine = cur === 'EUR' ? num(own.expectedEur) : cur === 'USD' ? num(own.expectedUsd) : 0;
   const rate = job.rates?.[cur];
-  if (!mine && !lo && !hi && num(own.expectedUsd)) {
-    // Your dollar figure at today's rate; with no rate, in dollars (still true, only the currency differs).
+  // Your dollar figure at today's rate, even over a posted range: iwoca's "GBP 60k–85k, in line with the posted range"
+  // was not your number (2026-12-09). With no rate and no range, in dollars (true, only the currency differs).
+  if (!mine && num(own.expectedUsd)) {
     if (rate) mine = Math.round(num(own.expectedUsd) * rate);
-    else [cur, mine] = ['USD', num(own.expectedUsd)];
+    else if (!lo && !hi) [cur, mine] = ['USD', num(own.expectedUsd)];
   }
   const monthly = MONTHLY.test(label);
   const es = SPANISH.test(label);

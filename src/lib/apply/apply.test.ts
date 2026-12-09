@@ -500,3 +500,10 @@ describe('FAR_AWAY', () => {
     expect(FAR_AWAY.test('Other')).toBe(false);
   });
 });
+
+describe('abroadPay with a rate', () => {
+  it('your own figure beats the posted range', () => {
+    const job = { location: 'London', description: 'Pay: £60,000 - £85,000', rates: { GBP: 0.8 } as never };
+    expect(abroadPay(job, 'text', { expectedUsd: '40000' })).toMatch(/^GBP 32k a year/);
+  });
+});
