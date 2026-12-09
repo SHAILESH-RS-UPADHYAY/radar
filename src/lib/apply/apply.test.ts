@@ -3,6 +3,7 @@ import {
   taughtFor,
   START_QUESTION,
   teamCredit,
+  dropInventedScene,
   FAR_AWAY,
   gradFits,
   missingTool,
@@ -572,5 +573,21 @@ describe('team credit', () => {
 describe('notice wording', () => {
   it('"How much notice do you need" is a start question', () => {
     expect(START_QUESTION.test('how much notice do you need to provide in order to start a new position')).toBe(true);
+  });
+});
+
+describe('true p95 and no invented scenes', () => {
+  it('a solo p95 sentence becomes the team one', () => {
+    const out = teamCredit(
+      'I go deepest in Python. I refactored the pipeline. This dropped our p95 latency from 1.2s to 660ms. I like async.',
+    );
+    expect(out).toContain('With the US engineers');
+    expect(out).not.toContain('dropped our p95');
+    expect(teamCredit('With the US team we brought p95 to 660ms.')).toBe('With the US team we brought p95 to 660ms.');
+  });
+  it('a made-up scene is dropped', () => {
+    expect(dropInventedScene('It took 251 tests. Debugging while sitting at a funeral is character building.')).toBe(
+      'It took 251 tests.',
+    );
   });
 });

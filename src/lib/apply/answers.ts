@@ -561,15 +561,34 @@ export function dropSourceClaim(text: string): string {
 }
 
 /**
- * The p95 latency drop was team work with the US engineers: "I cut our p95 latency" becomes "we cut", so a solo claim
- * never goes out (Adaptyv, 2026-12-09).
+ * The p95 latency drop was team work with the US engineers. A sentence about it that names no team ("I led the
+ * effort… dropped our p95", "I built a platform that cut p95") becomes the true one (Adaptyv, WorkWhile, Gismart,
+ * 2026-12-09); "I cut our p95" alone becomes "we cut".
  */
+const P95_TRUE =
+  'With the US engineers, I worked on async FastAPI streaming for LLM calls; token rate limits and connection pooling brought p95 latency from 1.2s to 660ms.';
 export function teamCredit(text: string): string {
-  return text.replace(
-    /\bI\s+(cut|brought|reduced|lowered|dropped|took|slashed|improved|optimi[sz]ed)\b(?=[^.!?]{0,120}\b(p95|latency)\b)/gi,
-    (_m: string, verb: string, _w: string, at: number, all: string) =>
-      (at === 0 || /[.!?]\s*$/.test(all.slice(0, at)) ? 'We ' : 'we ') + verb.toLowerCase(),
-  );
+  return text
+    .replace(
+      /\bI\s+(cut|brought|reduced|lowered|dropped|took|slashed|improved|optimi[sz]ed)\b(?=[^.!?]{0,120}\b(p95|latency)\b)/gi,
+      (_m: string, verb: string, _w: string, at: number, all: string) =>
+        (at === 0 || /[.!?]\s*$/.test(all.slice(0, at)) ? 'We ' : 'we ') + verb.toLowerCase(),
+    )
+    .replace(/(?:[^.!?]|\.(?=\d))*\b(p95|660 ?ms)\b(?:[^.!?]|\.(?=\d))*(?:[.!?]|$)/gi, (s) =>
+      /\b(we|our team|the team|us team|us engineers|teamed|together)\b/i.test(s) ? s : ' ' + P95_TRUE,
+    )
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+/** A scene the materials never give, told as a joke ("debugging at a funeral", "paged at 3 AM"): the sentence goes. */
+export function dropInventedScene(text: string): string {
+  return text
+    .replace(
+      /(^|(?<=[.!?]\s))[^.!?]*\b(funeral|wedding|honeymoon|hospital|vacation|holiday|birthday|3 ?a\.?m\b|midnight|my (boss|manager|cat|dog|mom|mum|dad|wife|husband|girlfriend|boyfriend|family))\b[^.!?]*[.!?]\s*/gi,
+      '',
+    )
+    .trim();
 }
 
 /** Fact checks every answer gets, taught or AI-written, on every path out of prefill. */
@@ -860,12 +879,13 @@ export async function answerForm(
     }
     factGuards(filled, c, ctx);
     // "I saw the posting on Hacker News" for a job RADAR found on Common Crawl (EDITED, 2026-12-09): a made-up source.
-    for (const f of prose) if (typeof f.value === 'string') f.value = teamCredit(dropSourceClaim(f.value));
+    for (const f of prose)
+      if (typeof f.value === 'string') f.value = dropInventedScene(teamCredit(dropSourceClaim(f.value)));
     // Names you never mention, even though the resume text holds them (Light got an IOTA story, 2026-12-09).
     for (const f of prose)
       if (typeof f.value === 'string' && NEVER_NAME.test(f.value)) Object.assign(f, { value: '', by: 'you' });
     const letter = cover.length ? own || (draft && values.get(LETTER)) || draft || null : null;
-    const coverLetter = letter && teamCredit(dropSourceClaim(letter));
+    const coverLetter = letter && dropInventedScene(teamCredit(dropSourceClaim(letter)));
     if (coverLetter) putLetter(coverLetter);
     return { fields: filled, model, aiError: null, humanized: prose.length || draft ? report : null, coverLetter };
   } catch (err) {
