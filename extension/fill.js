@@ -285,7 +285,14 @@
   // the form would only be turned down, so it never sends by itself.
   const MUST_HAVE =
     /\bU\.?S\.? person|export control|security clearance|citizenship (is )?required|fluen(t|cy)|native (speaker|level)|minimum of \d|at least [3-9]\+? years|\b[3-9]\+ years/i;
-  const notEligible = () => questions().find((q) => MUST_HAVE.test(q.label) && /^\s*no\b/i.test(chosenText(q)));
+  const notEligible = () => {
+    const qs = questions();
+    // A form written in Japanese, Chinese or Korean (Tailor, 2026-12-09: "not looking to change jobs", English
+    // "beginner"): RADAR cannot answer it truthfully, so it never sends by itself.
+    const cjk = qs.filter((q) => /[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]/.test(q.label)).length;
+    if (qs.length && cjk * 3 >= qs.length) return { label: 'the form is in Japanese, Chinese or Korean' };
+    return qs.find((q) => MUST_HAVE.test(q.label) && /^\s*no\b/i.test(chosenText(q)));
+  };
 
   function answered(q) {
     switch (q.kind) {
