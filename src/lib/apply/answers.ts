@@ -358,6 +358,17 @@ export function fillFromProfile(
     const value = field.options?.length ? sourceOption(field.options, 'career page') : 'Company careers page';
     if (value) return { value, note: 'found on the company careers page' };
   }
+  // "School Name" / "University" as a text box: the institution your resume names (Quora left it to NEEDS YOU).
+  if (
+    !field.options?.length &&
+    /\b(school|university|college|institution)\b/.test(label) &&
+    !/\b(year|date|gpa|grade|degree|major|field|discipline|location|city|country|high school)\b/.test(label)
+  ) {
+    const school = resumeText.match(
+      /[A-Z][\w.&' -]{2,60}?\b(University|College|Institute of Technology|Institute)\b[\w ,.'-]{0,30}?(?=\s*(\||,|\n|\d|$))/,
+    );
+    if (school) return { value: school[0].trim().replace(/[,.]$/, ''), note: 'your school, from your resume' };
+  }
   if (field.name === 'first_name' || /\bfirst name\b/.test(label)) return text(first || '');
   if (field.name === 'last_name' || /\b(last|family) name\b/.test(label)) return text(rest.join(' '));
   if (field.name === 'name' || /^(full )?name\b/.test(field.label.toLowerCase())) return text(c.fullName);
