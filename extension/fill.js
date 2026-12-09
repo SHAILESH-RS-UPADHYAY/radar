@@ -554,6 +554,7 @@
       const t = (o) => norm(o.textContent);
       // A school takes only its own name: "Chandigarh University" is not "Chandigarh University Uttar Pradesh"
       // (Quora, 2026-12-09), another campus in another state.
+      // With no exact name, the list's own "Other" is the true answer (Quora lists only the Uttar Pradesh campus).
       if (strict) return options.find((o) => t(o) === w) || null;
       const exact = options.find((o) => t(o) === w) || options.find((o) => word.test(t(o)));
       if (exact) return exact;
@@ -620,6 +621,16 @@
         const hit = optionsNow().find((o) =>
           new RegExp('(^|[^a-z0-9])' + city + '($|[^a-z0-9])').test(norm(o.textContent)),
         );
+        if (hit) return choose(hit);
+      }
+    }
+    // A school the list does not name: its own "Other" is the true answer (Quora lists only the Uttar Pradesh campus
+    // of Chandigarh University, 2026-12-09).
+    if (strict) {
+      setValue(input, 'Other');
+      for (let i = 0; i < 30; i++) {
+        await sleep(100);
+        const hit = optionsNow().find((o) => /^other\b/.test(norm(o.textContent)));
         if (hit) return choose(hit);
       }
     }

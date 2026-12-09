@@ -1,6 +1,7 @@
 import {
   dropSourceClaim,
   taughtFor,
+  dropUnsupportedFigures,
   START_QUESTION,
   teamCredit,
   dropInventedScene,
@@ -487,6 +488,19 @@ describe('made-up meetings', () => {
         'EVES transcribes calls live. It is lucky since those engineering meetings usually go on for two hours. I ship.',
       ),
     ).toBe('EVES transcribes calls live. I ship.');
+  });
+});
+
+describe('dropUnsupportedFigures', () => {
+  it('drops a sentence whose figure the resume never gives', () => {
+    const resume = 'RADAR collects jobs from 30 sources. 251 tests. p95 1.2s to 660ms.';
+    expect(
+      dropUnsupportedFigures(
+        'I built RADAR from 30 sources. It is backed by 230 tests. Claude cut my time in half.',
+        resume,
+      ),
+    ).toBe('I built RADAR from 30 sources.');
+    expect(dropUnsupportedFigures('p95 went from 1.2s to 660ms.', resume)).toBe('p95 went from 1.2s to 660ms.');
   });
 });
 
