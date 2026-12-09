@@ -180,6 +180,12 @@
   /** The question a radio/checkbox group asks (each box's own label is just an option). */
   function groupHead(el, own) {
     const box = el.closest('fieldset, [role=radiogroup], [role=group], .application-question');
+    // Workable names its YES/NO group only through aria-labelledby ("Do you consider relocation to Montenegro?"):
+    // without it the question had no label and was never asked or owed (Libertex, 2026-12-09).
+    const named = box && box.getAttribute('aria-labelledby');
+    const byId =
+      named && (el.getRootNode().getElementById?.(named.split(' ')[0]) || document.getElementById(named.split(' ')[0]));
+    if (byId && byId.textContent.trim()) return byId;
     for (const sel of ['legend', '.application-label', '[class*="question-title"]', ':scope > label', '.text']) {
       const head = box && box.querySelector(sel);
       if (head && head.textContent.trim()) return head;
