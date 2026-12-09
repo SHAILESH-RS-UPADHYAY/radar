@@ -531,6 +531,9 @@ export const RESIDE_HERE =
  * The tool an experience question names ("experience with Dify", "flujos en n8n") when your materials never mention
  * it, else null. Multiplica's form got "He trabajado directamente con Dify" (2026-12-09). Pure.
  */
+/** A place answer that is not India: Europe, the US, the UK. */
+export const FAR_AWAY = /europ|\bEU\b|\bEEA\b|united states|\bUSA?\b|north america|\bUK\b|united kingdom/i;
+
 /** Does "are you a 2027 graduate?" fit the resume's graduation year? null when the label names no class year. */
 export function gradFits(label: string, resume: string): boolean | null {
   const asked = /\b(20\d\d)\b[^?]{0,30}\bgraduat|\bgraduat\w*[^?]{0,30}\b(20\d\d)\b|\bclass of (20\d\d)\b/i.exec(label);
@@ -778,6 +781,21 @@ export async function answerForm(
       for (const f of filled)
         if (typeof f.value === 'string' && RESIDE_HERE.test(f.value))
           f.value = f.options?.find((o) => /relocat/i.test(o) && !RESIDE_HERE.test(o)) || '';
+    // "Which location are you based in?" → "Another European Country" for someone in India (CoreView, 2026-12-09).
+    if (locatedInIndia(c.city) === true)
+      for (const f of filled)
+        if (
+          f.options?.length &&
+          typeof f.value === 'string' &&
+          /\b(based|located|location|reside|live)\b/i.test(f.label) &&
+          FAR_AWAY.test(f.value) &&
+          !/india/i.test(f.value)
+        )
+          f.value =
+            f.options.find((o) => /india/i.test(o)) ||
+            f.options.find((o) => /\b(asia|apac)\b/i.test(o)) ||
+            f.options.find((o) => /^other\b/i.test(o.trim())) ||
+            '';
     // A chat handle the AI made up from your email ("Telegram nickname" → "shaileshrs_upadhyay", Boosta 2026-12-09):
     // only your own words answer it.
     for (const f of filled)

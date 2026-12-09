@@ -1,4 +1,4 @@
-import { gradFits, missingTool, NEVER_NAME, RESIDE_HERE } from './answers';
+import { FAR_AWAY, gradFits, missingTool, NEVER_NAME, RESIDE_HERE } from './answers';
 import { describe, expect, it } from 'vitest';
 import { applicationFormUrl, parseGreenhouseForm, parseLeverForm } from './form';
 import { currencyIn } from './fx';
@@ -491,5 +491,12 @@ describe('pay questions', () => {
       required: true,
     };
     expect(fillFromProfile(f, me, '')?.value || '').not.toMatch(/USD|EUR|LPA|40k/);
+  });
+});
+
+describe('FAR_AWAY', () => {
+  it('spots a place answer outside India', () => {
+    expect(FAR_AWAY.test('Another European Country')).toBe(true);
+    expect(FAR_AWAY.test('Other')).toBe(false);
   });
 });
