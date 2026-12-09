@@ -332,3 +332,14 @@ it('"Paste a link to something you built" is RADAR with its repo', () => {
     /RADAR[\s\S]*github\.com\/SHAILESH-RS-UPADHYAY\/radar[\s\S]*AgentHub/,
   );
 });
+
+it('a government-official question is No, never the employer', () => {
+  const f = {
+    name: 'q',
+    label:
+      'Are you currently a government or public official, or were you referred by a representative of a state-owned enterprise? If Yes, name the agency/organisation',
+    type: 'text',
+    required: true,
+  } as never;
+  expect(fillFromProfile(f, person(), '')?.value).toBe('No');
+});
