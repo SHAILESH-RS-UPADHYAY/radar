@@ -300,3 +300,12 @@ describe('"EDITED career\'s page" is the careers page', () => {
     expect(fillFromProfile(f, person(), '')?.value).toBe("EDITED career's page");
   });
 });
+
+describe('current salary asked in another currency', () => {
+  it('converts the taught lakhs, never the expectation', () => {
+    const f = { name: 'q', label: 'Current Salary (Monthly in USD)', type: 'text', required: true } as never;
+    const c = { ...person(), learned: { 'current salary': '4.5' } };
+    const v = fillFromProfile(f, c, '', { location: 'Argentina', rates: { USD: 1, INR: 90 } })?.value;
+    expect(v).toBe('420');
+  });
+});
