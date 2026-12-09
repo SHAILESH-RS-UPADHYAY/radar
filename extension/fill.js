@@ -934,10 +934,10 @@
     // SmartRecruiters' resume parser opens experience and education entries with wrong dates, missing titles and
     // broken text (M3USA, SIXT, AmpleInsight, 2026-12-09). Cancel them: the attached resume carries the true history.
     if (/(^|\.)smartrecruiters\.com$/.test(location.hostname))
-      for (const b of deepAll(document, 'button').filter((x) =>
+      for (const b of deepAll(document, 'button, spl-button').filter((x) =>
         /^Cancel adding (experience|education) entry/.test(x.getAttribute('aria-label') || ''),
       )) {
-        b.click();
+        (b.shadowRoot?.querySelector('button') || b).click();
         await sleep(300);
       }
     const used = new Set();
