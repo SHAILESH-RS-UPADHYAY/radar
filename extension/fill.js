@@ -536,7 +536,7 @@
   const OPTION_SEL =
     '[role="option"], [data-automation-id="promptLeafNode"], [id^="react-select-"][id*="-option-"], [class*="select__option"]';
 
-  async function pickCombo(input, wanted, loose) {
+  async function pickCombo(input, wanted, loose, strict) {
     const w = norm(wanted);
     // Whole words only: "india" must not pick "Indianapolis" (or "Indiana").
     // norm() leaves only [a-z0-9 ], so w needs no escaping.
@@ -552,6 +552,9 @@
     // Best option by meaning: exact, then whole word, then most of the answer's words ("Yes, I am authorized" ~ "Yes").
     const best = (options, i) => {
       const t = (o) => norm(o.textContent);
+      // A school takes only its own name: "Chandigarh University" is not "Chandigarh University Uttar Pradesh"
+      // (Quora, 2026-12-09), another campus in another state.
+      if (strict) return options.find((o) => t(o) === w) || null;
       const exact = options.find((o) => t(o) === w) || options.find((o) => word.test(t(o)));
       if (exact) return exact;
       const yesNo = /^(yes|no)( |$)/.exec(w);
@@ -779,7 +782,8 @@
     else if (q.kind === 'combo') {
       const place = /location|city|where.*(based|live|located)/i.test(q.label);
       ok = true;
-      for (const v of values) ok = (await pickCombo(q.el, v, place)) && ok;
+      const school = /\b(school|university|college|institution)\b/i.test(q.label);
+      for (const v of values) ok = (await pickCombo(q.el, v, place, school)) && ok;
     } else if (q.kind !== 'file') {
       let text = values.join(', ');
       // A number box takes only the number: "4.5 LPA" → 4.5, "USD 120k" → 120000.
