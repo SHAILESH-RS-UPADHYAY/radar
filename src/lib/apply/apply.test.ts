@@ -552,6 +552,9 @@ describe('school name', () => {
   it('a School Name box gets the university from the resume', () => {
     const resume = 'EDUCATION\nChandigarh University | B.E. Computer Science Engineering | 2022 - 2026';
     expect(fillFromProfile(field('school', 'School Name'), me, resume)?.value).toBe('Chandigarh University');
+    const own =
+      'B.E. Computer Science Engineering (AI/ML Specialization) 2022 – 2026\nChandigarh University · Coursework: DBMS';
+    expect(fillFromProfile(field('school', 'School Name'), me, own)?.value).toBe('Chandigarh University');
     expect(fillFromProfile(field('gy', 'School graduation year'), me, resume)?.value).not.toBe('Chandigarh University');
   });
 });
