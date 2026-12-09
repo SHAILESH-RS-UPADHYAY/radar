@@ -227,6 +227,9 @@ const sourceOption = (options: string[], w: string): string => {
       /\b(our|company|corporate) (website|careers?)\b|\bcareer'?s? (page|site|website)\b/.test(t(o)),
     ) ||
     options.find((o) => /^(other|elsewhere)\b/.test(t(o))) ||
+    // StackOne's list had LinkedIn, an AI assistant, job boards and "None of the above": the AI picked LinkedIn
+    // (2026-12-10). The company's own board is none of those.
+    options.find((o) => /^none of the above\b/.test(t(o))) ||
     ''
   );
 };
@@ -852,6 +855,24 @@ function factGuards(
         else if (/^\s*yes\b/i.test(f.value))
           f.value = f.options?.length ? f.options.find((o) => /^\s*no\b/i.test(o)) || '' : 'No';
       }
+  // "Are you based in the San Francisco Bay Area and able to commute…?" got Yes (StackOne, 2026-12-10): you live in
+  // India, so any other place you are asked to be based in is a No.
+  if (locatedInIndia(c.city) === true)
+    for (const f of filled) {
+      const place =
+        /^(are|do) you (currently )?(based|located|live|living|reside|residing) (in|near|within) (.+?)(\?| and | or |,|$)/i.exec(
+          f.label.trim(),
+        )?.[5];
+      if (
+        !place ||
+        /time ?zone|\bhours\b|\b(utc|gmt|ist|est|cet)\b|india/i.test(place) ||
+        locatedInIndia(place) === true ||
+        typeof f.value !== 'string' ||
+        !/^\s*yes\b/i.test(f.value)
+      )
+        continue;
+      f.value = f.options?.length ? f.options.find((o) => /^\s*no\b/i.test(o)) || '' : 'No';
+    }
   // "Which location are you based in?" → "Another European Country" for someone in India (CoreView, 2026-12-09).
   if (locatedInIndia(c.city) === true)
     for (const f of filled)
