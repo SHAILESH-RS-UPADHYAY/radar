@@ -343,3 +343,22 @@ it('a government-official question is No, never the employer', () => {
   } as never;
   expect(fillFromProfile(f, person(), '')?.value).toBe('No');
 });
+
+it('a taught "career page" picks Company Website, not a career fair', () => {
+  const f = {
+    name: 'q',
+    label: 'HOW DID YOU HEAR ABOUT US?',
+    type: 'radio',
+    required: true,
+    options: [
+      'LinkedIn',
+      'Company Website',
+      'Job Board (Indeed, Glassdoor, etc.)',
+      'Employee Referral',
+      'University / Career Fair',
+      'Other',
+    ],
+  } as never;
+  const c = { ...person(), learned: { 'how did you hear about us': 'career page' } };
+  expect(fillFromProfile(f, c, '')?.value).toBe('Company Website');
+});
