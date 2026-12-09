@@ -731,10 +731,10 @@ export async function answerForm(
       let value: string | string[] = '';
       if (f.type === 'multiselect') value = (Array.isArray(raw) ? raw : [raw]).filter((v) => f.options?.includes(v));
       else if (f.type === 'select') value = f.options?.includes(String(raw)) ? String(raw) : '';
+      else value = (Array.isArray(raw) ? raw.join(', ') : raw).trim().slice(0, 2000);
       // "Languages you speak fluently": French got ticked for Lemrock (2026-12-09). You speak English and Hindi.
       if (Array.isArray(value) && /languages?\b.*\b(speak|fluent)|\bfluent\b.*languages?/i.test(f.label))
         value = value.filter((v) => /^(english|hindi)\b/i.test(v.trim()));
-      else value = (Array.isArray(raw) ? raw.join(', ') : raw).trim().slice(0, 2000);
       // A written question answered with a bare name ("RADAR") is no answer: leave it for you, never send it.
       if (typeof value === 'string' && tooThin(f, value)) value = '';
       if (Array.isArray(value) ? value.length : value) Object.assign(f, { value, by: 'ai' as const });
