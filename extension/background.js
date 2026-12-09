@@ -30,10 +30,27 @@ const merge = (had, next) =>
         partial: next.partial, // only the newest packet knows whether more is coming
       }
     : next;
-const tellRadar = (entry, message) =>
-  chrome.tabs
-    .sendMessage(entry.radarTab, { ...message, matchId: entry.matchId, tailoredId: entry.tailoredId })
-    .catch(() => {});
+/**
+ * Sends to the RADAR tab that started this form, else to any open RADAR dashboard: Chrome may discard and reload the
+ * first one under a new id, and the form's questions then waited for nobody (Clay Labs, 2026-12-09).
+ */
+async function toRadar(formTab, entry, message) {
+  try {
+    return await chrome.tabs.sendMessage(entry.radarTab, message);
+  } catch (err) {
+    const tabs = await chrome.tabs.query({});
+    const other = tabs.find(
+      (t) =>
+        t.id !== entry.radarTab && /^https?:/.test(t.url || '') && RADAR_PAGE.test(t.url) && /\/dashboard/.test(t.url),
+    );
+    if (!other) throw err;
+    if (formTab != null) await update(formTab, { radarTab: other.id });
+    entry.radarTab = other.id;
+    return chrome.tabs.sendMessage(other.id, message);
+  }
+}
+const tellRadar = (entry, message, formTab) =>
+  toRadar(formTab, entry, { ...message, matchId: entry.matchId, tailoredId: entry.tailoredId }).catch(() => {});
 const tellPage = (tabId, message) => chrome.tabs.sendMessage(tabId, message, { frameId: 0 }).catch(() => {});
 
 /** The tabs RADAR opened for this match that are still waiting to be sent. */
@@ -283,7 +300,7 @@ const handlers = {
     const entry = await update(sender.tab.id, { more: null });
     if (!entry) return { ok: false, error: 'not a RADAR tab' };
     try {
-      await chrome.tabs.sendMessage(entry.radarTab, {
+      await toRadar(sender.tab.id, entry, {
         type: 'questions',
         id: msg.id,
         fields: msg.fields,
