@@ -768,7 +768,13 @@
       if (picker && !/\d{1,4}[/-]\d{1,2}[/-]\d{1,4}/.test(text)) {
         const m = /(\d+)\s*(day|week|month)/i.exec(text);
         const days = m ? Number(m[1]) * { day: 1, week: 7, month: 30 }[m[2].toLowerCase()] : 0;
-        const d = new Date(Date.now() + days * 864e5);
+        // "June 2026" or "2026" (a graduation date, Quora 2026-12-09) is that date, never today.
+        const year = /\b(19|20)\d{2}\b/.exec(text);
+        const month = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i.exec(text);
+        const months = 'janfebmaraprmayjunjulaugsepoctnovdec';
+        const d = year
+          ? new Date(Number(year[0]), month ? months.indexOf(month[1].toLowerCase()) / 3 : 5, 1)
+          : new Date(Date.now() + days * 864e5);
         const p = (n) => String(n).padStart(2, '0');
         text =
           q.el.type === 'date'
