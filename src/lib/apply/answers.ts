@@ -370,6 +370,8 @@ export function fillFromProfile(
     );
     if (school) return { value: school[0].trim().replace(/[,.]$/, ''), note: 'your school, from your resume' };
   }
+  // "Legal First and Last Name" (Harvey, 2026-12-09) is the whole name, not the last one.
+  if (/\bfirst (and|&) last name\b|\b(full|legal) (legal )?name\b/.test(label)) return text(c.fullName);
   if (field.name === 'first_name' || /\bfirst name\b/.test(label)) return text(first || '');
   if (field.name === 'last_name' || /\b(last|family) name\b/.test(label)) return text(rest.join(' '));
   if (field.name === 'name' || /^(full )?name\b/.test(field.label.toLowerCase())) return text(c.fullName);

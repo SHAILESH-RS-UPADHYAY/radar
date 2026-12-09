@@ -556,6 +556,7 @@ describe('school name', () => {
     const own =
       'B.E. Computer Science Engineering (AI/ML Specialization) 2022 – 2026\nChandigarh University · Coursework: DBMS';
     expect(fillFromProfile(field('school', 'School Name'), me, own)?.value).toBe('Chandigarh University');
+    expect(fillFromProfile(field('ln', 'Legal First and Last Name'), me, own)?.value).toBe(me.fullName);
     expect(fillFromProfile(field('s2', 'School Name For most recent or in progress degree.'), me, own)?.value).toBe(
       'Chandigarh University',
     );
