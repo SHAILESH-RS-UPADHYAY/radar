@@ -401,7 +401,7 @@ export function fillFromProfile(
   // box: "Company careers page" went into its Loom URL.
   if (
     field.type !== 'url' &&
-    /\b(how|where) did you (first )?(hear|find out|find|learn (about|of)|come across)\b/.test(label)
+    /\b(how|where) did you (first )?(hear|find out|find|learn (about|of)|come across|come to know)\b/.test(label)
   ) {
     const value = field.options?.length ? sourceOption(field.options, 'career page') : 'Company careers page';
     if (value) return { value, note: 'found on the company careers page' };

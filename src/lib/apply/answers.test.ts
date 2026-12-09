@@ -315,3 +315,8 @@ it('"Current Annual CTC (With Break-up)" is your taught 4.5 LPA', () => {
   const c = { ...person(), currency: '', learned: { 'current salary': '4.5' } };
   expect(fillFromProfile(f, c, '', { location: 'Gurugram, India' })?.value).toBe('4.5 LPA');
 });
+
+it('"How did you come to know about Plane?" is the careers page, never an invented story', () => {
+  const f = { name: 'q', label: 'How did you come to know about Plane?', type: 'textarea', required: true } as never;
+  expect(fillFromProfile(f, person(), '')?.value).toMatch(/career/i);
+});
