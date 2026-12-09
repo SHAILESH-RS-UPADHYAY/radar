@@ -365,7 +365,7 @@ export function fillFromProfile(
     !/\b(year|date|gpa|grade|degree|major|field|discipline|location|city|country|high school)\b/.test(label)
   ) {
     const school = resumeText.match(
-      /[A-Z][\w.&' -]{2,60}?\b(University|College|Institute of Technology|Institute)\b[\w ,.'-]{0,30}?(?=\s*(\||,|\n|\d|$))/,
+      /[A-Z][\w.&' -]{2,60}?\b(University|College|Institute of Technology|Institute)\b[\w ,.'-]{0,30}?(?=\s*([^\w\s]|\n|\d|$))/,
     );
     if (school) return { value: school[0].trim().replace(/[,.]$/, ''), note: 'your school, from your resume' };
   }
