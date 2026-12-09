@@ -772,6 +772,18 @@ function factGuards(
         ctx.resumeText + ' ' + P95_TRUE,
       );
   for (const f of filled) if (typeof f.value === 'string') f.value = dropUnaskedStatus(f.value, f.label);
+  // "Paste a link to something you built that ran in production…" got a paragraph with no link (Nash, 2026-12-10).
+  for (const f of filled) {
+    const link = c.portfolio || c.github;
+    if (
+      link &&
+      typeof f.value === 'string' &&
+      f.value.trim() &&
+      !/https?:\/\//.test(f.value) &&
+      /\b(paste|share|include|send|drop|add)\b[^.?]{0,20}\b(a |the )?(link|url)\b/i.test(f.label)
+    )
+      f.value = `${f.value.trim()}\n\n${link}`;
+  }
   // "Experience with an LLM observability tool (e.g. Langfuse, LangSmith…)?" got "Use one regularly today" with none of
   // them in your resume (TextYess, 2026-12-10): a tool you never named is a tool you have not used.
   for (const f of filled) {
