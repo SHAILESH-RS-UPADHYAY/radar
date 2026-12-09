@@ -637,8 +637,8 @@
     }
     // 2. A long or searched list: type to narrow it, then pick the matching suggestion.
     setValue(input, wanted);
-    // Lever searches places on keyup, not on input.
-    input.dispatchEvent(new KeyboardEvent('keyup', { key: wanted.slice(-1), bubbles: true }));
+    // Lever searches places on a keydown that is not an arrow or Enter, not on input (retrieveLocations.js).
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Unidentified', bubbles: true }));
     // Workday searches on Enter, not as you type.
     if (WORKDAY) input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true }));
     for (let i = 0; i < 40; i++) {
@@ -651,7 +651,7 @@
     if (loose && wanted.includes(',')) {
       const city = norm(wanted.split(',')[0]);
       setValue(input, wanted.split(',')[0].trim());
-      input.dispatchEvent(new KeyboardEvent('keyup', { key: 'h', bubbles: true }));
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Unidentified', bubbles: true }));
       for (let i = 0; i < 40; i++) {
         await sleep(100);
         const hit = optionsNow().find((o) =>
