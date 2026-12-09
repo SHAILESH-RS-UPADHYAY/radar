@@ -25,6 +25,7 @@ import {
   sponsorshipFor,
   tooThin,
   YOUR_CALL,
+  TAKE_HOME,
   type Candidate,
 } from './answers';
 import { fillPacket } from './bridge';
@@ -403,6 +404,15 @@ it('dropUnaskedStatus keeps a tax line only where the question asks about it', (
   expect(dropUnaskedStatus(s, 'Any other relevant information?')).toBe('');
   expect(dropUnaskedStatus('I enjoy agents. ' + s, 'Anything else?')).toBe('I enjoy agents.');
   expect(dropUnaskedStatus(s, 'Do you have a US tax ID?')).toBe(s);
+  expect(
+    dropUnaskedStatus('I live in Chandigarh, India and do not hold local US legal or tax status.', 'Anything else?'),
+  ).toBe('');
+});
+
+it('TAKE_HOME marks a take-home question as yours', () => {
+  expect(TAKE_HOME.test('Complete the Takehome')).toBe(true);
+  expect(TAKE_HOME.test('Link to your take-home exercise')).toBe(true);
+  expect(TAKE_HOME.test('Why do you want to work at Composio?')).toBe(false);
 });
 
 it('teamCredit does not tell the streaming work twice', () => {

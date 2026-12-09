@@ -62,6 +62,9 @@ export interface FilledField extends FormField {
 /** Questions that are a legal or personal commitment: never answered on your behalf. */
 export const YOUR_CALL =
   /\b(agree|agreement|consent|arbitrat\w*|acknowledge|certify|attest|confirm|declare|accurate|terms|privacy|policy|signature|sign)\b/i;
+/** "Complete the Takehome" Yes/No (Composio, 2026-12-10): hours of your own work, so only you can say Yes. */
+export const TAKE_HOME =
+  /\b(take[- ]?home|home assignment|coding (assignment|challenge|exercise|test)|technical (assignment|exercise|test))\b/i;
 const DECLINE = /decline|don.?t wish|prefer not|not to (say|answer|disclose)|rather not/i;
 const MAX_AI_OPTIONS = 60;
 
@@ -546,7 +549,7 @@ Rules:
 - A technical or knowledge question (explain a concept, compare tools, which techniques, methods or parameters, how would you design, debug or scale something) is answered like a strong engineer in an interview: correct, specific and complete. Name the main methods, say in a sentence what each does and when to use it, then tie one or two of them to something the candidate built, with its number when the materials give one. General engineering knowledge is allowed here; claims about the candidate still come only from the materials. Never return "" for a technical question. 150 to 250 words in two or three short paragraphs separated by a blank line.
 - Answer exactly the question asked, from your side. Never open by addressing or describing the company ("You are building…", "Your mission…", "<Company> builds…"): the first sentence is about the candidate. End on a fact or a plain statement, never on a lesson ("which taught me…", "teaching me…").
 - Use only facts from the materials given. Never invent employers, titles, dates, numbers, schools, visas or links.
-- A local legal or tax status (residency, a national tax ID, a local payroll or invoicing scheme such as Mexico's RFC or Recibo por Honorarios) is never claimed unless the materials give it. Answer the rest of the question, then say plainly where the candidate lives and that they do not hold that status.
+- A local legal or tax status (residency, a national tax ID, a local payroll or invoicing scheme such as Mexico's RFC or Recibo por Honorarios) is never claimed unless the materials give it. Only when the question asks about such a status: answer the rest of the question, then say plainly where the candidate lives and that they do not hold that status. Never bring it up anywhere else.
 - Write each answer in the language its question is written in: a question in Spanish gets a Spanish answer.
 - Credit each piece of work exactly as the materials do. What they say the candidate built ("Built the billing service") is "I built". Only what they say was done with a team ("worked with the platform team on…") is "we" or "with the team", never "I cut" or "I brought down".
 - A yes/no question about something the materials never mention (a security clearance, a licence, having worked here before): answer "No", since a "Yes" would be a claim nothing supports. Where they say where the candidate lives, answer location questions from it.
@@ -694,7 +697,7 @@ export function dropUnaskedStatus(text: string, label: string): string {
   if (/\b(tax|resid|payroll|invoic|rfc|honorarios|contractor|legal status|work permit|visa)/i.test(label)) return text;
   return text
     .replace(
-      /(^|(?<=[.!?]\s))[^.!?]*\b(tax id|tax number|residency status|payroll|recibo por honorarios|RFC)\b[^.!?]*[.!?]\s*/gi,
+      /(^|(?<=[.!?]\s))[^.!?]*\b(tax id|tax number|tax status|residency status|legal (?:or tax )?status|payroll|recibo por honorarios|RFC)\b[^.!?]*[.!?]\s*/gi,
       '',
     )
     .trim();
@@ -851,6 +854,8 @@ export async function answerForm(
     // A consent stays yours, unless you already decided this exact one on an earlier form.
     if (YOUR_CALL.test(f.label) && !c.learned?.[learnKey(f.label)])
       return { ...f, value: '', by: 'you', note: 'a legal consent: your decision' };
+    if (TAKE_HOME.test(f.label) && !c.learned?.[learnKey(f.label)])
+      return { ...f, value: '', by: 'you', note: 'a take-home: only you can do it' };
     const fact = fillFromProfile(f, c, ctx.resumeText, ctx.job);
     if (fact && (Array.isArray(fact.value) ? fact.value.length : fact.value)) return { ...f, ...fact, by: 'profile' };
     return { ...f, value: '', by: 'you' };
@@ -864,6 +869,7 @@ export async function answerForm(
     (f) =>
       f.by === 'you' &&
       !YOUR_CALL.test(f.label) &&
+      !TAKE_HOME.test(f.label) &&
       f.type !== 'file' &&
       !cover.includes(f) &&
       (f.options?.length || 0) <= MAX_AI_OPTIONS,
