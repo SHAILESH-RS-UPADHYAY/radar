@@ -618,6 +618,21 @@ export function dropInventedScene(text: string): string {
     .trim();
 }
 
+/**
+ * A sentence with a figure your materials never give goes: "backed by 230 tests" for RADAR and "cut my boilerplate
+ * time in half" (Quora, 2026-12-09). Numbers are matched as written in the resume; "in half" or "doubled" never are.
+ */
+export function dropUnsupportedFigures(text: string, sources: string): string {
+  const known = new Set(sources.match(/\d+(?:\.\d+)?/g) || []);
+  return text
+    .replace(/(?:[^.!?]|\.(?=\d))+(?:[.!?]+|$)\s*/g, (s) => {
+      if (/\b(in half|halved|doubled|tripled|\d+x (faster|more|less))\b/i.test(s)) return '';
+      const nums = s.match(/\d+(?:\.\d+)?/g) || [];
+      return nums.every((n) => known.has(n)) ? s : '';
+    })
+    .trim();
+}
+
 /** Fact checks every answer gets, taught or AI-written, on every path out of prefill. */
 function factGuards(
   filled: FilledField[],
@@ -628,7 +643,10 @@ function factGuards(
   // (Clay Labs, 2026-12-09, taught on Powerline).
   for (const f of filled)
     if (typeof f.value === 'string' && f.value.length > 80 && /\s/.test(f.value))
-      f.value = dropInventedScene(teamCredit(dropSourceClaim(f.value)));
+      f.value = dropUnsupportedFigures(
+        dropInventedScene(teamCredit(dropSourceClaim(f.value))),
+        ctx.resumeText + ' ' + P95_TRUE,
+      );
   // "Yes, I currently reside in the hiring region" for a job abroad, from the AI or from a taught "willing to
   // relocate: Yes" (Talkdesk, US remote, 2026-12-09): you live in India.
   if (locatedInIndia(ctx.job.location) !== true)
