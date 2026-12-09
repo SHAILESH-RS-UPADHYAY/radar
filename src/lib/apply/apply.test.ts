@@ -1,4 +1,4 @@
-import { missingTool } from './answers';
+import { missingTool, RESIDE_HERE } from './answers';
 import { describe, expect, it } from 'vitest';
 import { applicationFormUrl, parseGreenhouseForm, parseLeverForm } from './form';
 import { currencyIn } from './fx';
@@ -430,5 +430,12 @@ describe('missingTool', () => {
     );
     expect(missingTool('Do you have experience with LangChain?', resume)).toBeNull();
     expect(missingTool('Why do you want to work with us?', resume)).toBeNull();
+  });
+});
+
+describe('RESIDE_HERE', () => {
+  it('spots an option saying you live where the job is (Talkdesk, 2026-12-09)', () => {
+    expect(RESIDE_HERE.test('Yes, I currently reside in the hiring region.')).toBe(true);
+    expect(RESIDE_HERE.test('No, but I am willing to relocate')).toBe(false);
   });
 });
