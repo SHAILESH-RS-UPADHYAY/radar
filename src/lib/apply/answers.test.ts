@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aiCaps, taughtFor } from './answers';
+import { aiCaps, rangeOption, taughtFor } from './answers';
 import { learnKey } from '@/lib/validate';
 
 describe('taughtFor', () => {
@@ -392,4 +392,32 @@ it('"If you require VISA sponsorship, provide details of when and VISA type" say
   expect(fillFromProfile(f, person({ needsSponsorship: 'yes' }), '', { location: 'London' })?.value).toBe(
     'From my start date: a UK Skilled Worker visa.',
   );
+});
+
+it('a number lands in the range option that holds it', () => {
+  const cgpa = ['< 7', '7-7.49', '7.5-7.99', '8.0-8.49', '8.5-8.99', '9.0-9.49', '9.5-10'];
+  expect(rangeOption(cgpa, '7.6')).toBe('7.5-7.99');
+  expect(rangeOption(cgpa, '6.8')).toBe('< 7');
+  expect(rangeOption(['<1700', '1700-1900', '2600+', 'N/A'], '2700')).toBe('2600+');
+  expect(rangeOption(['≤ 3 star', '4 star'], '3')).toBe('');
+});
+
+it('coding-contest ratings: CodeChef 2231 is 6 star, an impossible Codeforces rating is N/A', () => {
+  const kit = person({ learned: { 'codechef rating': '2231', 'codeforces rating': '5054' } });
+  const chef = {
+    name: 'q',
+    label: 'Codechef Rating/ Ranking',
+    type: 'select',
+    required: true,
+    options: ['≤ 3 star', '4 star', '5 star', '6 star', '≥ 7 star', 'N/A'],
+  } as never;
+  const cf = {
+    name: 'q',
+    label: 'Codeforces Rating/ Ranking',
+    type: 'select',
+    required: true,
+    options: ['<1700', '1700-1900', '2400-2599', '2600+', 'N/A'],
+  } as never;
+  expect(fillFromProfile(chef, kit, '', {})?.value).toBe('6 star');
+  expect(fillFromProfile(cf, kit, '', {})?.value).toBe('N/A');
 });
