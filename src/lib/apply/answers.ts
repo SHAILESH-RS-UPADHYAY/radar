@@ -900,6 +900,22 @@ function factGuards(
   for (const f of filled) if (typeof f.value === 'string') f.value = dropUnaskedStatus(f.value, f.label);
   // "(If using AI to apply, please respond in all caps)" (Harness, 2026-12-10): RADAR drafts with AI, so it says so.
   for (const f of filled) if (typeof f.value === 'string') f.value = aiCaps(f.value, f.label);
+  // "Querying tens of millions of rows or 10 GB a day?" got "I have done this in production work" (Codeway,
+  // 2026-12-10): nothing in your materials runs at that scale, so the honest smaller-scale option goes.
+  for (const f of filled)
+    if (
+      typeof f.value === 'string' &&
+      f.options?.length &&
+      /\b(tens of millions|hundreds of millions|billions?|millions of (rows|records|events|users|requests)|\d+\s*(gb|tb|pb)\b|terabytes?|petabytes?)/i.test(
+        f.label,
+      ) &&
+      /\b(production|at work|professional)/i.test(f.value) &&
+      !/\b(tens of millions|billions?|terabytes?|petabytes?|\d+\s*(tb|pb)\b)/i.test(ctx.resumeText)
+    )
+      f.value =
+        f.options.find((o) => /not at (that|this) scale|smaller scale/i.test(o)) ||
+        f.options.find((o) => /\b(not done|haven.?t|have not|no experience|never)\b/i.test(o)) ||
+        f.value;
   // "I built AgentHub with FastAPI and PostgreSQL" (iwoca, 2026-12-10): AgentHub runs on SQLite.
   for (const f of filled)
     if (typeof f.value === 'string')

@@ -2048,7 +2048,9 @@
   // A consent box whose own label is only "Yes", under "you agree to the Candidate Privacy Notice" (Neo Financial,
   // 2026-12-10), reads as the text around it.
   const consentText = (q) =>
-    /^\W*(yes|i agree|agree|i accept|accept|i acknowledge|acknowledge|i consent|i confirm|confirm)\W*$/i.test(q.label)
+    /^\W*(yes|i agree|agree|i accept|accept|i acknowledge|acknowledge|i consent|i confirm|confirm|i approve|approve)\W*$/i.test(
+      q.label,
+    )
       ? blockText(q.el)
       : q.label;
   let fuseLit = false;
