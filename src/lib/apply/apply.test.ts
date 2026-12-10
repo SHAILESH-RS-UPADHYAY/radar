@@ -513,6 +513,8 @@ describe('currencyIn', () => {
     expect(currencyIn('£ per year')).toBe('GBP');
     expect(currencyIn('Toronto, Canada')).toBe('CAD');
     expect(currencyIn('London, Ontario, Canada')).toBe('CAD');
+    expect(currencyIn('Calgary, AB')).toBe('CAD');
+    expect(currencyIn('Remote, on-site twice a week')).toBeNull();
     expect(currencyIn('Expected salary')).toBeNull();
   });
 });

@@ -7,6 +7,9 @@ const NAMED: [RegExp, string][] = [
   [/€|\beuros?\b/i, 'EUR'],
   [/\bpesos? mexicanos?\b|(?<!new )\bm[eé]xico\b/i, 'MXN'],
   [/\bcanad(a|ian)\b/i, 'CAD'],
+  // "Calgary, AB" named no country and got a dollar figure (Neo Financial, 2026-12-10). Provinces stay case-sensitive.
+  [/\b(toronto|vancouver|montr[eé]al|calgary|ottawa|edmonton|waterloo|winnipeg|qu[eé]bec)\b/i, 'CAD'],
+  [/,\s*(AB|BC|ON|QC|MB|NS)\b/, 'CAD'],
   [/£|\bpounds?\b|\bsterling\b|\bunited kingdom\b|\bengland\b|\bscotland\b|\blondon\b/i, 'GBP'],
   [/\baustralia/i, 'AUD'],
   [/\bbra[sz]il|\breais\b/i, 'BRL'],
