@@ -2045,6 +2045,12 @@
     (
       el.closest('[class*="fieldEntry"], fieldset, .field, .application-question') || el.parentElement?.parentElement
     )?.innerText?.slice(0, 800) || '';
+  // A consent box whose own label is only "Yes", under "you agree to the Candidate Privacy Notice" (Neo Financial,
+  // 2026-12-10), reads as the text around it.
+  const consentText = (q) =>
+    /^\W*(yes|i agree|agree|i accept|accept|i acknowledge|acknowledge|i consent|i confirm|confirm)\W*$/i.test(q.label)
+      ? blockText(q.el)
+      : q.label;
   let fuseLit = false;
   let fuseWhy = '';
   let fuseWhyLine = null;
@@ -2122,8 +2128,8 @@
     // Only the consent classes you pre-approved are ticked; arbitration never is. 'other' covers any box that reads as
     // a consent ("I agree", "I acknowledge"), never a required box that asks something else.
     for (const q of questions()) {
-      const cls = radarPreflight.consentClass(q.label);
-      const pre = AUTO.consents.includes(cls) && (cls !== 'other' || CONSENTISH.test(q.label));
+      const cls = radarPreflight.consentClass(consentText(q));
+      const pre = AUTO.consents.includes(cls) && (cls !== 'other' || CONSENTISH.test(consentText(q)));
       if (
         q.kind === 'checkbox' &&
         q.required &&
@@ -2255,8 +2261,8 @@
             q.kind === 'checkbox' &&
             q.required &&
             !answered(q) &&
-            CONSENTISH.test(q.label) &&
-            radarPreflight.consentClass(q.label) !== 'arbitration' &&
+            CONSENTISH.test(consentText(q)) &&
+            radarPreflight.consentClass(consentText(q)) !== 'arbitration' &&
             !FALSE_FACT.test(q.label + ' ' + blockText(q.el))
           ) {
             q.el.click();
@@ -2267,8 +2273,8 @@
             q.kind !== 'textarea' &&
             q.required &&
             !answered(q) &&
-            CONSENTISH.test(q.label) &&
-            radarPreflight.consentClass(q.label) !== 'arbitration' &&
+            CONSENTISH.test(consentText(q)) &&
+            radarPreflight.consentClass(consentText(q)) !== 'arbitration' &&
             !FALSE_FACT.test(q.label + ' ' + blockText(q.el))
           ) {
             for (const yes of ['Yes', 'I acknowledge', 'I agree', 'Acknowledge', 'Agree', 'I consent', 'I accept'])
