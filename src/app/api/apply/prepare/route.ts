@@ -66,6 +66,24 @@ export async function POST(req: NextRequest) {
   if (!match || !profile) return NextResponse.json({ error: 'Match not found' }, { status: 404 });
   const job = (Array.isArray(match.jobs) ? match.jobs[0] : match.jobs) as any;
   const company = Array.isArray(job.companies) ? job.companies[0] : job.companies;
+  // A page you added yourself ("Your finds") has no location, so "authorised to work in the country you are applying
+  // to?" got "No" for a Mistral role open in Mumbai (2026-12-10). The feed copy of the same posting has it.
+  if (!job.location) {
+    const id = String(job.apply_url || '')
+      .split('?')[0]
+      .match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\/jobs\/(\d{6,})/i);
+    const ext = id && (id[1] || id[0]);
+    if (ext) {
+      const { data: feed } = await supabase
+        .from('jobs')
+        .select('location')
+        .eq('external_id', ext)
+        .not('location', 'is', null)
+        .limit(1)
+        .maybeSingle();
+      if (feed?.location) job.location = feed.location;
+    }
+  }
 
   // The tailored resume for this job, if OVERCLOCK made one (table from migration 005).
   const { data: tailored } = await supabase
