@@ -427,8 +427,10 @@ export function fillFromProfile(
   }
   // Authorised to work where the job is: yes in India, no abroad. Like sponsorship, it outranks a taught answer (one
   // form's "no" would land on the next form's job in India). A named country ("the United States") stays taught.
+  // "Do you have the authorization to work in the country you are applying to?" missed this rule and got "No" on a
+  // job open in Mumbai (Mistral, 2026-12-10): "authorization" counts as well as "authorized".
   if (
-    /(authori[sz]ed|eligible|permitted|right) to work/.test(label) &&
+    /(authori[sz](ed|ation)|eligible|permitted|right) to work/.test(label) &&
     /\b(country|where|located|location)\b/.test(label) &&
     !/united states|\bu\.?s\.?a?\b|canada|united kingdom|\buk\b|\beu\b|europe/.test(label)
   ) {
@@ -437,6 +439,13 @@ export function fillFromProfile(
       india === null ? '' : field.options?.length ? yesNo(field.options, india ? 'yes' : 'no') : india ? 'Yes' : 'No';
     if (value) return { value, note: india ? 'a job in India: authorised to work' : 'a job abroad: needs a visa' };
   }
+  // "What spoken languages are you fluent in?" as a text box: "English, Hindi" read as too thin for a written answer
+  // and the box stayed empty (Mistral, 2026-12-10). It is a profile fact.
+  if (
+    !field.options?.length &&
+    /\blanguages?\b.*\b(speak|spoken|fluent)|\b(spoken|fluent)\b.*\blanguages?\b/.test(label)
+  )
+    return text('English and Hindi');
   // A coding-contest rating you taught, on the form's own scale: CodeChef 2231 is 6 star, not "≥ 7 star", and a
   // Codeforces "rating" of 5054 is no rating at all, so it is N/A, not "2600+" (NK Securities, 2026-12-10).
   if (/\b(codechef|codeforces)\b/.test(label)) {
