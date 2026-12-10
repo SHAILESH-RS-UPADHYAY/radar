@@ -754,3 +754,11 @@ it('neverUsed picks "Never used one" for tools missing from the resume', () => {
   expect(neverUsed(f, 'FastAPI, pgvector, RAG')).toBe('Never used one');
   expect(neverUsed(f, 'Tracing with LangSmith')).toBe(null);
 });
+
+it('dropInventedScene cuts "than my previous attempts at ad campaigns" and keeps the fact', () => {
+  expect(
+    dropInventedScene(
+      'I built AgentHub, keeping uptime at 99.9% while hoping the businesses we reach use better tech than my previous attempts at ad campaigns.',
+    ),
+  ).toBe('I built AgentHub, keeping uptime at 99.9%.');
+});
