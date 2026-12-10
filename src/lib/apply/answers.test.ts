@@ -421,3 +421,27 @@ it('coding-contest ratings: CodeChef 2231 is 6 star, an impossible Codeforces ra
   expect(fillFromProfile(chef, kit, '', {})?.value).toBe('6 star');
   expect(fillFromProfile(cf, kit, '', {})?.value).toBe('N/A');
 });
+
+describe('authorization and spoken languages (Mistral, 2026-12-10)', () => {
+  it('a job open in Mumbai: authorised to work there', () => {
+    const f = {
+      name: 'a',
+      label: 'Do you have the authorization to work in the country you are applying to?',
+      type: 'select',
+      required: true,
+      options: ['Yes', 'No'],
+    } as never;
+    expect(
+      fillFromProfile(f, person(), '', { location: 'Sydney / Melbourne / Mumbai / Singapore / New Delhi' })?.value,
+    ).toBe('Yes');
+  });
+  it('spoken languages in a text box', () => {
+    const f = {
+      name: 'b',
+      label: 'What spoken languages are you fluent in?',
+      type: 'textarea',
+      required: true,
+    } as never;
+    expect(fillFromProfile(f, person(), '')?.value).toBe('English and Hindi');
+  });
+});
