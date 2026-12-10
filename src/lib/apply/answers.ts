@@ -509,9 +509,10 @@ export function fillFromProfile(
     return value ? { value, note: 'the CGPA you taught RADAR' } : null;
   }
   // "School Name" / "University" as a text box: the institution your resume names (Quora left it to NEEDS YOU).
+  // Ashby's education entry names its box only "Search schools..." (ClarityPay, 2026-12-10).
   if (
     !field.options?.length &&
-    /\b(school|university|college|institution)\b/.test(label) &&
+    /\b(schools?|university|college|institution)\b/.test(label) &&
     (/\b(school|university|college) name\b|name of (your )?(school|university|college)/.test(label) ||
       !/\b(year|date|gpa|grade|degree|major|field|discipline|location|city|country|high school)\b/.test(label))
   ) {

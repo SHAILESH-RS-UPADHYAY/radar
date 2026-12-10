@@ -445,3 +445,12 @@ describe('authorization and spoken languages (Mistral, 2026-12-10)', () => {
     expect(fillFromProfile(f, person(), '')?.value).toBe('English and Hindi');
   });
 });
+
+describe('school search box (ClarityPay, 2026-12-10)', () => {
+  it('"Search schools..." gets the school from the resume', () => {
+    const f = { name: 'c', label: 'Search schools...', type: 'text', required: false } as never;
+    expect(fillFromProfile(f, person(), 'Education\nB.E. CSE\nChandigarh University | Coursework')?.value).toBe(
+      'Chandigarh University',
+    );
+  });
+});
