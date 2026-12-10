@@ -790,6 +790,15 @@ export function dropUnsupportedFigures(text: string, sources: string): string {
  * A tax or residency status said where nobody asked: "I … do not hold a US tax ID or local residency status." for
  * "Any other relevant information?" (Composio, 2026-12-10). It stays only when the question is about that status.
  */
+/** A form that asks AI-drafted answers to come in capitals gets them in capitals. */
+export function aiCaps(text: string, label: string): string {
+  return /\b(using|used|use) (an? )?(ai|llm|chatgpt|gpt)\b[^)]{0,60}\b(all caps|all capitals|capital letters|upper ?case)\b/i.test(
+    label,
+  )
+    ? text.toUpperCase()
+    : text;
+}
+
 export function dropUnaskedStatus(text: string, label: string): string {
   if (/\b(tax|resid|payroll|invoic|rfc|honorarios|contractor|legal status|work permit|visa)/i.test(label)) return text;
   return text
@@ -815,6 +824,8 @@ function factGuards(
         ctx.resumeText + ' ' + P95_TRUE,
       );
   for (const f of filled) if (typeof f.value === 'string') f.value = dropUnaskedStatus(f.value, f.label);
+  // "(If using AI to apply, please respond in all caps)" (Harness, 2026-12-10): RADAR drafts with AI, so it says so.
+  for (const f of filled) if (typeof f.value === 'string') f.value = aiCaps(f.value, f.label);
   // "Paste a link to something you built that ran in production…" got a paragraph with no link (Nash, 2026-12-10).
   for (const f of filled) {
     const link = c.portfolio || c.github;
