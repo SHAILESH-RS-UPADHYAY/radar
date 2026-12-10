@@ -83,6 +83,27 @@ export const IF_OTHER =
 const DECLINE = /decline|don.?t wish|prefer not|not to (say|answer|disclose)|rather not/i;
 const MAX_AI_OPTIONS = 60;
 
+/**
+ * The range option a number falls in: a taught CGPA of 7.6 went to "8.0-8.49" (NK Securities, 2026-12-10).
+ * Reads "7.5-7.99", "< 7", "≤ 3", "2600+", "≥ 7"; options with words after the number ("4 star") are not ranges.
+ */
+export function rangeOption(options: string[], wanted: string): string {
+  if (!/^\d+(\.\d+)?$/.test(wanted.trim())) return '';
+  const n = Number(wanted);
+  const num = String.raw`(\d+(?:\.\d+)?)`;
+  return (
+    options.find((o) => {
+      const s = o.trim().replace(/,/g, '');
+      let m;
+      if ((m = new RegExp(`^${num}\\s*[-–]\\s*${num}$`).exec(s))) return n >= +m[1] && n <= +m[2];
+      if ((m = new RegExp(`^(<|≤|<=)\\s*${num}$`).exec(s))) return m[1] === '<' ? n < +m[2] : n <= +m[2];
+      if ((m = new RegExp(`^(?:(>|≥|>=)\\s*${num}|${num}\\s*\\+)$`).exec(s)))
+        return m[1] === '>' ? n > +m[2] : n >= +(m[2] ?? m[3]);
+      return false;
+    }) || ''
+  );
+}
+
 const pickOption = (options: string[] | undefined, wanted: string): string => {
   if (!options?.length || !wanted) return '';
   const w = wanted.toLowerCase().trim();
@@ -93,6 +114,7 @@ const pickOption = (options: string[] | undefined, wanted: string): string => {
     // A taught "career page" shares "career" with "University / Career Fair" (Aries, 2026-12-10): the company's own
     // site comes first.
     (/\bcareers? (page|site|website)\b/.test(w) && sourceOption(options, w)) ||
+    rangeOption(options, w) ||
     byWords(options, w) ||
     sourceOption(options, w) ||
     ''
@@ -414,6 +436,29 @@ export function fillFromProfile(
     const value =
       india === null ? '' : field.options?.length ? yesNo(field.options, india ? 'yes' : 'no') : india ? 'Yes' : 'No';
     if (value) return { value, note: india ? 'a job in India: authorised to work' : 'a job abroad: needs a visa' };
+  }
+  // A coding-contest rating you taught, on the form's own scale: CodeChef 2231 is 6 star, not "≥ 7 star", and a
+  // Codeforces "rating" of 5054 is no rating at all, so it is N/A, not "2600+" (NK Securities, 2026-12-10).
+  if (/\b(codechef|codeforces)\b/.test(label)) {
+    const chef = /codechef/.test(label);
+    const r = Number(c.learned?.[chef ? 'codechef rating' : 'codeforces rating']) || 0;
+    const real = r > 0 && r <= (chef ? 3500 : 4000);
+    const na = field.options?.find((o) => /^\W*(n\/?a|not applicable|none|no rating)\W*$/i.test(o)) || '';
+    if (!field.options?.length) return real ? { value: String(r), note: 'the rating you taught RADAR' } : null;
+    if (!real) return na ? { value: na, note: 'no rating RADAR can vouch for' } : null;
+    if (!chef) {
+      const value = rangeOption(field.options, String(r));
+      return value ? { value, note: 'the rating you taught RADAR' } : null;
+    }
+    const stars = r < 1400 ? 1 : r < 1600 ? 2 : r < 1800 ? 3 : r < 2000 ? 4 : r < 2200 ? 5 : r < 2500 ? 6 : 7;
+    const value =
+      field.options.find((o) => new RegExp(`^\\W*${stars}\\s*star`, 'i').test(o)) ||
+      field.options.find((o) => {
+        const m = /(≤|<=|≥|>=)\s*(\d)\s*star/i.exec(o);
+        return m && (/[≤<]/.test(m[1]) ? stars <= +m[2] : stars >= +m[2]);
+      }) ||
+      '';
+    return value ? { value, note: `the rating you taught RADAR: ${stars} star` } : null;
   }
   // A question you answered on an earlier form: your own words, before any rule or the AI.
   const taught = taughtFor(c.learned, field.label);
