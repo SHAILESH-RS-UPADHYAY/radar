@@ -381,3 +381,15 @@ it('"If using AI to apply, please respond in all caps" gets capitals; other ques
   expect(aiCaps('Cut p95 latency.', q)).toBe('CUT P95 LATENCY.');
   expect(aiCaps('Cut p95 latency.', 'Describe a DevOps problem you solved')).toBe('Cut p95 latency.');
 });
+
+it('"If you require VISA sponsorship, provide details of when and VISA type" says when and which visa', () => {
+  const f = {
+    name: 'q',
+    label: 'If you will require VISA sponsorship the UK, please provide details of when, and VISA type.',
+    type: 'text',
+    required: false,
+  } as never;
+  expect(fillFromProfile(f, person({ needsSponsorship: 'yes' }), '', { location: 'London' })?.value).toBe(
+    'From my start date: a UK Skilled Worker visa.',
+  );
+});
