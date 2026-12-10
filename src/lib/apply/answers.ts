@@ -909,7 +909,8 @@ function factGuards(
       /\b(tens of millions|hundreds of millions|billions?|millions of (rows|records|events|users|requests)|\d+\s*(gb|tb|pb)\b|terabytes?|petabytes?)/i.test(
         f.label,
       ) &&
-      /\b(production|at work|professional)/i.test(f.value) &&
+      /\b(production|at work|professional|have done|done this|i do this|regularly)\b/i.test(f.value) &&
+      !/\b(not|never|haven.?t)\b/i.test(f.value) &&
       !/\b(tens of millions|billions?|terabytes?|petabytes?|\d+\s*(tb|pb)\b)/i.test(ctx.resumeText)
     )
       f.value =
