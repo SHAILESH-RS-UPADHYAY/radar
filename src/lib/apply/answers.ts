@@ -348,6 +348,20 @@ export function abroadPay(
 }
 
 /** A fact from your profile for one field, or null when the profile does not say. Pure, for tests. */
+/** The work visa an employer sponsors where the job is. ponytail: common countries only, a generic name elsewhere. */
+export function visaFor(location: string | null | undefined): string {
+  const l = (location || '').toLowerCase();
+  if (/\b(uk|united kingdom|england|london|scotland|wales|manchester|edinburgh|cambridge)\b/.test(l))
+    return 'a UK Skilled Worker visa';
+  if (/\b(us|usa|united states|new york|san francisco|seattle|boston|austin|chicago|california|texas)\b/.test(l))
+    return 'an H-1B visa';
+  if (/\b(ireland|dublin)\b/.test(l)) return 'an Irish Critical Skills Employment Permit';
+  if (/\b(netherlands|amsterdam|rotterdam)\b/.test(l)) return 'a Dutch highly skilled migrant visa';
+  if (/\b(canada|toronto|vancouver|calgary|montreal)\b/.test(l)) return 'a Canadian work permit';
+  if (/\b(germany|berlin|munich|hamburg|france|paris|spain|madrid|europe|eu)\b/.test(l)) return 'an EU Blue Card';
+  return 'an employer-sponsored work visa';
+}
+
 export function fillFromProfile(
   field: FormField,
   c: Candidate,
@@ -376,6 +390,14 @@ export function fillFromProfile(
         field.label.toLowerCase().trim(),
       );
     if (inverse) need = need === 'yes' ? 'no' : 'yes';
+    // "If you will require VISA sponsorship, please provide details of when, and VISA type" is a text box that got
+    // a bare "Yes" (iwoca, 2026-12-10): it gets when and which visa.
+    if (
+      !field.options?.length &&
+      need === 'yes' &&
+      /\b(visa|permit) type\b|\btype of (visa|permit)\b|\bdetails\b/.test(label)
+    )
+      return { value: `From my start date: ${visaFor(job.location)}.`, note: 'a job abroad: sponsorship needed' };
     const value = field.options?.length ? yesNo(field.options, need) : need === 'yes' ? 'Yes' : 'No';
     return value
       ? { value, note: need === 'yes' ? 'a job abroad: sponsorship needed' : 'no sponsorship needed' }
