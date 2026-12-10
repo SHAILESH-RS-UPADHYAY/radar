@@ -362,3 +362,16 @@ it('a taught "career page" picks Company Website, not a career fair', () => {
   const c = { ...person(), learned: { 'how did you hear about us': 'career page' } };
   expect(fillFromProfile(f, c, '')?.value).toBe('Company Website');
 });
+
+it('"What are your salary requirements?" for a US job is your dollar figure', () => {
+  const f = {
+    name: 'q',
+    label: 'What are your salary requirements for this role?',
+    type: 'text',
+    required: true,
+  } as never;
+  const c = { ...person(), expectedUsd: '40000' };
+  expect(
+    fillFromProfile(f, c, '', { location: 'USA - Remote', description: 'Remote role across the US.' })?.value,
+  ).toMatch(/USD 40k/);
+});
