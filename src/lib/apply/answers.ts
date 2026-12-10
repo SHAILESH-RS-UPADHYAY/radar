@@ -776,6 +776,12 @@ export function dropInventedScene(text: string): string {
         /,[^,.!?]*\b(than|unlike)\b[^.!?]*\b(humans?|people|colleagues?|co-?workers?|teammates?|managers?|recruiters?|interviewers?)\b[^.!?]*(?=[.!?])/gi,
         '',
       )
+      // "…while hoping they use better acquisition tech than my previous attempts at ad campaigns" (iwoca, 2026-12-10):
+      // a past you never had. The clause goes.
+      .replace(
+        /(,|\s+(while|and|but|hoping))[^.!?,]*\bmy (previous|past|own|last|earlier|first|many) attempts?\b[^.!?]*(?=[.!?])/gi,
+        '',
+      )
       .replace(
         /(^|(?<=[.!?]\s))[^.!?]*\b(funeral|wedding|honeymoon|hospital|vacation|holiday|birthday|3 ?a\.?m\b|midnight|(two|three|four) in the morning|middle of the night|pag(e|es|ed|ing) (anybody|anyone|somebody|someone|me)\b|meetings? (usually |often |always )?(go|run|last|drag)s? on|my (boss|manager|cat|dog|mom|mum|dad|wife|husband|girlfriend|boyfriend|family))\b[^.!?]*[.!?]\s*/gi,
         '',
