@@ -8,6 +8,9 @@
 --
 -- CONCURRENTLY keeps match_scores writable while the index builds (a plain build blocks the cron's writes, and on a
 -- slow day those give up after 8 s). It cannot run inside a transaction: send each statement on its own.
+-- A failed or cancelled build leaves an INVALID index that IF NOT EXISTS then skips. Drop the old index only after
+--   SELECT indisvalid FROM pg_index WHERE indexrelid = 'idx_match_user_status_score'::regclass;
+-- returns true. If false: DROP INDEX CONCURRENTLY idx_match_user_status_score; and build it again.
 CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_match_user_status_score
   ON match_scores (user_id, status, score DESC, id DESC);
 

@@ -265,6 +265,7 @@ export default function DashboardPage() {
   });
   const [loadingMore, setLoadingMore] = useState(false);
   const deep = useRef(false);
+  const runAt = useRef<string | null | undefined>(undefined);
   // "+N MORE FROM": Discovery lists every loaded role of this one company (its capCompany key).
   const [focus, setFocus] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -443,9 +444,13 @@ export default function DashboardPage() {
         router.replace('/onboarding');
         return;
       }
+      const at: string | null = data.pipelineRunAt ?? null;
+      // A new pipeline run closes jobs and moves scores, so pages LOAD MORE brought are stale: start over at page 1.
+      if (at !== runAt.current) deep.current = false;
+      runAt.current = at;
       if (deep.current) {
         // A reload reads the first page again: what LOAD MORE brought stays, and so does the place it reached. A scan
-        // clears `deep` first, since every score changes with it.
+        // or a new pipeline run clears `deep` first, since every score changes with it.
         const fresh: MatchedJob[] = data.matches || [];
         const have = new Set(fresh.map((m) => m.id));
         setMatches((prev) => [...fresh, ...prev.filter((m) => m.status === 'new' && !have.has(m.id))]);
@@ -457,7 +462,6 @@ export default function DashboardPage() {
       }
       setVaultSettings(data.settings || null);
       setOpsReady(data.opsReady !== false);
-      const at: string | null = data.pipelineRunAt ?? null;
       setPipeline({ at, stale: !at || Date.now() - Date.parse(at) > STALE_MS });
       loadedAt.current = Date.now();
     } catch (err) {
@@ -1447,6 +1451,7 @@ export default function DashboardPage() {
                     title="No active signals."
                     body={scanNote || 'Nothing new in this lane. Scan to match your profile against live jobs.'}
                   >
+                    {hasMore && <ShowMore left={0} onMore={() => {}} more={loadMore} busy={loadingMore} />}
                     <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
                       {scanButton}
                       <Link
@@ -1472,6 +1477,7 @@ export default function DashboardPage() {
                         RESET FILTERS
                       </button>
                     </div>
+                    {hasMore && <ShowMore left={0} onMore={() => {}} more={loadMore} busy={loadingMore} />}
                   </EmptyState>
                 ) : (
                   <div className="space-y-4">
@@ -1745,7 +1751,9 @@ export default function DashboardPage() {
                     label="OVERCLOCK://IDLE"
                     title="No near-misses right now."
                     body={`Jobs scoring ${OVERCLOCK_MIN}–${bar - 1}% show up here after a scan. Strong matches are already in your Vault.`}
-                  />
+                  >
+                    {hasMore && <ShowMore left={0} onMore={() => {}} more={loadMore} busy={loadingMore} />}
+                  </EmptyState>
                 ) : (
                   <div className="space-y-4">
                     <AnimatePresence>
