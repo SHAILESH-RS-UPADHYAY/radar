@@ -242,7 +242,7 @@ export async function upsertJobVectors(jobs: JobForVector[]): Promise<string[]> 
 }
 
 /**
- * Embed open jobs that have no vector yet (jobs_to_embed: the ones someone can see first, then the newest). Returns
+ * Embed open jobs that have no vector yet (jobs_to_embed: newest first). Returns
  * how many were embedded; `max` keeps one call inside the function time limit.
  */
 export async function backfillEmbeddings(max = 100): Promise<number> {

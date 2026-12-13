@@ -363,7 +363,7 @@ export async function matchUser(
     const dream = dreamIds.has(job.company_id);
     // No vector yet: the free embedding quota runs days behind after a big intake (14,358 open jobs waited on
     // 2026-12-07, half the fitting GHOST MODE ones). Estimated from jobs with the same title, the job shows now and
-    // goes first in the embedding queue (jobs_to_embed serves visible jobs first). An estimate never reaches the Vault.
+    // gets its own vector when the embed cron reaches it (newest first). An estimate never reaches the Vault.
     const own = sims.get(job.id);
     const sim = own ?? twinSim(job.title) ?? (dream ? floorSim : undefined);
     if (sim === undefined) return []; // no vector and no job with its title: nothing to compare it by
