@@ -19,7 +19,7 @@ import {
   reportLanded,
   saveSent,
 } from '@/lib/apply/client';
-import { PER_COMPANY, type MatchStatus, type Stage } from '@/types';
+import { PER_COMPANY, isOpenApplication, type MatchStatus, type Stage } from '@/types';
 
 type OpsLane = Stage | 'closed' | 'attention';
 /** Each lane's colour: APPLIED is cyan, the pipeline warms up towards OFFER. */
@@ -48,6 +48,8 @@ import {
   DEFAULT_FILTERS,
   LANES,
   applyFilters,
+  capCompany,
+  capPerCompany,
   companyKey,
   signalFacets,
   type StatedExperience,
@@ -118,16 +120,40 @@ function mainCity(location: string | null): string | null {
 
 const byScore = (a: MatchedJob, b: MatchedJob) => b.score - a.score;
 const PAGE = 40;
+/** Discovery opens with its strongest signals in a block of their own. */
+const TOP = 10;
+/** The employer a role counts against for PER_COMPANY (the same key the server uses). */
+const companyOf = (m: MatchedJob) => capCompany(m.job.company.provider, m.job.id, m.job.company.name);
 
-function ShowMore({ left, onMore }: { left: number; onMore: () => void }) {
-  if (left <= 0) return null;
+/**
+ * The next PAGE cards of a list. With `more`, the server has more of the list: once every loaded card shows, the
+ * button asks it for the next page.
+ */
+function ShowMore({
+  left,
+  onMore,
+  more,
+  busy,
+}: {
+  left: number;
+  onMore: () => void;
+  more?: () => void;
+  busy?: boolean;
+}) {
+  if (left <= 0 && !more) return null;
+  const fetch = left <= 0;
   return (
     <button
       type="button"
-      onClick={onMore}
-      className="w-full border border-phosphor/30 py-3 font-mono text-[11px] font-bold tracking-[0.3em] text-phosphor transition-colors hover:bg-phosphor/10 active:scale-[0.99]"
+      onClick={fetch ? more : onMore}
+      disabled={busy}
+      className="w-full border border-phosphor/30 py-3 font-mono text-[11px] font-bold tracking-[0.3em] text-phosphor transition-colors hover:bg-phosphor/10 active:scale-[0.99] disabled:opacity-60"
     >
-      SHOW {Math.min(left, PAGE)} MORE · {left} LEFT
+      {fetch
+        ? busy
+          ? 'LOADING MORE MATCHES…'
+          : 'LOAD MORE MATCHES'
+        : `SHOW ${Math.min(left, PAGE)} MORE · ${left}${more ? '+' : ''} LEFT`}
     </button>
   );
 }
@@ -212,7 +238,35 @@ function GearHint() {
 export default function DashboardPage() {
   const { user } = useUser();
   const api = useApi();
-  const [matches, setMatches] = useState<MatchedJob[]>([]);
+  // Every match loaded so far: your Vault and applications whole, Discovery and your alerts as far as LOAD MORE went.
+  const [loaded, setMatches] = useState<MatchedJob[]>([]);
+  // Discovery holds each company to its best PER_COMPANY new roles, one fewer per open application there; `matches` is
+  // what the lists show, and each company's other roles wait behind "+N MORE FROM" (heldBack counts them).
+  const { matches, heldBack } = useMemo(() => {
+    const applications = new Map<string, number>();
+    for (const m of loaded)
+      if (m.status === 'applied' && isOpenApplication(m.stage))
+        applications.set(companyOf(m), (applications.get(companyOf(m)) || 0) + 1);
+    const { kept, hidden } = capPerCompany(
+      loaded.filter((m) => m.status === 'new').map((m) => ({ ...m, company: companyOf(m) })),
+      applications,
+    );
+    const listed = new Set(kept.map((m) => m.id));
+    return {
+      matches: loaded.filter((m) => m.status !== 'new' || listed.has(m.id)),
+      heldBack: Object.fromEntries(hidden) as Record<string, number>,
+    };
+  }, [loaded]);
+  // Where Discovery and your alerts continue on the server (null: all loaded). `deep`: LOAD MORE ran since the last
+  // full load, so a reload keeps what it brought.
+  const [more, setMore] = useState<{ discovery: string | null; alerts: string | null }>({
+    discovery: null,
+    alerts: null,
+  });
+  const [loadingMore, setLoadingMore] = useState(false);
+  const deep = useRef(false);
+  // "+N MORE FROM": Discovery lists every loaded role of this one company (its capCompany key).
+  const [focus, setFocus] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   // A loader is on screen while `loading`, and its data is on the way while `fetching`. bootTurn counts the loads since
   // the dashboard opened; BootTrace picks the loader from it (SCOPE first). loadedAt is when the data last came in.
@@ -245,8 +299,6 @@ export default function DashboardPage() {
   const [vaultSettings, setVaultSettings] = useState<VaultSettings | null>(null);
   const [vaultFilters, setVaultFilters] = useStoredFilters(VAULT_FILTERS_KEY);
   const [discoveryFilters, setDiscoveryFilters] = useStoredFilters(DISCOVERY_FILTERS_KEY);
-  // Discovery roles the server held back per company: past its share, or two applications there.
-  const [heldBack, setHeldBack] = useState<Record<string, number>>({});
   const [opsQuery, setOpsQuery] = useState('');
   const [seniority, setSeniority] = useState<{ years: number | null; hidden: number; applied: number }>({
     years: null,
@@ -391,9 +443,18 @@ export default function DashboardPage() {
         router.replace('/onboarding');
         return;
       }
-      setMatches(data.matches || []);
-      setHeldBack(data.heldBack || {});
-      setSeniority({ years: data.years ?? null, hidden: data.tooSenior || 0, applied: data.alreadyApplied || 0 });
+      if (deep.current) {
+        // A reload reads the first page again: what LOAD MORE brought stays, and so does the place it reached. A scan
+        // clears `deep` first, since every score changes with it.
+        const fresh: MatchedJob[] = data.matches || [];
+        const have = new Set(fresh.map((m) => m.id));
+        setMatches((prev) => [...fresh, ...prev.filter((m) => m.status === 'new' && !have.has(m.id))]);
+      } else {
+        deep.current = false;
+        setMatches(data.matches || []);
+        setMore(data.more || { discovery: null, alerts: null });
+        setSeniority({ years: data.years ?? null, hidden: data.tooSenior || 0, applied: data.alreadyApplied || 0 });
+      }
       setVaultSettings(data.settings || null);
       setOpsReady(data.opsReady !== false);
       const at: string | null = data.pipelineRunAt ?? null;
@@ -408,6 +469,38 @@ export default function DashboardPage() {
       });
     }
   }, [api, router]);
+
+  // LOAD MORE: the next page of Discovery and of your alerts, added under what is loaded (best first on the server,
+  // so nothing above it changes).
+  const loadMore = useCallback(async () => {
+    const query = new URLSearchParams();
+    if (more.discovery) query.set('discovery', more.discovery);
+    if (more.alerts) query.set('alerts', more.alerts);
+    if (loadingMore || !query.toString()) return;
+    setLoadingMore(true);
+    try {
+      const res = await api('/api/dashboard?' + query);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      deep.current = true;
+      setMatches((prev) => {
+        const have = new Set(prev.map((m) => m.id));
+        return [...prev, ...((data.matches || []) as MatchedJob[]).filter((m) => !have.has(m.id))];
+      });
+      setMore(data.more || { discovery: null, alerts: null });
+      setSeniority((s) => ({
+        ...s,
+        hidden: s.hidden + (data.tooSenior || 0),
+        applied: s.applied + (data.alreadyApplied || 0),
+      }));
+    } catch (err) {
+      console.warn('[DASHBOARD] load more failed:', err);
+      setNotice({ tone: 'alert', text: 'Could not load more matches. Try again in a moment.' });
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [api, more, loadingMore]);
+  const hasMore = !!(more.discovery || more.alerts);
 
   // One request at a time: a load asked for while one is out waits on that same answer.
   const inFlight = useRef<Promise<void> | null>(null);
@@ -547,6 +640,7 @@ export default function DashboardPage() {
       setScanning(false);
       if (!done.total) setScanNote(done.message || 'No matching jobs yet. The next pipeline run will bring some in.');
       else if (done.vaulted > 0) setPrimaryTab('VAULT');
+      deep.current = false;
       void showLoad();
     },
     [showLoad],
@@ -558,6 +652,7 @@ export default function DashboardPage() {
   const closeScan = useCallback(() => {
     setScanRun(0);
     setScanning(false);
+    deep.current = false;
     void fetchFresh();
   }, [fetchFresh]);
 
@@ -638,7 +733,7 @@ export default function DashboardPage() {
   const emptyCity = place.startsWith('city:') && yourCities.some(([c, n]) => 'city:' + c === place && n === 0);
   const placeLabel =
     place === 'global' ? 'ANYWHERE' : place === 'remote' ? 'REMOTE' : place === 'mine' ? 'MY CITIES' : place.slice(5);
-  const briefing = briefingId ? (matches.find((m) => m.id === briefingId) ?? null) : null;
+  const briefing = briefingId ? (loaded.find((m) => m.id === briefingId) ?? null) : null;
 
   const available = shown.filter((m) => m.status === 'new');
   // The Vault shows only postings that are still open; one the company took down simply drops out.
@@ -671,15 +766,45 @@ export default function DashboardPage() {
   const candidates = shown
     .filter((m) => m.status === 'new' && m.job.is_active && m.score >= OVERCLOCK_MIN && m.score < bar)
     .sort(byScore);
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- a new view starts at its first page
-  useEffect(() => setPageSize(PAGE), [primaryTab, activeTab, route]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- a new view starts at its first page, with every company
+  useEffect(() => (setPageSize(PAGE), setFocus(null)), [primaryTab, activeTab, route]);
   const isAuto = (m: MatchedJob) => applyLane(m.job).lane === 'auto';
   const pile = (list: MatchedJob[]) => (route === 'all' ? list : list.filter((m) => isAuto(m) === (route === 'auto')));
   const piles = (list: MatchedJob[]) => {
     const auto = list.filter(isAuto).length;
     return { auto, you: list.length - auto };
   };
-  const discoveryShown = pile(discovery);
+  // "+N MORE FROM": every loaded role of one company, whatever the lane, pile, place or filters, best first.
+  const focusList = focus ? loaded.filter((m) => m.status === 'new' && companyOf(m) === focus).sort(byScore) : [];
+  const focused = focusList.length > 0;
+  const showCompany = (company: string) => {
+    setFocus(company);
+    setPageSize(PAGE);
+    window.scrollTo(0, 0);
+  };
+  const discoveryShown = focused ? focusList : pile(discovery);
+  // The strongest TOP open the list in a block of their own; the rest follow, best first. Each company's best card
+  // carries "+N MORE FROM" when it has roles held back.
+  const visible = discoveryShown.slice(0, pageSize);
+  const top = focused ? [] : visible.slice(0, TOP);
+  const rest = focused ? visible : visible.slice(TOP);
+  const firstOfCompany = new Map<string, string>();
+  for (const m of discoveryShown) if (!firstOfCompany.has(companyOf(m))) firstOfCompany.set(companyOf(m), m.id);
+  const discoveryCard = (m: MatchedJob) => {
+    const company = companyOf(m);
+    const held = !focused && firstOfCompany.get(company) === m.id ? heldBack[company] || 0 : 0;
+    return (
+      <DiscoveryCard
+        key={m.id}
+        match={m}
+        onAction={onAction}
+        onOpen={setBriefingId}
+        onInfiltrate={(id) => startRun([id])}
+        onHack={extension ? hackNow : undefined}
+        more={held ? { count: held, onShow: () => showCompany(company) } : undefined}
+      />
+    );
+  };
   const savedShown = pile(filteredSaved);
   const candidatesShown = pile(candidates);
   // Skills the near-miss jobs keep asking for, most common first.
@@ -694,7 +819,7 @@ export default function DashboardPage() {
     .sort((a, b) => b[1] - a[1])
     .slice(0, 8);
 
-  const runMatch = run ? matches.find((m) => m.id === run.ids[run.i]) : undefined;
+  const runMatch = run ? loaded.find((m) => m.id === run.ids[run.i]) : undefined;
   const startRun = (ids: string[]) => ids.length > 0 && setRun({ ids, i: 0 });
   const nextRun = () => {
     if (!run) return;
@@ -717,7 +842,7 @@ export default function DashboardPage() {
   // answers; the extension fills it as soon as they arrive. You review it there and press the employer's Submit.
   const extension = useExtension();
   const hackNow = async (id: string) => {
-    const m = matches.find((x) => x.id === id);
+    const m = loaded.find((x) => x.id === id);
     if (!m) return;
     const company = m.job.company.name;
     let url = m.job.form_url || m.job.resolved_url || m.job.apply_url;
@@ -756,7 +881,7 @@ export default function DashboardPage() {
   // OVERCLOCK's one click: tailor the resume for this job when it has none yet, then HACK it. The prepared form picks
   // up the tailored resume (prepareForm returns its id), and the application records which version went out.
   const tailorAndHack = async (id: string) => {
-    const m = matches.find((x) => x.id === id);
+    const m = loaded.find((x) => x.id === id);
     if (m && !tailoredByJob[m.job.id]) await tailor(id);
     await hackNow(id);
   };
@@ -778,7 +903,7 @@ export default function DashboardPage() {
       if (!e.matchId) return;
       // The form tab found questions RADAR could not read ahead: answer them (profile, AI, HUMANIZE) and send back.
       if (e.type === 'questions' && e.id && e.fields?.length) {
-        const company = matches.find((m) => m.id === e.matchId)?.job.company.name || 'RADAR';
+        const company = loaded.find((m) => m.id === e.matchId)?.job.company.name || 'RADAR';
         void answerPageQuestions(api, { matchId: e.matchId, id: e.id, fields: e.fields, company });
       }
       if (e.type === 'learn' && e.question && e.answer) {
@@ -811,7 +936,7 @@ export default function DashboardPage() {
         });
       if (e.type === 'applied') {
         // A page you adopted is not in this list yet: log it on the server, then reload so C2 · OPS shows it.
-        if (!matches.some((m) => m.id === e.matchId))
+        if (!loaded.some((m) => m.id === e.matchId))
           void api('/api/vault', {
             method: 'PATCH',
             headers: { 'content-type': 'application/json' },
@@ -1243,21 +1368,30 @@ export default function DashboardPage() {
                   <HudPanel label="CAP://PER COMPANY" status={PER_COMPANY + ' MAX'} tone="info" bodyClassName="p-5">
                     <p className="text-sm leading-relaxed text-dim">
                       One employer never floods this list: each shows its best {PER_COMPANY} roles, one fewer per
-                      application you sent there, none after {PER_COMPANY}.
+                      application you sent there, none after {PER_COMPANY}. Pick a company to see all its roles.
                     </p>
                     <ul className="mt-4 space-y-1.5 font-mono text-[11px]">
                       {heldList.slice(0, 8).map(([company, count]) => {
                         const sent = appliedPerCompany.get(company) || 0;
                         return (
-                          <li key={company} className="flex items-baseline justify-between gap-3">
-                            <span className="truncate capitalize text-ink/85">{company}</span>
-                            <span
-                              className={
-                                'shrink-0 tabular-nums ' + (sent >= PER_COMPANY ? 'text-hud-amber' : 'text-dim')
-                              }
+                          <li key={company}>
+                            <button
+                              type="button"
+                              onClick={() => showCompany(company)}
+                              title="List every role from this company"
+                              className="group flex w-full items-baseline justify-between gap-3 text-left"
                             >
-                              {sent >= PER_COMPANY ? `APPLIED ×${sent}` : `+${count} HELD`}
-                            </span>
+                              <span className="truncate capitalize text-ink/85 transition-colors group-hover:text-phosphor">
+                                {company}
+                              </span>
+                              <span
+                                className={
+                                  'shrink-0 tabular-nums ' + (sent >= PER_COMPANY ? 'text-hud-amber' : 'text-dim')
+                                }
+                              >
+                                {sent >= PER_COMPANY ? `APPLIED ×${sent}` : `+${count} HELD`}
+                              </span>
+                            </button>
                           </li>
                         );
                       })}
@@ -1276,14 +1410,30 @@ export default function DashboardPage() {
                     : `in the ${SECTIONS.find((s) => s.key === activeTab)?.label} lane`}
                   , strongest first.
                 </PageTitle>
-                {!loading && inLane.length > 0 && (
-                  <QueryBar
-                    filters={discoveryFilters}
-                    scope="discovery"
-                    shown={discoveryShown.length}
-                    total={inLane.length}
-                    onChange={setDiscoveryFilters}
-                  />
+                {focused ? (
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border border-phosphor/30 bg-phosphor/[0.04] px-4 py-3 font-mono text-[11px] tracking-[0.2em]">
+                    <span className="text-phosphor">
+                      EVERY ROLE FROM {focusList[0].job.company.name.toUpperCase()} · {focusList.length}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setFocus(null)}
+                      className="text-dim transition-colors hover:text-phosphor"
+                    >
+                      BACK TO ALL SIGNALS
+                    </button>
+                  </div>
+                ) : (
+                  !loading &&
+                  inLane.length > 0 && (
+                    <QueryBar
+                      filters={discoveryFilters}
+                      scope="discovery"
+                      shown={discoveryShown.length}
+                      total={inLane.length}
+                      onChange={setDiscoveryFilters}
+                    />
+                  )
                 )}
                 {loading ? (
                   <div className="space-y-3" aria-busy="true">
@@ -1291,7 +1441,7 @@ export default function DashboardPage() {
                       <div key={i} className="h-40 animate-pulse border border-phosphor/10 bg-phosphor/[0.03]" />
                     ))}
                   </div>
-                ) : inLane.length === 0 ? (
+                ) : !focused && inLane.length === 0 ? (
                   <EmptyState
                     label={'SIGNAL://' + activeTab.toUpperCase()}
                     title="No active signals."
@@ -1325,19 +1475,26 @@ export default function DashboardPage() {
                   </EmptyState>
                 ) : (
                   <div className="space-y-4">
-                    <AnimatePresence>
-                      {discoveryShown.slice(0, pageSize).map((m) => (
-                        <DiscoveryCard
-                          key={m.id}
-                          match={m}
-                          onAction={onAction}
-                          onOpen={setBriefingId}
-                          onInfiltrate={(id) => startRun([id])}
-                          onHack={extension ? hackNow : undefined}
-                        />
-                      ))}
-                    </AnimatePresence>
-                    <ShowMore left={discoveryShown.length - pageSize} onMore={() => setPageSize((n) => n + PAGE)} />
+                    {top.length > 0 && (
+                      <div className="space-y-4 border-l-2 border-phosphor/60 pl-3 sm:pl-4">
+                        <p className="font-mono text-[10px] tracking-[0.3em] text-phosphor">
+                          TOP {top.length} · STRONGEST MATCHES
+                        </p>
+                        <AnimatePresence>{top.map(discoveryCard)}</AnimatePresence>
+                      </div>
+                    )}
+                    {top.length > 0 && rest.length > 0 && (
+                      <p className="pt-2 font-mono text-[10px] tracking-[0.3em] text-dim">
+                        ALL OTHER MATCHES, BEST FIRST
+                      </p>
+                    )}
+                    <AnimatePresence>{rest.map(discoveryCard)}</AnimatePresence>
+                    <ShowMore
+                      left={discoveryShown.length - pageSize}
+                      onMore={() => setPageSize((n) => n + PAGE)}
+                      more={hasMore ? loadMore : undefined}
+                      busy={loadingMore}
+                    />
                   </div>
                 )}
               </div>
@@ -1605,7 +1762,12 @@ export default function DashboardPage() {
                         />
                       ))}
                     </AnimatePresence>
-                    <ShowMore left={candidatesShown.length - pageSize} onMore={() => setPageSize((n) => n + PAGE)} />
+                    <ShowMore
+                      left={candidatesShown.length - pageSize}
+                      onMore={() => setPageSize((n) => n + PAGE)}
+                      more={hasMore ? loadMore : undefined}
+                      busy={loadingMore}
+                    />
                   </div>
                 )}
                 <ResumeArchive

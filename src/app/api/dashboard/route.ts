@@ -1,14 +1,13 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-import { NextResponse } from 'next/server';
+import { NextResponse, type NextRequest } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createServerClient } from '@/lib/supabase/client';
 import { isSchemaMissing } from '@/lib/supabase/errors';
 import type { OpsEvent } from '@/components/dashboard/types';
 import { applicationFormUrl, atsFromUrl } from '@/lib/apply/form';
-import { applyLane } from '@/lib/apply/lane';
-import { ALERT_SOURCE_KEYS, capPerCompany, companyKey } from '@/lib/vault/filters';
+import { ALERT_SOURCE_KEYS, capCompany, parseCursor, type Cursor } from '@/lib/vault/filters';
 import { alertOwnership } from '@/lib/integrations/alert-owner';
 import { appliedTo, MAIL_JOB_URL, type Applied } from '@/lib/apply/applied';
 import { PER_COMPANY, isOpenApplication } from '@/types';
@@ -39,20 +38,27 @@ const TIERS = [
   BASE + OPS + job(''),
   BASE + job(''),
 ];
-/** Discovery shows the best this many in each pile (GHOST MODE, MANUAL OVERRIDE), after each company is held to its share. */
-const DISCOVERY_SHOWN = 300;
-const DISCOVERY_READ = 1000;
-const ALERTS_READ = 300;
+// Discovery lists every match, best first, a page at a time: the first page comes with the dashboard and each
+// "more" asks for the next one (?discovery=<cursor>). 500 rows took about 1 s on a slow day (2026-12-13, with the
+// index of migration 028); 1,000 in one read took 6.6 s of the 8 s limit without it.
+const DISCOVERY_PAGE = 500;
+// Jobs from your own alert emails come in pages of their own (?alerts=<cursor>), so they are listed whatever their
+// score: their short cards score lower than full JDs. Each read joins every alert job, whatever its size, so the
+// pages are as big as one read allows.
+const ALERTS_PAGE = 1000;
 
-/** Every application, a page at a time (one read returns at most 1000 rows). */
-async function allApplied(supabase: SupabaseClient, userId: string, select: string) {
+type Read = { data: any[] | null; error: any; next?: string | null };
+const NOTHING: Promise<Read> = Promise.resolve({ data: [], error: null, next: null });
+
+/** Every row with this status, a page at a time (one read returns at most 1000 rows). */
+async function every(supabase: SupabaseClient, userId: string, select: string, status: string): Promise<Read> {
   const rows: any[] = [];
   for (let from = 0; ; from += 1000) {
     const { data, error } = await supabase
       .from('match_scores')
       .select(select)
       .eq('user_id', userId)
-      .eq('status', 'applied')
+      .eq('status', status)
       .order('id')
       .range(from, from + 999);
     if (error) return { data: null, error };
@@ -61,52 +67,71 @@ async function allApplied(supabase: SupabaseClient, userId: string, select: stri
   }
 }
 
+/** One page of new matches on open jobs, best first, after the cursor (score, then id: the order of 028's index). */
+async function newPage(
+  supabase: SupabaseClient,
+  userId: string,
+  select: string,
+  alerts: boolean,
+  after: Cursor | null,
+): Promise<Read> {
+  const size = alerts ? ALERTS_PAGE : DISCOVERY_PAGE;
+  let query = supabase
+    .from('match_scores')
+    .select(select)
+    .eq('user_id', userId)
+    .eq('status', 'new')
+    .eq('jobs.is_active', true);
+  query = alerts
+    ? query.in('jobs.companies.ats_provider', ALERT_SOURCE_KEYS)
+    : query.not('jobs.companies.ats_provider', 'in', `(${ALERT_SOURCE_KEYS.join(',')})`);
+  // The score bound lets the index start at the cursor; the second filter drops the rows of that score already read.
+  if (after) query = query.lte('score', after.score).or(`score.lt.${after.score},id.lt.${after.id}`);
+  const { data, error } = await query
+    .order('score', { ascending: false })
+    .order('id', { ascending: false })
+    .limit(size);
+  const rows = (data || []) as any[];
+  const last = rows[rows.length - 1];
+  return { data: rows, error, next: rows.length === size ? last.score + '_' + last.id : null };
+}
+
 /**
  * Vault + applied: everything, even if the posting has since closed. Read apart: in one list by score, a low bar's
  * thousands of Vault jobs pushed your lower-scored applications out of C2 · OPS (405 applied showed as ~140, Dec 2026).
- * Discovery: the best open jobs not yet acted on.
+ * Discovery and your alerts: the first page of each, or with `after` the next page of the ones asked for (your
+ * applications are read then too: a role you applied to is never listed again).
  */
-function load(supabase: SupabaseClient, userId: string, select: string) {
+function load(
+  supabase: SupabaseClient,
+  userId: string,
+  select: string,
+  after: { discovery: Cursor | null; alerts: Cursor | null } | null,
+) {
   return Promise.all([
     Promise.all([
-      supabase
-        .from('match_scores')
-        .select(select)
-        .eq('user_id', userId)
-        .eq('status', 'saved')
-        .order('score', { ascending: false })
-        .limit(1000),
-      allApplied(supabase, userId, select),
+      after ? NOTHING : every(supabase, userId, select, 'saved'),
+      every(supabase, userId, select, 'applied'),
     ]).then(([saved, applied]) => ({
-      data: [...((saved.data as any[]) || []), ...(applied.data || [])],
+      data: [...(saved.data || []), ...(applied.data || [])],
       error: saved.error || applied.error,
     })),
-    supabase
-      .from('match_scores')
-      .select(select)
-      .eq('user_id', userId)
-      .eq('status', 'new')
-      .eq('jobs.is_active', true)
-      // Alert jobs come from the next query: here they would take places from the jobs RADAR applies to alone.
-      .not('jobs.companies.ats_provider', 'in', `(${ALERT_SOURCE_KEYS.join(',')})`)
-      .order('score', { ascending: false })
-      .limit(DISCOVERY_READ),
-    // Jobs from your own alert emails are listed whatever their score: their short cards score lower than full JDs.
-    supabase
-      .from('match_scores')
-      .select(select)
-      .eq('user_id', userId)
-      .eq('status', 'new')
-      .eq('jobs.is_active', true)
-      .in('jobs.companies.ats_provider', ALERT_SOURCE_KEYS)
-      .order('score', { ascending: false })
-      .limit(ALERTS_READ),
+    after && !after.discovery ? NOTHING : newPage(supabase, userId, select, false, after?.discovery ?? null),
+    after && !after.alerts ? NOTHING : newPage(supabase, userId, select, true, after?.alerts ?? null),
   ]);
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   const { userId } = await auth();
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  // ?discovery=<cursor>&alerts=<cursor>: only the next page of those lists (LOAD MORE). A list left out is not read.
+  const params = req.nextUrl.searchParams;
+  const after =
+    params.has('discovery') || params.has('alerts')
+      ? { discovery: parseCursor(params.get('discovery')), alerts: parseCursor(params.get('alerts')) }
+      : null;
+  if (after && !after.discovery && !after.alerts)
+    return NextResponse.json({ error: 'Unknown place in the list' }, { status: 400 });
 
   const supabase = createServerClient();
   // Query builders are lazy; .then() starts this one now so it runs alongside the match queries.
@@ -119,10 +144,10 @@ export async function GET() {
 
   const ownsPromise = alertOwnership(supabase, userId);
   let tier = 0;
-  let [tracked, discovery, alerts] = await load(supabase, userId, TIERS[tier]);
+  let [tracked, discovery, alerts] = await load(supabase, userId, TIERS[tier], after);
   while ((isSchemaMissing(tracked.error) || isSchemaMissing(discovery.error)) && tier < TIERS.length - 1) {
     tier += 1;
-    [tracked, discovery, alerts] = await load(supabase, userId, TIERS[tier]);
+    [tracked, discovery, alerts] = await load(supabase, userId, TIERS[tier], after);
   }
   const versionsReady = tier <= 1;
   const opsReady = tier <= 2;
@@ -133,14 +158,9 @@ export async function GET() {
     return serverError('API /dashboard', error);
   }
 
-  // One employer never floods Discovery: each company keeps its best roles up to its share, fewer once you have
-  // applied there, none after two open applications (a rejection frees its slot). What each company had beyond that
-  // is counted for the cards.
-  // micro1 posts for many hidden clients: each of its jobs is its own employer, so the cap never hides all but two.
+  // Your open applications per employer (a rejection frees its slot): RADAR's own saves leave the Vault at two.
   const nameOf = (m: any) =>
-    m.jobs.companies.ats_provider === 'micro1'
-      ? 'micro1:' + m.jobs.id
-      : companyKey(m.jobs.employer || m.jobs.companies.name);
+    capCompany(m.jobs.companies.ats_provider, m.jobs.id, m.jobs.employer || m.jobs.companies.name);
   const appliedRows = ((tracked.data || []) as any[]).filter((m) => m.status === 'applied');
   const applications = new Map<string, number>();
   for (const m of appliedRows.filter((a) => isOpenApplication(a.stage)))
@@ -177,18 +197,14 @@ export async function GET() {
   const candidates = new Map<string, any>();
   for (const m of [...((discovery.data || []) as any[]), ...((alerts.data || []) as any[])])
     if (!fromAlerts(m) || owns(m.jobs.external_id)) candidates.set(m.id, m);
-  const { kept, hidden } = capPerCompany(
-    [...candidates.values()].filter(fresh).map((m) => ({ ...m, company: nameOf(m) })),
-    applications,
-  );
-  // Each pile gets its own places: board and Workday jobs no longer push out the ones RADAR submits by itself.
-  const pile = (lane: 'auto' | 'you') =>
-    kept.filter((m) => !fromAlerts(m) && applyLane(m.jobs).lane === lane).slice(0, DISCOVERY_SHOWN);
-  const shown = [...pile('auto'), ...pile('you'), ...kept.filter(fromAlerts)];
+  // Every candidate goes to the page. It holds each company to its share (PER_COMPANY) over all it has loaded, and
+  // lists the rest under "more from this company": nothing is left out here.
+  const shown = [...candidates.values()].filter(fresh);
 
   // RADAR's own saves leave the Vault once the company has its two open applications; your own saves stay.
   const capped = (m: any) => m.status === 'saved' && m.auto_saved && (applications.get(nameOf(m)) || 0) >= PER_COMPANY;
-  const tracking = ((tracked.data || []) as any[]).filter((m) => fresh(m) && !capped(m));
+  const tracking = after ? [] : ((tracked.data || []) as any[]).filter((m) => fresh(m) && !capped(m));
+  const more = { discovery: discovery.next ?? null, alerts: alerts.next ?? null };
   const formatted = [...tracking, ...shown].map((m: any) => ({
     id: m.id,
     score: m.score,
@@ -240,6 +256,8 @@ export async function GET() {
     },
   }));
 
+  if (after) return NextResponse.json({ matches: formatted, more, tooSenior, alreadyApplied: repeated.size });
+
   // Recruiter replies and RADAR events per application, newest first (five each). The table arrives with migration 006.
   const applied = formatted.filter((m) => m.status === 'applied');
   if (versionsReady && applied.length) {
@@ -288,8 +306,8 @@ export async function GET() {
     pipelineRunAt: lastRun?.finished_at ?? null,
     matches: formatted,
     total: formatted.length,
-    /** Discovery roles held back per company (lowercase name): past its share, or two applications there. */
-    heldBack: Object.fromEntries(hidden),
+    /** Where Discovery and your alerts continue (null: nothing more), for ?discovery= and ?alerts=. */
+    more,
     /** Roles hidden for asking more years than Preferences say (each counted once per list it was checked in). */
     tooSenior,
     /** Roles hidden because you applied to them already (any listing, Gmail included). */

@@ -1,5 +1,37 @@
-import { describe, expect, it } from 'vitest';
-import { calibrate, JD_CHARS, jobText, resumeShift } from './embeddings';
+import { describe, expect, it, vi } from 'vitest';
+import { calibrate, JD_CHARS, jobText, resumeShift, similarityAll } from './embeddings';
+
+const { rpc } = vi.hoisted(() => ({ rpc: vi.fn() }));
+vi.mock('@/lib/supabase/client', () => ({ createServerClient: () => ({ rpc }) }));
+const page = (ids: string[], sims: number[], pages: number) => ({ data: [{ ids, sims, pages }], error: null });
+
+describe('similarityAll', () => {
+  it('reads one range of pages after another until the table ends, also when it grew during the scan', async () => {
+    rpc.mockReset();
+    rpc
+      .mockResolvedValueOnce(page(['a'], [0.5], 600))
+      .mockResolvedValueOnce(page(['b', 'a'], [0.6, 0.7], 1200))
+      .mockResolvedValueOnce(page([], [], 1200));
+    expect([...(await similarityAll([0.1, 0.2]))]).toEqual([
+      ['a', 0.7],
+      ['b', 0.6],
+    ]);
+    expect(rpc.mock.calls.map(([, a]) => [a.from_page, a.to_page])).toEqual([
+      [0, 500],
+      [500, 1000],
+      [1000, 1500],
+    ]);
+  });
+
+  it('makes one call for an empty table, and a failed call fails the scan', async () => {
+    rpc.mockReset();
+    rpc.mockResolvedValueOnce(page([], [], 0));
+    expect((await similarityAll([0.1])).size).toBe(0);
+    expect(rpc).toHaveBeenCalledTimes(1);
+    rpc.mockResolvedValueOnce({ data: null, error: { message: 'canceling statement due to statement timeout' } });
+    await expect(similarityAll([0.1])).rejects.toThrow('job_similarities failed: canceling statement');
+  });
+});
 
 describe('calibrate', () => {
   it("maps Gemini's similarity band onto the score formula's", () => {

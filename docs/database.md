@@ -1,6 +1,6 @@
 # Database
 
-Postgres on Supabase. Migrations live in `supabase/migrations/` and are applied **in order** (001 → 026) in the
+Postgres on Supabase. Migrations live in `supabase/migrations/` and are applied **in order** (001 → 029) in the
 Supabase SQL editor. Every migration is safe to re-run. Never edit an applied migration; add a new numbered file.
 
 | Migration  | Adds                                                                                                                                |
@@ -26,6 +26,9 @@ Supabase SQL editor. Every migration is safe to re-run. Never edit an applied mi
 | 024        | `user_profiles.master_resume`: the resume as structured data, the source OVERCLOCK tailors from                                     |
 | 025        | `match_scores.sent_answers`: what each application form held when it was sent (C2 · OPS, WHAT WAS SENT)                             |
 | 026        | A closing job loses its vector at once; `prune_closed_jobs(mode, …)` deletes closed jobs in no one's history, in batches            |
+| 027        | `job_similarities` reads `job_vectors` alone, a range of pages per call, so each call stays short                                   |
+| 028        | Index on `match_scores (user_id, status, score, id)`: Discovery pages through every match. Run its two statements one by one        |
+| 029        | HNSW index on `job_vectors`, NOT applied: it helps a top-k search only, and matching reads every vector                             |
 
 | Table                  | Key columns                                                                                                                                                                                                    | Notes                                                                                                                                                       |
 | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |

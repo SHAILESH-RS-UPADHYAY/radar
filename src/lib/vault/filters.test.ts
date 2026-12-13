@@ -5,12 +5,14 @@ import {
   PRESETS,
   applyFilters,
   arrivalDay,
+  capCompany,
   capPerCompany,
   expBucket,
   filterCommand,
   isPreset,
   lanesOf,
   originOf,
+  parseCursor,
   parseFilters,
   payLpa,
   presetFilters,
@@ -236,5 +238,24 @@ describe('capPerCompany', () => {
     const done = capPerCompany(list, new Map([['elevenlabs', 2]]));
     expect(done.kept.map((x) => x.id)).toEqual(['s1']);
     expect(done.hidden.get('elevenlabs')).toBe(3);
+  });
+});
+
+describe('capCompany', () => {
+  it('counts a role against its employer, and each micro1 post as its own', () => {
+    expect(capCompany('greenhouse', 'j1', '  ElevenLabs ')).toBe('elevenlabs');
+    expect(capCompany('micro1', 'j2', 'micro1')).toBe('micro1:j2');
+  });
+});
+
+describe('parseCursor', () => {
+  const id = '6f1c2a4e-9b7d-4c3a-8e2f-1a2b3c4d5e6f';
+  it('reads a score and a uuid', () => {
+    expect(parseCursor('71_' + id)).toEqual({ score: 71, id });
+    expect(parseCursor('0_' + id.toUpperCase())).toEqual({ score: 0, id });
+  });
+  it('lets nothing else into the filter it builds', () => {
+    for (const bad of [null, '', '71', id, '71_' + id + ',status.eq.saved', '7.5_' + id, '-1_' + id, '1000_' + id])
+      expect(parseCursor(bad)).toBeNull();
   });
 });

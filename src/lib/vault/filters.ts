@@ -405,6 +405,25 @@ export function parseFilters(raw: string | null): SignalFilters {
 export const companyKey = (name: string | null | undefined) => (name || '').trim().toLowerCase();
 
 /**
+ * The employer a role counts against for the per-company cap: the employer, not the board it came through. micro1
+ * posts for many hidden clients, so each of its jobs is its own employer and the cap never hides all but two.
+ */
+export const capCompany = (provider: string | null | undefined, jobId: string, name: string | null | undefined) =>
+  provider === 'micro1' ? 'micro1:' + jobId : companyKey(name);
+
+/** Where a page of new matches stopped: the score and id of its last row, sent as "71_<uuid>". */
+export interface Cursor {
+  score: number;
+  id: string;
+}
+const CURSOR = /^(\d{1,3})_([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+/** A cursor from a query string, or null. Only digits and a uuid pass: the parts go into a PostgREST filter. */
+export function parseCursor(text: string | null): Cursor | null {
+  const m = text ? CURSOR.exec(text) : null;
+  return m ? { score: Number(m[1]), id: m[2].toLowerCase() } : null;
+}
+
+/**
  * Best first, each company keeps at most `cap` minus your applications there: one employer never floods a list,
  * and a company you applied to twice drops out. Returns what was kept and, per company, what was held back. Pure.
  */

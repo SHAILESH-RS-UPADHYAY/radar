@@ -251,18 +251,29 @@ export async function backfillEmbeddings(max = 100): Promise<number> {
   return (await embedJobs((data || []) as JobForVector[], true)).length;
 }
 
+/** Pages of job_vectors one similarity call reads: about 2,150 vectors, 0.6 s on a slow day (2026-12-13). */
+const SIMILARITY_PAGES = 500;
+
 /**
- * A resume's raw similarity to every open job that has a vector, in one call (job_similarities returns two arrays in
- * one row, so PostgREST's 1,000-row cap does not apply). 175 ms for 12,418 jobs on 2026-12-02; the chunked calls
- * this replaced took 10.6 s of database time.
+ * A resume's raw similarity to every open job that has a vector (a closed job has none, migration 026). Each call
+ * returns one range of pages as two arrays in one row, so PostgREST's 1,000-row cap does not apply, and the next
+ * call starts where it ended until the whole table is read (job_similarities, migration 027). One call over the whole
+ * table took 6.2 s of the 8 s statement limit on 2026-12-13.
  */
 export async function similarityAll(embedding: number[]): Promise<Map<string, number>> {
-  const { data, error } = await createServerClient().rpc('job_similarities', {
-    query_embedding: toVectorLiteral(embedding),
-  });
-  if (error) throw new Error('job_similarities failed: ' + error.message);
-  const row = (Array.isArray(data) ? data[0] : data) as { ids: string[]; sims: number[] } | null;
+  const supabase = createServerClient();
+  const query = toVectorLiteral(embedding);
   const out = new Map<string, number>();
-  (row?.ids || []).forEach((id, i) => out.set(id, row!.sims[i]));
+  for (let from = 0, pages = 1; from < pages; from += SIMILARITY_PAGES) {
+    const { data, error } = await supabase.rpc('job_similarities', {
+      query_embedding: query,
+      from_page: from,
+      to_page: from + SIMILARITY_PAGES,
+    });
+    if (error) throw new Error('job_similarities failed: ' + error.message);
+    const row = (Array.isArray(data) ? data[0] : data) as { ids: string[]; sims: number[]; pages: number } | null;
+    (row?.ids || []).forEach((id, i) => out.set(id, row!.sims[i]));
+    pages = row?.pages ?? 0;
+  }
   return out;
 }

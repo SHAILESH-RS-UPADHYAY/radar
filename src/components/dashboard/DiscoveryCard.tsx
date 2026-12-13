@@ -11,6 +11,7 @@ export function DiscoveryCard({
   onOpen,
   onInfiltrate,
   onHack,
+  more,
 }: {
   match: MatchedJob;
   onAction: (id: string, action: MatchAction) => void;
@@ -20,6 +21,8 @@ export function DiscoveryCard({
   onInfiltrate: (id: string) => void;
   /** ↯ HACK (with the RADAR extension): one click, the form opens filled; you press Submit. */
   onHack?: (id: string) => void;
+  /** This company's other roles that Discovery holds back (PER_COMPANY), and how to list them all. */
+  more?: { count: number; onShow: () => void };
 }) {
   const { job } = match;
   const open = onOpen ? () => onOpen(match.id) : undefined;
@@ -136,6 +139,15 @@ export function DiscoveryCard({
           </div>
         </div>
       </div>
+      {more && (
+        <button
+          type="button"
+          onClick={more.onShow}
+          className="mt-4 w-full border-t border-phosphor/10 pt-3 text-left font-mono text-[10px] tracking-[0.2em] text-phosphor/70 transition-colors hover:text-phosphor"
+        >
+          +{more.count} MORE FROM {job.company.name.toUpperCase()}
+        </button>
+      )}
     </motion.article>
   );
 }

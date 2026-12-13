@@ -34,12 +34,6 @@ export interface UserMatchSummary {
   message?: string;
 }
 
-/**
- * How many of a scan's best-scoring jobs are kept as matches. Discovery shows 300 after each company is held to its
- * share, so this leaves room for the cap; the rest of the open jobs are scored in memory and dropped.
- */
-const KEEP = Number(process.env.RADAR_MATCH_KEEP || 1000);
-
 /** An open job as scoring reads it. */
 export interface PoolJob extends ScoringJob {
   id: string;
@@ -353,28 +347,14 @@ export async function matchUser(
     sims: sample.map((x) => Math.round(calibrate(x, shift) * 1000) / 1000),
   });
 
-  // Every match you can still see (Discovery, the Vault) is scored again on each scan, so none keeps a stale score.
-  const seen = new Set<string>();
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await supabase
-      .from('match_scores')
-      .select('job_id')
-      .eq('user_id', userId)
-      .in('status', ['new', 'saved'])
-      .order('job_id')
-      .range(from, from + 999);
-    if (error) throw new MatchError('Reading your matches failed: ' + error.message, 500);
-    for (const m of data || []) seen.add(m.job_id as string);
-    if (!data || data.length < 1000) break;
-  }
-
   // A dream-company job with no vector yet still shows, at the similarity of the 400th closest job.
   const floorSim = closest[Math.min(closest.length, 400) - 1];
   const twinSim = titleTwins(jobsOpen, sims);
   const bar = profile.vault_min_score ?? 80;
   const userSkills = profileSkills(profile);
   const now = new Date().toISOString();
-  const always = new Set<string>();
+  // Every job with a score is kept as a match, however low: Discovery lists them all, best first (no cap, the owner's
+  // rule of 2026-12-13). Until then only a scan's best 1,000 new ones were, plus what you already saw.
   const scored = jobsOpen.flatMap((job) => {
     const provider = job.companies?.ats_provider || '';
     const fromAlert = ALERTS.has(provider);
@@ -388,9 +368,6 @@ export async function matchUser(
     const sim = own ?? twinSim(job.title) ?? (dream ? floorSim : undefined);
     if (sim === undefined) return []; // no vector and no job with its title: nothing to compare it by
     const estimated = own === undefined;
-    // Kept whatever they score: your dream companies, your own alerts, micro1's short posts (you asked for all
-    // three), and what you already see.
-    if (dream || fromAlert || provider === 'micro1' || seen.has(job.id)) always.add(job.id);
     const result = computeMatchScore(
       matchInput(profile, job, calibrate(sim, shift), {
         isDreamCompany: dream,
@@ -422,17 +399,8 @@ export async function matchUser(
     ];
   });
   if (scored.length === 0) return { ...empty, message: 'No active jobs found.' };
-  // What is kept anyway takes none of the KEEP places, so alert jobs no longer crowd out the ATS jobs RADAR applies to.
-  const best = new Set(
-    scored
-      .filter((x) => !always.has(x.row.job_id))
-      .sort((a, b) => b.row.score - a.row.score)
-      .slice(0, KEEP)
-      .map((x) => x.row.job_id),
-  );
-  const kept = scored.filter((x) => best.has(x.row.job_id) || always.has(x.row.job_id));
-  const jobs = kept.map((x) => x.job);
-  const rows = kept.map((x) => x.row);
+  const jobs = scored.map((x) => x.job);
+  const rows = scored.map((x) => x.row);
   report({ stage: 'load', jobs: scored.length, dream: scored.filter((x) => dreamIds.has(x.job.company_id)).length });
 
   // The employer, not the board: an Indeed alert's job is Emerson's, not "Indeed Email Alerts"'.
@@ -512,8 +480,6 @@ export async function matchUser(
     '[MATCH]',
     userId,
     rows.length,
-    'kept of',
-    scored.length,
     'scored;',
     vaulted,
     'new in vault; similarity',
