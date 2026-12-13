@@ -123,6 +123,8 @@ const PAGE = 40;
 /** Discovery opens with its strongest signals in a block of their own. */
 const TOP = 10;
 /** The employer a role counts against for PER_COMPANY (the same key the server uses). */
+// GHOST MODE fills itself to this many roles from further pages (see ghostCount).
+const GHOST_MIN = 200;
 const companyOf = (m: MatchedJob) => capCompany(m.job.company.provider, m.job.id, m.job.company.name);
 
 /**
@@ -145,7 +147,7 @@ function ShowMore({
   return (
     <button
       type="button"
-      onClick={fetch ? more : onMore}
+      onClick={fetch ? () => more?.() : onMore}
       disabled={busy}
       className="w-full border border-phosphor/30 py-3 font-mono text-[11px] font-bold tracking-[0.3em] text-phosphor transition-colors hover:bg-phosphor/10 active:scale-[0.99] disabled:opacity-60"
     >
@@ -456,7 +458,9 @@ export default function DashboardPage() {
         setMatches((prev) => [...fresh, ...prev.filter((m) => m.status === 'new' && !have.has(m.id))]);
       } else {
         deep.current = false;
+        listGen.current += 1;
         setMatches(data.matches || []);
+        ghostFillFailed.current = false;
         setMore(data.more || { discovery: null, alerts: null });
         setSeniority({ years: data.years ?? null, hidden: data.tooSenior || 0, applied: data.alreadyApplied || 0 });
       }
@@ -476,34 +480,52 @@ export default function DashboardPage() {
 
   // LOAD MORE: the next page of Discovery and of your alerts, added under what is loaded (best first on the server,
   // so nothing above it changes).
-  const loadMore = useCallback(async () => {
-    const query = new URLSearchParams();
-    if (more.discovery) query.set('discovery', more.discovery);
-    if (more.alerts) query.set('alerts', more.alerts);
-    if (loadingMore || !query.toString()) return;
-    setLoadingMore(true);
-    try {
-      const res = await api('/api/dashboard?' + query);
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const data = await res.json();
-      deep.current = true;
-      setMatches((prev) => {
-        const have = new Set(prev.map((m) => m.id));
-        return [...prev, ...((data.matches || []) as MatchedJob[]).filter((m) => !have.has(m.id))];
-      });
-      setMore(data.more || { discovery: null, alerts: null });
-      setSeniority((s) => ({
-        ...s,
-        hidden: s.hidden + (data.tooSenior || 0),
-        applied: s.applied + (data.alreadyApplied || 0),
-      }));
-    } catch (err) {
-      console.warn('[DASHBOARD] load more failed:', err);
-      setNotice({ tone: 'alert', text: 'Could not load more matches. Try again in a moment.' });
-    } finally {
-      setLoadingMore(false);
-    }
-  }, [api, more, loadingMore]);
+  // One page request at a time: the ref holds while React has not yet re-rendered with loadingMore.
+  const moreOut = useRef(false);
+  const ghostFillFailed = useRef(false);
+  // Bumped by every full load: a page that comes back after one is from the old list and is dropped.
+  const listGen = useRef(0);
+  /** The next page of Discovery and your alerts (only Discovery's with `discoveryOnly`). False when it failed. */
+  const loadMore = useCallback(
+    async (discoveryOnly = false): Promise<boolean> => {
+      const query = new URLSearchParams();
+      if (more.discovery) query.set('discovery', more.discovery);
+      if (more.alerts && !discoveryOnly) query.set('alerts', more.alerts);
+      if (moreOut.current || !query.toString()) return true;
+      const sent = more;
+      const gen = listGen.current;
+      moreOut.current = true;
+      setLoadingMore(true);
+      try {
+        const res = await api('/api/dashboard?' + query);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        if (listGen.current !== gen) return true;
+        deep.current = true;
+        setMatches((prev) => {
+          const have = new Set(prev.map((m) => m.id));
+          return [...prev, ...((data.matches || []) as MatchedJob[]).filter((m) => !have.has(m.id))];
+        });
+        const next = data.more || { discovery: null, alerts: null };
+        // Only Discovery was asked for: the alerts cursor stays where it was.
+        setMore(discoveryOnly ? { discovery: next.discovery, alerts: sent.alerts } : next);
+        setSeniority((s) => ({
+          ...s,
+          hidden: s.hidden + (data.tooSenior || 0),
+          applied: s.applied + (data.alreadyApplied || 0),
+        }));
+      } catch (err) {
+        console.warn('[DASHBOARD] load more failed:', err);
+        setNotice({ tone: 'alert', text: 'Could not load more matches. Try again in a moment.' });
+        return false;
+      } finally {
+        moreOut.current = false;
+        setLoadingMore(false);
+      }
+      return true;
+    },
+    [api, more],
+  );
   const hasMore = !!(more.discovery || more.alerts);
 
   // One request at a time: a load asked for while one is out waits on that same answer.
@@ -786,6 +808,20 @@ export default function DashboardPage() {
     setPageSize(PAGE);
     window.scrollTo(0, 0);
   };
+  // GHOST MODE opens with at least GHOST_MIN roles when the server has them: the first page (500, best first) held
+  // about 100 after each company's share (2026-12-13), so further pages are asked for, one at a time, until the
+  // GHOST pile (open roles, before the lane tab, place and filters) has GHOST_MIN or Discovery runs out. Only while
+  // GHOST MODE is on screen and no full load is out. Pages count as LOAD MORE, so a reload keeps them. A failed page
+  // stops it until the next full load; LOAD MORE still works.
+  const ghostCount = matches.filter((m) => m.status === 'new' && m.job.is_active && isAuto(m)).length;
+  const ghostOnScreen = primaryTab === 'DISCOVERY' && route === 'auto';
+  useEffect(() => {
+    if (!ghostOnScreen || loading || fetching || loadingMore || !more.discovery || ghostCount >= GHOST_MIN) return;
+    if (ghostFillFailed.current) return;
+    void loadMore(true).then((ok) => {
+      if (!ok) ghostFillFailed.current = true;
+    });
+  }, [ghostOnScreen, loading, fetching, loadingMore, more.discovery, ghostCount, loadMore]);
   const discoveryShown = focused ? focusList : pile(discovery);
   // The strongest TOP open the list in a block of their own; the rest follow, best first. Each company's best card
   // carries "+N MORE FROM" when it has roles held back.
