@@ -237,7 +237,7 @@ async function openForm(msg, sender) {
 const launching = new Map();
 
 // RADAR's own pages (the bridge runs only there): the only senders whose resume the extension keeps.
-const RADAR_PAGE = /^(http:\/\/localhost:(3000|3100)|https:\/\/radar-neon-theta\.vercel\.app)\//;
+const RADAR_PAGE = /^(http:\/\/localhost:(3000|3100)|https:\/\/radar-jobs\.tech)\//;
 
 // After an install, reload or update, RADAR tabs that were already open still hold the old bridge, which is cut
 // off from this worker: ↯ HACK would do nothing until you reloaded the page. Give them a fresh one now.
@@ -560,7 +560,7 @@ chrome.webNavigation.onCreatedNavigationTarget.addListener(async ({ sourceTabId,
 
 // ---- Adopt: the icon on any careers page ----
 
-const PROD = 'https://radar-neon-theta.vercel.app';
+const PROD = 'https://radar-jobs.tech';
 const flash = (tabId, text, color) => {
   chrome.action.setBadgeBackgroundColor({ color, tabId });
   chrome.action.setBadgeText({ text, tabId });

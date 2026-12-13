@@ -1,10 +1,10 @@
 name: RADAR pipeline
-# Runs the whole loop once, on demand (Actions → RADAR pipeline → Run workflow). The 6-hour loop itself runs on
-# Vercel Cron (vercel.json: every route four times a day), so this is the manual trigger and the fallback:
+# Runs the whole loop once, on demand (Actions → RADAR pipeline → Run workflow). The loop itself runs from the
+# server's crontab (README, Crons), so this is the manual trigger and the fallback:
 #   discover  → StartupMap (48h cadence, resumes each run) + your imports → their ATS boards
 #   cron      → scrape every tracked feed and your job-alert emails → match → verified 80%+ into the Vault
 #   autopilot → re-check open postings, Gmail replies, auto-OVERCLOCK
-# Needs repo secrets: RADAR_URL (e.g. https://your-app.vercel.app) and CRON_SECRET.
+# Needs repo secrets: RADAR_URL (e.g. https://radar-jobs.tech) and CRON_SECRET.
 on:
   workflow_dispatch:
 

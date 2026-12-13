@@ -12,6 +12,18 @@ const nextConfig: NextConfig = {
     '/api/overclock/*/pdf': resumeFonts,
     '/api/cron/autopilot': resumeFonts,
   },
+  // RADAR runs at radar-jobs.tech. The old Vercel deployment stays up only to send every visit there, with the same
+  // path and query (308 keeps the method). The host condition leaves radar-jobs.tech and localhost alone.
+  async redirects() {
+    return [
+      {
+        source: '/:path*',
+        has: [{ type: 'host', value: '(?:.+\\.)?vercel\\.app' }],
+        destination: 'https://radar-jobs.tech/:path*',
+        permanent: true,
+      },
+    ];
+  },
 };
 
 export default nextConfig;

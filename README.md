@@ -9,7 +9,7 @@
 ![Supabase](https://img.shields.io/badge/Supabase-Postgres-00FF41?style=for-the-badge&logo=supabase&logoColor=00FF41&labelColor=000000)
 ![pgvector](https://img.shields.io/badge/pgvector-vectors-00FF41?style=for-the-badge&labelColor=000000)
 ![AI](https://img.shields.io/badge/AI-Anthropic%20·%20Gemini%20·%20Grok-00FF41?style=for-the-badge&labelColor=000000)
-![Vercel](https://img.shields.io/badge/Vercel-3%20crons-00FF41?style=for-the-badge&logo=vercel&logoColor=00FF41&labelColor=000000)
+![cron](https://img.shields.io/badge/crontab-4%20routes-00FF41?style=for-the-badge&labelColor=000000)
 
 </div>
 
@@ -49,7 +49,7 @@ src/lib/discovery/startupmap.ts   sitemap · /jobs/<city>/engineering (your citi
 src/lib/discovery/ats.ts          link → board: Ashby · Greenhouse · Lever · Workable · Teamtailor · Workday …
 src/lib/discovery/run.ts          48h cadence · queue with retries · verifies guesses · links to `companies`
 src/lib/discovery/targets.ts      your imports: a CSV (e.g. FundedStartupsDaily's export) or pasted websites
-/api/cron/discover                runs it: 01:30 UTC daily
+/api/cron/discover                runs it: 5 times a day (01:30, 05:30, 11:30, 17:30, 23:30 UTC)
 ```
 
 ---
@@ -183,7 +183,7 @@ through **C2 · OPS**. Only the verdict is stored, and the token is sealed with 
 
 ## `▌SYSTEM://09` — SCHEDULE · the loop that never sleeps
 
-<img src="docs/readme/09-schedule.svg" width="100%" alt="Schedule: three daily crons and a six-hourly GitHub Action" />
+<img src="docs/readme/09-schedule.svg" width="100%" alt="Schedule: four routes on the server crontab and a manual GitHub Action" />
 
 ```mermaid
 %%{init: {'theme': 'dark', 'themeVariables': {'lineColor': '#00ff41', 'fontFamily': 'monospace'}}}%%
@@ -197,11 +197,11 @@ flowchart LR
     Q --> FB{"ATS board<br/>verified?"}
   end
   FB -- yes --> CO[("companies")]
-  subgraph P["/api/cron · 02:30"]
+  subgraph P["/api/cron · every 3 h"]
     CO --> SC["scrape"] --> EM["embed"] --> MA["match"] --> GT{"posting<br/>live?"}
   end
   GT -- "≥ 80" --> VA[("Vault")]
-  subgraph A["/api/cron/autopilot · 03:30"]
+  subgraph A["/api/cron/autopilot · 4× a day"]
     RV["re-check Vault"] ~~~ GM["Gmail → OPS"] ~~~ OC["auto-OVERCLOCK"]
   end
   VA --> RV
@@ -259,9 +259,19 @@ In **Vercel → Settings → Environment Variables** (Production), paste values 
 | `NEXT_PUBLIC_SITE_URL`                                                                     | recommended | your public URL                                                                  |
 | `JOOBLE_API_KEY`                                                                           | optional    | more job-board reach                                                             |
 
-- **Crons:** `vercel.json` runs the loop every 3 hours: `/api/cron` at 02:30, 05:30, 08:30 … 23:30 UTC and
-  `/api/cron/autopilot` an hour after the 02:30, 08:30, 14:30 and 20:30 runs; `/api/cron/discover` daily. `.github/workflows/radar-cron.yml` runs it on
-  demand (secrets `RADAR_URL`, `CRON_SECRET`).
+- **Crons:** the server's crontab runs the loop (`CRON_TZ=UTC`). Each line calls `/home/ubuntu/radar-cron.sh <route>`,
+  which sends `Authorization: Bearer $CRON_SECRET` to `http://localhost:3000/<route>`:
+
+  ```text
+  30 1,5,11,17,23 * * *          /api/cron/discover
+  30 2,5,8,11,14,17,20,23 * * *  /api/cron
+  30 3,9,15,21 * * *             /api/cron/autopilot
+  5,25,45 * * * *                /api/cron/embed
+  ```
+
+  `.github/workflows/radar-cron.yml` runs discover, cron and autopilot once on demand (secrets `RADAR_URL`,
+  `CRON_SECRET`). The old Vercel deployment has no crons and sends every visit to radar-jobs.tech.
+
 - **Clerk:** sign-in URLs are set in code. For a login that never hops through `*.clerk.accounts.dev`, use a Clerk
   production instance on your own domain.
 - **Health:** `GET /api/health` shows `pipeline.stale: false` when the loop is alive.
