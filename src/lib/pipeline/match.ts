@@ -43,31 +43,35 @@ export interface PoolJob extends ScoringJob {
   companies: { category: string; name: string; ats_provider: string | null };
 }
 
+const JOB_COLUMNS =
+  'id, external_id, title, skills, experience_required, location, work_type, posted_at, employer, company_id, companies!inner(category, name, ats_provider)';
+// Four slices of the id space, read side by side. Each reads on from its last id: an OFFSET page re-reads every row
+// before it, and the 41st page of 1,000 walked 85,477 buffers in 3.3 s (2026-12-13), so a scan hit the 8 s limit.
+const ID_SLICES = ['00000000', '40000000', '80000000', 'c0000000', null].map(
+  (h) => h && h + '-0000-0000-0000-000000000000',
+);
+
 /**
  * Every open job, read once (1,000 rows a request, PostgREST's cap). A cron run reads it once for all users.
  * ponytail: the whole list in memory, about 300 bytes a job; past ~100k open jobs, score inside Postgres instead.
  */
 export async function loadOpenJobs(supabase: SupabaseClient): Promise<PoolJob[]> {
-  const { count, error } = await supabase
-    .from('jobs')
-    .select('id', { count: 'exact', head: true })
-    .eq('is_active', true);
-  if (error) throw new MatchError('Counting open jobs failed: ' + error.message, 500);
-  const pages = Array.from({ length: Math.ceil((count || 0) / 1000) }, (_, i) => i * 1000);
-  const rows = await mapLimit(pages, 4, async (from) => {
-    const { data, error: e } = await supabase
-      .from('jobs')
-      .select(
-        'id, external_id, title, skills, experience_required, location, work_type, posted_at, employer, company_id, companies!inner(category, name, ats_provider)',
-      )
-      .eq('is_active', true)
-      .order('id')
-      .range(from, from + 999);
-    if (e) throw new MatchError('Loading jobs failed: ' + e.message, 500);
-    return (data || []) as unknown as PoolJob[];
+  const ranges = ID_SLICES.slice(0, -1).map((from, i) => [from!, ID_SLICES[i + 1]] as const);
+  const slices = await mapLimit(ranges, 4, async ([from, to]) => {
+    const out: PoolJob[] = [];
+    for (let last: string | null = null; ;) {
+      let query = supabase.from('jobs').select(JOB_COLUMNS).eq('is_active', true).gte('id', from);
+      if (to) query = query.lt('id', to);
+      if (last) query = query.gt('id', last);
+      const { data, error } = await query.order('id').limit(1000);
+      if (error) throw new MatchError('Loading jobs failed: ' + error.message, 500);
+      const rows = (data || []) as unknown as PoolJob[];
+      out.push(...rows);
+      if (rows.length < 1000) return out;
+      last = rows[rows.length - 1].id;
+    }
   });
-  // A job that opened or closed between two pages can show twice or not at all; twice is dropped here.
-  return [...new Map(rows.flat().map((j) => [j.id, j])).values()];
+  return slices.flat();
 }
 
 /** How a scan marks a score taken from same-title jobs because the job has no vector yet. */
