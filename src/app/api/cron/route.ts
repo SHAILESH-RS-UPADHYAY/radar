@@ -46,6 +46,7 @@ async function handle(req: NextRequest) {
       notes: {
         retired,
         revived,
+        pruned: scrape.pruned,
         skippedForTime: scrape.skippedForTime,
         failures: scrape.results
           .filter((r) => r.status === 'failed')

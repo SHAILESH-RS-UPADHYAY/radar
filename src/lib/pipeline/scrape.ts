@@ -32,6 +32,8 @@ export interface ScrapeSummary {
   totalJobs: number;
   embedded: number;
   results: CompanyScrapeResult[];
+  /** Closed-job cleanup of a full run (null when RADAR_PRUNE_CLOSED is off, absent in a targeted run). */
+  pruned?: PruneReport | null;
 }
 
 interface CompanyRow {
@@ -88,6 +90,74 @@ async function closeLongGone(supabase: SupabaseClient, now = Date.now()): Promis
     .select('id');
   if (error) throw new Error(error.message);
   return data?.length ?? 0;
+}
+
+const PRUNE_BATCH = 300;
+const PRUNE_BUDGET_MS = 30_000;
+/** A finished sweep rests this long: a closed job waits a week before it can go, so about once a day is plenty. */
+const PRUNE_REST_MS = 20 * HOUR;
+const PRUNE_STATE = 'prune_closed_jobs';
+
+interface PruneSweep {
+  mode: 'dry' | 'on';
+  examined: number;
+  jobs: number;
+  matches: number;
+  after_scraped: string | null;
+  after_id: string | null;
+  /** When the last sweep ended. Its totals stay in source_state until the next one starts. */
+  finished_at?: string;
+}
+export type PruneReport = Pick<PruneSweep, 'mode' | 'examined' | 'jobs' | 'matches'> & { done: boolean };
+
+/**
+ * Closed jobs no one's history points at leave the database with their matches (prune_closed_jobs, migration 026),
+ * 300 at a time until `until`. RADAR_PRUNE_CLOSED=dry counts what =on would delete and deletes nothing; unset, nothing
+ * runs. A sweep goes from the job listed longest ago to the newest closed one, and the next run carries on where this
+ * one stopped (source_state), so a slow database still gets through it and the totals cover the whole sweep. A finished
+ * sweep rests for PRUNE_REST_MS, so runs in between lose no scrape time to it.
+ */
+export async function pruneClosedJobs(supabase: SupabaseClient, until: number): Promise<PruneReport | null> {
+  const mode = process.env.RADAR_PRUNE_CLOSED;
+  if (mode !== 'dry' && mode !== 'on') return null;
+  const { data: state } = await supabase.from('source_state').select('notes').eq('source', PRUNE_STATE).maybeSingle();
+  const last = state?.notes as Partial<PruneSweep> | undefined;
+  const same = last?.mode === mode;
+  if (same && last.finished_at && Date.now() - Date.parse(last.finished_at) < PRUNE_REST_MS) return null;
+  const sweep: PruneSweep =
+    same && last.after_id
+      ? (last as PruneSweep)
+      : { mode, examined: 0, jobs: 0, matches: 0, after_scraped: null, after_id: null };
+  let done = false;
+  while (!done && Date.now() < until) {
+    const { data, error } = await supabase.rpc('prune_closed_jobs', {
+      mode,
+      batch: PRUNE_BATCH,
+      after_scraped: sweep.after_scraped,
+      after_id: sweep.after_id,
+    });
+    if (error) {
+      console.error('[SCRAPE] closed-job pruning failed:', error.message);
+      break;
+    }
+    const r = (Array.isArray(data) ? data[0] : data) as {
+      examined: number;
+      jobs: number;
+      matches: number;
+      last_scraped: string | null;
+      last_id: string | null;
+    };
+    sweep.examined += r.examined;
+    sweep.jobs += r.jobs;
+    sweep.matches += r.matches;
+    done = r.examined < PRUNE_BATCH;
+    if (!done) Object.assign(sweep, { after_scraped: r.last_scraped, after_id: r.last_id });
+  }
+  // A finished sweep keeps its totals, and the next one starts again from the oldest closed job.
+  const notes = done ? { ...sweep, after_scraped: null, after_id: null, finished_at: new Date().toISOString() } : sweep;
+  const { error } = await supabase.from('source_state').upsert({ source: PRUNE_STATE, notes });
+  if (error) console.error('[SCRAPE] closed-job pruning lost its place:', error.message);
+  return { mode, examined: sweep.examined, jobs: sweep.jobs, matches: sweep.matches, done };
 }
 
 /** Search APIs with daily or monthly quotas run at most this often. */
@@ -215,43 +285,58 @@ async function scrapeOne(
         const hash = hashJob(j);
         const unchanged = known.get(j.external_id)?.hash === hash;
         const dead = staysClosed(known.get(j.external_id), hash);
+        // Every column but the text and its hash: what an unchanged job is written with.
+        const meta = {
+          company_id: company.id,
+          external_id: j.external_id,
+          title: j.title.slice(0, 300),
+          location: j.location,
+          work_type: j.work_type,
+          salary_min: whole(j.salary_min),
+          salary_max: whole(j.salary_max),
+          salary_currency: j.salary_currency,
+          experience_required: j.experience_required,
+          skills: j.skills,
+          apply_url: j.apply_url,
+          department: j.department,
+          employer: j.employer,
+          posted_at: j.posted_at,
+          is_active: !dead,
+          closed_at: dead ? known.get(j.external_id)!.closedAt : null,
+          scraped_at: runStartedAt,
+        };
         return {
           job: j,
           hash,
           unchanged,
-          row: {
-            company_id: company.id,
-            external_id: j.external_id,
-            title: j.title.slice(0, 300),
-            description: j.description || null,
-            location: j.location,
-            work_type: j.work_type,
-            salary_min: whole(j.salary_min),
-            salary_max: whole(j.salary_max),
-            salary_currency: j.salary_currency,
-            experience_required: j.experience_required,
-            skills: j.skills,
-            apply_url: j.apply_url,
-            department: j.department,
-            employer: j.employer,
-            posted_at: j.posted_at,
-            is_active: !dead,
-            closed_at: dead ? known.get(j.external_id)!.closedAt : null,
-            scraped_at: runStartedAt,
-            content_hash: hash,
-          },
+          meta,
+          row: { ...meta, description: j.description || null, content_hash: hash },
         };
       });
 
+      // An unchanged job (same text hash) is written without its description. Writing it again stored a new copy of
+      // every listed description every 3 hours: 924,500 row updates and 73 MB of dead text by 2026-12-13. The row
+      // costs the same either way, and its other columns still refresh, so parser fixes reach jobs already stored.
       const idByExternal = new Map<string, string>();
-      for (let i = 0; i < rows.length; i += UPSERT_CHUNK) {
-        const chunk = rows.slice(i, i + UPSERT_CHUNK).map((r) => r.row);
+      const changed = rows.filter((r) => !r.unchanged);
+      for (let i = 0; i < changed.length; i += UPSERT_CHUNK) {
         const { data, error } = await supabase
           .from('jobs')
-          .upsert(chunk, { onConflict: 'company_id,external_id' })
+          .upsert(
+            changed.slice(i, i + UPSERT_CHUNK).map((r) => r.row),
+            { onConflict: 'company_id,external_id' },
+          )
           .select('id, external_id');
         if (error) throw new Error('Job upsert failed: ' + error.message);
         for (const d of data || []) idByExternal.set(d.external_id, d.id);
+      }
+      const same = rows.filter((r) => r.unchanged);
+      for (let i = 0; i < same.length; i += UPSERT_CHUNK) {
+        const { error } = await supabase.from('jobs').upsert(
+          same.slice(i, i + UPSERT_CHUNK).map((r) => r.meta),
+          { onConflict: 'company_id,external_id' },
+        );
+        if (error) throw new Error('Job upsert failed: ' + error.message);
       }
 
       // Past the scrape budget, jobs are saved but not embedded: they keep an empty hash and embed next run,
@@ -398,17 +483,18 @@ export async function runScrape(
   opts: { budgetMs?: number; companyIds?: string[] } = {},
 ): Promise<ScrapeSummary> {
   const deadline = Date.now() + (opts.budgetMs ?? 200_000);
+  // A targeted run with nothing to read (a Gmail sync whose alert sources did not load) reads nothing. An empty list
+  // used to mean every source, with the closed-job cleanup, from a button press.
+  if (opts.companyIds && !opts.companyIds.length)
+    return { totalCompanies: 0, scraped: 0, failed: 0, skippedForTime: 0, totalJobs: 0, embedded: 0, results: [] };
   await ensureCompaniesSeeded(supabase);
+  let pruned: PruneReport | null | undefined;
   // Housekeeping belongs to the full loop; a targeted run (a few sources, on request) skips it.
   if (!opts.companyIds?.length) {
-    // Closed jobs give their space back (prune_closed_jobs, migration 021): always the vector, and with
-    // RADAR_PRUNE_CLOSED=on also the description after 14 days and the row after 45. Those two cannot be undone,
-    // so they stay off until the owner turns them on.
-    const { data: pruned, error: pruneErr } = await supabase.rpc('prune_closed_jobs', {
-      full_prune: process.env.RADAR_PRUNE_CLOSED === 'on',
-    });
-    if (pruneErr) console.error('[SCRAPE] closed-job pruning failed:', pruneErr.message);
-    else console.log('[SCRAPE] pruned closed jobs:', JSON.stringify(pruned));
+    // Closed jobs give their space back. A closing job loses its vector at once (trigger, migration 026); the job and
+    // its matches go only with RADAR_PRUNE_CLOSED=on, which cannot be undone, so it stays off until the owner turns it on.
+    pruned = await pruneClosedJobs(supabase, Date.now() + PRUNE_BUDGET_MS);
+    if (pruned) console.log('[SCRAPE] closed jobs:', JSON.stringify(pruned));
     // A board that answered 404 on every read for a week is gone: stop reading it (retire_dead_boards, 022).
     const { data: retired, error: deadErr } = await supabase.rpc('retire_dead_boards');
     if (deadErr) console.error('[SCRAPE] dead boards:', deadErr.message);
@@ -469,5 +555,6 @@ export async function runScrape(
     totalJobs: results.reduce((s, r) => s + r.jobs, 0),
     embedded: results.reduce((s, r) => s + r.embedded, 0),
     results,
+    pruned,
   };
 }
