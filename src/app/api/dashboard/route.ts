@@ -47,6 +47,9 @@ const DISCOVERY_PAGE = 500;
 // pages are as big as one read allows.
 const ALERTS_PAGE = 1000;
 
+// Applications per ops_events read: their ids go in the request URL.
+const OPS_IDS = 100;
+
 type Read = { data: any[] | null; error: any; next?: string | null };
 const NOTHING: Promise<Read> = Promise.resolve({ data: [], error: null, next: null });
 
@@ -261,19 +264,28 @@ export async function GET(req: NextRequest) {
   // Recruiter replies and RADAR events per application, newest first (five each). The table arrives with migration 006.
   const applied = formatted.filter((m) => m.status === 'applied');
   if (versionsReady && applied.length) {
-    const [{ data: events }, { data: inbox }] = await Promise.all([
-      supabase
-        .from('ops_events')
-        .select('match_id, source, kind, summary, occurred_at, external_id')
-        .eq('user_id', userId)
-        .in(
-          'match_id',
-          applied.map((m) => m.id),
-        )
-        .order('occurred_at', { ascending: false })
-        .limit(3000),
+    // The ids go in the URL: 562 of them (21 KB) hung for 18 s and failed (2026-12-13), so they go 100 at a time.
+    const ids = applied.map((m) => m.id);
+    const chunks = Array.from({ length: Math.ceil(ids.length / OPS_IDS) }, (_, i) =>
+      ids.slice(i * OPS_IDS, (i + 1) * OPS_IDS),
+    );
+    const [reads, { data: inbox }] = await Promise.all([
+      Promise.all(
+        chunks.map((chunk) =>
+          supabase
+            .from('ops_events')
+            .select('match_id, source, kind, summary, occurred_at, external_id')
+            .eq('user_id', userId)
+            .in('match_id', chunk)
+            .order('occurred_at', { ascending: false })
+            .limit(1000),
+        ),
+      ),
       supabase.from('gmail_links').select('email').eq('user_id', userId).maybeSingle(),
     ]);
+    const failed = reads.find((r) => r.error);
+    if (failed) console.error('[DASHBOARD] ops_events read failed:', failed.error);
+    const events = reads.flatMap((r) => r.data || []);
     // A reply read from Gmail links to the message itself, in the inbox it came from.
     const mailUrl = (id: string) =>
       'https://mail.google.com/mail/u/?authuser=' + encodeURIComponent(inbox?.email || '') + '#all/' + id;
