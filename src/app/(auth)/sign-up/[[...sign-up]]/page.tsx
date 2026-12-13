@@ -40,7 +40,7 @@ export default function Page() {
             formFieldErrorText: 'text-red-500 font-mono',
             logoImage: 'filter invert sepia hue-rotate-[80deg] saturate-[500%] brightness-[100%]',
           },
-          layout: {
+          options: {
             socialButtonsPlacement: 'bottom',
             showOptionalFields: false,
           },
