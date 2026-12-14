@@ -1,0 +1,83 @@
+name: Deploy to Oracle
+# Every push to main is pulled, built and restarted on the server. A failed install, build or health check puts the
+# previous commit back and marks the run red. .env.production* on the server is untracked and never touched.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Pull, build and restart on the server
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          command_timeout: 20m
+          script: |
+            bash -s <<'DEPLOY'
+            set -euo pipefail
+
+            # A non-interactive shell skips .bashrc: load nvm and the usual global npm bins so node, npm and pm2 resolve.
+            export NVM_DIR="$HOME/.nvm"
+            if [ -s "$NVM_DIR/nvm.sh" ]; then
+              set +u
+              # shellcheck disable=SC1091
+              . "$NVM_DIR/nvm.sh"
+              set -u
+            fi
+            export PATH="$HOME/.npm-global/bin:$HOME/.local/bin:/usr/local/bin:$PATH"
+            for tool in node npm pm2; do
+              command -v "$tool" >/dev/null || { echo "::error::$tool not found on PATH"; exit 1; }
+            done
+            echo "node $(node -v) · npm $(npm -v) · pm2 $(pm2 -v)"
+
+            cd /home/ubuntu/apps/radar
+            PREV="$(git rev-parse HEAD)"
+            echo "previous commit: $PREV"
+
+            # --include=dev: the build needs TypeScript and Tailwind even if NODE_ENV=production is set on the server.
+            build() {
+              npm ci --include=dev --no-audit --no-fund && npm run build
+            }
+            # Always ends red. A rollback whose own build fails still restarts pm2 and says so.
+            rollback() {
+              echo "::error::$1, rolling back to $PREV"
+              git reset --hard "$PREV"
+              build || echo "::error::rollback build of $PREV failed too: the server needs a look"
+              pm2 restart radar --update-env || echo "::error::pm2 restart after rollback failed"
+              exit 1
+            }
+
+            # Tracked files only: no git clean, so the untracked .env.production* files stay as they are.
+            git fetch origin
+            git reset --hard origin/main
+            echo "building $(git rev-parse --short HEAD): $(git log -1 --format=%s)"
+
+            build || rollback "install or build failed"
+
+            pm2 restart radar --update-env || rollback "pm2 restart failed"
+            sleep 8
+            # The first request after a restart can be slow: up to 10 tries, 3 s apart, before calling it broken.
+            STATUS=000
+            for try in 1 2 3 4 5 6 7 8 9 10; do
+              STATUS="$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 https://radar-jobs.tech || true)"
+              echo "try $try: radar-jobs.tech answered HTTP $STATUS"
+              [ "$STATUS" = "200" ] && break
+              sleep 3
+            done
+            [ "$STATUS" = "200" ] || rollback "health check got HTTP $STATUS"
+
+            echo "deployed $(git rev-parse HEAD)"
+            DEPLOY
