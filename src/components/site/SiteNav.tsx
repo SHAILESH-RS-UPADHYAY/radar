@@ -51,7 +51,7 @@ export function SiteNav({ overlay = false }: { overlay?: boolean }) {
             <RadarLogo />
           </Link>
 
-          <div className="hidden items-center gap-10 lg:flex">
+          <div className="hidden items-center gap-6 lg:flex xl:gap-10">
             {SITE_LINKS.map((l) => {
               const active = pathname === l.href;
               return (
@@ -60,7 +60,7 @@ export function SiteNav({ overlay = false }: { overlay?: boolean }) {
                   href={l.href}
                   aria-current={active ? 'page' : undefined}
                   className={
-                    'font-mono text-[11px] tracking-[0.3em] transition-colors ' +
+                    'py-2 font-mono text-[11px] tracking-[0.3em] transition-colors ' +
                     (active ? 'text-phosphor' : 'text-[#8a9a8e] hover:text-phosphor')
                   }
                 >
@@ -76,7 +76,7 @@ export function SiteNav({ overlay = false }: { overlay?: boolean }) {
               <>
                 <Link
                   href="/dashboard"
-                  className="hidden font-mono text-xs font-bold tracking-[0.25em] text-phosphor transition-opacity hover:opacity-80 sm:inline"
+                  className="hidden py-2 font-mono text-xs font-bold tracking-[0.25em] text-phosphor transition-opacity hover:opacity-80 sm:inline"
                 >
                   DASHBOARD
                 </Link>
@@ -88,7 +88,7 @@ export function SiteNav({ overlay = false }: { overlay?: boolean }) {
               <>
                 <Link
                   href="/sign-in"
-                  className="hidden font-mono text-xs tracking-[0.2em] text-[#8a9a8e] transition-colors hover:text-phosphor sm:inline"
+                  className="hidden py-2 font-mono text-xs tracking-[0.2em] text-[#8a9a8e] transition-colors hover:text-phosphor sm:inline"
                 >
                   LOG IN
                 </Link>
