@@ -52,14 +52,14 @@ function SentAnswers({ id, load }: { id: string; load: (id: string) => Promise<S
   return (
     <details
       data-no-open
-      className="group/sent mt-3"
+      className="group/sent mt-2"
       onToggle={(e) => {
         if (!e.currentTarget.open || sent !== undefined) return;
         setSent('loading');
         load(id).then(setSent, () => setSent(null));
       }}
     >
-      <summary className="cursor-pointer list-none font-mono text-[10px] font-bold tracking-[0.2em] text-dim transition-colors hover:text-phosphor [&::-webkit-details-marker]:hidden">
+      <summary className="cursor-pointer list-none py-1 font-mono text-[10px] font-bold tracking-[0.2em] text-dim transition-colors hover:text-phosphor [&::-webkit-details-marker]:hidden">
         <span className="inline-block transition-transform group-open/sent:rotate-90 motion-reduce:transition-none">
           ▸
         </span>{' '}
@@ -234,7 +234,7 @@ export function OpsCard({
                             target="_blank"
                             rel="noreferrer"
                             aria-label="Open this mail in Gmail"
-                            className="shrink-0 text-phosphor hover:underline"
+                            className="-my-1 min-w-6 shrink-0 py-1 text-center text-phosphor hover:underline"
                           >
                             ↗
                           </a>
@@ -276,7 +276,7 @@ export function OpsCard({
               setDraft(match.notes || '');
               setEditing(true);
             }}
-            className="mt-3 block w-full text-left font-mono text-[11px] leading-relaxed text-dim transition-colors hover:text-phosphor"
+            className="mt-2 block w-full py-1 text-left font-mono text-[11px] leading-relaxed text-dim transition-colors hover:text-phosphor"
           >
             {match.notes ? <span className="line-clamp-3 whitespace-pre-line">{match.notes}</span> : '+ ADD NOTE'}
           </button>
