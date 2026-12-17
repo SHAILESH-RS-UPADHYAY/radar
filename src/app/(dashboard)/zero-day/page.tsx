@@ -158,7 +158,7 @@ export default function AutopilotPage() {
           <div className="mt-8 h-64 animate-pulse border border-phosphor/10 bg-phosphor/[0.03]" aria-busy="true" />
         ) : (
           <div className="mt-8 grid items-start gap-6 lg:grid-cols-[340px_minmax(0,1fr)] xl:gap-8">
-            <aside className="min-w-0 space-y-5 lg:sticky lg:top-24 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:overscroll-contain lg:p-px">
+            <aside className="custom-scrollbar min-w-0 space-y-5 lg:sticky lg:top-21 lg:-m-3 lg:max-h-[calc(100dvh-5.5rem)] lg:overflow-y-auto lg:overscroll-contain lg:p-3">
               <HudPanel
                 label="ZERO-DAY://CONTROL"
                 status={runner.running ? 'RUNNING' : 'IDLE'}
@@ -287,7 +287,7 @@ export default function AutopilotPage() {
                       key={k}
                       title={moot ? 'ANYWHERE is in your cities, so every place already counts' : undefined}
                       className={
-                        'mt-3 flex items-center gap-2 font-mono text-[11px] ' +
+                        'mt-2 flex items-center gap-2 py-1 font-mono text-[11px] ' +
                         (moot ? 'cursor-not-allowed text-dim/60' : 'cursor-pointer text-phosphor/80')
                       }
                     >
@@ -312,7 +312,7 @@ export default function AutopilotPage() {
                 {CONSENTS.map((c) => (
                   <label
                     key={c}
-                    className="mt-2 flex cursor-pointer items-center gap-2 font-mono text-[11px] text-phosphor/80"
+                    className="mt-1 flex cursor-pointer items-center gap-2 py-1 font-mono text-[11px] text-phosphor/80"
                   >
                     <input
                       type="checkbox"

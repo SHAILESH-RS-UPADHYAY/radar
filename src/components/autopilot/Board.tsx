@@ -43,7 +43,7 @@ export function NeedsYou({
           {parked.map((r) => (
             <li key={r.id} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
-                <p className="truncate font-mono text-xs font-bold text-white">
+                <p className="line-clamp-2 font-mono text-xs font-bold text-white">
                   {companyOf(r)} · {r.match_scores.jobs.title}
                 </p>
                 <p className="mt-0.5 text-xs text-hud-amber">{r.reason || 'needs you'}</p>
@@ -85,19 +85,24 @@ export function QueueBoard({ rows, bar }: { rows: QueueRow[]; bar: number }) {
               <li key={r.id} className="grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2.5">
                 <span className="font-mono text-[10px] text-dim">#{String(r.rank).padStart(2, '0')}</span>
                 <div className="min-w-0">
-                  <p className="truncate text-sm text-white">
+                  <p className="truncate text-sm text-white max-sm:line-clamp-2 max-sm:whitespace-normal">
                     <span className="font-bold">{companyOf(r)}</span> · {r.match_scores.jobs.title}
                   </p>
-                  <p className="truncate font-mono text-[10px] text-dim">
-                    {[
-                      r.match_scores.jobs.location,
-                      r.ats_provider?.toUpperCase(),
-                      r.match_scores.score + '%',
-                      pileOf(r.match_scores.score, bar) === 'overclock' && 'OVERCLOCK',
-                      r.status === 'filling' && r.reason,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
+                  {/* The place gives way first, so the site and score always show. */}
+                  <p className="flex font-mono text-[10px] text-dim">
+                    {r.match_scores.jobs.location && (
+                      <span className="min-w-0 shrink-[999] truncate">{r.match_scores.jobs.location}&nbsp;·&nbsp;</span>
+                    )}
+                    <span className="max-w-full shrink-0 truncate">
+                      {[
+                        r.ats_provider?.toUpperCase(),
+                        r.match_scores.score + '%',
+                        pileOf(r.match_scores.score, bar) === 'overclock' && 'OVERCLOCK',
+                        r.status === 'filling' && r.reason,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </span>
                   </p>
                 </div>
                 <span className={'border px-2 py-0.5 font-mono text-[9px] tracking-[0.2em] ' + tone}>{label}</span>
