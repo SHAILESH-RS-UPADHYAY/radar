@@ -572,7 +572,7 @@ export default function SettingsPage() {
               {missing ? (
                 <Link
                   href="/onboarding"
-                  className="mt-4 inline-block font-mono text-xs tracking-[0.2em] text-phosphor hover:underline"
+                  className="mt-3 inline-block py-1 font-mono text-xs tracking-[0.2em] text-phosphor hover:underline"
                 >
                   → RUN ONBOARDING
                 </Link>
@@ -584,7 +584,7 @@ export default function SettingsPage() {
                     setLoadError('');
                     void load();
                   }}
-                  className="mt-4 inline-block font-mono text-xs tracking-[0.2em] text-phosphor hover:underline"
+                  className="mt-3 inline-block py-1 font-mono text-xs tracking-[0.2em] text-phosphor hover:underline"
                 >
                   ↻ RETRY · your profile is safe, it just did not load
                 </button>
@@ -593,11 +593,12 @@ export default function SettingsPage() {
           </div>
         ) : (
           <div className="mt-8 grid grid-cols-1 items-start gap-6 lg:grid-cols-[300px_minmax(0,1fr)] xl:gap-8">
-            {/* Sticky beside the sections; on a short laptop it scrolls inside itself, above the save bar when it shows. */}
+            {/* Sticky beside the sections; on a short laptop it scrolls inside itself, above the save bar when it shows.
+                The 12px padding (undone by the margin) keeps a look's shadows, tape and hover lift from being clipped. */}
             <aside
               className={
-                'custom-scrollbar min-w-0 space-y-6 lg:sticky lg:top-24 lg:overflow-y-auto lg:overscroll-contain lg:p-px ' +
-                (showBar ? 'lg:max-h-[calc(100dvh-11rem)]' : 'lg:max-h-[calc(100dvh-7rem)]')
+                'custom-scrollbar min-w-0 space-y-6 lg:sticky lg:top-21 lg:-m-3 lg:overflow-y-auto lg:overscroll-contain lg:p-3 ' +
+                (showBar ? 'lg:max-h-[calc(100dvh-9.5rem)]' : 'lg:max-h-[calc(100dvh-5.5rem)]')
               }
             >
               <HudPanel
