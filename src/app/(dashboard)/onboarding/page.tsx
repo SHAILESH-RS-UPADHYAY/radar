@@ -467,7 +467,7 @@ export default function OnboardingPage() {
                         max="20"
                         value={experienceYears}
                         onChange={(e) => setExperienceYears(parseInt(e.target.value))}
-                        className="w-full accent-phosphor"
+                        className="-my-1 h-6 w-full accent-phosphor"
                       />
                     </div>
                   )}
@@ -748,7 +748,7 @@ export default function OnboardingPage() {
                                       <span>{loc}</span>
                                       <button
                                         onClick={() => toggleLocation(loc)}
-                                        className="text-phosphor hover:text-phosphor"
+                                        className="relative text-phosphor after:absolute after:-inset-3 after:content-[''] hover:text-phosphor"
                                       >
                                         ×
                                       </button>
@@ -966,12 +966,12 @@ export default function OnboardingPage() {
                       >
                         <button
                           onClick={() => setShowManualEntry(false)}
-                          className="absolute top-4 right-4 text-phosphor-mid hover:text-phosphor transition-colors text-sm font-bold"
+                          className="absolute top-2 right-2 px-2 py-2 text-phosphor-mid hover:text-phosphor transition-colors text-sm font-bold"
                         >
                           ✕ Cancel
                         </button>
 
-                        <h2 className="text-xl font-bold text-phosphor mb-6 flex items-center gap-2">
+                        <h2 className="text-xl font-bold text-phosphor mb-6 flex items-center gap-2 pr-24">
                           <span className="text-phosphor">↯</span> No resume? Your roles are enough
                         </h2>
                         <p className="mb-6 text-sm normal-case text-phosphor-mid">
@@ -997,7 +997,7 @@ export default function OnboardingPage() {
                                   {skill}
                                   <button
                                     onClick={() => removeManualSkill(skill)}
-                                    className="text-phosphor hover:text-[#EF4444] transition-colors"
+                                    className="relative text-phosphor transition-colors after:absolute after:-inset-3 after:content-[''] hover:text-[#EF4444]"
                                   >
                                     ×
                                   </button>
