@@ -55,7 +55,7 @@ export function DocLayout({ toc, children }: { toc: { id: string; label: string 
               <li key={t.id}>
                 <a
                   href={'#' + t.id}
-                  className="text-[11px] tracking-[0.25em] text-phosphor/60 transition-colors hover:text-phosphor"
+                  className="block py-1 text-[11px] tracking-[0.25em] text-phosphor/60 transition-colors hover:text-phosphor"
                 >
                   <span className="text-dim">{String(i + 1).padStart(2, '0')} </span>
                   {t.label}
