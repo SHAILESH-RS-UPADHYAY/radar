@@ -30,7 +30,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const { data: row, error } = await supabase
     .from('apply_queue')
     .select(
-      'id, match_id, attempts, tailored_id, match_scores!inner(jobs!inner(title, employer, companies!inner(name)))',
+      'id, match_id, status, attempts, tailored_id, match_scores!inner(jobs!inner(title, employer, companies!inner(name)))',
     )
     .eq('id', id)
     .eq('user_id', userId)
@@ -56,8 +56,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     const applied = await setMatchStatus(supabase, userId, [row.match_id], 'applied', row.tailored_id);
     if (applied.error) return NextResponse.json({ error: applied.error }, { status: 500 });
   }
-  // C2 · OPS keeps the story: what ZERO-DAY sent, and what it left to you and why.
-  if (status === 'submitted' || status === 'needs_you') {
+  // C2 · OPS keeps the story: what ZERO-DAY sent, and what it left to you and why (once, when a retry repeats it).
+  if ((status === 'submitted' || status === 'needs_you') && row.status !== status) {
     await supabase.from('ops_events').insert({
       user_id: userId,
       match_id: row.match_id,
