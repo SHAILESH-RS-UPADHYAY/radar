@@ -1218,7 +1218,7 @@
     root.innerHTML = `<style>
       :host{all:initial}[hidden]{display:none!important}
       .hud{position:relative;width:350px;max-width:calc(100vw - 32px);background:rgba(2,7,3,.95);border:1px solid rgba(0,255,65,.45);
-        display:flex;flex-direction:column;max-height:calc(100vh - 32px);
+        display:flex;flex-direction:column;max-height:max(50px,calc(100vh - var(--top,16px) - 16px));
         color:#d9ffe0;font:12px/1.55 "JetBrains Mono","Cascadia Code",Consolas,ui-monospace,monospace;overflow:hidden;
         box-shadow:0 0 0 1px rgba(0,0,0,.6),0 22px 70px rgba(0,0,0,.7),0 0 42px rgba(0,255,65,.16);backdrop-filter:blur(8px);
         transition:box-shadow .3s ease;animation:boot .7s steps(7) both,edge 3s ease-in-out .7s infinite}
@@ -1601,6 +1601,7 @@
       const x = Math.min(Math.max(8, left), innerWidth - r.width - 8);
       const y = Math.min(Math.max(8, top), innerHeight - 48);
       Object.assign(host.style, { left: x + 'px', top: y + 'px', right: 'auto', bottom: 'auto' });
+      host.style.setProperty('--top', y + 'px'); // its height fits the room below, so SUBMIT stays on screen
       return { x, y };
     };
     try {
@@ -1636,6 +1637,8 @@
       $('header').addEventListener('pointermove', move);
       $('header').addEventListener('pointerup', up, { once: true });
     });
+    // The log gives room to NEEDS YOU on a short screen: its newest line stays in view as it shrinks.
+    new ResizeObserver(() => ($('.log').scrollTop = $('.log').scrollHeight)).observe($('.log'));
 
     let teach = null; // set by the run: (question, answer, el) => void
     let mirror = null; // set by the run: (el, text) => void, each keystroke
@@ -1655,6 +1658,7 @@
             await sleep(9);
           }
         out.textContent = text;
+        $('.log').scrollTop = $('.log').scrollHeight; // a line that wrapped while typing pushed the newest one down
       },
       /** A status line that changes in place (no stale "answering…" left behind): returns set(text, tone). */
       live(tag, text, tone = 'ai') {
