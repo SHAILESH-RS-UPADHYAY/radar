@@ -526,7 +526,7 @@ function TerminalView({
           type="button"
           onClick={onClose}
           aria-label="Close (Esc)"
-          className="shrink-0 px-1 text-[#8a8a8a] transition-colors hover:text-white"
+          className="-my-0.5 shrink-0 px-1 py-0.5 text-[#8a8a8a] transition-colors hover:text-white"
         >
           esc ✕
         </button>

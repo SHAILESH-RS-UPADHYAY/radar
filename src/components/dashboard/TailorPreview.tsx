@@ -305,7 +305,7 @@ export function TailorPreview({ id }: { id: string }) {
             )}
             {!!view.skipped?.length && (
               <details className="mt-4 border-t border-phosphor/10 pt-3">
-                <summary className="cursor-pointer font-mono text-[10px] tracking-[0.25em] text-dim">
+                <summary className="cursor-pointer py-1 font-mono text-[10px] tracking-[0.25em] text-dim">
                   KEPT AS WRITTEN · {view.skipped.length}
                 </summary>
                 <ul className="mt-2 space-y-1.5 text-[12px] leading-relaxed text-dim">

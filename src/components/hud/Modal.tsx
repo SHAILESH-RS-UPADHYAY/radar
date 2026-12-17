@@ -117,7 +117,7 @@ export function Modal({
                   type="button"
                   onClick={onClose}
                   aria-label="Close"
-                  className="text-dim transition-colors hover:text-white"
+                  className="-my-1 py-1 text-dim transition-colors hover:text-white"
                 >
                   [ESC] ×
                 </button>
