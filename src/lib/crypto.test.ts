@@ -16,4 +16,10 @@ describe('encryptSecret / decryptSecret', () => {
     const flipped = body.slice(0, -1) + (body.endsWith('A') ? 'B' : 'A');
     expect(() => decryptSecret([iv, tag, flipped].join('.'), 'right-key')).toThrow();
   });
+
+  it('rejects a truncated auth tag', () => {
+    const [iv, tag, body] = encryptSecret('secret', 'key').split('.');
+    const short = Buffer.from(tag, 'base64url').subarray(0, 4).toString('base64url');
+    expect(() => decryptSecret([iv, short, body].join('.'), 'key')).toThrow();
+  });
 });

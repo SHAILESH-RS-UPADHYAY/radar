@@ -16,8 +16,9 @@ export function encryptSecret(plain: string, secret: string): string {
 /** Throws if the value was tampered with or the key is wrong. */
 export function decryptSecret(sealed: string, secret: string): string {
   const [iv, tag, body] = sealed.split('.').map((p) => Buffer.from(p, 'base64url'));
-  if (!iv || !tag || !body) throw new Error('Malformed secret');
-  const decipher = createDecipheriv('aes-256-gcm', keyFrom(secret), iv);
+  // A short tag would weaken GCM's check, so only the full 16 bytes we write are accepted.
+  if (!iv || !tag || !body || iv.length !== 12 || tag.length !== 16) throw new Error('Malformed secret');
+  const decipher = createDecipheriv('aes-256-gcm', keyFrom(secret), iv, { authTagLength: 16 });
   decipher.setAuthTag(tag);
   return Buffer.concat([decipher.update(body), decipher.final()]).toString('utf8');
 }
