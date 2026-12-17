@@ -2096,12 +2096,19 @@
 
   /**
    * The one way HACK sends: the fuse card burns (or starts held, for REVIEW BEFORE SEND) and only its end sends. Both
-   * the watch loop and ▼ SUBMIT come here. Resolves 'sent' once Submit was pressed, else 'aborted'.
+   * the watch loop and ▼ SUBMIT come here. Resolves 'sent' once Submit was pressed, else 'aborted'. `review` may be a
+   * promise: `burning` is set before it settles, so a ▼ SUBMIT in that gap never opens a second card that also sends.
    */
+  let burning = false;
   async function burn(hud, review) {
-    if ((await hud.fuse(FUSE_SECONDS, review)) === 'go') {
-      await exclusive(() => sendNow(hud));
-      return 'sent';
+    burning = true;
+    try {
+      if ((await hud.fuse(FUSE_SECONDS, await review)) === 'go') {
+        await exclusive(() => sendNow(hud));
+        return 'sent';
+      }
+    } finally {
+      burning = false;
     }
     const after = await ask({ type: 'packet' });
     if (after && !after.done)
@@ -2332,7 +2339,7 @@
           if (fuseWhyLine) fuseWhyLine('fuse: every check passes now', 'ok');
           fuseLit = true;
           // Held unless the switch is off: a reply that never came (DistantJob's fuse ran on 2026-12-09) holds it too.
-          const { review = false } = (await ask({ type: 'packet' })) || {};
+          const review = ask({ type: 'packet' }).then((e) => !!(e && e.review));
           if ((await burn(hud, review)) === 'sent') return;
         }
       }
@@ -2457,7 +2464,7 @@
     // NOW sends at once). It never sends straight away. Otherwise it takes you to the first required question still
     // empty, and says what is left.
     hud.on('submit', async () => {
-      if (hud.fuseUp()) return; // already burning or held: that card is the one that sends
+      if (burning) return void hud.fuseUp(); // already burning, held or opening: that card is the one that sends
       let verdict = { submit: false, reasons: [] };
       try {
         verdict = radarPreflight.preflight(snapshot(entry.packet));

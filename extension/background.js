@@ -466,7 +466,9 @@ const handlers = {
   },
   // From a RADAR tab: REVIEW BEFORE SEND on or off, the popup's switch (every fuse starts held while it is on).
   async 'review-mode'(msg, sender) {
+    // radar-jobs.tech too: without it the live site's switch did nothing.
     if (
+      !RADAR_PAGE.test(sender.tab?.url || '') &&
       !/^https:\/\/radar-[a-z0-9-]+\.vercel\.app\//.test(sender.tab?.url || '') &&
       !/^http:\/\/localhost[:/]/.test(sender.tab?.url || '')
     )
