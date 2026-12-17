@@ -430,7 +430,7 @@ export async function todaysQueue(supabase: SupabaseClient, userId: string, buil
     const now = new Date().toISOString();
     const set = (ids: string[], status: string, reason: string) =>
       ids.length
-        ? supabase.from('apply_queue').update({ status, reason, finished_at: now }).in('id', ids)
+        ? supabase.from('apply_queue').update({ status, reason, finished_at: now }).eq('user_id', userId).in('id', ids)
         : Promise.resolve({ error: null });
     const results = await Promise.all([
       set(closed, 'skipped', 'the posting closed before its turn'),
