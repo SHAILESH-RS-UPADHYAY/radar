@@ -1408,6 +1408,7 @@
     const $ = (s) => root.querySelector(s);
     const hud = $('.hud');
     let stopFuse = null;
+    let fusing = null; // set while a fuse card is up: brings it into view
     // The armed card (ZERO-DAY's countdown, HACK's fuse) sits at the side: the form stays in view and editable.
     // Each new second punches in.
     const tickTo = (el, text) => {
@@ -1784,18 +1785,23 @@
           root.appendChild(box);
           draggable(box);
           const [clock, fill, why, hold] = ['.t', '.fill', '.j', '[data-k="hold"]'].map((s) => box.querySelector(s));
-          let left = sec * 10; // tenths
+          // Wall clock, not ticks: a background tab throttles timers to 1/s (1/min after 5 min), and a tick counter
+          // slowed or froze the fuse whenever you switched tabs. `left` is ms; `due` the moment it reaches zero.
+          let left = sec * 1000;
+          let due = Date.now() + left;
           let held = false;
           let over = false;
           const shown = () => {
-            const s = Math.ceil(left / 10);
+            const s = Math.ceil(left / 1000);
             return s >= 60 ? '1:00' : s >= 10 ? '0:' + s : String(s);
           };
           const paint = () => {
-            fill.style.width = (100 * left) / (sec * 10) + '%';
+            fill.style.width = (100 * left) / (sec * 1000) + '%';
             tickTo(clock, shown());
           };
           const setHeld = (on, reason) => {
+            if (on && !held) left = Math.max(0, due - Date.now());
+            if (!on && held) due = Date.now() + left;
             held = on;
             box.classList.toggle('held', on);
             hold.textContent = on ? '▶ RESUME' : '⏸ HOLD';
@@ -1808,10 +1814,12 @@
             document.removeEventListener('input', typed, true);
             leave(box, how);
             stopFuse = null;
+            fusing = null;
             resolve(how);
           };
           // The application was logged another way (you pressed Submit yourself): the fuse stops for good.
           stopFuse = () => end('abort');
+          fusing = () => box.scrollIntoView({ block: 'nearest' });
           // You are editing the form: the fuse waits for you.
           // Only your own typing holds it: RADAR's fills (and answers taught in the panel) fire synthetic events.
           const typed = (e) =>
@@ -1822,7 +1830,7 @@
           paint();
           const timer = setInterval(() => {
             if (held) return;
-            left--;
+            left = Math.max(0, due - Date.now());
             paint();
             if (left <= 0) end('go');
           }, 100);
@@ -1833,6 +1841,8 @@
           });
         });
       },
+      /** True (and the card shown) when a fuse is already burning or held: ▼ SUBMIT must not open a second one. */
+      fuseUp: () => !!(fusing && (fusing(), true)),
       hideSubmitJump: () => (root.querySelector('[data-act="submit"]').hidden = true),
       done(text) {
         if (stopFuse) stopFuse();
@@ -2084,6 +2094,20 @@
     return true;
   }
 
+  /**
+   * The one way HACK sends: the fuse card burns (or starts held, for REVIEW BEFORE SEND) and only its end sends. Both
+   * the watch loop and ▼ SUBMIT come here. Resolves 'sent' once Submit was pressed, else 'aborted'.
+   */
+  async function burn(hud, review) {
+    if ((await hud.fuse(FUSE_SECONDS, review)) === 'go') {
+      await exclusive(() => sendNow(hud));
+      return 'sent';
+    }
+    const after = await ask({ type: 'packet' });
+    if (after && !after.done)
+      hud.note("Auto-send aborted. Review, then press ▼ SUBMIT or the form's Submit; RADAR logs it.");
+    return 'aborted';
+  }
   async function sendNow(hud) {
     if (captchaNow()) return park(hud, ['a CAPTCHA is on the form: finish it, then press Submit']);
     const button = submitCandidates()[0];
@@ -2309,10 +2333,7 @@
           fuseLit = true;
           // Held unless the switch is off: a reply that never came (DistantJob's fuse ran on 2026-12-09) holds it too.
           const { review = false } = (await ask({ type: 'packet' })) || {};
-          if ((await hud.fuse(FUSE_SECONDS, review)) === 'go') return exclusive(() => sendNow(hud));
-          const after = await ask({ type: 'packet' });
-          if (!after || after.done) return; // already logged: nothing left to do here
-          hud.note('Auto-send aborted. Review, then press Submit yourself; RADAR logs it.');
+          if ((await burn(hud, review)) === 'sent') return;
         }
       }
       if (!arrived && !newStep) continue;
@@ -2432,14 +2453,19 @@
       const res = await ask({ type: 'submitted' });
       if (res && res.ok) hud.done(LOGGED);
     });
-    // ▼ SUBMIT: a form with every check passing is sent now (and logged); otherwise it takes you to the first required
-    // question still empty, and says what is left.
+    // ▼ SUBMIT: a form with every check passing opens the fuse (it burns until you HOLD it, through tab switches; SEND
+    // NOW sends at once). It never sends straight away. Otherwise it takes you to the first required question still
+    // empty, and says what is left.
     hud.on('submit', async () => {
+      if (hud.fuseUp()) return; // already burning or held: that card is the one that sends
       let verdict = { submit: false, reasons: [] };
       try {
         verdict = radarPreflight.preflight(snapshot(entry.packet));
       } catch {}
-      if (verdict.submit) return exclusive(() => sendNow(hud));
+      if (verdict.submit) {
+        fuseLit = true; // the watch loop must not light a second one
+        return burn(hud, false);
+      }
       const gap = questions().find((q) => q.required && !answered(q));
       const target = (gap && gap.el) || submitButton();
       if (target) {
