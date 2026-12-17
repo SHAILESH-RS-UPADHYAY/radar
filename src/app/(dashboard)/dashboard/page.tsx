@@ -219,8 +219,12 @@ function PageTitle({
 /** A tab opened later than this after the last load fetches fresh cards; sooner, it shows the ones in memory. */
 const TAB_FRESH_MS = 10 * 60_000;
 
+// Below lg its panels join the page's own column (contents), so the ones marked AFTER_LIST can follow the list there
+// instead of pushing it two screens down a phone. Until xl the header has a second row of tabs, so it sits lower.
 const SIDEBAR =
-  'space-y-5 lg:sticky lg:top-24 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:overscroll-contain lg:p-px';
+  'space-y-5 max-lg:contents max-lg:space-y-0 lg:sticky lg:top-32 lg:max-h-[calc(100dvh-9rem)] lg:overflow-y-auto lg:overscroll-contain lg:p-px xl:top-24 xl:max-h-[calc(100dvh-7rem)]';
+/** A sidebar panel that reads after the list on phones and tablets. */
+const AFTER_LIST = 'max-lg:order-1';
 
 /** Preferences' gear spins from the click until the page opens (it waits on a server round trip). */
 function GearHint() {
@@ -1094,9 +1098,10 @@ export default function DashboardPage() {
             <RadarLogo />
           </Link>
 
+          {/* One row from xl up; below it the tabs get a row of their own (they wrapped and spilled off an iPad). */}
           <nav
             data-tour="tabs"
-            className="hidden items-center border border-phosphor/20 md:flex"
+            className="hidden items-center border border-phosphor/20 xl:flex"
             aria-label="Dashboard sections"
           >
             {TABS.map((t) => (
@@ -1105,7 +1110,7 @@ export default function DashboardPage() {
                 onClick={() => openTab(t.key)}
                 aria-current={primaryTab === t.key ? 'page' : undefined}
                 className={
-                  'px-4 py-2 font-mono text-[11px] font-bold tracking-[0.2em] transition-colors ' +
+                  'px-4 py-2 font-mono text-[11px] font-bold tracking-[0.2em] whitespace-nowrap transition-colors ' +
                   (primaryTab === t.key ? 'bg-phosphor text-black' : 'text-dim hover:text-phosphor')
                 }
               >
@@ -1119,17 +1124,19 @@ export default function DashboardPage() {
               data-tour="zeroday"
               href="/zero-day"
               title="ZERO-DAY: today's jobs filled and checked one after another"
-              className="hidden border border-phosphor/20 px-3 py-2 font-mono text-[11px] tracking-[0.2em] text-dim transition-colors hover:border-phosphor/60 hover:text-phosphor md:inline-block"
+              className="hidden border border-phosphor/20 px-3 py-2 font-mono text-[11px] tracking-[0.2em] whitespace-nowrap text-dim transition-colors hover:border-phosphor/60 hover:text-phosphor md:inline-block"
             >
               ◈ ZERO-DAY
             </Link>
+            {/* The word goes where the row is tight: phones, and beside the tabs until 2xl. */}
             <Link
               data-tour="prefs"
               href="/settings"
-              className="group flex items-center gap-2 border border-phosphor/20 px-3 py-2 font-mono text-[11px] tracking-[0.2em] text-dim transition-colors hover:border-phosphor/60 hover:text-phosphor"
+              aria-label="Preferences"
+              className="group flex items-center gap-2 border border-phosphor/20 px-3 py-2 font-mono text-[11px] tracking-[0.2em] whitespace-nowrap text-dim transition-colors hover:border-phosphor/60 hover:text-phosphor"
             >
               <GearHint />
-              <span className="hidden sm:inline">PREFERENCES</span>
+              <span className="hidden sm:inline xl:max-2xl:hidden">PREFERENCES</span>
             </Link>
             {scanButton}
             <UserButton
@@ -1139,7 +1146,11 @@ export default function DashboardPage() {
         </div>
 
         {/* Five sections in one row: the name over its count, so every tab is the same height on a phone. */}
-        <nav className="grid grid-cols-5 border-t border-phosphor/10 md:hidden" aria-label="Dashboard sections">
+        <nav
+          data-tour="tabs"
+          className="grid grid-cols-5 border-t border-phosphor/10 xl:hidden"
+          aria-label="Dashboard sections"
+        >
           {TABS.map((t) => (
             <button
               key={t.key}
@@ -1216,7 +1227,7 @@ export default function DashboardPage() {
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -16, transition: { duration: 0.15 } }}
-              className="grid items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)] xl:gap-8"
+              className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)] xl:gap-8"
             >
               <aside className={SIDEBAR}>
                 <RouteSwitch value={route} onChange={setRoute} counts={piles(discovery)} />
@@ -1385,7 +1396,13 @@ export default function DashboardPage() {
                   </p>
                 </HudPanel>
 
-                <HudPanel label="SIGNAL://QUALITY" tone="info" status="ALL LANES" bodyClassName="space-y-3 p-5">
+                <HudPanel
+                  label="SIGNAL://QUALITY"
+                  tone="info"
+                  status="ALL LANES"
+                  className={AFTER_LIST}
+                  bodyClassName="space-y-3 p-5"
+                >
                   {quality.map((q) => (
                     <div key={q.label} className="font-mono">
                       <div className="flex justify-between text-[10px] tracking-[0.25em]">
@@ -1405,12 +1422,18 @@ export default function DashboardPage() {
                 </HudPanel>
 
                 {heldList.length > 0 && (
-                  <HudPanel label="CAP://PER COMPANY" status={PER_COMPANY + ' MAX'} tone="info" bodyClassName="p-5">
+                  <HudPanel
+                    label="CAP://PER COMPANY"
+                    status={PER_COMPANY + ' MAX'}
+                    tone="info"
+                    className={AFTER_LIST}
+                    bodyClassName="p-5"
+                  >
                     <p className="text-sm leading-relaxed text-dim">
                       One employer never floods this list: each shows its best {PER_COMPANY} roles, one fewer per
                       application you sent there, none after {PER_COMPANY}. Pick a company to see all its roles.
                     </p>
-                    <ul className="mt-4 space-y-1.5 font-mono text-[11px]">
+                    <ul className="mt-3 font-mono text-[11px]">
                       {heldList.slice(0, 8).map(([company, count]) => {
                         const sent = appliedPerCompany.get(company) || 0;
                         return (
@@ -1419,7 +1442,7 @@ export default function DashboardPage() {
                               type="button"
                               onClick={() => showCompany(company)}
                               title="List every role from this company"
-                              className="group flex w-full items-baseline justify-between gap-3 text-left"
+                              className="group flex min-h-6 w-full items-center justify-between gap-3 text-left"
                             >
                               <span className="truncate capitalize text-ink/85 transition-colors group-hover:text-phosphor">
                                 {company}
@@ -1549,7 +1572,7 @@ export default function DashboardPage() {
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -16, transition: { duration: 0.15 } }}
-              className="grid items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)] xl:gap-8"
+              className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)] xl:gap-8"
             >
               <aside className={'min-w-0 ' + SIDEBAR}>
                 <RouteSwitch value={route} onChange={setRoute} counts={piles(filteredSaved)} />
@@ -1606,7 +1629,12 @@ export default function DashboardPage() {
                   />
                 )}
 
-                <HudPanel label="VAULT://STATUS" status={autoVault ? 'AUTO' : 'MANUAL'} bodyClassName="p-5">
+                <HudPanel
+                  label="VAULT://STATUS"
+                  status={autoVault ? 'AUTO' : 'MANUAL'}
+                  className={AFTER_LIST}
+                  bodyClassName="p-5"
+                >
                   <dl className="grid grid-cols-2 gap-x-4 gap-y-5 font-mono">
                     {vaultStats.map(([k, v]) => (
                       <div key={k}>
@@ -1623,11 +1651,13 @@ export default function DashboardPage() {
                   </Link>
                 </HudPanel>
                 {today.length > 1 && (
-                  <TodayPanel
-                    today={today}
-                    onOpen={setBriefingId}
-                    onInfiltrate={() => startRun(today.map((m) => m.id))}
-                  />
+                  <div className={AFTER_LIST}>
+                    <TodayPanel
+                      today={today}
+                      onOpen={setBriefingId}
+                      onInfiltrate={() => startRun(today.map((m) => m.id))}
+                    />
+                  </div>
                 )}
                 <div className="hidden lg:block">{tunePanel}</div>
               </aside>
@@ -1715,7 +1745,7 @@ export default function DashboardPage() {
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -16, transition: { duration: 0.15 } }}
-              className="grid items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)] xl:gap-8"
+              className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)] xl:gap-8"
             >
               <aside className={SIDEBAR}>
                 <RouteSwitch value={route} onChange={setRoute} counts={piles(candidates)} />
@@ -1725,6 +1755,8 @@ export default function DashboardPage() {
                     engine === null ? 'NO AI KEY' : engine ? 'ENGINE · ' + engine.name.toUpperCase() : 'HONEST MODE'
                   }
                   tone={engine === null ? 'alert' : 'warn'}
+                  // Without an AI key it explains why OVERCLOCK is off, so it stays above the list.
+                  className={engine === null ? '' : AFTER_LIST}
                   bodyClassName="space-y-3 p-5"
                 >
                   {engine === null && (
@@ -1745,7 +1777,13 @@ export default function DashboardPage() {
                     the Vault with the tailored resume attached.
                   </p>
                 </HudPanel>
-                <HudPanel label="GAP://RADAR" status={gapRadar.length + ' SKILLS'} tone="info" bodyClassName="p-5">
+                <HudPanel
+                  label="GAP://RADAR"
+                  status={gapRadar.length + ' SKILLS'}
+                  tone="info"
+                  className={AFTER_LIST}
+                  bodyClassName="p-5"
+                >
                   {gapRadar.length === 0 ? (
                     <p className="text-sm text-dim">No repeated gaps across your near-misses.</p>
                   ) : (

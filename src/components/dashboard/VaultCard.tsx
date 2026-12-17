@@ -124,7 +124,7 @@ export function VaultCard({
               target="_blank"
               rel="noreferrer"
               title="A free Chrome extension: one click opens the form already filled. Two-minute setup, shown step by step."
-              className="py-1 text-center font-mono text-[10px] tracking-[0.2em] text-dim transition-colors hover:text-phosphor"
+              className="min-h-6 py-1 text-center font-mono text-[10px] tracking-[0.2em] text-dim transition-colors hover:text-phosphor"
             >
               ↯ GET ONE-CLICK HACK
             </a>
@@ -139,7 +139,7 @@ export function VaultCard({
           <button
             onClick={() => onAction(match.id, 'MARK_APPLIED')}
             title="You applied to this outside RADAR: log it in C2 · OPS (it counts toward the company's two)"
-            className="py-1 font-mono text-[10px] tracking-[0.2em] text-dim transition-colors hover:text-phosphor"
+            className="min-h-6 py-1 font-mono text-[10px] tracking-[0.2em] text-dim transition-colors hover:text-phosphor"
           >
             ALREADY APPLIED
           </button>

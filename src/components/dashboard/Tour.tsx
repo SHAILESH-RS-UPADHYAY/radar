@@ -29,11 +29,11 @@ const STOPS: { target: string; title: string; text: string }[] = [
   },
 ];
 
-const find = (target: string) => {
-  const el = document.querySelector<HTMLElement>(`[data-tour="${target}"]`);
-  const r = el?.getBoundingClientRect();
-  return r && r.width > 0 ? r : null;
-};
+// The first copy on screen: the tabs have one row for wide screens and one for the rest.
+const find = (target: string) =>
+  [...document.querySelectorAll<HTMLElement>(`[data-tour="${target}"]`)]
+    .map((el) => el.getBoundingClientRect())
+    .find((r) => r.width > 0) ?? null;
 
 export function Tour({ hold = false }: { hold?: boolean }) {
   const { isLoaded, userId } = useAuth();

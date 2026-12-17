@@ -110,7 +110,7 @@ export function DiscoveryCard({
               target="_blank"
               rel="noreferrer"
               title="A free Chrome extension: one click opens the form already filled. Two-minute setup, shown step by step."
-              className="py-1 text-center font-mono text-[10px] tracking-[0.2em] text-dim transition-colors hover:text-phosphor max-sm:py-3"
+              className="min-h-6 py-1 text-center font-mono text-[10px] tracking-[0.2em] text-dim transition-colors hover:text-phosphor max-sm:py-3"
             >
               ↯ GET ONE-CLICK HACK
             </a>
@@ -125,14 +125,14 @@ export function DiscoveryCard({
           <div className="grid grid-cols-2 gap-2 sm:contents">
             <button
               onClick={() => onAction(match.id, 'DISMISS')}
-              className="py-1 font-mono text-[10px] tracking-[0.2em] text-dim transition-colors hover:text-hud-red max-sm:border max-sm:border-phosphor/15 max-sm:py-3"
+              className="min-h-6 py-1 font-mono text-[10px] tracking-[0.2em] text-dim transition-colors hover:text-hud-red max-sm:border max-sm:border-phosphor/15 max-sm:py-3"
             >
               NOT FOR ME
             </button>
             <button
               onClick={() => onAction(match.id, 'MARK_APPLIED')}
               title="You applied to this outside RADAR: log it in C2 · OPS (it counts toward the company's two)"
-              className="py-1 font-mono text-[10px] tracking-[0.2em] text-dim transition-colors hover:text-phosphor max-sm:border max-sm:border-phosphor/15 max-sm:py-3"
+              className="min-h-6 py-1 font-mono text-[10px] tracking-[0.2em] text-dim transition-colors hover:text-phosphor max-sm:border max-sm:border-phosphor/15 max-sm:py-3"
             >
               ALREADY APPLIED
             </button>
