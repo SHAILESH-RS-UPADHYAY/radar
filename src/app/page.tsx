@@ -335,7 +335,11 @@ function Transmissions() {
             key={k}
             onClick={() => setI(k)}
             aria-label={'Transmission ' + (k + 1)}
-            className={'h-1 transition-all duration-300 ' + (k === i ? 'w-8 bg-phosphor' : 'w-3 bg-phosphor/25')}
+            // The bar stays 4px; the padding (painted clear) makes it a 24px tap target without moving anything.
+            className={
+              '-mx-1.5 -my-2.5 box-content h-1 bg-clip-content px-1.5 py-2.5 transition-all duration-300 ' +
+              (k === i ? 'w-8 bg-phosphor' : 'w-3 bg-phosphor/25')
+            }
           />
         ))}
       </div>
@@ -498,7 +502,7 @@ export default function LandingPage() {
               handful worth your time.
             </SectionHeader>
           </motion.div>
-          <div className="mt-14 grid gap-6 md:grid-cols-3">
+          <div className="mt-14 grid gap-6 lg:grid-cols-3">
             {MODULES.map((m, i) => (
               <motion.div key={m.code} {...reveal} transition={{ ...reveal.transition, delay: i * 0.1 }}>
                 <Link href={`/system#${m.anchor}`} className="group block h-full">
@@ -534,7 +538,7 @@ export default function LandingPage() {
         </section>
 
         {/* PREVIEW: a sample match on the real card */}
-        <section className="relative mx-auto grid max-w-[1280px] items-center gap-10 px-4 pb-24 sm:px-6 sm:pb-32 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.5fr)] lg:gap-14">
+        <section className="relative mx-auto grid max-w-[1280px] grid-cols-1 items-center gap-10 px-4 pb-24 sm:px-6 sm:pb-32 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.5fr)] lg:gap-14">
           <motion.div {...reveal}>
             <SectionHeader index="03" kicker="PREVIEW" title="Every score explains itself.">
               No black box. Each match shows the number, the reasons behind it and what to do next.
@@ -573,7 +577,7 @@ export default function LandingPage() {
             </SectionHeader>
             <Link
               href="/architecture"
-              className="shrink-0 font-mono text-[11px] tracking-[0.25em] text-phosphor/70 transition-colors hover:text-phosphor"
+              className="-my-1 shrink-0 py-1 font-mono text-[11px] tracking-[0.25em] text-phosphor/70 transition-colors hover:text-phosphor"
             >
               $ cat /architecture →
             </Link>
@@ -613,7 +617,7 @@ export default function LandingPage() {
         </section>
 
         {/* DIFF */}
-        <section className="relative mx-auto grid max-w-[1280px] items-center gap-10 px-4 pb-24 sm:px-6 sm:pb-32 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.5fr)] lg:gap-14">
+        <section className="relative mx-auto grid max-w-[1280px] grid-cols-1 items-center gap-10 px-4 pb-24 sm:px-6 sm:pb-32 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.5fr)] lg:gap-14">
           <motion.div {...reveal}>
             <SectionHeader index="05" kicker="DIFF" title="Us vs. everyone else.">
               Job boards show you reposts, days late, ranked by keywords. RADAR reads the source feeds, scores every job
@@ -656,7 +660,7 @@ export default function LandingPage() {
         </section>
 
         {/* SIGNAL DECK: telemetry beside the rotating transmissions */}
-        <section className="relative mx-auto grid max-w-[1280px] gap-6 px-4 pb-24 sm:px-6 sm:pb-32 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
+        <section className="relative mx-auto grid max-w-[1280px] grid-cols-1 gap-6 px-4 pb-24 sm:px-6 sm:pb-32 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
           <div className="grid grid-cols-2 border border-phosphor/20 bg-black/60">
             {STATS.map((s, i) => (
               <motion.div
@@ -678,14 +682,14 @@ export default function LandingPage() {
         </section>
 
         {/* FAQ */}
-        <section className="relative mx-auto grid max-w-[1280px] items-start gap-10 px-4 pb-24 sm:px-6 sm:pb-32 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.5fr)] lg:gap-14">
+        <section className="relative mx-auto grid max-w-[1280px] grid-cols-1 items-start gap-10 px-4 pb-24 sm:px-6 sm:pb-32 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.5fr)] lg:gap-14">
           <motion.div {...reveal} className="lg:sticky lg:top-28">
             <SectionHeader index="06" kicker="MAN RADAR" title="Frequently asked.">
               Short answers here. The exact scoring rules, thresholds and data handling live in the protocol spec.
             </SectionHeader>
             <Link
               href="/protocol"
-              className="mt-6 inline-block font-mono text-[11px] tracking-[0.25em] text-phosphor/70 transition-colors hover:text-phosphor"
+              className="-mb-1 mt-5 inline-block py-1 font-mono text-[11px] tracking-[0.25em] text-phosphor/70 transition-colors hover:text-phosphor"
             >
               $ cat /protocol →
             </Link>

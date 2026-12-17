@@ -83,7 +83,7 @@ export function EngineFlow() {
   }, []);
 
   return (
-    <div className="mt-14 grid gap-10 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-14">
+    <div className="mt-14 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-14">
       {/* The rail: sticky on wide screens. */}
       <div className="lg:sticky lg:top-28 lg:self-start">
         <HudPanel
