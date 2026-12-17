@@ -8,8 +8,9 @@ import { FooterRotator } from './footer/FooterRotator';
  * comes back every other hour, with the CRT BIOS screen and the cockpit HUD taking the hours between.
  */
 export function SiteFooter() {
+  // Below 1360px the look button (fixed bottom right, see SiteNav) would sit on the last line: leave it room.
   return (
-    <footer className="relative overflow-hidden border-t border-phosphor/20 bg-black">
+    <footer className="relative overflow-hidden border-t border-phosphor/20 bg-black max-[1360px]:pb-16">
       <FooterRotator
         looks={[
           <CircuitLook key="circuit" />,
