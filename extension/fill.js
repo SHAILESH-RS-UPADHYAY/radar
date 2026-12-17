@@ -1218,6 +1218,7 @@
     root.innerHTML = `<style>
       :host{all:initial}[hidden]{display:none!important}
       .hud{position:relative;width:350px;max-width:calc(100vw - 32px);background:rgba(2,7,3,.95);border:1px solid rgba(0,255,65,.45);
+        display:flex;flex-direction:column;max-height:calc(100vh - 32px);
         color:#d9ffe0;font:12px/1.55 "JetBrains Mono","Cascadia Code",Consolas,ui-monospace,monospace;overflow:hidden;
         box-shadow:0 0 0 1px rgba(0,0,0,.6),0 22px 70px rgba(0,0,0,.7),0 0 42px rgba(0,255,65,.16);backdrop-filter:blur(8px);
         transition:box-shadow .3s ease;animation:boot .7s steps(7) both,edge 3s ease-in-out .7s infinite}
@@ -1230,7 +1231,7 @@
       .dragging .corner{border-color:#22D3EE}
       .trace{position:absolute;right:10px;bottom:4px;z-index:4;font-size:9px;letter-spacing:.14em;color:#22D3EE;opacity:0;transition:opacity .2s}
       .dragging .trace{opacity:1}
-      .hex{height:12px;overflow:hidden;font-size:9px;letter-spacing:.1em;color:rgba(0,255,65,.4);padding:0 10px;white-space:nowrap;
+      .hex{flex:none;height:12px;overflow:hidden;font-size:9px;letter-spacing:.1em;color:rgba(0,255,65,.4);padding:0 10px;white-space:nowrap;
         border-bottom:1px solid rgba(0,255,65,.1)}
       .dragging .hex{color:#22D3EE}
       .hud:before{content:"";position:absolute;inset:0;pointer-events:none;z-index:2;
@@ -1250,7 +1251,8 @@
       .sig{display:flex;gap:2px;align-items:flex-end;height:10px}.sig i{width:2px;background:#00FF41;animation:sig 1.2s ease-in-out infinite}
       .sig i:nth-child(1){height:3px}.sig i:nth-child(2){height:6px;animation-delay:.15s}.sig i:nth-child(3){height:9px;animation-delay:.3s}
       .state{font-size:9px;letter-spacing:.2em;padding:1px 6px;border:1px solid currentColor;color:#FACC15;white-space:nowrap}
-      .min{all:unset;cursor:pointer;color:#8fae95;padding:0 4px;font-size:14px;line-height:1;transition:transform .35s ease,color .2s}
+      .min{all:unset;cursor:pointer;color:#8fae95;display:grid;place-items:center;width:20px;height:20px;font-size:14px;line-height:1;
+        transition:transform .35s ease,color .2s}
       .min:hover{color:#00FF41}.closed .min{transform:rotate(180deg)}
       .x{all:unset;box-sizing:border-box;cursor:pointer;flex:none;display:grid;place-items:center;width:20px;height:20px;margin-left:2px;
         border:1px solid rgba(143,174,149,.35);color:#8fae95;transition:color .15s,border-color .15s,background .15s,box-shadow .15s}
@@ -1287,16 +1289,18 @@
       button.quit{display:flex;align-items:center;justify-content:center;gap:8px;border-color:rgba(255,85,85,.45);color:#ff8a8a}
       button.quit svg{width:9px;height:9px;stroke:currentColor;stroke-width:2}
       button.quit:hover{background:rgba(255,85,85,.1);color:#FF5555;border-color:#FF5555}
-      .fold{display:grid;grid-template-rows:1fr;transition:grid-template-rows .38s cubic-bezier(.2,.8,.2,1),opacity .3s ease}
+      .fold{display:grid;grid-template-rows:1fr;min-height:0;transition:grid-template-rows .38s cubic-bezier(.2,.8,.2,1),opacity .3s ease}
       .closed .fold{grid-template-rows:0fr;opacity:0}
-      .fold>div{overflow:hidden;min-height:0}
+      /* Never taller than the window: on a short screen the log and NEEDS YOU scroll, the header and SUBMIT stay. */
+      .fold>div,.body,.needs{display:flex;flex-direction:column;min-height:0}
+      .fold>div{overflow:hidden}
       .body{padding:8px 10px 10px;position:relative}.log{min-height:60px;max-height:200px;overflow:auto;scrollbar-width:thin}
+      .list{overflow:auto;scrollbar-width:thin}
       .line{white-space:pre-wrap;word-break:break-word;animation:in .25s ease}.tag{color:#6b8f73}
       .ok{color:#00FF41}.ai{color:#22D3EE}.you{color:#FACC15}.err{color:#FF5555}.dim{color:#6b8f73}
       .needs{margin-top:8px;border-top:1px dashed rgba(250,204,21,.35);padding-top:6px}
       .needs b{display:block;font-weight:600;font-size:10px;letter-spacing:.22em;color:#FACC15;margin-bottom:3px}
-      .need{display:flex;align-items:center;gap:6px}
-      .jump{all:unset;flex:1;min-width:0;box-sizing:border-box;cursor:pointer;color:#f5f0c8;padding:2px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .jump{all:unset;display:block;width:100%;box-sizing:border-box;cursor:pointer;color:#f5f0c8;padding:2px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
       .jump:hover{color:#FACC15}
       .answer input:focus{border-color:#FACC15;box-shadow:0 0 12px rgba(250,204,21,.35)}
       .answer{display:flex;gap:6px;margin:4px 0 6px;animation:in .2s ease}
@@ -1333,8 +1337,8 @@
       .arm .bar{height:3px;background:#FF2A6D;box-shadow:0 0 12px #FF2A6D;margin:10px 0 14px;transform-origin:left;animation:drain 5s linear forwards}
       .arm .j{font-size:10px;color:#c9a3ae;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;animation:rise .4s .5s both}
       .arm>div{pointer-events:auto;cursor:grab;touch-action:none;transition:scale .18s cubic-bezier(.2,.9,.3,1.2),box-shadow .18s}
-      .arm.held>div{cursor:grabbing;scale:1.035;box-shadow:0 0 0 1px #FF2A6D,0 30px 90px rgba(0,0,0,.8),0 0 70px rgba(255,42,109,.45)}
-      .arm.held .t{animation:glitch .25s steps(1) infinite}
+      .arm.grab>div{cursor:grabbing;scale:1.035;box-shadow:0 0 0 1px #FF2A6D,0 30px 90px rgba(0,0,0,.8),0 0 70px rgba(255,42,109,.45)}
+      .arm.grab .t{animation:glitch .25s steps(1) infinite}
       .arm button{cursor:pointer}
       .arm .row{margin-top:0}.arm button.go{background:#FF2A6D;border-color:#FF2A6D;color:#000}
       .arm .row .btn{animation:rise .35s .55s both}.arm .row .btn+.btn{animation-delay:.62s}.arm .row .btn+.btn+.btn{animation-delay:.69s}
@@ -1368,8 +1372,9 @@
         50%{clip-path:inset(44% 0 44% 0);transform:translateX(30px) scaleY(.7);opacity:1;filter:hue-rotate(205deg) brightness(1.6);animation-timing-function:cubic-bezier(.5,0,1,.5)}
         100%{clip-path:inset(50% 0 50% 0);transform:translateX(-150%) scaleY(.2);opacity:0;filter:hue-rotate(205deg) brightness(1.6)}}
       .fuse .row{display:flex;gap:6px}.fuse .row .btn{flex:1;padding-left:4px;padding-right:4px}
-      .fuse.held>div{border-color:#00FF41;animation-play-state:paused}
-      .fuse.held .t{color:#8a8a8a;text-shadow:none}.fuse.held b{color:#00FF41;animation-play-state:paused}
+      /* Held pauses only the looping glow and glitch: a card that opens held (REVIEW BEFORE SEND) still boots in. */
+      .fuse.held>div{border-color:#00FF41;animation-play-state:running,paused}
+      .fuse.held .t{color:#8a8a8a;text-shadow:none}.fuse.held b{color:#00FF41;animation-play-state:running,paused}
       .fuse.held .fill{background:#555;box-shadow:none}
       @media (max-width:760px){.arm{place-items:end center;padding:0 0 12px}}
       .bye{pointer-events:none;transform-origin:50% 50%;animation:powerdown .85s cubic-bezier(.7,0,.3,1) forwards}
@@ -1433,26 +1438,39 @@
         // the default spot
       }
       const set = () => (card.style.translate = `${x}px ${y}px`);
-      // How far the card may go each way from where the layout puts it.
+      // How far the card may go each way from where the layout puts it. Offsets, not the drawn box: the card is
+      // measured the moment it opens, while its boot-in still slides it 110% to the left.
       const room = () => {
-        card.style.translate = '0px 0px';
-        const r = card.getBoundingClientRect();
-        set();
-        return { x0: 8 - r.left, x1: innerWidth - 8 - r.right, y0: 8 - r.top, y1: innerHeight - 8 - r.bottom };
+        const o = box.getBoundingClientRect();
+        const [l, t] = [o.left + card.offsetLeft, o.top + card.offsetTop];
+        return {
+          x0: 8 - l,
+          x1: innerWidth - 8 - l - card.offsetWidth,
+          y0: 8 - t,
+          y1: innerHeight - 8 - t - card.offsetHeight,
+        };
       };
       const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
       // Past an edge it gives less and less, never more than 80px (a rubber band, not a wall).
       const give = (d) => 80 * (1 - Math.exp(-d / 250));
       const stretch = (v, lo, hi) => (v < lo ? lo - give(lo - v) : v > hi ? hi + give(v - hi) : v);
-      let b = room();
-      [x, y] = [clamp(x, b.x0, b.x1), clamp(y, b.y0, b.y1)];
-      set();
+      let b;
+      // On screen when it opens, and again whenever the window shrinks.
+      const fit = () => {
+        if (!box.isConnected) return removeEventListener('resize', fit);
+        cancelAnimationFrame(raf);
+        b = room();
+        [x, y] = [clamp(x, b.x0, b.x1), clamp(y, b.y0, b.y1)];
+        set();
+      };
+      fit();
+      addEventListener('resize', fit);
       card.addEventListener('pointerdown', (e) => {
         if (e.target.closest('button') || e.button > 0) return;
         cancelAnimationFrame(raf);
         b = room();
         card.setPointerCapture(e.pointerId);
-        box.classList.add('held');
+        box.classList.add('grab');
         const [sx, sy] = [e.clientX - x, e.clientY - y];
         let [vx, vy, lt] = [0, 0, e.timeStamp];
         const move = (m) => {
@@ -1466,7 +1484,7 @@
         };
         const up = () => {
           card.removeEventListener('pointermove', move);
-          box.classList.remove('held');
+          box.classList.remove('grab');
           // Where the throw would carry it, kept on screen.
           const tx = clamp(calm ? x : x + vx * 160, b.x0, b.x1);
           const ty = clamp(calm ? y : y + vy * 160, b.y0, b.y1);
@@ -1591,6 +1609,8 @@
     } catch {
       // no storage on this page: the default corner
     }
+    // A dragged panel stays reachable when the window shrinks (snapped to half the screen, a smaller laptop).
+    addEventListener('resize', () => host.style.left && place(parseFloat(host.style.left), parseFloat(host.style.top)));
     $('header').addEventListener('pointerdown', (e) => {
       if (e.target.closest('button')) return;
       const r = host.getBoundingClientRect();
