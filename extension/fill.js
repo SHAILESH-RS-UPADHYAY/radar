@@ -1320,7 +1320,7 @@
       @keyframes jolt{0%{transform:translate(1px,0);filter:drop-shadow(-2px 0 rgba(255,42,109,.5))}
         100%{transform:translate(-1px,0);filter:drop-shadow(2px 0 rgba(34,211,238,.5))}}
       @keyframes glitch{0%,96%{text-shadow:none}97%{text-shadow:-2px 0 #FF2A6D,2px 0 #22D3EE}98%{text-shadow:2px 0 #FF2A6D,-2px 0 #22D3EE}}
-      .arm{position:fixed;inset:0;z-index:9;display:grid;place-items:center start;padding:0 20px;pointer-events:none}
+      .arm{position:fixed;inset:0;z-index:9;display:grid;place-items:center start;padding:0 20px;pointer-events:none;font:12px/1.55 "JetBrains Mono","Cascadia Code",Consolas,ui-monospace,monospace}
       .arm>div{position:relative;width:330px;max-width:calc(100vw - 32px);border:1px solid #FF2A6D;background:rgba(10,2,5,.96);padding:18px;
         text-align:center;box-shadow:0 0 60px rgba(255,42,109,.35);pointer-events:auto;
         animation:armIn .62s cubic-bezier(.2,.9,.25,1.1) both,breathe 1.1s ease-in-out .7s infinite alternate}
