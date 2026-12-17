@@ -67,7 +67,15 @@ export function ApplicationKitSection({
   kit: ApplicationKit | null;
   onSave: (next: ApplicationKit) => void;
 }) {
-  const set = kit ? Object.values(kit).filter(Boolean).length : 0;
+  // Only the answers this panel shows count (learned answers live in the same object but are not fields here).
+  const keys = [
+    ...GROUPS.flatMap((g) => g.fields.map(([k]) => k)),
+    'needs_sponsorship',
+    'willing_to_relocate',
+    'voice_notes',
+    'cover_letter',
+  ] as const;
+  const set = kit ? keys.filter((k) => kit[k]).length : 0;
   const extension = useExtension();
   // The resume PDF kept in this browser (set when you upload it): attached when a job has no tailored resume.
   const resumeFile = useKeptResume();
@@ -85,7 +93,7 @@ export function ApplicationKitSection({
     <HudPanel
       id="kit"
       label="CONFIG://05 · APPLICATION_KIT"
-      status={kit ? `${set} / 15 SET` : 'NEEDS MIGRATION'}
+      status={kit ? `${set} / ${keys.length} SET` : 'NEEDS MIGRATION'}
       tone={!kit ? 'warn' : set >= 6 ? 'ok' : 'idle'}
       className="min-w-0 scroll-mt-24 xl:col-span-2"
     >
@@ -103,7 +111,7 @@ export function ApplicationKitSection({
           {GROUPS.map((g) => (
             <fieldset key={g.title}>
               <legend className="mb-3 font-mono text-[10px] tracking-[0.35em] text-phosphor/80">{g.title}</legend>
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="grid items-end gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 {g.fields.map(([k, name, placeholder]) => (
                   <label key={k}>
                     <span className={label}>{name}</span>
@@ -123,7 +131,7 @@ export function ApplicationKitSection({
 
           <fieldset>
             <legend className="mb-3 font-mono text-[10px] tracking-[0.35em] text-phosphor/80">WORK</legend>
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="grid items-end gap-4 sm:grid-cols-2 xl:grid-cols-4">
               {(
                 [
                   ['needs_sponsorship', 'NEED VISA SPONSORSHIP?'],

@@ -592,8 +592,14 @@ export default function SettingsPage() {
             </HudPanel>
           </div>
         ) : (
-          <div className="mt-8 grid items-start gap-6 lg:grid-cols-[300px_minmax(0,1fr)] xl:gap-8">
-            <aside className="space-y-6 lg:sticky lg:top-24">
+          <div className="mt-8 grid grid-cols-1 items-start gap-6 lg:grid-cols-[300px_minmax(0,1fr)] xl:gap-8">
+            {/* Sticky beside the sections; on a short laptop it scrolls inside itself, above the save bar when it shows. */}
+            <aside
+              className={
+                'custom-scrollbar min-w-0 space-y-6 lg:sticky lg:top-24 lg:overflow-y-auto lg:overscroll-contain lg:p-px ' +
+                (showBar ? 'lg:max-h-[calc(100dvh-11rem)]' : 'lg:max-h-[calc(100dvh-7rem)]')
+              }
+            >
               <HudPanel
                 label="PROFILE://STRENGTH"
                 status={strength >= 80 ? 'STRONG' : strength >= 50 ? 'PARTIAL' : 'WEAK'}
@@ -612,13 +618,13 @@ export default function SettingsPage() {
                     style={{ width: strength + '%' }}
                   />
                 </div>
-                <ul className="mt-5 space-y-2.5 font-mono text-xs max-sm:space-y-0">
+                <ul className="mt-4 space-y-0.5 font-mono text-xs max-sm:space-y-0">
                   {checks.map((c) => (
                     <li key={c.id}>
                       <a
                         href={'#' + c.id}
                         className={
-                          'flex items-center justify-between gap-3 transition-colors max-sm:py-2 ' +
+                          'flex items-center justify-between gap-3 py-1 transition-colors max-sm:py-2 ' +
                           (c.done ? 'text-phosphor/75' : 'text-hud-amber hover:text-white')
                         }
                       >
@@ -645,7 +651,7 @@ export default function SettingsPage() {
                     <li key={id}>
                       <a
                         href={'#' + id}
-                        className="text-[11px] tracking-[0.2em] text-phosphor/60 transition-colors hover:text-phosphor"
+                        className="block py-1 text-[11px] tracking-[0.2em] text-phosphor/60 transition-colors hover:text-phosphor"
                       >
                         <span className="text-dim">{String(i + 1).padStart(2, '0')} </span>
                         {label}
@@ -656,7 +662,7 @@ export default function SettingsPage() {
               </nav>
             </aside>
 
-            <div className="grid gap-6 xl:grid-cols-2">
+            <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
               <Section
                 id="roles"
                 n="01"
@@ -813,7 +819,7 @@ export default function SettingsPage() {
                       max={20}
                       value={profile.experience_years}
                       aria-label="Years of experience"
-                      className="mt-2 w-full accent-phosphor"
+                      className="mt-1 -mb-1 h-6 w-full accent-phosphor"
                       onChange={(e) => setProfile({ ...profile, experience_years: Number(e.target.value) })}
                       onPointerUp={() => save({ experience_years: profile.experience_years }, 'Experience')}
                       onKeyUp={() => save({ experience_years: profile.experience_years }, 'Experience')}
@@ -886,7 +892,7 @@ export default function SettingsPage() {
                     value={profile.vault_min_score}
                     disabled={!profile.auto_vault}
                     aria-label="Minimum match score for auto-vault"
-                    className="mt-2 w-full accent-phosphor"
+                    className="mt-1 -mb-1 h-6 w-full accent-phosphor"
                     onChange={(e) => setProfile({ ...profile, vault_min_score: Number(e.target.value) })}
                     onPointerUp={() => save({ vault_min_score: profile.vault_min_score }, 'Minimum score')}
                     onKeyUp={() => save({ vault_min_score: profile.vault_min_score }, 'Minimum score')}
@@ -949,7 +955,7 @@ export default function SettingsPage() {
                         value={profile.overclock_daily_cap}
                         disabled={!profile.auto_overclock}
                         aria-label="Auto-OVERCLOCK tailorings per day"
-                        className="mt-2 w-full accent-phosphor"
+                        className="mt-1 -mb-1 h-6 w-full accent-phosphor"
                         onChange={(e) => setProfile({ ...profile, overclock_daily_cap: Number(e.target.value) })}
                         onPointerUp={() => save({ overclock_daily_cap: profile.overclock_daily_cap }, 'Daily cap')}
                         onKeyUp={() => save({ overclock_daily_cap: profile.overclock_daily_cap }, 'Daily cap')}

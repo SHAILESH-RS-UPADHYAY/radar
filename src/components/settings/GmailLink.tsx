@@ -167,7 +167,7 @@ export function GmailLink({ onNotice }: { onNotice: (n: Notice) => void }) {
                 </li>
               ))}
             </ul>
-            <p className="mt-2 text-[11.5px] leading-relaxed text-dim">
+            <p className="mt-2 text-[11.5px] leading-relaxed text-dim [overflow-wrap:anywhere]">
               No emails from a source? Check that its alerts go to {link.email}, as email (not only as app
               notifications).
             </p>

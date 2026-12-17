@@ -119,9 +119,9 @@ export function PortfolioSection({
           </div>
 
           <div className="mt-7">
-            <div className="mb-2 flex items-center justify-between font-mono text-[10px] tracking-[0.3em]">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 font-mono text-[10px] tracking-[0.3em]">
               <span className="text-phosphor/80">BUILT://PROJECTS</span>
-              <span className="flex items-center gap-4 text-dim">
+              <span className="flex items-center gap-4 whitespace-nowrap text-dim">
                 {ghUser && portfolio.projects.length < MAX_PROJECTS && (
                   <button
                     type="button"
@@ -157,7 +157,7 @@ export function PortfolioSection({
                           href={p.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="font-mono text-sm font-bold text-white transition-colors hover:text-phosphor"
+                          className="-my-0.5 inline-block py-0.5 font-mono text-sm leading-6 font-bold text-white transition-colors hover:text-phosphor"
                         >
                           {p.name} <span className="text-phosphor/60">↗</span>
                         </a>
@@ -186,7 +186,8 @@ export function PortfolioSection({
                   e.preventDefault();
                   add();
                 }}
-                className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.4fr)_auto]"
+                // Two rows (name · link, then what you built · ADD) until the panel is wide enough for one.
+                className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.4fr)_auto]"
               >
                 <input
                   value={draft.name}
@@ -202,7 +203,7 @@ export function PortfolioSection({
                   aria-label="Project link"
                   inputMode="url"
                   spellCheck={false}
-                  className={field}
+                  className={field + ' sm:col-span-2 xl:col-span-1'}
                 />
                 <input
                   value={draft.note}
@@ -210,7 +211,7 @@ export function PortfolioSection({
                   placeholder="What you built · e.g. rebuilt checkout in Next.js"
                   aria-label="What you built"
                   maxLength={160}
-                  className={field}
+                  className={field + ' sm:col-span-2 xl:col-span-1'}
                 />
                 <button
                   type="submit"
