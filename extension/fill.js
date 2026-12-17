@@ -1762,7 +1762,12 @@
           document.addEventListener('input', edited, true);
           document.addEventListener('change', edited, true);
           t.textContent = left;
-          const timer = setInterval(() => (--left <= 0 ? end('go') : tickTo(t, left)), 1000);
+          const due = Date.now() + sec * 1000; // wall clock: a background tab throttles ticks
+          const timer = setInterval(() => {
+            left = Math.ceil((due - Date.now()) / 1000);
+            if (left <= 0) end('go');
+            else tickTo(t, left);
+          }, 250);
           box.addEventListener('click', (e) => {
             const k = e.target.closest('button')?.dataset.k;
             if (k) end(k);

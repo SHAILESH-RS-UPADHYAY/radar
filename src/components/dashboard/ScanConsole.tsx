@@ -99,7 +99,9 @@ export function ScanConsole({
     // Events are shown one at a time, at least STEP_MS apart.
     const pump = setInterval(() => {
       const now = performance.now();
-      if (!over) setElapsed(now - t0);
+      // Nothing moves once the scan has ended, so stop re-rendering the modal every 60 ms.
+      if (over) return clearInterval(pump);
+      setElapsed(now - t0);
       setTick((n) => n + 1);
       if (!queue.length || now - last < STEP_MS) return;
       last = now;
