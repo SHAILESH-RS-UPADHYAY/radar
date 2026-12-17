@@ -74,13 +74,13 @@ export function LookPicker() {
       </div>
       <a
         href="/dashboard?tour=1"
-        className="mt-5 inline-block font-mono text-[11px] tracking-[0.2em] text-phosphor/70 transition-colors hover:text-phosphor"
+        className="mt-4 inline-block py-1 font-mono text-[11px] tracking-[0.2em] text-phosphor/70 transition-colors hover:text-phosphor"
       >
         NEW HERE? REPLAY THE DASHBOARD TOUR →
       </a>
       <Link
         href="/briefing"
-        className="ml-6 mt-5 inline-block font-mono text-[11px] tracking-[0.2em] text-phosphor/70 transition-colors hover:text-phosphor"
+        className="ml-6 mt-4 inline-block py-1 font-mono text-[11px] tracking-[0.2em] text-phosphor/70 transition-colors hover:text-phosphor"
       >
         HOW RADAR WORKS: THE 5-PAGE BRIEFING →
       </Link>
