@@ -169,7 +169,7 @@ describe('fillFromProfile', () => {
     expect(fillFromProfile(field('last_name', 'Last Name'), me, '')?.value).toBe('Rao');
     expect(fillFromProfile(field('q', 'LinkedIn Profile'), me, '')?.value).toBe('https://linkedin.com/in/asha');
     expect(fillFromProfile(field('q', 'When is the earliest you would want to start?'), me, '')?.value).toBe('30 days');
-    expect(fillFromProfile(field('q', 'Expected CTC'), me, '')?.value).toBe('32 LPA INR');
+    expect(fillFromProfile(field('q', 'Expected CTC'), me, '')?.value).toBe('32 LPA (INR 32,00,000 a year)');
     expect(
       fillFromProfile(field('q', 'Will you require visa sponsorship?', 'select', ['Yes', 'No']), me, '')?.value,
     ).toBe('No');
@@ -454,12 +454,12 @@ describe('abroadPay', () => {
       'PLN 12k a month; open to discussion',
     );
   });
-  it('answers a job abroad in its currency from the posted range, and India in lakhs', () => {
+  it('answers a job abroad in its currency, near the top of the posted range, and India in lakhs', () => {
     expect(
       abroadPay({ location: 'San Francisco', salary: { min: 120000, max: 160000, currency: 'USD' } }, 'text'),
-    ).toMatch(/^USD 120k–160k/);
-    expect(abroadPay({ location: 'London', description: 'Pay: £60,000 - £80,000' }, 'text')).toMatch(/^GBP 60k–80k/);
-    expect(abroadPay({ location: 'Remote (US)', description: 'Range $90k to $110k' }, 'number')).toBe('100000');
+    ).toMatch(/^USD 160k a year/);
+    expect(abroadPay({ location: 'London', description: 'Pay: £60,000 - £80,000' }, 'text')).toMatch(/^GBP 80k a year/);
+    expect(abroadPay({ location: 'Remote (US)', description: 'Range $90k to $110k' }, 'number')).toBe('110000');
     expect(
       abroadPay({ location: 'Heidelberg', description: 'We build LLMs.' }, 'text', {
         expectedEur: '35000',
@@ -474,9 +474,10 @@ describe('abroadPay', () => {
     expect(abroadPay({ location: 'Madrid, Spain', description: 'neural nets' }, 'text', own)).toBe(
       'EUR 35k a year; open to discussion',
     );
-    expect(abroadPay({ location: 'Remote (US)', description: 'Range $90k to $110k' }, 'number', own)).toBe('40000');
+    // A posted range above your figure: near its top (owner, 2026-12-19).
+    expect(abroadPay({ location: 'Remote (US)', description: 'Range $90k to $110k' }, 'number', own)).toBe('110000');
     expect(abroadPay({ location: 'London', description: 'Pay: £60,000 - £80,000' }, 'text', own)).toMatch(
-      /^GBP 60k–80k/,
+      /^GBP 80k a year/,
     );
     expect(abroadPay({ location: 'Bengaluru' }, 'text', own)).toBeNull();
   });
@@ -663,9 +664,9 @@ describe('FAR_AWAY', () => {
 });
 
 describe('abroadPay with a rate', () => {
-  it('your own figure beats the posted range', () => {
+  it('the top of the posted range beats your own figure (owner, 2026-12-19)', () => {
     const job = { location: 'London', description: 'Pay: £60,000 - £85,000', rates: { GBP: 0.8 } as never };
-    expect(abroadPay(job, 'text', { expectedUsd: '40000' })).toMatch(/^GBP 32k a year/);
+    expect(abroadPay(job, 'text', { expectedUsd: '40000' })).toMatch(/^GBP 85k a year/);
   });
 });
 

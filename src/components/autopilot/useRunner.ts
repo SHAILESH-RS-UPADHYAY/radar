@@ -134,7 +134,7 @@ export function useRunner(
   useEffect(
     () =>
       onExtension((e) => {
-        if (e.type === 'learn' && e.question && e.answer) void rememberAnswer(api, e.question, e.answer);
+        if (e.type === 'learn' && e.question && e.answer) void rememberAnswer(api, e.question, e.answer, e.matchId);
         const row = viewRef.current.find((r) => r.match_id === e.matchId);
         if (!row || !e.matchId) return;
         if (e.type === 'questions' && e.id && e.fields?.length)

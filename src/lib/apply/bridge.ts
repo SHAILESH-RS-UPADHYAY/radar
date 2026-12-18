@@ -13,6 +13,8 @@ export interface FillPacket {
   job: string;
   /** label and type let the extension find a field by its label when the name is unknown, and pick from comboboxes. */
   fields: { name: string; label: string; type: string; value: string | string[]; submit?: string }[];
+  /** How RADAR chose each salary figure ("India job, JD range 10–15 LPA → 15 LPA"), for the panel's log. */
+  pay?: string[];
   resume?: { name: string; data: string };
   /** The cover letter PDF, for a form that has an upload for one. */
   cover?: { name: string; data: string };
@@ -33,10 +35,12 @@ export function fillPacket(
   resume?: FillPacket['resume'],
   extra: Pick<FillPacket, 'asked' | 'partial' | 'cover' | 'years' | 'aiConsent'> = {},
 ): FillPacket {
+  const pay = fields.filter((f) => f.note?.startsWith('salary: ')).map((f) => f.note!.slice(8));
   return {
     radar: 1,
     job,
     ...extra,
+    ...(pay.length ? { pay } : {}),
     fields: fields
       .filter((f) => f.type !== 'file' && (Array.isArray(f.value) ? f.value.length : f.value))
       .map((f) => {

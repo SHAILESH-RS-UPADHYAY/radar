@@ -3,7 +3,7 @@ import { auth } from '@clerk/nextjs/server';
 import { createServerClient } from '@/lib/supabase/client';
 import { cleanKit, JOB_SPECIFIC, learnKey } from '@/lib/validate';
 import { serverError } from '@/lib/api';
-import { kitFacts } from '@/lib/apply/answers';
+import { companyPayKey, isExpectedPay, kitFacts } from '@/lib/apply/answers';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,7 +12,11 @@ export const dynamic = 'force-dynamic';
 export async function POST(req: NextRequest) {
   const { userId } = await auth();
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  const body = (await req.json().catch(() => null)) as { question?: unknown; answer?: unknown } | null;
+  const body = (await req.json().catch(() => null)) as {
+    question?: unknown;
+    answer?: unknown;
+    matchId?: unknown;
+  } | null;
   const question = typeof body?.question === 'string' ? body.question : '';
   const answer = typeof body?.answer === 'string' ? body.answer.trim() : '';
   if (!learnKey(question) || !answer)
@@ -21,6 +25,26 @@ export async function POST(req: NextRequest) {
   if (JOB_SPECIFIC.test(question)) return NextResponse.json({ learned: null, skipped: 'answer belongs to one job' });
 
   const supabase = createServerClient();
+  // A salary you type is for that company only (owner, 2026-12-19): it never becomes an answer for every form.
+  let key = learnKey(question);
+  if (isExpectedPay(question)) {
+    const { data: m } =
+      typeof body?.matchId === 'string'
+        ? await supabase
+            .from('match_scores')
+            .select('jobs!inner(employer, companies!inner(name))')
+            .eq('user_id', userId)
+            .eq('id', body.matchId)
+            .maybeSingle()
+        : { data: null };
+    const job = (Array.isArray(m?.jobs) ? m.jobs[0] : m?.jobs) as
+      { employer?: string | null; companies?: { name?: string } | { name?: string }[] } | undefined;
+    const co = job?.companies;
+    const company = job?.employer?.trim() || (Array.isArray(co) ? co[0]?.name : co?.name) || '';
+    if (!company)
+      return NextResponse.json({ learned: null, skipped: 'a salary is kept per company: no company found' });
+    key = companyPayKey(company);
+  }
   const { data, error } = await supabase.from('user_profiles').select('application_kit').eq('id', userId).maybeSingle();
   if (error) return serverError('API /settings/learn', error);
   if (!data) return NextResponse.json({ error: 'Complete onboarding first.' }, { status: 404 });
@@ -29,7 +53,7 @@ export async function POST(req: NextRequest) {
   const next = cleanKit({
     ...kit,
     ...kitFacts(question, answer),
-    learned: { ...kit.learned, [learnKey(question)]: answer },
+    learned: { ...kit.learned, [key]: answer },
   });
   const { error: e } = await supabase.from('user_profiles').update({ application_kit: next }).eq('id', userId);
   if (e) return serverError('API /settings/learn', e);

@@ -17,6 +17,7 @@ describe('taughtFor', () => {
 
 import {
   casual,
+  companyPayKey,
   earliestOption,
   fillFromProfile,
   kitFacts,
@@ -153,7 +154,9 @@ describe('facts that depend on where the job is', () => {
     expect(at('Are you authorized to work in the United States?', 'Chandigarh, India')).toBeUndefined();
   });
   it("asks the kit's figure for the job's currency, never another form's taught pay", () => {
-    expect(at('What are your salary expectations currently?', 'Chandigarh, India')).toBe('15 INR');
+    expect(at('What are your salary expectations currently?', 'Chandigarh, India')).toBe(
+      '15 LPA (INR 15,00,000 a year)',
+    );
   });
 });
 
@@ -563,5 +566,73 @@ describe('salary setup stays as you taught it (batch 02b)', () => {
     expect(ask('Target compensation', c)).toBe('40000');
     expect(kitFacts('What is your expected salary?', '25 LPA')).toEqual({});
     expect(kitFacts('What is your current CTC?', '4.5')).toEqual({});
+  });
+});
+
+describe('salary picker (batch 02b)', () => {
+  const me = person({ currency: '', expectedCtc: '', expectedUsd: '40000', expectedEur: '35000' });
+  const pay = (job: Record<string, unknown>, label = 'Expected salary', type = 'text', c = me) =>
+    fillFromProfile({ name: 'q', label, type, required: false } as never, c, '', job as never);
+  const usd = { USD: 1, EUR: 0.92, INR: 84 };
+  it('India: near the top of the JD range, never below 10 LPA', () => {
+    expect(pay({ location: 'Bengaluru, India', description: 'CTC 10-15 LPA' })?.value).toBe(
+      '15 LPA (INR 15,00,000 a year)',
+    );
+    expect(pay({ location: 'Pune, India', description: 'We pay well.' })?.value).toBe('10 LPA (INR 10,00,000 a year)');
+    expect(pay({ location: 'Noida, India', description: 'Salary 6 - 8 LPA' })?.value).toBe(
+      '10 LPA (INR 10,00,000 a year)',
+    );
+    expect(pay({ location: 'Noida, India', description: 'Up to 20 LPA' })?.value).toBe('20 LPA (INR 20,00,000 a year)');
+    const saved = person({ currency: '', expectedCtc: '15' });
+    expect(pay({ location: 'Pune, India', description: 'We pay well.' }, 'Expected CTC', 'text', saved)?.value).toBe(
+      '15 LPA (INR 15,00,000 a year)',
+    );
+  });
+  it('abroad: your USD 40k with no package, the JD package (never below 15k), the top of a higher range', () => {
+    expect(pay({ location: 'Austin, United States', description: 'Build agents.', rates: usd })?.value).toBe(
+      'USD 40k a year; open to discussion',
+    );
+    expect(pay({ location: 'Remote, Portugal', description: 'Pay: $12K a year.', rates: usd })?.value).toBe(
+      'USD 15k a year; open to discussion',
+    );
+    expect(pay({ location: 'New York, USA', description: 'Range $60,000 - $80,000.', rates: usd })?.value).toBe(
+      'USD 80k a year; open to discussion',
+    );
+  });
+  it("the form's format: a number box, a monthly question, a currency list", () => {
+    expect(pay({ location: 'Pune, India', description: 'CTC 10-15 LPA' }, 'Expected CTC (LPA)', 'number')?.value).toBe(
+      '15',
+    );
+    expect(pay({ location: 'Pune, India', description: 'CTC 10-15 LPA' }, 'Expected monthly salary')?.value).toBe(
+      'INR 1,25,000 a month',
+    );
+    expect(
+      fillFromProfile(
+        {
+          name: 'c',
+          label: 'Salary currency',
+          type: 'select',
+          required: false,
+          options: ['EUR', 'INR', 'USD'],
+        } as never,
+        me,
+        '',
+        {
+          location: 'Pune, India',
+        },
+      )?.value,
+    ).toBe('INR');
+  });
+  it('says why in the note, and a salary you set for one company answers only its forms', () => {
+    expect(pay({ location: 'Pune, India', description: 'CTC 10-15 LPA' })?.note).toBe(
+      'salary: India job, JD range 10–15 LPA → 15 LPA',
+    );
+    const c = person({ currency: '', learned: { [companyPayKey('Acme')]: '18 LPA' } });
+    expect(pay({ location: 'Pune, India', company: 'Acme' }, 'Expected CTC', 'text', c)?.value).toBe(
+      '18 LPA (INR 18,00,000 a year)',
+    );
+    expect(pay({ location: 'Pune, India', company: 'Other' }, 'Expected CTC', 'text', c)?.value).toBe(
+      '10 LPA (INR 10,00,000 a year)',
+    );
   });
 });

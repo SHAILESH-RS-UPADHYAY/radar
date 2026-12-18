@@ -303,12 +303,12 @@ export async function reportLanded(api: Api, matchId: string, url: string): Prom
 // One at a time: each save reads the kit and writes it back, so answers sent together (every answer you typed on a form
 // is learned at once when it sends) overwrote each other and only the last one stayed.
 let learning: Promise<unknown> = Promise.resolve();
-export function rememberAnswer(api: Api, question: string, answer: string): Promise<void> {
+export function rememberAnswer(api: Api, question: string, answer: string, matchId?: string): Promise<void> {
   const save = learning.then(() =>
     api('/api/settings/learn', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ question, answer }),
+      body: JSON.stringify({ question, answer, matchId }),
     }).catch(() => {}),
   );
   learning = save;

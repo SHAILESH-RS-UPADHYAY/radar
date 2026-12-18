@@ -1278,6 +1278,7 @@
             const q = asked && (asked.el.isConnected ? asked : questions().find((x) => x.label === asked.label));
             if (q && !answered(q) && (await answer(q, [].concat(f.value).filter(Boolean), f.submit))) n++;
           }
+          if (hud) for (const why of more.pay || []) hud.log('PAY', why, 'dim');
           const left = open.length - n;
           status(
             `${open.length} questions: ${n} answered by RADAR` +
@@ -2436,6 +2437,8 @@
     const senior = seniorHold(packet);
     if (hud && senior) hud.log('YOU', senior.slice(6), 'you');
     tickAi(packet, hud);
+    // How each salary figure was chosen, to check before it sends ("India job, JD range 10–15 LPA → 15 LPA").
+    if (hud) for (const why of packet.pay || []) hud.log('PAY', why, 'dim');
     settle();
     watchForConfirmation(hud);
     void askMore();

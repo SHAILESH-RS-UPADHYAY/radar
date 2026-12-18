@@ -275,7 +275,9 @@ export function sanePay(value: string, type: string): string {
 export function withUnit(amount: string, currency = ''): string {
   const a = amount.trim();
   if (!a) return '';
-  if (currency || !/^\d+(\.\d+)?$/.test(a) || Number(a) >= 200) return [a, currency].filter(Boolean).join(' ');
+  // A kit currency of "INR" is still lakhs: "15 INR" went to Mistral (2026-12-19).
+  const rupees = !currency || /^(inr|rs\.?|₹|rupees?)$/i.test(currency.trim());
+  if (!rupees || !/^\d+(\.\d+)?$/.test(a) || Number(a) >= 200) return [a, currency].filter(Boolean).join(' ');
   return `${a} LPA (INR ${Math.round(Number(a) * 100_000).toLocaleString('en-IN')} a year)`;
 }
 
@@ -372,6 +374,56 @@ const SPANISH =
 const INDIAN_POSTING = /₹|\b(inr|lpa|ctc|lakhs?|india|indian)\b/i;
 /** Pay asked per month: "al mes", "monthly", "per month", "/month". */
 const MONTHLY = /\bmonthly\b|\bmensual(es|mente)?\b|\b(per|a|each|al|por|cada)\s+(month|mes)\b|\/\s*(month|mes)\b/i;
+/** The pay range a job in India posts, in lakhs a year: its INR salary (under ₹2 lakh is a month's pay) or the JD. */
+function postedLpa(job: { salary?: JobSalary; description?: string }): [number, number] | null {
+  const s = job.salary;
+  const lakhs = (v: number) => (v >= 200_000 ? v / 100_000 : v >= 5_000 ? (v * 12) / 100_000 : 0);
+  if ((s?.currency || '').toUpperCase() === 'INR' && (s?.min || s?.max)) {
+    const [lo, hi] = [lakhs(s.min || s.max!), lakhs(s.max || s.min!)];
+    if (lo && hi) return [Math.min(lo, hi), Math.max(lo, hi)];
+  }
+  const d = job.description || '';
+  const m =
+    /(\d{1,2}(?:\.\d{1,2})?)\s*(?:lpa|lakhs?)?\s*(?:-|–|to)\s*₹?\s*(\d{1,2}(?:\.\d{1,2})?)\s*(?:lpa|lakhs?|l\.p\.a)\b/i.exec(
+      d,
+    );
+  if (m && +m[1] > 0 && +m[1] <= +m[2]) return [+m[1], +m[2]];
+  const upTo = /\bup ?to\s*₹?\s*(\d{1,2}(?:\.\d{1,2})?)\s*(?:lpa|lakhs?|l\.p\.a)\b/i.exec(d);
+  return upTo ? [+upTo[1], +upTo[1]] : null;
+}
+
+/**
+ * Expected pay for a job in India (the owner's rules, 2026-12-19): never below 10 LPA, near the top of the range the JD
+ * shows, and with no range your saved figure (or 10 LPA). Monthly questions get it converted. Pure.
+ */
+export function inrPick(
+  job: { salary?: JobSalary; description?: string },
+  saved: string,
+  type: string,
+  label = '',
+): { value: string; why: string } {
+  const own = Number((/\d+(\.\d+)?/.exec(saved) || [])[0]) || 0;
+  const range = postedLpa(job);
+  const n = Math.max(range ? range[1] : own < 200 ? own : 0, 10);
+  let why = range
+    ? `India job, JD range ${range[0] === range[1] ? 'up to ' + range[1] : range[0] + '–' + range[1]} LPA → ${n} LPA${range[1] < 10 ? ' (your 10 LPA floor)' : ''}`
+    : `India job, no range in the JD → ${n} LPA${own >= 10 && own < 200 ? ' (your saved figure)' : ' (your 10 LPA floor)'}`;
+  if (MONTHLY.test(label)) {
+    const m = Math.round((n * 100_000) / 12 / 1000) * 1000;
+    why += `, asked monthly: INR ${m.toLocaleString('en-IN')} a month`;
+    return { value: type === 'number' ? String(m) : `INR ${m.toLocaleString('en-IN')} a month`, why };
+  }
+  if (type === 'number') {
+    const rupees = /\b(inr|rupees?)\b|₹/i.test(label) && !/\b(lpa|lakhs?)\b/i.test(label);
+    return { value: String(rupees ? n * 100_000 : n), why };
+  }
+  return { value: withUnit(String(n)), why };
+}
+
+/** Where a salary you typed for one company is kept: it answers that company's forms only. */
+export const companyPayKey = (company: string) => learnKey('expected pay at ' + company);
+export const isExpectedPay = (question: string) => EXPECTED_PAY.test(question.toLowerCase());
+
 /**
  * A job outside India: what to ask, in the currency the question or posting uses and per month when it asks so.
  * Your own euro or dollar figure first; a currency with no figure of yours gets the posted range, else your dollar
@@ -383,6 +435,16 @@ export function abroadPay(
   own: { expectedEur?: string; expectedUsd?: string } = {},
   label = '',
 ): string | null {
+  return abroadPick(job, type, own, label)?.value ?? null;
+}
+
+/** The figure for a job abroad, its currency and why (shown in the panel's log). Null for a job paid in lakhs. */
+export function abroadPick(
+  job: { location?: string | null; description?: string; salary?: JobSalary; rates?: Rates | null },
+  type: string,
+  own: { expectedEur?: string; expectedUsd?: string } = {},
+  label = '',
+): { value: string; cur: string; why: string } | null {
   // A remote or unstated place pays in lakhs when the posting or the question reads Indian ("Expected CTC"), or when
   // there is no posting to read: DistantJob's "Remote" (a Canadian agency) got "15 LPA" (2026-12-09).
   const india = locatedInIndia(job.location);
@@ -394,10 +456,12 @@ export function abroadPay(
   let cur = (s?.currency || '').toUpperCase() || null;
   if (!lo && !hi && job.description) {
     const m = /([$€£])\s?(\d{2,3})(?:,\d{3}|k)\s*(?:-|–|to)\s*[$€£]?\s?(\d{2,3})(?:,\d{3}|k)/i.exec(job.description);
-    if (m) {
-      [lo, hi] = [Number(m[2]) * 1000, Number(m[3]) * 1000];
-      cur = m[1] === '€' ? 'EUR' : m[1] === '£' ? 'GBP' : 'USD';
-    }
+    // One figure ("$12K a year") is the package too.
+    const one = m ? null : /([$€£])\s?(\d{1,3})(?:,\d{3}|k)(?![\d,])/i.exec(job.description);
+    if (m) [lo, hi] = [Number(m[2]) * 1000, Number(m[3]) * 1000];
+    else if (one) lo = hi = Number(one[2]) * 1000;
+    const sign = (m || one)?.[1];
+    if (sign) cur = sign === '€' ? 'EUR' : sign === '£' ? 'GBP' : 'USD';
   }
   cur ||=
     /€|\bEUR\b/.test(job.description || '') || EURO_PLACE.test(job.location || '')
@@ -427,13 +491,24 @@ export function abroadPay(
   const at = (n: number) => (monthly ? Math.round(n / 1200) * 100 : n);
   const per = monthly ? (es ? 'al mes' : 'a month') : es ? 'al año' : 'a year';
   const open = es ? ', negociable' : '; open to discussion';
-  if (mine > 0) return type === 'number' ? String(at(mine)) : `${cur} ${money(at(mine))} ${per}${open}`;
-  // A number box gets one figure: the middle of the range.
-  if (type === 'number') return lo || hi ? String(at(Math.round(((lo || hi)! + (hi || lo)!) / 2))) : null;
-  if (lo && hi)
-    return `${cur} ${money(at(lo))}–${money(at(hi))} ${per}, ${es ? 'en línea con el rango publicado' : 'in line with the posted range'}${open}`;
-  if (lo || hi) return `${es ? 'Alrededor de' : 'Around'} ${cur} ${money(at((lo || hi)!))} ${per}${open}`;
-  return es ? `Salario de mercado para el puesto en ${cur}${open}` : `Market rate for the role in ${cur}${open}`;
+  const say = (n: number) => (type === 'number' ? String(at(n)) : `${cur} ${money(at(n))} ${per}${open}`);
+  const shown = (n: number) => `${cur} ${money(at(n))}${monthly ? ' a month (asked monthly)' : ' a year'}`;
+  // The owner's rules (2026-12-19): the package the JD shows, near the top of its range, never below USD 15k; with no
+  // package shown, your own figure (USD 40k, your euro one for euro jobs).
+  const floor = cur === 'USD' || !rate ? 15_000 : Math.round(15_000 * rate);
+  const top = hi || lo;
+  if (top) {
+    const n = Math.max(top, floor);
+    const jd = lo && hi && lo !== hi ? `JD range ${money(lo)}–${money(hi)}` : `JD package ${money(top)}`;
+    return { value: say(n), cur, why: `job abroad, ${jd} → ${shown(n)}${n > top ? ' (your 15k floor)' : ''}` };
+  }
+  if (mine > 0) return { value: say(mine), cur, why: `job abroad, no pay in the JD → your ${shown(mine)}` };
+  if (type === 'number') return null;
+  return {
+    value: es ? `Salario de mercado para el puesto en ${cur}${open}` : `Market rate for the role in ${cur}${open}`,
+    cur,
+    why: `job abroad, no pay in the JD and no figure of yours in ${cur}`,
+  };
 }
 
 /**
@@ -480,7 +555,13 @@ export function fillFromProfile(
   field: FormField,
   c: Candidate,
   resumeText: string,
-  job: { location?: string | null; description?: string; salary?: JobSalary; rates?: Rates | null } = {},
+  job: {
+    location?: string | null;
+    description?: string;
+    salary?: JobSalary;
+    rates?: Rates | null;
+    company?: string;
+  } = {},
 ): Pick<FilledField, 'value' | 'note'> | null {
   const label = (field.label + ' ' + field.name).toLowerCase();
   const text = (value: string) => (value ? { value } : null);
@@ -607,6 +688,28 @@ export function fillFromProfile(
     const value = field.options?.length ? pickOption(field.options, 'yes') : box;
     return value ? { value, note } : null;
   };
+  // The pay you expect, from the job itself (the owner's rules, 2026-12-19). A salary you typed for this company
+  // answers its forms; the note goes to the panel's log so you can check it before it sends.
+  if (EXPECTED_PAY.test(label)) {
+    const here = job.company && c.learned?.[companyPayKey(job.company)];
+    if (here)
+      return {
+        value: (field.type as string) === 'number' ? (here.match(/\d+(\.\d+)?/) || [''])[0] : sanePay(here, field.type),
+        note: `salary: ${here}, as you set it for ${job.company}`,
+      };
+    const abroad = abroadPick(job, field.type, c, field.label);
+    const pick = abroad || inrPick(job, c.expectedCtc, field.type, field.label);
+    return pick.value ? { value: pick.value, note: 'salary: ' + pick.why } : null;
+  }
+  // "Salary currency": the one the pay above is in.
+  if (field.options?.length && /\bcurrency\b/.test(label)) {
+    const cur = abroadPick(job, 'text', c, '')?.cur || 'INR';
+    const word: Record<string, RegExp> = { INR: /rupee|₹/i, USD: /us dollar|\$/i, EUR: /euro|€/i, GBP: /pound|£/i };
+    const o =
+      field.options.find((x) => new RegExp(`\\b${cur}\\b`, 'i').test(x)) ||
+      field.options.find((x) => word[cur]?.test(x));
+    if (o) return { value: o, note: `salary: paid in ${cur}` };
+  }
   // AI processing of your application: opted in (a consent box is the extension's, and stays yours to confirm).
   if (c.aiConsent === 'yes' && isAiConsentQ(label) && (yesNoQ || field.options?.length)) {
     const ok = field.options?.find(
@@ -849,11 +952,6 @@ export function fillFromProfile(
       return { value, note: `your current ${parseFloat(lakhs)} LPA in ${asked}${monthly ? ' a month' : ''}` };
     }
     return pay(lakhs);
-  }
-  if (EXPECTED_PAY.test(label)) {
-    // A job abroad is paid in its own currency (or the one the form asks for): never in lakhs.
-    const abroad = abroadPay(job, field.type, c, field.label);
-    return abroad ? { value: abroad, note: 'a job abroad: expectation in its currency' } : pay(c.expectedCtc);
   }
   // Where you are now (Workable's "Address" came prefilled "Patiala, India" from the resume, MediaRadar 2026-12-09);
   // a preferred office is left to the AI, which reads the job's locations.
@@ -1424,9 +1522,7 @@ export async function answerForm(
     noticeOf(c) ? `NOTICE PERIOD: ${noticeOf(c)}` : '',
     abroadPay(ctx.job, 'text', c)
       ? `EXPECTED PAY FOR THIS JOB (abroad, gross): ${abroadPay(ctx.job, 'text', c)}`
-      : c.expectedCtc
-        ? `EXPECTED PAY: ${withUnit(c.expectedCtc, c.currency)}`
-        : '',
+      : `EXPECTED PAY: ${inrPick(ctx.job, c.expectedCtc, 'text').value}`,
     c.currentCtc ? `CURRENT PAY: ${withUnit(c.currentCtc, c.currency)}` : '',
     c.flexibleShifts === 'yes' ? 'SHIFTS: fully flexible, any shift' : '',
     c.remoteOk === 'yes' ? 'REMOTE WORK: open to remote roles' : '',

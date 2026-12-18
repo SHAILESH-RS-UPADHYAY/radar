@@ -17,7 +17,7 @@ export function ExtensionAnswers() {
         if (!e.matchId) return;
         if (e.type === 'questions' && e.id && e.fields?.length)
           void answerPageQuestions(api, { matchId: e.matchId, id: e.id, fields: e.fields, company: 'RADAR' });
-        if (e.type === 'learn' && e.question && e.answer) void rememberAnswer(api, e.question, e.answer);
+        if (e.type === 'learn' && e.question && e.answer) void rememberAnswer(api, e.question, e.answer, e.matchId);
       }),
     [api],
   );
