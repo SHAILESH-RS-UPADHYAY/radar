@@ -22,8 +22,9 @@ RADAR       C2 · OPS: applied, with the resume that went out
 ## Switching it off, closing it, resetting it
 
 - **The icon** fills the page you are on with one click. On a tab RADAR already holds, a click opens a small panel:
-  the ON/OFF switch, **↯ FILL THIS PAGE** and **RESET**. Off, a click opens that panel; RADAR opens no form and touches
-  no page, ↯ HACK in RADAR says the extension is off, and the icon shows `OFF` until you switch it back on.
+  the ON/OFF switch, **↯ FILL THIS PAGE** and **RESET**. Off, a click opens that panel on any tab; RADAR opens no form and
+  touches no page, ↯ HACK in RADAR says the extension is off, and the icon shows `OFF` until you switch it back on.
+- **RADAR Settings → Application Kit** shows whether the extension is ON or OFF, and **TURN IT ON** there works too.
 - **✕ in a form tab's panel** closes RADAR on that tab at any time: the panel goes, nothing more is filled or sent, and
   a running auto-send countdown stops. After an application is logged the panel offers **✕ CLOSE RADAR ON THIS TAB**, and the
   pages you open next in that tab get no panel.
@@ -51,7 +52,7 @@ RADAR       C2 · OPS: applied, with the resume that went out
 
 1. Chrome → `chrome://extensions` → switch on **Developer mode** (top right).
 2. **Load unpacked** → pick this `extension/` folder.
-3. Open RADAR (or reload it). **Settings → Application Kit** shows `EXTENSION://RADAR-AUTO-FILL · CONNECTED`, and the
+3. Open RADAR (or reload it). **Settings → Application Kit** shows `EXTENSION://RADAR-AUTO-FILL · CONNECTED · ON`, and the
    cards in DISCOVERY and THE VAULT show **↯ HACK**.
 4. Upload your resume once in **Settings → RESUME** in this browser: RADAR keeps the PDF here (never on its server) and
    attaches it whenever a job has no OVERCLOCK-tailored resume. The Kit shows `RESUME PDF IN THIS BROWSER`.

@@ -14,14 +14,20 @@ const toPage = (message) => window.postMessage({ radar: 'ext', ...message }, loc
 const STALE = 'the RADAR extension was updated: reload this page (F5) and click again';
 const alive = () => !!(chrome.runtime && chrome.runtime.id);
 
+// What RADAR shows about the extension: its version, whether it is switched on, and whether the popup's REVIEW BEFORE
+// SEND holds HACK's fuse (off unless switched on). Both are read as the worker reads them.
+const pong = () =>
+  alive()
+    ? chrome.storage.local.get(['review', 'off'], (s) =>
+        toPage({ type: 'pong', version: VERSION, review: s.review === true, on: !s.off }),
+      )
+    : toPage({ type: 'pong', version: VERSION });
+
 window.addEventListener('message', (event) => {
   const msg = event.data;
   if (event.source !== window || !msg || msg.radar !== 'app') return;
   if (msg.type === 'ping') {
-    // `review`: whether the popup's REVIEW BEFORE SEND holds HACK's fuse. Off unless switched on, as the worker reads it.
-    if (alive())
-      chrome.storage.local.get('review', (s) => toPage({ type: 'pong', version: VERSION, review: s.review === true }));
-    else toPage({ type: 'pong', version: VERSION });
+    pong();
     // The page is listening now: hand it a careers page you adopted before this tab existed.
     if (alive())
       chrome.runtime.sendMessage({ type: 'pending-adopt' }, (adopt) => {
@@ -51,8 +57,8 @@ window.addEventListener('message', (event) => {
       { type: 'resume', name: msg.name, data: msg.data },
       () => void chrome.runtime.lastError,
     );
-  // ZERO-DAY's controls: plain relays to the worker.
-  if (['switch', 'focus', 'close', 'badge', 'schedule', 'reload', 'review-mode'].includes(msg.type))
+  // ZERO-DAY's controls and Settings' TURN IT ON: plain relays to the worker.
+  if (['switch', 'focus', 'close', 'badge', 'schedule', 'reload', 'review-mode', 'power'].includes(msg.type))
     return chrome.runtime.sendMessage(msg, () => void chrome.runtime.lastError);
   if (msg.type === 'launch')
     chrome.runtime.sendMessage(
@@ -103,4 +109,6 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
     toPage(msg);
 });
 
-toPage({ type: 'pong', version: VERSION });
+// Switched on or off, here or in the popup: an open RADAR page shows it at once.
+chrome.storage.onChanged.addListener((changed, area) => area === 'local' && changed.off && pong());
+pong();

@@ -19,6 +19,8 @@ export interface PageQuestion {
 export interface ExtensionEvent {
   type: 'pong' | 'launched' | 'filled' | 'gone' | 'applied' | 'questions' | 'autopilot' | 'learn' | 'adopt' | 'landed';
   version?: string;
+  /** pong: whether the extension is switched on. Absent from versions before 1.41. */
+  on?: boolean;
   matchId?: string;
   tailoredId?: string | null;
   ok?: boolean;
@@ -68,6 +70,20 @@ export function useExtension(): string | null {
   }, []);
   return version;
 }
+
+/** Whether the extension is switched on, live (its popup changes it too). Null until it says, and when it cannot. */
+export function useExtensionOn(): boolean | null {
+  const [on, setOn] = useState<boolean | null>(null);
+  useEffect(() => {
+    const off = onExtension((e) => e.type === 'pong' && typeof e.on === 'boolean' && setOn(e.on));
+    send({ type: 'ping' });
+    return off;
+  }, []);
+  return on;
+}
+
+/** Switch the extension back on; useExtensionOn hears it when it is. */
+export const turnOnExtension = () => send({ type: 'power', on: true });
 
 /**
  * One click: the extension opens the form in a new tab at once. The answers can come with it, or a moment later

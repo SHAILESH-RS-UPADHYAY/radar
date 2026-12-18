@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { HudPanel } from '@/components/hud/Hud';
 import type { ApplicationKit } from '@/types';
 import { BRIDGE_HREF } from '@/lib/apply/bridge';
-import { useExtension } from '@/lib/integrations/extension';
+import { turnOnExtension, useExtension, useExtensionOn } from '@/lib/integrations/extension';
 import { shareKeptResume, useKeptResume } from '@/lib/apply/client';
 
 type TextKey = Exclude<
@@ -77,6 +77,7 @@ export function ApplicationKitSection({
   ] as const;
   const set = kit ? keys.filter((k) => kit[k]).length : 0;
   const extension = useExtension();
+  const on = useExtensionOn();
   // The resume PDF kept in this browser (set when you upload it): attached when a job has no tailored resume.
   const resumeFile = useKeptResume();
   // The extension keeps its own copy for every RADAR address; hand it one uploaded before it was installed.
@@ -195,7 +196,27 @@ export function ApplicationKitSection({
               <span className={extension ? 'text-phosphor' : 'text-hud-amber'}>
                 {extension ? 'CONNECTED v' + extension : 'NOT INSTALLED'}
               </span>
+              {on !== null && (
+                <span role="status">
+                  {' · '}
+                  <span className={on ? 'text-phosphor' : 'text-hud-red'}>{on ? 'ON' : 'OFF'}</span>
+                </span>
+              )}
             </p>
+            {on === false && (
+              <div className="my-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+                <button
+                  type="button"
+                  onClick={turnOnExtension}
+                  className="border border-phosphor bg-phosphor px-4 py-2.5 font-mono text-[11px] font-bold tracking-[0.2em] text-black transition-colors hover:bg-phosphor-hi"
+                >
+                  TURN IT ON
+                </button>
+                <span className="text-sm text-hud-amber">
+                  The extension is off: it opens no form and fills nothing until you turn it on.
+                </span>
+              </div>
+            )}
             <p className="mt-1 text-sm leading-relaxed text-dim">
               {extension
                 ? '↯ HACK on any card opens the form already filled: your details, every question answered, Yes/No and dropdowns picked, your PDF attached. You press Submit; RADAR logs it.'
