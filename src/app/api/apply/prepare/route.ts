@@ -135,6 +135,9 @@ export async function POST(req: NextRequest) {
     workAuthorization: kit?.work_authorization || '',
     needsSponsorship: kit?.needs_sponsorship || '',
     willingToRelocate: kit?.willing_to_relocate || '',
+    flexibleShifts: kit?.flexible_shifts || '',
+    remoteOk: kit?.remote_ok || '',
+    aiConsent: kit?.ai_consent || '',
     gender: kit?.gender || '',
     pronouns: kit?.pronouns || '',
     veteranStatus: kit?.veteran_status || '',
@@ -175,6 +178,7 @@ export async function POST(req: NextRequest) {
     tailoredId: tailored?.id ?? null,
     kitReady: !!kit,
     years: candidate.experienceYears ?? null,
+    aiConsent: kit.ai_consent === 'yes',
     ...result,
     // The form has an upload for the letter: the same text as a PDF, for the extension to attach.
     coverPdf:

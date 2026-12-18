@@ -9,7 +9,14 @@ import { shareKeptResume, useKeptResume } from '@/lib/apply/client';
 
 type TextKey = Exclude<
   keyof ApplicationKit,
-  'needs_sponsorship' | 'willing_to_relocate' | 'voice_notes' | 'cover_letter' | 'learned'
+  | 'needs_sponsorship'
+  | 'willing_to_relocate'
+  | 'flexible_shifts'
+  | 'remote_ok'
+  | 'ai_consent'
+  | 'voice_notes'
+  | 'cover_letter'
+  | 'learned'
 >;
 
 const GROUPS: { title: string; fields: [TextKey, string, string][] }[] = [
@@ -161,6 +168,9 @@ export function ApplicationKitSection({
                 [
                   ['needs_sponsorship', 'NEED VISA SPONSORSHIP?'],
                   ['willing_to_relocate', 'OPEN TO RELOCATING?'],
+                  ['flexible_shifts', 'ANY SHIFT IS FINE?'],
+                  ['remote_ok', 'OPEN TO REMOTE ROLES?'],
+                  ['ai_consent', 'OK WITH AI SCREENING?'],
                 ] as const
               ).map(([k, name]) => (
                 <label key={k}>

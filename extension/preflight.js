@@ -177,6 +177,25 @@
       String(label || ''),
     );
 
+  /** A box asking to let AI or automated tools process your application ("I consent to AI-assisted screening"). */
+  const aiConsent = (label) => {
+    const t = String(label || '').toLowerCase();
+    return (
+      /\b(ai|a\.i\.|artificial intelligence|automated|automation|machine learning|algorithm\w*)\b/.test(t) &&
+      /\b(application|candidacy|data|information|profile|resume|cv|hiring|recruit\w*|selection|screening|assessment)\b/.test(
+        t,
+      ) &&
+      /\b(consent|agree|opt|permission|allow|acknowledge|accept)/.test(t)
+    );
+  };
+
+  /** The start date a date picker gets for "Immediately": 1 Jan, or two weeks from today when that comes first. */
+  function startDay(now = new Date()) {
+    const soon = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 14);
+    const jan = new Date(now.getFullYear() + 1, 0, 1);
+    return jan < soon ? jan : soon;
+  }
+
   globalThis.radarPreflight = {
     preflight,
     captchaIn,
@@ -189,5 +208,7 @@
     fuseClock,
     yearsAsked,
     asksVideo,
+    aiConsent,
+    startDay,
   };
 })();

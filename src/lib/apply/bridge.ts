@@ -22,6 +22,8 @@ export interface FillPacket {
   partial?: boolean;
   /** Your years of experience: a JD on the page that asks 3+ when you have less holds the fuse. */
   years?: number;
+  /** You opt in to AI processing: an AI-screening consent box is pre-ticked (and the form waits for your confirm). */
+  aiConsent?: boolean;
 }
 
 /** The packet for one form: only fields that have an answer; select values carry what the form submits. */
@@ -29,7 +31,7 @@ export function fillPacket(
   job: string,
   fields: FilledField[],
   resume?: FillPacket['resume'],
-  extra: Pick<FillPacket, 'asked' | 'partial' | 'cover' | 'years'> = {},
+  extra: Pick<FillPacket, 'asked' | 'partial' | 'cover' | 'years' | 'aiConsent'> = {},
 ): FillPacket {
   return {
     radar: 1,

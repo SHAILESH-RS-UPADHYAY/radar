@@ -3,6 +3,7 @@ import { auth } from '@clerk/nextjs/server';
 import { createServerClient } from '@/lib/supabase/client';
 import { cleanKit, JOB_SPECIFIC, learnKey } from '@/lib/validate';
 import { serverError } from '@/lib/api';
+import { kitFacts } from '@/lib/apply/answers';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,7 +25,12 @@ export async function POST(req: NextRequest) {
   if (error) return serverError('API /settings/learn', error);
   if (!data) return NextResponse.json({ error: 'Complete onboarding first.' }, { status: 404 });
   const kit = cleanKit(data.application_kit);
-  const next = cleanKit({ ...kit, learned: { ...kit.learned, [learnKey(question)]: answer } });
+  // A standing fact (notice, pay, shifts, remote, AI processing) also goes to its kit field: every wording gets it.
+  const next = cleanKit({
+    ...kit,
+    ...kitFacts(question, answer),
+    learned: { ...kit.learned, [learnKey(question)]: answer },
+  });
   const { error: e } = await supabase.from('user_profiles').update({ application_kit: next }).eq('id', userId);
   if (e) return serverError('API /settings/learn', e);
   return NextResponse.json({ learned: Object.keys(next.learned || {}).length });

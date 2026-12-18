@@ -15,7 +15,17 @@ describe('taughtFor', () => {
   });
 });
 
-import { earliestOption, fillFromProfile, noticeOf, pastAnswers, START_QUESTION, type Candidate } from './answers';
+import {
+  casual,
+  earliestOption,
+  fillFromProfile,
+  kitFacts,
+  noticeOf,
+  pastAnswers,
+  START_QUESTION,
+  withUnit,
+  type Candidate,
+} from './answers';
 
 const person = (over: Partial<Candidate> = {}): Candidate => ({
   fullName: 'Asha Rao',
@@ -313,7 +323,7 @@ describe('current salary asked in another currency', () => {
 it('"Current Annual CTC (With Break-up)" is your taught 4.5 LPA', () => {
   const f = { name: 'q', label: 'Current Annual CTC (With Break-up)', type: 'text', required: true } as never;
   const c = { ...person(), currency: '', learned: { 'current salary': '4.5' } };
-  expect(fillFromProfile(f, c, '', { location: 'Gurugram, India' })?.value).toBe('4.5 LPA');
+  expect(fillFromProfile(f, c, '', { location: 'Gurugram, India' })?.value).toBe('4.5 LPA (INR 4,50,000 a year)');
 });
 
 it('"How did you come to know about Plane?" is the careers page, never an invented story', () => {
@@ -461,5 +471,81 @@ describe('yearsOption', () => {
     expect(yearsOption(['Less than 1 year', '1-3 years', '3-5 years', '5+ years'], 1)).toBe('1-3 years');
     expect(yearsOption(['0-1 years', '2 to 4 yrs'], 0)).toBe('0-1 years');
     expect(yearsOption(['None', '1+ years'], 1)).toBe('1+ years');
+  });
+});
+
+describe("the owner's standing defaults (2026-12-19)", () => {
+  const owner = person({
+    currency: '',
+    expectedCtc: '15',
+    currentCtc: '3.84',
+    flexibleShifts: 'yes',
+    remoteOk: 'yes',
+    aiConsent: 'yes',
+    learned: {
+      [learnKey('Starting date')]: '12/09/2026',
+      [learnKey('Current salary')]: '4.5',
+      [learnKey('ECTC')]: '15 LPA',
+    },
+  });
+  const at = (label: string, location: string, type = 'text', options?: string[]) =>
+    fillFromProfile({ name: 'q', label, type, required: false, ...(options ? { options } : {}) } as never, owner, '', {
+      location,
+    })?.value;
+
+  it('pay carries its unit and period, and the kit beats an old taught figure', () => {
+    expect(withUnit('12.5')).toBe('12.5 LPA (INR 12,50,000 a year)');
+    expect(ask('Current salary', owner)).toBe('3.84 LPA (INR 3,84,000 a year)');
+    expect(ask('ECTC', owner)).toBe('15 LPA (INR 15,00,000 a year)');
+  });
+  it('a stale start date taught on one form loses to the notice period', () => {
+    expect(ask('Starting date', owner)).toBe('Immediately');
+  });
+  it('shifts: every option, Yes, or in words; never a question about past shifts', () => {
+    expect(ask('Which shifts can you work?', owner, 'multiselect', ['Day', 'Night', 'Rotational'])).toEqual([
+      'Day',
+      'Night',
+      'Rotational',
+    ]);
+    expect(ask('Are you comfortable working in rotational shifts?', owner, 'select', ['Yes', 'No'])).toBe('Yes');
+    expect(ask('What shift timings suit you?', owner)).toBe('Fully flexible: I can work any shift.');
+    expect(ask('Do you have experience working night shifts?', owner, 'select', ['Yes', 'No'])).toBeUndefined();
+  });
+  it('remote roles: yes, unless the question is about working from a country abroad', () => {
+    expect(ask('Are you open to working remotely?', owner, 'select', ['Yes', 'No'])).toBe('Yes');
+    expect(ask('Are you eligible to work remotely from the United States?', owner, 'select', ['Yes', 'No'])).not.toBe(
+      'Yes',
+    );
+  });
+  it('opts in to AI processing of the application', () => {
+    expect(
+      ask('Do you consent to AI tools being used to review your application?', owner, 'select', [
+        'I consent',
+        'I do not consent',
+      ]),
+    ).toBe('I consent');
+  });
+  it('local for a job in Chandigarh, Mohali or Panchkula; no claim for one elsewhere', () => {
+    expect(at('Are you a local candidate?', 'Mohali, Punjab', 'select', ['Yes', 'No'])).toBe('Yes');
+    expect(at('Do you live in Mohali?', 'Remote', 'select', ['Yes', 'No'])).toBe('Yes');
+    expect(at('Are you a local candidate?', 'Bengaluru', 'select', ['Yes', 'No'])).toBeUndefined();
+  });
+  it('a taught standing fact goes to its kit field', () => {
+    expect(kitFacts('Expected CTC (in LPA)', '18')).toEqual({});
+    expect(kitFacts('Are you okay with night shifts?', 'Yes')).toEqual({ flexible_shifts: 'yes' });
+    expect(kitFacts('What is your notice period?', '2 weeks')).toEqual({ notice_period: '2 weeks' });
+    expect(kitFacts('What is your earliest start date?', '12/09/2026')).toEqual({});
+    expect(kitFacts('Why do you like our product?', 'It is fast')).toEqual({});
+  });
+  it('lowercases about one short answer in three, and keeps links', () => {
+    const labels = Array.from({ length: 30 }, (_, i) => `Question number ${i}`);
+    const low = labels.filter(
+      (l) => casual('I built RADAR at https://github.com/X/radar', l) !== 'I built RADAR at https://github.com/X/radar',
+    );
+    expect(low.length).toBeGreaterThan(4);
+    expect(low.length).toBeLessThan(20);
+    expect(casual('I built RADAR at https://github.com/X/radar', low[0])).toBe(
+      'i built radar at https://github.com/X/radar',
+    );
   });
 });

@@ -55,6 +55,9 @@ const EMPTY_KIT: ApplicationKit = {
   work_authorization: '',
   needs_sponsorship: '',
   willing_to_relocate: '',
+  flexible_shifts: '',
+  remote_ok: '',
+  ai_consent: '',
   gender: '',
   pronouns: '',
   veteran_status: '',
@@ -87,12 +90,14 @@ export function cleanKit(input: unknown): ApplicationKit {
   const o = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
   const text = (k: keyof ApplicationKit, max = 120) =>
     typeof o[k] === 'string' ? (o[k] as string).trim().slice(0, max) : '';
-  const yesNo = (k: 'needs_sponsorship' | 'willing_to_relocate') => (o[k] === 'yes' || o[k] === 'no' ? o[k] : '');
+  const YES_NO = ['needs_sponsorship', 'willing_to_relocate', 'flexible_shifts', 'remote_ok', 'ai_consent'] as const;
+  const yesNo = (k: (typeof YES_NO)[number]): '' | 'yes' | 'no' => (o[k] === 'yes' || o[k] === 'no' ? o[k] : '');
   const kit = { ...EMPTY_KIT };
+  type YesNoKey = (typeof YES_NO)[number];
   for (const k of Object.keys(EMPTY_KIT) as Exclude<keyof ApplicationKit, 'learned'>[]) {
-    if (k === 'needs_sponsorship' || k === 'willing_to_relocate') kit[k] = yesNo(k);
+    if ((YES_NO as readonly string[]).includes(k)) kit[k as YesNoKey] = yesNo(k as YesNoKey);
     else
-      kit[k] = text(
+      (kit as Record<string, unknown>)[k] = text(
         k,
         k === 'cover_letter'
           ? 5000

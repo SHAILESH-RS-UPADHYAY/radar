@@ -17,6 +17,8 @@ type Helpers = {
   fuseClock: (ms: number, now?: number) => Clock;
   yearsAsked: (text: string) => number | null;
   asksVideo: (label: string) => boolean;
+  aiConsent: (label: string) => boolean;
+  startDay: (now?: Date) => Date;
 };
 let h: Helpers;
 beforeAll(() => {
@@ -94,5 +96,19 @@ describe('a question that wants a recorded video', () => {
     expect(h.asksVideo('Video introduction')).toBe(true);
     expect(h.asksVideo('Have you worked on video upload pipelines?')).toBe(false);
     expect(h.asksVideo('Years of experience with video streaming')).toBe(false);
+  });
+});
+
+describe('teach defaults (2026-12-19)', () => {
+  it('knows an AI-screening consent box from other boxes', () => {
+    expect(h.aiConsent('I consent to the use of AI tools to help review my application')).toBe(true);
+    expect(h.aiConsent('I agree that my data may be processed by automated means during recruitment')).toBe(true);
+    expect(h.aiConsent('I have read the privacy policy')).toBe(false);
+    expect(h.aiConsent('I have used AI tools in my work')).toBe(false);
+  });
+  it('starts on 1 Jan, or two weeks from today when that comes first', () => {
+    const iso = (d: Date) => [d.getFullYear(), d.getMonth() + 1, d.getDate()].join('-');
+    expect(iso(h.startDay(new Date(2026, 11, 19)))).toBe('2027-1-1');
+    expect(iso(h.startDay(new Date(2027, 0, 5)))).toBe('2027-1-19');
   });
 });

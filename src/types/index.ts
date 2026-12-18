@@ -118,6 +118,10 @@ export interface ApplicationKit {
   work_authorization: string;
   needs_sponsorship: '' | 'yes' | 'no';
   willing_to_relocate: '' | 'yes' | 'no';
+  /** Standing answers for every wording of the question: any shift, remote work, AI processing of the application. */
+  flexible_shifts: '' | 'yes' | 'no';
+  remote_ok: '' | 'yes' | 'no';
+  ai_consent: '' | 'yes' | 'no';
   gender: string;
   pronouns: string;
   veteran_status: string;

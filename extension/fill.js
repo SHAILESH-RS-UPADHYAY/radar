@@ -944,23 +944,31 @@
           fit.trim() ||
           (clause.length > 20 && clause.length < max ? clause + '.' : text.slice(0, max).replace(/\s+\S*$/, ''));
       }
-      // A date picker ("Pick date...", type=date) takes a date, not "15 days": today plus the notice period.
-      const picker = q.el.type === 'date' || /pick date|mm\s*\/\s*dd|dd\s*\/\s*mm|yyyy/i.test(q.el.placeholder || '');
+      // A date picker ("Pick date...", type=date) takes a date, not "15 days": today plus the notice period, and for
+      // "Immediately" 1 Jan or two weeks from today, whichever comes first (the owner's rule, 2026-12-19).
+      const hint = q.el.placeholder || '';
+      const picker =
+        q.el.type === 'date' || /(pick|select|choose) (a )?date|mm\s*\/\s*dd|dd\s*\/\s*mm|yyyy/i.test(hint);
       if (picker && !/\d{1,4}[/-]\d{1,2}[/-]\d{1,4}/.test(text)) {
         const m = /(\d+)\s*(day|week|month)/i.exec(text);
-        const days = m ? Number(m[1]) * { day: 1, week: 7, month: 30 }[m[2].toLowerCase()] : 0;
         // "June 2026" or "2026" (a graduation date, Quora 2026-12-09) is that date, never today.
         const year = /\b(19|20)\d{2}\b/.exec(text);
         const month = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i.exec(text);
         const months = 'janfebmaraprmayjunjulaugsepoctnovdec';
         const d = year
           ? new Date(Number(year[0]), month ? months.indexOf(month[1].toLowerCase()) / 3 : 5, 1)
-          : new Date(Date.now() + days * 864e5);
+          : m
+            ? new Date(Date.now() + Number(m[1]) * { day: 1, week: 7, month: 30 }[m[2].toLowerCase()] * 864e5)
+            : radarPreflight.startDay();
         const p = (n) => String(n).padStart(2, '0');
+        const [dd, mm, yyyy] = [p(d.getDate()), p(d.getMonth() + 1), d.getFullYear()];
+        // A "DD/MM/YYYY" box read 12/01 as 12 January: the day goes first where the hint says so.
         text =
           q.el.type === 'date'
-            ? `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
-            : `${p(d.getMonth() + 1)}/${p(d.getDate())}/${d.getFullYear()}`;
+            ? `${yyyy}-${mm}-${dd}`
+            : /dd\s*[/.-]\s*mm/i.test(hint)
+              ? `${dd}/${mm}/${yyyy}`
+              : `${mm}/${dd}/${yyyy}`;
       }
       // A phone box beside its own country-code picker takes the local number only, once the picker holds the
       // country (chosen here from the number's code when it is empty). A picker RADAR cannot set keeps the full number.
@@ -2153,7 +2161,26 @@
       ? `held: this job asks for ${asked}+ years and you have ${years}, so it waits for your SEND NOW`
       : '';
   }
-  const holdWhy = (p) => (captchaSeen ? CAPTCHA_HOLD : seniorHold(p));
+  // You opt in to AI processing of applications (Application Kit): RADAR ticks those boxes once, even optional ones,
+  // and the form then waits for your SEND NOW, since a consent stays yours to confirm. A box you untick stays unticked.
+  const aiTicked = new Set();
+  function tickAi(p, hud) {
+    if (!p || !p.aiConsent) return;
+    for (const q of questions())
+      if (
+        q.kind === 'checkbox' &&
+        !q.el.checked &&
+        !aiTicked.has(q.el) &&
+        !userTyped.has(q.el) &&
+        radarPreflight.aiConsent(consentText(q))
+      ) {
+        aiTicked.add(q.el);
+        q.el.click();
+        if (hud) hud.log('YOU', 'ticked the AI-screening consent for you: check it, then SEND NOW', 'you');
+      }
+  }
+  const AI_HOLD = 'held: RADAR ticked an AI-screening consent for you, so it waits for your SEND NOW';
+  const holdWhy = (p) => (captchaSeen ? CAPTCHA_HOLD : seniorHold(p) || (aiTicked.size ? AI_HOLD : ''));
 
   const SUBMIT_TEXT = /^(submit( (my )?application)?|send( application)?|apply( now)?)$/i;
   function submitCandidates() {
@@ -2408,6 +2435,7 @@
     if (hud && packet.partial) hud.log('AI', 'your written answers are on the way: drafted, then humanized…', 'ai');
     const senior = seniorHold(packet);
     if (hud && senior) hud.log('YOU', senior.slice(6), 'you');
+    tickAi(packet, hud);
     settle();
     watchForConfirmation(hud);
     void askMore();
@@ -2430,6 +2458,7 @@
       if (entry.done) return;
       const arrived = entry.version !== version && entry.packet;
       captchaNow(); // notes a CAPTCHA while it is still unsolved
+      tickAi(packet, hud);
       const seen = stepNow();
       const newStep = seen.sig !== step.sig || seen.done < step.done;
       step = seen;

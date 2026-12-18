@@ -10,6 +10,7 @@
 import { z } from 'zod';
 import { completeJson, unfence } from '@/lib/ai/tailor';
 import type { FormField } from './form';
+import type { ApplicationKit } from '@/types';
 import { JOB_SPECIFIC, learnKey } from '@/lib/validate';
 import { humanize, STOCK_PHRASES, type HumanizeReport } from './humanize';
 import { locatedInIndia } from '@/lib/geo/city-companies';
@@ -38,6 +39,10 @@ export interface Candidate {
   workAuthorization: string;
   needsSponsorship: '' | 'yes' | 'no';
   willingToRelocate: '' | 'yes' | 'no';
+  /** Standing answers (Application Kit): any shift is fine, open to remote roles, AI processing of the application. */
+  flexibleShifts?: '' | 'yes' | 'no';
+  remoteOk?: '' | 'yes' | 'no';
+  aiConsent?: '' | 'yes' | 'no';
   gender: string;
   pronouns: string;
   veteranStatus: string;
@@ -229,6 +234,41 @@ export const START_QUESTION =
   /notice period|how much notice|notice (do|would) you (need|have|require)|earliest\b.*\b(start|join|availab)|start(ing)? date|date of joining|joining (date|time)|when (can|could|would|will) you (start|join|begin)|how (soon|quickly|early)\b.*\b(start|join|begin)|(able|available|availability|ready) to (start|join|begin)|can you (start|join)\b|time to join|start working|disponibilidad (de|para) (incorporaci[oó]n|incorporarte|empezar|comenzar|iniciar)|fecha (de|para) (incorporaci[oó]n|inicio)|cu[aá]ndo (puedes|podr[ií]as) (empezar|comenzar|incorporarte)|preaviso/;
 /** A notice period that means now: "Immediately", "0", "0 days", "ASAP", "Immediate (no notice period)". */
 const IMMEDIATE = /^(0+( days?)?|immediate(ly)?\b.*|asap|right away|available now|now|no notice( period)?)$/i;
+/** The pay you get now, however it is asked: "current CTC", "present salary", "last drawn CTC", "CCTC". */
+const CURRENT_PAY =
+  /\b(current|present|last drawn) (annual |yearly |fixed |base |total )?(ctc|salary|compensation|pay|package)|\bcctc\b/;
+/** Shift and working-hours questions ("rotational shifts", "overlap 4 hours with PST"), never one about past shifts. */
+const SHIFT_Q =
+  /\bshifts?\b|\brotational\b|\bnight (work|hours)\b|\b(us|uk|est|pst|cst|cet|gmt|emea|apac) (time ?zones?|hours|business hours)\b|\btime ?zones?\b[^?]{0,40}\b(overlap|work|flexib)|\boverlap\b[^?]{0,40}\b(hours|time ?zones?)\b/;
+export const isShiftQ = (q: string) =>
+  SHIFT_Q.test(q) && !/\bexperience\b|\bhave you (ever )?worked\b|\bdid you\b/.test(q);
+/** "Are you open to working remotely?": not one about a country abroad (that is a work-permit question). */
+export const isRemoteQ = (q: string) =>
+  /\bremote(ly)?\b|\bwork from home\b|\bwfh\b/.test(q) &&
+  /\b(comfortable|open|okay|ok|able|willing|eligible|happy|fine|interested|prefer)\b/.test(q) &&
+  !/\bexperience\b|\bhave you\b|\bbefore\b|\bpreviously\b/.test(q) &&
+  !/united states|\bu\.?s\.?a?\b|canada|united kingdom|\buk\b|\beu\b|europe|australia/.test(q);
+/** Consent to AI or automated processing of your application ("I consent to AI tools reviewing my application"). */
+export const isAiConsentQ = (q: string) =>
+  /\b(ai|a\.?i\.?|artificial intelligence|automated|automation|machine learning|algorithm\w*)\b/.test(q) &&
+  /\b(application|candidacy|data|information|profile|resume|cv|hiring|recruit\w*|selection|screening|assessment)\b/.test(
+    q,
+  ) &&
+  /\b(consent|agree|opt|permission|allow|okay|ok|comfortable|acknowledge|accept)\b/.test(q);
+/** Chandigarh, Mohali (SAS Nagar) and Panchkula are one place to live and work in: "local" for a job in any of them. */
+const TRICITY = /\b(chandigarh|mohali|sas nagar|panchkula|zirakpur|kharar)\b/i;
+const homeArea = (city: string): RegExp | null => {
+  if (TRICITY.test(city)) return TRICITY;
+  const name = city.split(',')[0].trim();
+  return name ? new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i') : null;
+};
+/** A bare small number is lakhs a year (how Indian forms ask): "12.5" → "12.5 LPA (INR 12,50,000 a year)". */
+export function withUnit(amount: string, currency = ''): string {
+  const a = amount.trim();
+  if (!a) return '';
+  if (currency || !/^\d+(\.\d+)?$/.test(a) || Number(a) >= 200) return [a, currency].filter(Boolean).join(' ');
+  return `${a} LPA (INR ${Math.round(Number(a) * 100_000).toLocaleString('en-IN')} a year)`;
+}
 
 /**
  * Your notice period: the Application Kit's, else what you said on earlier forms when they asked when you could
@@ -315,7 +355,7 @@ const EURO_PLACE =
 const money = (n: number) => (n >= 10_000 ? Math.round(n / 1000) + 'k' : n.toLocaleString('en-US'));
 /** "What pay do you expect?", in English or Spanish. */
 const EXPECTED_PAY =
-  /\b(expected|desired)\b[^?.]{0,25}\b(ctc|salary|pay|compensation|package|remuneration|base|annual|rate|range|income|wage|stipend|lpa)|(salary|pay|compensation|ctc) (expectation|requirement)|pretensi[oó]n(es)? salarial|expectativa salarial|salario (esperado|deseado|pretendido)|aspiraci[oó]n salarial|(from )?which amount[^?]{0,30}offers|considering offers from/;
+  /\b(expected|desired)\b[^?.]{0,25}\b(ctc|salary|pay|compensation|package|remuneration|base|annual|rate|range|income|wage|stipend|lpa)|(salary|pay|compensation|ctc) (expectation|requirement)|pretensi[oó]n(es)? salarial|expectativa salarial|salario (esperado|deseado|pretendido)|aspiraci[oó]n salarial|(from )?which amount[^?]{0,30}offers|considering offers from|\bectc\b/;
 /** A question written in Spanish: "¿Cuál es…?", "Indícanos tus pretensiones salariales". */
 const SPANISH =
   /[¿¡ñ]|\b(tus?|cu[aá]l(es)?|cu[aá]nto|ind[ií]canos|pretensi[oó]n(es)?|salarial(es)?|expectativa|sueldo|disponibilidad)\b/i;
@@ -385,6 +425,31 @@ export function abroadPay(
     return `${cur} ${money(at(lo))}–${money(at(hi))} ${per}, ${es ? 'en línea con el rango publicado' : 'in line with the posted range'}${open}`;
   if (lo || hi) return `${es ? 'Alrededor de' : 'Around'} ${cur} ${money(at((lo || hi)!))} ${per}${open}`;
   return es ? `Salario de mercado para el puesto en ${cur}${open}` : `Market rate for the role in ${cur}${open}`;
+}
+
+/**
+ * When you can start, however it is asked: your notice period, from the kit (or what earlier forms said). It outranks
+ * an answer one form taught: dates go stale ("12/09/2026" went on being offered after it passed). A date picker turns
+ * "Immediately" into a date in the extension (1 Jan or two weeks from today, the owner's rule of 2026-12-19).
+ */
+function startAnswer(field: FormField, c: Candidate, label: string): Pick<FilledField, 'value' | 'note'> | null {
+  const text = (value: string) => (value ? { value } : null);
+  const option = text;
+  const notice = noticeOf(c);
+  if (!notice) return null;
+  const now = IMMEDIATE.test(notice);
+  // "Are you able to join within the next 1-2 months?": yes when you can start now; otherwise it stays open.
+  if (YES_NO_QUESTION.test(learnKey(field.label)))
+    return now ? (field.options?.length ? option(yesNo(field.options, 'yes')) : text('Yes')) : null;
+  if (field.options?.length) return option(now ? earliestOption(field.options) : pickOption(field.options, notice));
+  // "(0= Inmediata | 1= 1 semana | …)": the code the form itself gives for starting now.
+  const code = now && /(\d+)\s*=\s*(inmediat|immediat)/i.exec(field.label);
+  if (code) return text(code[1]);
+  // "(in days)" takes the count: 0 for now (Ema, 2026-12-09).
+  if (/\bin days\b|\(days\)|number of days/.test(label))
+    return now ? text('0') : /\d+/.test(notice) ? text(notice.match(/\d+/)![0]) : null;
+  if (now && SPANISH.test(field.label)) return text('Inmediata (sin preaviso)');
+  return text(now ? (/notice/.test(label) ? 'Immediately (no notice period)' : 'Immediately') : notice);
 }
 
 /** A fact from your profile for one field, or null when the profile does not say. Pure, for tests. */
@@ -522,6 +587,58 @@ export function fillFromProfile(
       '';
     return value ? { value, note: `the rating you taught RADAR: ${stars} star` } : null;
   }
+  // Your standing answers, for every wording (like sponsorship above): an answer one form taught never beats them.
+  const yesNoQ =
+    YES_NO_QUESTION.test(learnKey(field.label)) ||
+    (!!field.options?.length &&
+      field.options.length <= 4 &&
+      field.options.some((o) => /^\s*yes\b/i.test(o)) &&
+      field.options.some((o) => /^\s*no\b/i.test(o)));
+  const yes = (note: string, box = 'Yes') => {
+    const value = field.options?.length ? pickOption(field.options, 'yes') : box;
+    return value ? { value, note } : null;
+  };
+  // AI processing of your application: opted in (a consent box is the extension's, and stays yours to confirm).
+  if (c.aiConsent === 'yes' && isAiConsentQ(label) && (yesNoQ || field.options?.length)) {
+    const ok = field.options?.find(
+      (o) =>
+        /^\s*(yes|i (consent|agree|accept)|consent|agree|accept|opt(ed)?[ -]?in)\b/i.test(o) &&
+        !/\b(not|don'?t|decline|opt[ -]?out)\b/i.test(o),
+    );
+    if (ok || !field.options?.length)
+      return { value: field.type === 'multiselect' && ok ? [ok] : ok || 'Yes', note: 'you opt in to AI processing' };
+  }
+  // Any shift: every shift option ticked, "flexible" picked, Yes, or said in words.
+  if (c.flexibleShifts === 'yes' && isShiftQ(label)) {
+    const o = field.options || [];
+    const note = 'any shift is fine for you';
+    if (field.type === 'multiselect' && o.length) {
+      const every = o.filter((x) => !/^\W*(none|no|not applicable|n\/a)\b/i.test(x));
+      if (every.length) return { value: every, note };
+    } else if (o.length) {
+      const pick =
+        o.find((x) => /\b(flexib\w*|any|all|rotat\w*|either)\b/i.test(x)) || (yesNoQ ? pickOption(o, 'yes') : '');
+      if (pick) return { value: pick, note };
+    } else return { value: yesNoQ ? 'Yes' : 'Fully flexible: I can work any shift.', note };
+  }
+  if (c.remoteOk === 'yes' && yesNoQ && isRemoteQ(label)) {
+    const r = yes('open to remote roles');
+    if (r) return r;
+  }
+  // Living where the job is: "local" for a job in your own area (Chandigarh, Mohali and Panchkula are one).
+  const home = homeArea(c.city);
+  if (home && yesNoQ && /\blocal\b|\b(live|living|reside|residing|based|located)\b/.test(label)) {
+    const noPlace =
+      /\blocal\b|\b(this|the|our) (city|location|area|office|region)\b|\bwhere the (role|job|position)\b/.test(label);
+    if (home.test(field.label) || (noPlace && home.test(job.location || ''))) {
+      const r = yes('you live there', `Yes, I live in ${c.city}`);
+      if (r) return r;
+    }
+  }
+  if (START_QUESTION.test(label) && !/\b(month|year)\b|\bdid you\b|employment|graduat/.test(label)) {
+    const start = startAnswer(field, c, label);
+    if (start) return start;
+  }
   // A question you answered on an earlier form: your own words, before any rule or the AI.
   const taught = taughtFor(c.learned, field.label);
   // A bare country taught for "Location" ("india") loses to the city you live in: pickers turn it into Indianapolis.
@@ -530,11 +647,20 @@ export function fillFromProfile(
   const inrForAbroad = taught && /salary|compensation|ctc|\bpay\b/.test(label) && abroadPay(job, field.type);
   // The pay you expect comes from your kit's figures for the job's currency, never from another form's answer.
   const kitPay = taught && EXPECTED_PAY.test(label) && (abroadPay(job, field.type, c, field.label) || c.expectedCtc);
+  // So does the pay you get now: one form's old "4.5" never beats your kit's figure.
+  const kitNow = taught && CURRENT_PAY.test(label) && c.currentCtc;
   // Every RADAR job comes from the company's own board: a taught "LinkedIn job post" went to StackOne (2026-12-10).
   const sourceQ =
     field.type !== 'url' &&
     /\b(how|where) did you (first )?(hear|find out|find|learn (about|of)|come across|come to know)\b/.test(label);
-  if (taught && !bareCountry && !inrForAbroad && !kitPay && !(sourceQ && /linkedin|referr|friend/i.test(taught))) {
+  if (
+    taught &&
+    !bareCountry &&
+    !inrForAbroad &&
+    !kitPay &&
+    !kitNow &&
+    !(sourceQ && /linkedin|referr|friend/i.test(taught))
+  ) {
     const value = field.options?.length ? pickOption(field.options, taught) : taught;
     if (value) return { value, note: 'you taught RADAR this answer' };
   }
@@ -598,24 +724,6 @@ export function fillFromProfile(
     return field.options?.length
       ? option(pickOption(field.options, c.willingToRelocate))
       : text(c.willingToRelocate === 'yes' ? 'Yes' : 'No');
-  // When you can start, however it is asked. "Start date month / year" in an employment block is a past date.
-  if (START_QUESTION.test(label) && !/\b(month|year)\b|\bdid you\b|employment|graduat/.test(label)) {
-    const notice = noticeOf(c);
-    if (!notice) return null;
-    const now = IMMEDIATE.test(notice);
-    // "Are you able to join within the next 1-2 months?": yes when you can start now; otherwise it stays open.
-    if (YES_NO_QUESTION.test(learnKey(field.label)))
-      return now ? (field.options?.length ? option(yesNo(field.options, 'yes')) : text('Yes')) : null;
-    if (field.options?.length) return option(now ? earliestOption(field.options) : pickOption(field.options, notice));
-    // "(0= Inmediata | 1= 1 semana | …)": the code the form itself gives for starting now.
-    const code = now && /(\d+)\s*=\s*(inmediat|immediat)/i.exec(field.label);
-    if (code) return text(code[1]);
-    // "(in days)" takes the count: 0 for now (Ema, 2026-12-09).
-    if (/\bin days\b|\(days\)|number of days/.test(label))
-      return now ? text('0') : /\d+/.test(notice) ? text(notice.match(/\d+/)![0]) : null;
-    if (now && SPANISH.test(field.label)) return text('Inmediata (sin preaviso)');
-    return text(now ? (/notice/.test(label) ? 'Immediately (no notice period)' : 'Immediately') : notice);
-  }
   if (field.type === 'select' || field.type === 'multiselect') {
     const eeo: [RegExp, string][] = [
       // "Male" is "Man" on forms that ask for gender identity (Magentic, 2026-12-09).
@@ -688,9 +796,8 @@ export function fillFromProfile(
   // Workable's "Headline" (left empty) is a one-line title: your current one.
   if (/^(professional )?headline\b/.test(field.label.toLowerCase().trim()) && !field.options?.length)
     return text(c.currentTitle);
-  // A bare small number with no currency is lakhs a year (how Indian forms ask): say so.
-  const unit = (a: string) => c.currency || (/^\d+(\.\d+)?$/.test(a.trim()) && Number(a) < 200 ? 'LPA' : '');
-  const pay = (amount: string) => text(amount ? [amount, unit(amount)].filter(Boolean).join(' ') : '');
+  // Pay always carries its currency and period ("15 INR" went to Mistral, 2026-12-19); a number box takes the figure.
+  const pay = (amount: string) => text((field.type as string) === 'number' ? amount : withUnit(amount, c.currency));
   // "Paste a link to something you built that ran in production…": the owner wants RADAR and its extension named,
   // with the public repo (2026-12-10).
   if (
@@ -706,15 +813,13 @@ export function fillFromProfile(
         'At work I also built AgentHub at WebVory: the operations team runs scheduled AI agent workflows on it, and no agent acts until a person approves the step. It has 251 tests and 99.9% uptime.',
       note: 'RADAR and its extension, as you asked',
     };
-  if (/current (annual |yearly |fixed |base |total )?(ctc|salary|compensation|pay)/.test(label)) {
+  if (CURRENT_PAY.test(label)) {
     // The kit's figure, else the one you taught ("4.5 LPA"). Asked in dollars a month, it was given your expectation
     // instead (Paired, "Current Salary (Monthly in USD)" got 3,300, 2026-12-10): convert the lakhs.
     const lakhs =
       c.currentCtc ||
       Object.entries(c.learned || {}).find(
-        ([k, v]) =>
-          /current (annual |yearly |fixed |base |total )?(ctc|salary|compensation|pay)/.test(k) &&
-          /^\d+(\.\d+)?( lpa)?$/i.test(v.trim()),
+        ([k, v]) => CURRENT_PAY.test(k) && /^\d+(\.\d+)?( lpa)?$/i.test(v.trim()),
       )?.[1] ||
       '';
     // A job abroad asks in its own money: Serko (Seattle) got a bare "4.5" (2026-12-10).
@@ -771,13 +876,13 @@ Rules:
 - AgentHub's database is SQLite, never PostgreSQL; only the RAG assistant uses pgvector.
 - A technical or knowledge question (explain a concept, compare tools, which techniques, methods or parameters, how would you design, debug or scale something) is answered like a strong engineer in an interview: correct, specific and complete. Name the main methods, say in a sentence what each does and when to use it, then tie one or two of them to something the candidate built, with its number when the materials give one. General engineering knowledge is allowed here; claims about the candidate still come only from the materials. Never return "" for a technical question. 150 to 250 words in two or three short paragraphs separated by a blank line.
 - Answer exactly the question asked, from your side. Never open by addressing or describing the company ("You are building…", "Your mission…", "<Company> builds…"): the first sentence is about the candidate. End on a fact or a plain statement, never on a lesson ("which taught me…", "teaching me…").
-- Use only facts from the materials given. Never invent employers, titles, dates, numbers, schools, visas or links.
+- Use only facts from the materials given: the resume, the projects, the Application Kit and the candidate's own words. Never invent employers, titles, dates, numbers, schools, visas or links.
 - A local legal or tax status (residency, a national tax ID, a local payroll or invoicing scheme such as Mexico's RFC or Recibo por Honorarios) is never claimed unless the materials give it. Only when the question asks about such a status: answer the rest of the question, then say plainly where the candidate lives and that they do not hold that status. Never bring it up anywhere else.
 - Write each answer in the language its question is written in: a question in Spanish gets a Spanish answer.
 - Credit each piece of work exactly as the materials do. What they say the candidate built ("Built the billing service") is "I built". Only what they say was done with a team ("worked with the platform team on…") is "we" or "with the team", never "I cut" or "I brought down".
 - A yes/no question about something the materials never mention (a security clearance, a licence, having worked here before): answer "No", since a "Yes" would be a claim nothing supports. Where they say where the candidate lives, answer location questions from it.
 - If the materials do not answer a question and either answer could be true, return "" for it. The candidate will answer it.
-- Short text fields: a few words. "Why this company / role": 2 to 4 sentences, under 80 words, tied to what the company builds and what the candidate has built. Technical questions: as above. Other long answers: under 120 words.
+- Short text fields: a few words. "Why this company / role": 2 to 4 short sentences, under 70 words, tied to what the company builds and what the candidate has built. Technical questions: as above. Other long answers: 2 to 4 short sentences, under 90 words.
 - "Why us" answers must name one specific thing from the job text (the product, a problem it mentions, its stack) and connect it to one specific thing the candidate built, with its number if there is one. No praise of the company ("leading", "definitive", "cutting-edge", "innovative", "world-class"), no restating the mission.
 - Pick the project that fits this job best (voice, RAG, agents, backend latency, data pipelines, extensions…), not always the same one.
 - A take-home exercise, assignment or test submission link: return "". Never put a portfolio or project link there.
@@ -809,6 +914,49 @@ export function pastAnswers(learned: Record<string, string> | undefined, questio
     .sort((a, b) => b.closeness - a.closeness)
     .slice(0, max)
     .map((p) => `Q: ${p.question}\nA: ${p.answer.slice(0, 300)}`);
+}
+
+/**
+ * About one short written answer in three goes out all in lowercase, the way the owner types into forms (2026-12-19).
+ * Picked by the question, so the same question always looks the same; links and all-caps answers keep their case. Pure.
+ */
+export function casual(value: string, label: string): string {
+  let h = 0;
+  for (const ch of learnKey(label)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  if (h % 3 || value.split(/\s+/).length > 60 || value === value.toUpperCase()) return value;
+  return value
+    .split(/(\S+:\/\/\S+)/)
+    .map((part, i) => (i % 2 ? part : part.toLowerCase()))
+    .join('');
+}
+
+/**
+ * An answer you teach RADAR that is one of your standing facts goes to that fact in the Application Kit too, so every
+ * later wording of the question gets it, the way sponsorship always has: notice, shifts, remote work and AI processing.
+ * Never pay: a salary you type is for that company only (owner, 2026-12-19). Pure.
+ */
+export function kitFacts(question: string, answer: string): Partial<ApplicationKit> {
+  const q = learnKey(question);
+  const a = answer.trim();
+  const said = /^(yes|yeah|yep|sure|ok(ay)?|i (do|am|can|will|consent|agree))\b/i.test(a)
+    ? 'yes'
+    : /^(no|nope|i (do not|don'?t|am not|can'?t|cannot|will not|won'?t))\b/i.test(a)
+      ? 'no'
+      : '';
+  if (said && isShiftQ(q)) return { flexible_shifts: said };
+  if (said && isRemoteQ(q)) return { remote_ok: said };
+  if (said && isAiConsentQ(q)) return { ai_consent: said };
+  // A notice period in words ("2 weeks", "Immediately"), never a yes or a date: dates go stale.
+  if (
+    START_QUESTION.test(q) &&
+    !YES_NO_QUESTION.test(q) &&
+    !said &&
+    a.length <= 40 &&
+    !/\d{1,4}[/.-]\d{1,2}[/.-]\d{1,4}/.test(a) &&
+    !/\b(month|year)\b|employment|graduat/.test(q)
+  )
+    return { notice_period: a };
+  return {};
 }
 
 const COVER =
@@ -1262,8 +1410,11 @@ export async function answerForm(
     abroadPay(ctx.job, 'text', c)
       ? `EXPECTED PAY FOR THIS JOB (abroad, gross): ${abroadPay(ctx.job, 'text', c)}`
       : c.expectedCtc
-        ? `EXPECTED PAY: ${c.expectedCtc} ${c.currency}`
+        ? `EXPECTED PAY: ${withUnit(c.expectedCtc, c.currency)}`
         : '',
+    c.currentCtc ? `CURRENT PAY: ${withUnit(c.currentCtc, c.currency)}` : '',
+    c.flexibleShifts === 'yes' ? 'SHIFTS: fully flexible, any shift' : '',
+    c.remoteOk === 'yes' ? 'REMOTE WORK: open to remote roles' : '',
     c.voiceNotes ? `IN MY OWN WORDS: ${c.voiceNotes}` : '',
     ...c.projects.map((p) => `PROJECT I BUILT: ${p.name} (${p.url})${p.note ? ' - ' + p.note : ''}`),
   ].filter(Boolean);
@@ -1354,6 +1505,7 @@ export async function answerForm(
     // Names you never mention, even though the resume text holds them (Light got an IOTA story, 2026-12-09).
     for (const f of prose)
       if (typeof f.value === 'string' && NEVER_NAME.test(f.value)) Object.assign(f, { value: '', by: 'you' });
+    for (const f of prose) if (typeof f.value === 'string') f.value = casual(f.value, f.label);
     const letter = cover.length ? own || (draft && values.get(LETTER)) || draft || null : null;
     const coverLetter = letter && dropInventedScene(teamCredit(dropSourceClaim(letter)));
     if (coverLetter) putLetter(coverLetter);

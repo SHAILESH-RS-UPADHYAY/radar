@@ -37,6 +37,8 @@ export interface Prepared {
   coverPdf?: { name: string; data: string } | null;
   /** Your years of experience (Preferences), for the extension's check of the JD on the page. */
   years?: number | null;
+  /** You opt in to AI processing of applications (Application Kit): the extension pre-ticks those boxes. */
+  aiConsent?: boolean;
 }
 
 /**
@@ -200,6 +202,7 @@ export async function packForm(
       partial: extra.partial,
       ...(d.coverPdf ? { cover: d.coverPdf } : {}),
       ...(typeof d.years === 'number' ? { years: d.years } : {}),
+      ...(d.aiConsent ? { aiConsent: true } : {}),
     },
   );
 }
@@ -297,12 +300,19 @@ export async function reportLanded(api: Api, matchId: string, url: string): Prom
 }
 
 /** Remember an answer you gave in the extension's panel: every later form that asks the same question gets it. */
-export async function rememberAnswer(api: Api, question: string, answer: string): Promise<void> {
-  await api('/api/settings/learn', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ question, answer }),
-  }).catch(() => {});
+// One at a time: each save reads the kit and writes it back, so answers sent together (every answer you typed on a form
+// is learned at once when it sends) overwrote each other and only the last one stayed.
+let learning: Promise<unknown> = Promise.resolve();
+export function rememberAnswer(api: Api, question: string, answer: string): Promise<void> {
+  const save = learning.then(() =>
+    api('/api/settings/learn', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ question, answer }),
+    }).catch(() => {}),
+  );
+  learning = save;
+  return save.then(() => {});
 }
 
 /** What the form held when it was sent (the extension's snapshot): kept on the application for C2 · OPS. */
