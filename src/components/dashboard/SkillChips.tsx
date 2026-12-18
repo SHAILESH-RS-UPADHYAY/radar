@@ -10,6 +10,10 @@ export const openOnClick = (open: (() => void) | undefined) =>
       }
     : undefined;
 
+// Sales-track titles (Account Executive, Pre-Sales, Business Development…) are flagged on the card (owner, 2026-12-19).
+const SALES =
+  /\b(sales|pre-?sales|account (executive|manager)|business development|bdr|sdr|customer success|partnerships?)\b/i;
+
 /** The job title: a button that opens the JD terminal where one is wired (plain text on the landing sample). */
 export function JobTitle({ title, onOpen, className }: { title: string; onOpen?: () => void; className: string }) {
   return (
@@ -24,6 +28,14 @@ export function JobTitle({ title, onOpen, className }: { title: string; onOpen?:
         </button>
       ) : (
         title
+      )}
+      {SALES.test(title) && (
+        <span
+          title="A sales-track role: quota, deals or account work more than building"
+          className="ml-2 inline-block border border-hud-amber/50 px-1.5 align-middle font-mono text-[9px] tracking-[0.2em] text-hud-amber"
+        >
+          SALES TRACK
+        </span>
       )}
     </h3>
   );

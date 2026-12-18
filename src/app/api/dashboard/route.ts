@@ -20,6 +20,7 @@ import { appliedTo, MAIL_JOB_URL, type Applied } from '@/lib/apply/applied';
 import { PER_COMPANY, isOpenApplication } from '@/types';
 import { serverError } from '@/lib/api';
 import { tooSeniorFor } from '@/lib/ai/matcher';
+import { locatedInIndia } from '@/lib/geo/city-companies';
 
 export const dynamic = 'force-dynamic';
 
@@ -206,7 +207,17 @@ export async function GET(req: NextRequest) {
   const unwanted = (m: any) =>
     m.status !== 'applied' &&
     !(m.status === 'saved' && !m.auto_saved) &&
-    ((yearsSet && years >= 1 && isInternship(m.jobs.title)) || belowPayFloor({ job: m.jobs } as any));
+    ((yearsSet && years >= 1 && isInternship(m.jobs.title)) ||
+      belowPayFloor({ job: m.jobs } as any) ||
+      abroadOnsite(m));
+  // India or remote only (owner, 2026-12-19): an office job in Berlin or New York is not shown; remote stays (the
+  // salary rules cover foreign remote companies).
+  // ponytail: language and degree demands live in the JD text, which this list does not load; the matcher's job.
+  function abroadOnsite(m: any): boolean {
+    const loc = String(m.jobs.location || '');
+    if (m.jobs.work_type === 'remote' || /remote|anywhere|worldwide|global/i.test(loc)) return false;
+    return locatedInIndia(loc) === false;
+  }
   const fresh = (m: any) =>
     m.status === 'applied' || (!repeats(m) && !(m.status === 'new' && ancient(m)) && !senior(m) && !unwanted(m));
   // Alert jobs are shown only to the account whose inbox they came from (see alert-owner.ts).
