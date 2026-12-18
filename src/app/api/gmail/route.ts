@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { createServerClient } from '@/lib/supabase/client';
 import { isSchemaMissing } from '@/lib/supabase/errors';
-import { disconnectGmail, gmailConfig, syncGmail } from '@/lib/integrations/gmail';
+import { disconnectGmail, GMAIL_RECONNECT, gmailConfig, needsReconnect, syncGmail } from '@/lib/integrations/gmail';
 import { ALERT_PROVIDERS, alertReadOn, type AlertReadState } from '@/lib/scraper/alert-email';
 import { runScrape } from '@/lib/pipeline/scrape';
 import { matchUser } from '@/lib/pipeline/match';
@@ -17,7 +17,7 @@ const SYNC_COOLDOWN_MS = 60_000;
 async function readLink(userId: string) {
   return createServerClient()
     .from('gmail_links')
-    .select('email, connected_at, last_synced_at, last_error')
+    .select('user_id, email, refresh_token_enc, connected_at, last_synced_at, last_error')
     .eq('user_id', userId)
     .maybeSingle();
 }
@@ -64,11 +64,19 @@ export async function GET() {
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const { data, error } = await readLink(userId);
   if (error && !isSchemaMissing(error)) return serverError('API /gmail', error);
+  const cfg = gmailConfig();
+  // Named one by one: the sealed token stays on the server, only what it says about the link goes out.
+  const link = data && {
+    email: data.email,
+    connected_at: data.connected_at,
+    last_synced_at: data.last_synced_at,
+    last_error: cfg && needsReconnect(cfg, data) ? GMAIL_RECONNECT : data.last_error,
+  };
   return NextResponse.json({
-    configured: !!gmailConfig(),
+    configured: !!cfg,
     ready: !error,
-    link: data ?? null,
-    alerts: data ? await alertStatus(data) : [],
+    link: link ?? null,
+    alerts: link ? await alertStatus(link) : [],
   });
 }
 

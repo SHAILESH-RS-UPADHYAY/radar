@@ -473,6 +473,7 @@ export async function scrapeAlertEmails(provider: AlertProvider): Promise<Scrape
   const source = ALERT_SOURCES[provider];
   const jobs = new Map<string, ScrapedJob>();
   const state: AlertReadState = { emails: 0, jobs: 0, lastEmailAt: null, error: null };
+  let dead = 0;
   for (const link of links) {
     const fromThisInbox: string[] = [];
     try {
@@ -491,12 +492,16 @@ export async function scrapeAlertEmails(provider: AlertProvider): Promise<Scrape
         }
       }
     } catch (err) {
-      if (err instanceof GmailReconnectError) continue; // its link says so, on every source (alertReadOn)
+      if (err instanceof GmailReconnectError) {
+        dead += 1; // its link says so, on every source (alertReadOn)
+        continue;
+      }
       state.error = err instanceof Error ? err.message : String(err);
       console.warn('[ALERTS]', provider, link.user_id, state.error);
     }
     await recordAlertOwner(supabase, link.user_id, fromThisInbox);
   }
+  if (dead === links.length) return []; // no inbox was read: what the last read found still stands
   state.jobs = jobs.size;
   await supabase
     .from('source_state')

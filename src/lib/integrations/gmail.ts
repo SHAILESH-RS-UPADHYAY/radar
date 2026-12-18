@@ -87,8 +87,8 @@ export const exchangeCode = (cfg: GmailConfig, code: string) =>
   });
 
 /**
- * What Settings, the scan and every alert source say about a link only a new consent can fix. Stored as the link's
- * last_error, where it also marks the link: nothing reads that inbox by itself until you reconnect.
+ * What Settings, the scan and every alert source say about a link only a new consent can fix. Stored as its last_error
+ * when Google refuses the token: then nothing reads that inbox by itself until you reconnect.
  */
 export const GMAIL_RECONNECT = 'Gmail needs to be reconnected. Press RECONNECT.';
 
@@ -99,6 +99,30 @@ export class GmailReconnectError extends Error {
   }
 }
 
+/** Sealed tokens the log already says do not open: once per server start, not on every cycle and page view. */
+const reported = new Set<string>();
+
+/**
+ * Whether only a reconnect can help: Google refused this link's token, or this server's key does not open it. The key
+ * is tried each time and the answer never stored: a local server with another key, on the same database, must not
+ * switch off the inbox production reads.
+ */
+export function needsReconnect(
+  cfg: GmailConfig,
+  link: { user_id: string; refresh_token_enc: string; last_error: string | null },
+): boolean {
+  if (link.last_error === GMAIL_RECONNECT) return true;
+  try {
+    decryptSecret(link.refresh_token_enc, cfg.tokenKey);
+    return false;
+  } catch (err) {
+    if (!reported.has(link.refresh_token_enc))
+      console.error('[GMAIL]', link.user_id, 'token does not open with this GMAIL_TOKEN_KEY:', (err as Error).message);
+    reported.add(link.refresh_token_enc);
+    return true;
+  }
+}
+
 // Expired, revoked or replaced; and a token given to another Google client (a new GOOGLE_CLIENT_ID).
 const DEAD_TOKEN = ['invalid_grant', 'unauthorized_client'];
 
@@ -106,19 +130,11 @@ const DEAD_TOKEN = ['invalid_grant', 'unauthorized_client'];
 // refresh token, so a new link (another inbox, perhaps) never reads with the old one's.
 const accessTokens = new Map<string, { token: string; until: number }>();
 
-/** A working access token for a linked inbox. Throws GmailReconnectError when only a reconnect can give one. */
-export async function accessTokenFor(cfg: GmailConfig, userId: string, refreshTokenEnc: string): Promise<string> {
+async function accessTokenFor(cfg: GmailConfig, userId: string, refreshTokenEnc: string): Promise<string> {
   const cached = accessTokens.get(refreshTokenEnc);
   if (cached && cached.until > Date.now()) return cached.token;
-  let refreshToken: string;
-  try {
-    refreshToken = decryptSecret(refreshTokenEnc, cfg.tokenKey);
-  } catch (err) {
-    console.error('[GMAIL]', userId, 'stored token does not open with this GMAIL_TOKEN_KEY:', (err as Error).message);
-    throw new GmailReconnectError();
-  }
   const data = await tokenRequest({
-    refresh_token: refreshToken,
+    refresh_token: decryptSecret(refreshTokenEnc, cfg.tokenKey),
     client_id: cfg.clientId,
     client_secret: cfg.clientSecret,
     grant_type: 'refresh_token',
@@ -134,13 +150,16 @@ export async function accessTokenFor(cfg: GmailConfig, userId: string, refreshTo
   return token;
 }
 
-/** accessTokenFor without you there: a link marked dead is not tried again, and one found dead gets the mark. */
+/**
+ * A working access token for a linked inbox. Throws GmailReconnectError for a link that needs a reconnect, and marks
+ * one Google has just refused, so nothing asks Google again before you reconnect.
+ */
 export async function openInbox(
   supabase: SupabaseClient,
   cfg: GmailConfig,
   link: { user_id: string; refresh_token_enc: string; connected_at: string; last_error: string | null },
 ): Promise<string> {
-  if (link.last_error === GMAIL_RECONNECT) throw new GmailReconnectError();
+  if (needsReconnect(cfg, link)) throw new GmailReconnectError();
   try {
     return await accessTokenFor(cfg, link.user_id, link.refresh_token_enc);
   } catch (err) {
@@ -602,6 +621,8 @@ export async function syncGmail(supabase: SupabaseClient, userId: string): Promi
     .eq('user_id', userId)
     .maybeSingle();
   if (!link) return { ...EMPTY, error: 'Gmail is not connected.' };
+  // Without its mark, a link Google refused before is tried again. Still refused, it is not counted as read.
+  const open = () => openInbox(supabase, cfg, { ...link, user_id: userId, last_error: null });
 
   const finish = async (result: GmailSyncResult) => {
     await supabase
@@ -614,13 +635,10 @@ export async function syncGmail(supabase: SupabaseClient, userId: string): Promi
 
   let accessToken: string;
   try {
-    accessToken = await accessTokenFor(cfg, userId, link.refresh_token_enc);
+    accessToken = await open();
   } catch (err) {
-    const dead = err instanceof GmailReconnectError;
-    return finish({
-      ...EMPTY,
-      error: dead ? GMAIL_RECONNECT : 'Could not refresh Gmail access. RADAR will retry on the next cycle.',
-    });
+    if (err instanceof GmailReconnectError) return { ...EMPTY, error: GMAIL_RECONNECT };
+    return finish({ ...EMPTY, error: 'Could not refresh Gmail access. RADAR will retry on the next cycle.' });
   }
 
   // A Gmail or database failure mid-sync is recorded on the link, so Settings can show it.
@@ -699,14 +717,12 @@ export async function syncGmail(supabase: SupabaseClient, userId: string): Promi
   } catch (err) {
     console.error('[GMAIL]', userId, err instanceof Error ? err.message : err);
     // After a 401 the cached token is gone, so asking for one says whether the link itself is dead.
-    const dead = await accessTokenFor(cfg, userId, link.refresh_token_enc).then(
+    const dead = await open().then(
       () => false,
       (e) => e instanceof GmailReconnectError,
     );
-    return finish({
-      ...EMPTY,
-      error: dead ? GMAIL_RECONNECT : 'Reading Gmail failed. RADAR will retry on the next cycle.',
-    });
+    if (dead) return { ...EMPTY, error: GMAIL_RECONNECT };
+    return finish({ ...EMPTY, error: 'Reading Gmail failed. RADAR will retry on the next cycle.' });
   }
 }
 
@@ -733,11 +749,12 @@ export async function syncGmailIfStale(
 ): Promise<InboxRead> {
   const { data: link } = await supabase
     .from('gmail_links')
-    .select('last_synced_at, last_error')
+    .select('user_id, refresh_token_enc, last_synced_at, last_error')
     .eq('user_id', userId)
     .maybeSingle();
   if (!link) return { linked: false, minutes: null, mails: 0, found: 0 };
-  if (link.last_error === GMAIL_RECONNECT)
+  const cfg = gmailConfig();
+  if (cfg && needsReconnect(cfg, link))
     return { linked: true, minutes: null, mails: 0, found: 0, error: GMAIL_RECONNECT };
   const age = link.last_synced_at ? Date.now() - Date.parse(link.last_synced_at) : Infinity;
   if (age < maxAgeMs) return { linked: true, minutes: Math.round(age / 60_000), mails: 0, found: 0 };
@@ -747,15 +764,17 @@ export async function syncGmailIfStale(
 
 /** Sync every linked user, oldest sync first, until the time budget runs out. Links that need a reconnect wait for it. */
 export async function syncAllGmail(supabase: SupabaseClient, deadline: number) {
-  if (!gmailConfig()) return [];
+  const cfg = gmailConfig();
+  if (!cfg) return [];
   const { data: links, error } = await supabase
     .from('gmail_links')
-    .select('user_id, last_error')
+    .select('user_id, refresh_token_enc, last_error')
     .order('last_synced_at', { ascending: true, nullsFirst: true });
   if (error) return [];
   const results: (GmailSyncResult & { userId: string })[] = [];
-  for (const { user_id, last_error } of links || []) {
-    if (last_error === GMAIL_RECONNECT) continue;
+  for (const link of links || []) {
+    if (needsReconnect(cfg, link)) continue;
+    const { user_id } = link;
     if (Date.now() > deadline - 10_000) break;
     try {
       results.push({ userId: user_id, ...(await syncGmail(supabase, user_id)) });

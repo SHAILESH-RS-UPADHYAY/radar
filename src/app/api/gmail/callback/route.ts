@@ -51,7 +51,7 @@ export async function GET(req: NextRequest) {
         email: emailAddress,
         refresh_token_enc: sealToken(cfg, tokens.refresh_token),
         connected_at: new Date().toISOString(),
-        // Read from the start: failed syncs moved this on while the old link was dead, past mail nobody read.
+        // Read from the start: this may be another inbox, and nobody read this one's mail while its link was dead.
         last_synced_at: null,
         last_error: null,
       });
