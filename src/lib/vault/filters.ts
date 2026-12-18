@@ -197,16 +197,26 @@ const YEARS_RE = /\b(\d{1,2})\s*\+?\s*(?:(?:-|–|—|to)\s*(\d{1,2})\s*\+?\s*)?
  */
 export function statedExperience(title: string, description: string, bucket: string | null): StatedExperience {
   const text = description.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ');
+  // The most years any line asks for: "1+ year with LLMs" beside "10-15 years overall" is a 10-year role (Capgemini
+  // showed 77% MATCH with "Up to 1 year" on). The company's age, a contract or vesting term is not experience.
+  let best: StatedExperience | null = null;
   for (const m of text.matchAll(new RegExp(YEARS_RE, 'gi'))) {
     const min = parseInt(m[1], 10);
     const max = m[2] ? parseInt(m[2], 10) : null;
     if (min > 20 || (max !== null && (max > 20 || max < min))) continue;
+    const after = text.slice(m.index! + m[0].length, m.index! + m[0].length + 24).toLowerCase();
+    const before = text.slice(Math.max(0, m.index! - 28), m.index!).toLowerCase();
+    if (/\b(old|older|of age|ago|vest|contract|warranty|anniversary)/.test(after)) continue;
+    // "over 5 years of experience" counts; "over the past 5 years" stops at "past".
+    if (/\b(last|past|next|every)\s*$/.test(before.trimEnd() + ' ')) continue;
     const plus = /\+/.test(m[0]) && max === null;
-    return {
+    if (best && best.min! >= min) continue;
+    best = {
       text: max !== null ? `${min}–${max} yrs` : `${min}${plus ? '+' : ''} ${min === 1 && !plus ? 'yr' : 'yrs'}`,
       min,
     };
   }
+  if (best) return best;
   if (/\b(intern|internship|trainee|apprentice|new grad|graduate|fresher|entry[- ]level)\b/i.test(title)) {
     return { text: 'Fresher', min: 0 };
   }
@@ -232,13 +242,34 @@ export function expBucket(m: MatchedJob, stated?: StatedExperience): ExpBucket {
   return String(Math.min(5, Math.max(0, y))) as ExpBucket;
 }
 
-/** Pay in lakhs per year for INR postings (the upper end when given); null for other currencies or none. */
+/**
+ * Pay in lakhs per year for INR postings (the upper end when given); null for other currencies or none. A figure under
+ * ₹2 lakh is a month's pay ("₹30-60k/month" is 7.2 LPA), not a year's.
+ */
 export function payLpa(m: MatchedJob): number | null {
   const { salary_min, salary_max, salary_currency } = m.job;
   if (salary_currency !== 'INR') return null;
   const top = Math.max(salary_min || 0, salary_max || 0);
-  return top >= 100_000 ? top / 100_000 : null;
+  if (top >= 5_000 && top < 200_000) return (top * 12) / 100_000;
+  return top >= 200_000 ? top / 100_000 : null;
 }
+
+/**
+ * The lowest pay worth an application: ₹70k a month (8.4 LPA). Only pay the posting discloses counts; a job that does
+ * not say stays. ponytail: one floor for every account; a Preferences field when someone needs another.
+ */
+export const PAY_FLOOR_LPA = 8.4;
+export const belowPayFloor = (m: MatchedJob, floor = PAY_FLOOR_LPA) => {
+  const lpa = payLpa(m);
+  return lpa !== null && lpa < floor;
+};
+
+/** An internship ("Intern", "Internship", "Summer Intern"), not "International" or "Internal Tools". */
+export const isInternship = (title: string) => /\b(intern|interns|internship|internships)\b/i.test(title);
+
+/** A role whose stated years are past yours: 3+ when you have under 3 (the owner's rule, 2026-12-08). */
+export const askTooMuch = (stated: StatedExperience | undefined, years: number | null | undefined) =>
+  !!stated && stated.min !== null && years !== null && years !== undefined && stated.min >= 3 && years < 3;
 
 export const hasPay = (m: MatchedJob) => !!(m.job.salary_min || m.job.salary_max);
 

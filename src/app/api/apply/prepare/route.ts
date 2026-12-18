@@ -174,6 +174,7 @@ export async function POST(req: NextRequest) {
     }),
     tailoredId: tailored?.id ?? null,
     kitReady: !!kit,
+    years: candidate.experienceYears ?? null,
     ...result,
     // The form has an upload for the letter: the same text as a PDF, for the extension to attach.
     coverPdf:

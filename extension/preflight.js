@@ -152,6 +152,31 @@
     };
   }
 
+  /**
+   * The most years of experience a job's text asks for ("1+ year of LLMs" beside "10-15 years of experience" is 10), or
+   * null. Only a number next to "experience" counts: the company's age, an age limit or a vesting term does not.
+   */
+  function yearsAsked(text) {
+    const t = String(text || '');
+    let most = null;
+    for (const m of t.matchAll(/\b(\d{1,2})\s*\+?\s*(?:(?:-|–|—|to)\s*(\d{1,2})\s*\+?\s*)?(?:years?|yrs?)\b/gi)) {
+      const min = parseInt(m[1], 10);
+      if (min > 20 || (m[2] && (+m[2] > 20 || +m[2] < min))) continue;
+      const after = t.slice(m.index + m[0].length, m.index + m[0].length + 40).toLowerCase();
+      const before = t.slice(Math.max(0, m.index - 30), m.index).toLowerCase();
+      if (!/experience|\bexp\b/.test(before + ' ' + after)) continue;
+      if (/\b(old|older|of age|ago|vest|contract)/.test(after) || /\b(last|past|next|every)\s*$/.test(before)) continue;
+      most = Math.max(most ?? 0, min);
+    }
+    return most;
+  }
+
+  /** A question that wants a recorded video ("Record a 1-2 minute video introducing yourself"), not one about video. */
+  const asksVideo = (label) =>
+    /\b(record|upload|submit|attach|share|send)\b[^.?]{0,30}\bvideo\b|\bvideo\s+(introduction|intro|interview|response|answer|pitch|resume|cv|cover letter|message)\b|\b\d+\s*(?:-|–|to)?\s*\d*\s*min(?:ute)?s?\b[^.?]{0,20}\bvideo\b/i.test(
+      String(label || ''),
+    );
+
   globalThis.radarPreflight = {
     preflight,
     captchaIn,
@@ -162,5 +187,7 @@
     matchingChoices,
     fileName,
     fuseClock,
+    yearsAsked,
+    asksVideo,
   };
 })();

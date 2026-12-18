@@ -95,6 +95,35 @@ async function boardApplyLink() {
   return null;
 }
 
+/**
+ * What Indeed's listing page offers (runs in the page, reads only): expired, too many requests, the link behind its
+ * "Apply on company site", that button without a link, or Easy Apply. Indeed renders the button late, so wait.
+ */
+async function indeedApply() {
+  for (let i = 0; i < 32; i++) {
+    const text = (document.body && document.body.innerText.slice(0, 6000)) || '';
+    if (
+      /this job has expired|job is no longer available|no longer accepting applications|this job is closed/i.test(text)
+    )
+      return { expired: true };
+    if (/too many requests/i.test(text)) return { busy: true };
+    const off = [...document.querySelectorAll('a[href], button')].find(
+      (b) =>
+        /apply on (the )?(company|employer)('s)? (site|website)/i.test(
+          (b.getAttribute('aria-label') || '') + ' ' + (b.textContent || ''),
+        ) && b.offsetParent,
+    );
+    if (off) {
+      const href = off.href || off.closest('a[href]')?.href || off.getAttribute('data-href') || '';
+      return /^https:/.test(href) ? { href } : { button: true };
+    }
+    if (document.querySelector('#indeedApplyButton, [data-testid="indeedApplyButton"], .ia-IndeedApplyButton'))
+      return { easy: true };
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  return {};
+}
+
 async function inject(tabId, frameId) {
   try {
     const [frame] = await chrome.webNavigation
@@ -103,6 +132,36 @@ async function inject(tabId, frameId) {
     if (frame && NEVER.test(frame.url)) {
       // ZERO-DAY would wait 8 minutes for a tab that can never report: say why at once.
       const entry = frameId === 0 ? await read(tabId) : null;
+      // ↯ HACK on an Indeed job opened Indeed's page and nothing more: follow its "Apply on company site" link to the
+      // employer's own form, which RADAR fills. An expired listing leaves your lists; anything else is yours, and
+      // RADAR's tab says what to do instead of a page with no form. Already followed: wait for the redirect.
+      if (entry && !entry.auto && !entry.fromBoard && /(^|\.)indeed\./i.test(new URL(frame.url).hostname)) {
+        const [{ result: on = {} } = {}] = await chrome.scripting
+          .executeScript({ target: { tabId }, func: indeedApply })
+          .catch(() => []);
+        if (on.expired) {
+          tellRadar(entry, { type: 'gone' });
+          setTimeout(() => chrome.tabs.remove(tabId).catch(() => {}), 2500);
+          return;
+        }
+        if (on.href) {
+          await update(tabId, { fromBoard: true });
+          await chrome.tabs.update(tabId, { url: on.href });
+          return;
+        }
+        tellRadar(entry, {
+          type: 'launched',
+          ok: false,
+          error: on.button
+            ? 'press "Apply on company site" in the Indeed tab: RADAR fills the employer\'s form in the tab it opens'
+            : on.busy
+              ? 'Indeed says too many requests. Open this job again in a minute'
+              : on.easy
+                ? 'this job uses Indeed Easy Apply, and RADAR does not fill Indeed forms: apply there yourself'
+                : 'Indeed shows no "Apply on company site" link for this job: apply there yourself',
+        });
+        return;
+      }
       if (entry && entry.auto)
         tellRadar(entry, {
           type: 'autopilot',
@@ -188,7 +247,7 @@ chrome.webNavigation.onCompleted.addListener(async ({ tabId, frameId, url }) => 
   // Logged already: the pages you open next in this tab are yours, without a panel. Off: no page is touched.
   if (!entry || entry.done || (await isOff())) return;
   // Arrived from a job board's link (the redirects in between never complete): the employer's page, for RADAR.
-  if (frameId === 0 && entry.fromBoard && !AGGREGATOR.test(url)) {
+  if (frameId === 0 && entry.fromBoard && !AGGREGATOR.test(url) && !NEVER.test(url)) {
     // Another job board behind the first one (Adzuna India sends most jobs to Cutshort): its Apply button uses
     // your account there, so RADAR cannot fill it. Say so instead of looking for a form that is not there.
     const host = new URL(url).hostname.replace(/^www\./, '');

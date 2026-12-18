@@ -48,6 +48,7 @@ import {
   DEFAULT_FILTERS,
   LANES,
   applyFilters,
+  askTooMuch,
   capCompany,
   capPerCompany,
   companyKey,
@@ -118,7 +119,15 @@ function mainCity(location: string | null): string | null {
     : null;
 }
 
-const byScore = (a: MatchedJob, b: MatchedJob) => b.score - a.score;
+/** Indeed answers "Too Many Requests" when many of its listings open at once: its jobs open 8 s apart. */
+let indeedNext = 0;
+function indeedTurn(): number {
+  const wait = Math.max(0, indeedNext - Date.now());
+  indeedNext = Math.max(Date.now(), indeedNext) + 8_000;
+  return wait;
+}
+// Ties keep one order on every load (by id): cards that swapped places between loads sent ↯ HACK to the wrong job.
+const byScore = (a: MatchedJob, b: MatchedJob) => b.score - a.score || a.id.localeCompare(b.id);
 const PAGE = 40;
 /** Discovery opens with its strongest signals in a block of their own. */
 const TOP = 10;
@@ -776,7 +785,14 @@ export default function DashboardPage() {
   const sunk = (m: (typeof matches)[number]) => (appliedAt.has(m.job.company.name.toLowerCase()) ? 1 : 0);
   const saved = shown
     // A page you added yourself ("Your finds") is never listed as an open feed job, but it stays in your Vault.
-    .filter((m) => m.status === 'saved' && !postingClosed(m.job) && !(m.auto_saved && m.score < bar))
+    .filter(
+      (m) =>
+        m.status === 'saved' &&
+        !postingClosed(m.job) &&
+        !(m.auto_saved && m.score < bar) &&
+        // A JD that asks for 3+ years when you have less (Capgemini's 10-15, Patrianna's 3+): RADAR's own saves leave.
+        !(m.auto_saved && askTooMuch(vaultExp[m.job.id], seniority.years)),
+    )
     .sort((a, b) => sunk(a) - sunk(b) || byScore(a, b));
   const laneCounts = signalFacets(saved, vaultFilters, vaultExp).lanes;
   const filteredSaved = applyFilters(saved, vaultFilters, vaultExp);
@@ -917,6 +933,14 @@ export default function DashboardPage() {
       });
       void setStatus([id], 'dismissed');
       return;
+    }
+    const wait = /^https:\/\/([^/]+\.)?indeed\.[a-z.]+\//i.test(url) ? indeedTurn() : 0;
+    if (wait) {
+      setNotice({
+        tone: 'info',
+        text: `Indeed limits how fast its pages open: ${company} opens in ${Math.ceil(wait / 1000)} s…`,
+      });
+      await new Promise((r) => setTimeout(r, wait));
     }
     setNotice({ tone: 'info', text: `${company}'s form is opening in a new tab · your details fill in a second…` });
     void oneClickApply(api, { matchId: id, url, company });

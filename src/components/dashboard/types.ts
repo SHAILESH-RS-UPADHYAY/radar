@@ -86,13 +86,13 @@ export function formatSalary(
   job: Pick<MatchedJob['job'], 'salary_min' | 'salary_max' | 'salary_currency'>,
 ): string | null {
   if (!job.salary_min && !job.salary_max) return null;
-  // Indian pay reads in lakhs per annum: 1800000–2600000 → "18–26 LPA".
-  if (job.salary_currency === 'INR' && Math.max(job.salary_min || 0, job.salary_max || 0) >= 100_000) {
-    const lpa = [job.salary_min, job.salary_max]
-      .filter((n): n is number => !!n)
-      .map((n) => String(Math.round((n / 100_000) * 10) / 10));
-    return lpa.join('–') + ' LPA';
-  }
+  // Indian pay reads in lakhs per annum: 1800000–2600000 → "18–26 LPA". Under ₹2 lakh it is a month's (payLpa).
+  const top = Math.max(job.salary_min || 0, job.salary_max || 0);
+  const inr = [job.salary_min, job.salary_max].filter((n): n is number => !!n);
+  if (job.salary_currency === 'INR' && top >= 200_000)
+    return inr.map((n) => String(Math.round((n / 100_000) * 10) / 10)).join('–') + ' LPA';
+  if (job.salary_currency === 'INR' && top >= 5_000)
+    return '₹' + inr.map((n) => Math.round(n / 1000) + 'k').join('–') + '/mo';
   const fmt = (n: number) => (n >= 1000 ? Math.round(n / 1000) + 'k' : String(n));
   const parts = [job.salary_min, job.salary_max].filter((n): n is number => !!n).map(fmt);
   return (job.salary_currency ? job.salary_currency + ' ' : '') + parts.join(' – ');

@@ -56,7 +56,7 @@ describe('Indeed alerts', () => {
         <tr><td>
           <a href="https://www.indeed.com/rc/clk?jk=5555666677778888&from=ja"><span>AI Engineer</span></a>
           <span>Fitelo</span><span>Chandigarh</span>
-          <div>Work on LLM pipelines, RAG, and AI agents.</div>
+          <div>Work on LLM pipelines, RAG, and AI agents. ₹30,000 - ₹60,000 a month</div>
         </td></tr>
       </table>`;
     const [a, b, ...rest] = parseAlertEmail('indeed_email', mail(html));
@@ -72,7 +72,9 @@ describe('Indeed alerts', () => {
       salary_currency: 'INR',
       posted_at: DATE,
     });
-    expect(b).toMatchObject({ title: 'AI Engineer', employer: 'Fitelo', location: 'Chandigarh' });
+    // A month's pay is kept as a year's.
+    expect(b).toMatchObject({ title: 'AI Engineer', employer: 'Fitelo', location: 'Chandigarh', salary_max: 720000 });
+    expect(b.salary_min).toBe(360000);
   });
 
   it('reads the plain-text part and skips roles RADAR does not look for', () => {

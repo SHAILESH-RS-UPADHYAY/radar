@@ -5,6 +5,7 @@ import {
   computeMatchScore,
   freshness,
   matchedRole,
+  tooSeniorFor,
   vectorToScore,
   type MatchInput,
 } from './matcher';
@@ -178,6 +179,16 @@ describe('seniority after the cap', () => {
     const plain = computeMatchScore({ ...strong, jobTitle: 'Full Stack Engineer' } as never);
     expect(plain.score).toBe(100);
     expect(plain.tooSenior).toBe(false);
+  });
+});
+
+describe('senior levels in the title', () => {
+  it('reads III, IV and L4 as senior when the JD states no years', () => {
+    expect(tooSeniorFor(null, 1, 'AI Engineer III - Core Technologies')).toBe(true);
+    expect(tooSeniorFor(null, 1, 'FORWARD DEPLOYED ENGINEER L4')).toBe(true);
+    expect(tooSeniorFor(null, 1, 'AI Engineer II')).toBe(false);
+    expect(tooSeniorFor(null, 1, 'AI PLATFORM ENGINEER L1')).toBe(false);
+    expect(tooSeniorFor(null, 4, 'AI Engineer III')).toBe(false);
   });
 });
 

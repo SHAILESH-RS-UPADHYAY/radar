@@ -57,7 +57,7 @@ export function DiscoveryCard({
                 {job.work_type.toUpperCase()}
               </span>
             )}
-            {postedTag(match) === 'NEW' && (
+            {postedTag(match) === 'NEW' && job.is_active && (
               <span className="border border-hud-amber/50 px-2 py-1 text-hud-amber">NEW · APPLY EARLY</span>
             )}
           </div>

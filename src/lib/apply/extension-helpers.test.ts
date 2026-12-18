@@ -15,6 +15,8 @@ type Helpers = {
   matchingChoices: (options: string[], values: string[]) => string[];
   fileName: (name: string, kind: 'resume' | 'cover') => string;
   fuseClock: (ms: number, now?: number) => Clock;
+  yearsAsked: (text: string) => number | null;
+  asksVideo: (label: string) => boolean;
 };
 let h: Helpers;
 beforeAll(() => {
@@ -68,5 +70,29 @@ describe('fuse clock', () => {
     c.resume(45_000);
     expect(c.left(55_000)).toBe(30_000);
     expect(c.left(200_000)).toBe(0);
+  });
+});
+
+describe('the years a JD on the page asks for', () => {
+  it('takes the most years next to "experience"', () => {
+    expect(h.yearsAsked('1+ year of LLM work. 10-15 years of experience in delivery.')).toBe(10);
+    expect(h.yearsAsked('Experience: 3+ years')).toBe(3);
+    expect(h.yearsAsked('0-1 years of experience')).toBe(0);
+  });
+  it('skips ages, company history and numbers away from "experience"', () => {
+    expect(h.yearsAsked('You must be 18 years old')).toBeNull();
+    expect(h.yearsAsked('Founded 12 years ago, we ship every week')).toBeNull();
+    expect(h.yearsAsked('Our experience over the past 5 years')).toBeNull();
+    expect(h.yearsAsked('Great team in Mohali')).toBeNull();
+  });
+});
+
+describe('a question that wants a recorded video', () => {
+  it('flags a recording, not a question about video work', () => {
+    expect(h.asksVideo('Please record a 1-2 minute video introducing yourself')).toBe(true);
+    expect(h.asksVideo('Upload a short video about why you want this role')).toBe(true);
+    expect(h.asksVideo('Video introduction')).toBe(true);
+    expect(h.asksVideo('Have you worked on video upload pipelines?')).toBe(false);
+    expect(h.asksVideo('Years of experience with video streaming')).toBe(false);
   });
 });

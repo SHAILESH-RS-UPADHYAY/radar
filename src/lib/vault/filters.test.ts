@@ -5,10 +5,13 @@ import {
   PRESETS,
   applyFilters,
   arrivalDay,
+  askTooMuch,
+  belowPayFloor,
   capCompany,
   capPerCompany,
   expBucket,
   filterCommand,
+  isInternship,
   isPreset,
   lanesOf,
   originOf,
@@ -91,6 +94,45 @@ describe('statedExperience', () => {
     expect(statedExperience('Software Intern', 'Great team', null)).toEqual({ text: 'Fresher', min: 0 });
     expect(statedExperience('Engineer', 'Great team', '0-1')).toEqual({ text: '0–1 yrs', min: 0 });
     expect(statedExperience('Engineer', 'Great team', null)).toEqual({ text: null, min: null });
+  });
+});
+
+describe('the years a role asks for', () => {
+  it('takes the most years the JD asks, not the first number', () => {
+    const jd = 'Hands-on 1+ year with LLMs. You bring 10-15 years of experience in software delivery.';
+    expect(statedExperience('AI - Forward deploy engineer', jd, null)).toEqual({ text: '10–15 yrs', min: 10 });
+    expect(statedExperience('Engineer', 'over 5 years of experience in Java', null).min).toBe(5);
+    expect(statedExperience('Engineer', 'We grew 3x over the past 5 years. 1 year of Python.', null).min).toBe(1);
+    expect(statedExperience('Engineer', 'You must be 18 years old. 2 years of Go.', null).min).toBe(2);
+  });
+
+  it('hides 3+ year roles only when you have under 3', () => {
+    expect(askTooMuch({ text: '3+ yrs', min: 3 }, 1)).toBe(true);
+    expect(askTooMuch({ text: '10–15 yrs', min: 10 }, 0)).toBe(true);
+    expect(askTooMuch({ text: '2 yrs', min: 2 }, 1)).toBe(false);
+    expect(askTooMuch({ text: '5+ yrs', min: 5 }, 4)).toBe(false);
+    expect(askTooMuch({ text: null, min: null }, 1)).toBe(false);
+    expect(askTooMuch(undefined, 1)).toBe(false);
+    expect(askTooMuch({ text: '5+ yrs', min: 5 }, null)).toBe(false);
+  });
+});
+
+describe('internships and low pay', () => {
+  it('knows an internship from International or Internal', () => {
+    expect(isInternship('Machine Learning Engineer - Intern')).toBe(true);
+    expect(isInternship('Summer Internship 2027')).toBe(true);
+    expect(isInternship('International Sales Engineer')).toBe(false);
+    expect(isInternship('Internal Tools Engineer')).toBe(false);
+  });
+
+  it('reads monthly INR pay and keeps the ₹70k a month floor', () => {
+    expect(payLpa(job({ pay: [30_000, 60_000, 'INR'] }))).toBeCloseTo(7.2);
+    expect(belowPayFloor(job({ pay: [30_000, 60_000, 'INR'] }))).toBe(true);
+    expect(belowPayFloor(job({ pay: [250_000, null, 'INR'] }))).toBe(true);
+    expect(belowPayFloor(job({ pay: [70_000, null, 'INR'] }))).toBe(false);
+    expect(belowPayFloor(job({ pay: [1_000_000, 1_400_000, 'INR'] }))).toBe(false);
+    expect(belowPayFloor(job({}))).toBe(false);
+    expect(belowPayFloor(job({ pay: [40_000, 50_000, 'USD'] }))).toBe(false);
   });
 });
 

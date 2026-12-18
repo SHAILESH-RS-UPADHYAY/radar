@@ -2130,6 +2130,31 @@
   let captchaSeen = false;
   const CAPTCHA_HOLD = 'held: this form had a CAPTCHA. Check every answer, then SEND NOW';
 
+  /** The job's own text on this page: not the form's questions, not the panel. */
+  function jobText() {
+    const out = [];
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n && out.length < 4000; n = walk.nextNode())
+      if (
+        !n.parentElement.closest('form, label, fieldset, select, [role="radiogroup"], [role="listbox"], script, style')
+      )
+        out.push(n.nodeValue);
+    return out.join(' ');
+  }
+  /**
+   * A JD on this page that asks 3+ years when you have less never sends by itself. Alert jobs reach RADAR without
+   * their JD (Capgemini's 10-15 years showed as a 77% match), so the page is the first place RADAR can read it.
+   */
+  function seniorHold(p) {
+    const years = p && p.years;
+    if (typeof years !== 'number' || years >= 3) return '';
+    const asked = radarPreflight.yearsAsked(jobText());
+    return asked !== null && asked >= 3
+      ? `held: this job asks for ${asked}+ years and you have ${years}, so it waits for your SEND NOW`
+      : '';
+  }
+  const holdWhy = (p) => (captchaSeen ? CAPTCHA_HOLD : seniorHold(p));
+
   const SUBMIT_TEXT = /^(submit( (my )?application)?|send( application)?|apply( now)?)$/i;
   function submitCandidates() {
     const named = deepAll(scope, 'button, input[type=submit]').filter(
@@ -2381,6 +2406,8 @@
       ['PDF', ...PDF[first.pdf](packet)],
     ]);
     if (hud && packet.partial) hud.log('AI', 'your written answers are on the way: drafted, then humanized…', 'ai');
+    const senior = seniorHold(packet);
+    if (hud && senior) hud.log('YOU', senior.slice(6), 'you');
     settle();
     watchForConfirmation(hud);
     void askMore();
@@ -2502,7 +2529,7 @@
           if (fuseWhyLine) fuseWhyLine('fuse: every check passes now', 'ok');
           fuseLit = true;
           // Held unless the switch is off: a reply that never came (DistantJob's fuse ran on 2026-12-09) holds it too.
-          const review = ask({ type: 'packet' }).then((e) => (captchaSeen ? CAPTCHA_HOLD : !!(e && e.review)));
+          const review = ask({ type: 'packet' }).then((e) => holdWhy(packet) || !!(e && e.review));
           if ((await burn(hud, review)) === 'sent') return;
         }
       }
@@ -2641,7 +2668,7 @@
       } catch {}
       if (verdict.submit) {
         fuseLit = true; // the watch loop must not light a second one
-        return burn(hud, captchaSeen ? CAPTCHA_HOLD : false);
+        return burn(hud, holdWhy(entry.packet) || false);
       }
       const gap = questions().find((q) => q.required && !answered(q));
       const target = (gap && gap.el) || submitButton();
@@ -2756,6 +2783,19 @@
       if (AUTO) return park(hud, ['the form did not appear']);
       hud.state('NO FORM', '#FF5555');
       return hud.log('ERR', 'no application form appeared on this page', 'err');
+    }
+    // A required recorded video (Workable's 1-2 minute intro): RADAR cannot make one, so it fills nothing here.
+    const video = questions().find(
+      (q) =>
+        q.required &&
+        (radarPreflight.asksVideo(q.label) ||
+          (q.kind === 'file' && /video|\.mp4|\.mov|\.webm/i.test(q.el.accept || ''))),
+    );
+    if (video) {
+      if (AUTO) return park(hud, ['the form asks for a recorded video']);
+      hud.state('VIDEO', '#FFB000');
+      hud.log('YOU', `this form wants a recorded video ("${video.label.slice(0, 80)}"), so RADAR left it alone`, 'you');
+      return hud.log('SYS', 'record it yourself if you want this job; RADAR fills nothing here', 'dim');
     }
     hud.state('FILLING');
     await session(entry.packet, entry.version, hud).catch((e) => crashed(hud, e));

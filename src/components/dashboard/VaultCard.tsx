@@ -64,7 +64,7 @@ export function VaultCard({
                 {job.company.category.toUpperCase()}
               </span>
             )}
-            {postedTag(match) === 'NEW' && (
+            {postedTag(match) === 'NEW' && job.is_active && (
               <span className={badge + ' border-hud-amber/50 text-hud-amber'}>NEW · APPLY EARLY</span>
             )}
             {match.auto_saved && <span className={badge + ' border-hud-cyan/40 text-hud-cyan'}>AUTO-MATCHED</span>}

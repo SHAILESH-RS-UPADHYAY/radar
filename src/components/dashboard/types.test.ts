@@ -107,6 +107,8 @@ describe('formatSalary', () => {
     expect(formatSalary({ ...job, salary_min: 120000, salary_max: 150000, salary_currency: 'USD' })).toBe(
       'USD 120k – 150k',
     );
+    // Under ₹2 lakh it is a month's pay (Indeed's "₹30,000 - ₹60,000 a month").
+    expect(formatSalary({ ...job, salary_min: 30000, salary_max: 60000 })).toBe('₹30k–60k/mo');
   });
 });
 

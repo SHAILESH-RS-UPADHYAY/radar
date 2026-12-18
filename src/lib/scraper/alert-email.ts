@@ -385,7 +385,13 @@ export function parseAlertEmail(
     .filter((c) => c.title && isRelevantTitle(c.title))
     .map((c) => {
       // OpenTrain pays by the hour ($30-$80/hr): kept in the description, never read as a yearly salary.
-      const pay = parseSalaryRange(source.readMail ? null : SALARY.exec(c.snippet)?.[0]);
+      const said = source.readMail ? null : SALARY.exec(c.snippet);
+      const pay = parseSalaryRange(said?.[0]);
+      // Indeed's "₹30,000 - ₹60,000 a month" is kept as a year's pay, like every other source's.
+      if (said && /^\s*(a|per|\/)\s*month/i.test(c.snippet.slice(said.index + said[0].length))) {
+        pay.min = pay.min && pay.min * 12;
+        pay.max = pay.max && pay.max * 12;
+      }
       return finalizeJob({
         external_id: c.link.id,
         title: c.title.slice(0, 300),

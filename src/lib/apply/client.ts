@@ -35,6 +35,8 @@ export interface Prepared {
   /** The letter written for this job, and its PDF when the form has an upload for it. */
   coverLetter?: string | null;
   coverPdf?: { name: string; data: string } | null;
+  /** Your years of experience (Preferences), for the extension's check of the JD on the page. */
+  years?: number | null;
 }
 
 /**
@@ -197,6 +199,7 @@ export async function packForm(
       asked: d.source === 'standard' ? [] : d.fields.map((f) => f.label),
       partial: extra.partial,
       ...(d.coverPdf ? { cover: d.coverPdf } : {}),
+      ...(typeof d.years === 'number' ? { years: d.years } : {}),
     },
   );
 }

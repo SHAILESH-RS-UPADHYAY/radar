@@ -123,7 +123,8 @@ export function tooSeniorFor(jobExperience: string | null | undefined, years: nu
 }
 
 // Most postings state no years; the title still says who they want. Senior usually means 4+, staff and up 7+.
-const SENIOR_TITLE = /\b(senior|sr\.?|lead)\b/i;
+// "Engineer III", "Developer IV", "SDE L4" are senior levels too ("Software Engineer II" is the step after one year).
+const SENIOR_TITLE = /\b(senior|sr\.?|lead)\b|\b(iii|iv)\b|\bl[4-9]\b|\blevel [4-9]\b/i;
 const STAFF_TITLE = /\b(staff|principal|head of|director|architect|distinguished|fellow)\b/i;
 const seniorTitlePenalty = (title: string, years: number) =>
   STAFF_TITLE.test(title) && years < 6 ? 40 : SENIOR_TITLE.test(title) && years < 3 ? 25 : 0;

@@ -503,11 +503,12 @@ function TerminalView({
         else if (k === 'i') infiltrate();
         else if (k === 'v') vault();
         else if (k === 'c') void copy();
+        else if (k === 'o' && applyUrl) window.open(applyUrl, '_blank', 'noopener,noreferrer');
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [done, lines.length, hack, infiltrate, vault, copy, jump]);
+  }, [done, lines.length, hack, infiltrate, vault, copy, jump, applyUrl]);
 
   const posting = detail?.posting.state;
   const hue = HUES[wordIdx % HUES.length];
@@ -637,6 +638,13 @@ function TerminalView({
                 <span className={key}>v</span>
                 <span className="text-[#66d9ef]">add to vault</span>
               </button>
+            )}
+            {/* The employer's posting itself, always: some jobs had no way to apply without the extension. */}
+            {applyUrl && (
+              <a href={applyUrl} target="_blank" rel="noreferrer" className={hint}>
+                <span className={key}>o</span>
+                <span className="text-[#e6db74]">open posting ↗</span>
+              </a>
             )}
             <button type="button" onClick={() => void copy()} className={hint}>
               <span className={key}>c</span>

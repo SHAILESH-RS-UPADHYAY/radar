@@ -20,6 +20,8 @@ export interface FillPacket {
   asked?: string[];
   /** More answers follow (the AI is still drafting): the extension keeps the tab ready for them. */
   partial?: boolean;
+  /** Your years of experience: a JD on the page that asks 3+ when you have less holds the fuse. */
+  years?: number;
 }
 
 /** The packet for one form: only fields that have an answer; select values carry what the form submits. */
@@ -27,7 +29,7 @@ export function fillPacket(
   job: string,
   fields: FilledField[],
   resume?: FillPacket['resume'],
-  extra: Pick<FillPacket, 'asked' | 'partial' | 'cover'> = {},
+  extra: Pick<FillPacket, 'asked' | 'partial' | 'cover' | 'years'> = {},
 ): FillPacket {
   return {
     radar: 1,

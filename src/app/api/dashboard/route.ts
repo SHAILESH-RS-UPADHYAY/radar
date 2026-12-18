@@ -7,7 +7,14 @@ import { createServerClient } from '@/lib/supabase/client';
 import { isSchemaMissing } from '@/lib/supabase/errors';
 import type { OpsEvent } from '@/components/dashboard/types';
 import { applicationFormUrl, atsFromUrl } from '@/lib/apply/form';
-import { ALERT_SOURCE_KEYS, capCompany, parseCursor, type Cursor } from '@/lib/vault/filters';
+import {
+  ALERT_SOURCE_KEYS,
+  belowPayFloor,
+  capCompany,
+  isInternship,
+  parseCursor,
+  type Cursor,
+} from '@/lib/vault/filters';
 import { alertOwnership } from '@/lib/integrations/alert-owner';
 import { appliedTo, MAIL_JOB_URL, type Applied } from '@/lib/apply/applied';
 import { PER_COMPANY, isOpenApplication } from '@/types';
@@ -192,8 +199,16 @@ export async function GET(req: NextRequest) {
     !(m.status === 'saved' && !m.auto_saved) &&
     tooSeniorFor(m.jobs.experience_required, years, m.jobs.title) &&
     ++tooSenior > 0;
+  // Not what you are looking for, in any list (what you saved yourself stays): an internship when you have a year or
+  // more (Techolution, Handshake came up for a full-time search), or disclosed pay under the floor (₹2.5 LPA,
+  // ₹30-60k a month).
+  const yearsSet = !!me && (me.is_fresher || me.experience_years != null);
+  const unwanted = (m: any) =>
+    m.status !== 'applied' &&
+    !(m.status === 'saved' && !m.auto_saved) &&
+    ((yearsSet && years >= 1 && isInternship(m.jobs.title)) || belowPayFloor({ job: m.jobs } as any));
   const fresh = (m: any) =>
-    m.status === 'applied' || (!repeats(m) && !(m.status === 'new' && ancient(m)) && !senior(m));
+    m.status === 'applied' || (!repeats(m) && !(m.status === 'new' && ancient(m)) && !senior(m) && !unwanted(m));
   // Alert jobs are shown only to the account whose inbox they came from (see alert-owner.ts).
   const owns = await ownsPromise;
   const fromAlerts = (m: any) => ALERT_SOURCE_KEYS.includes(m.jobs.companies.ats_provider);
@@ -208,7 +223,35 @@ export async function GET(req: NextRequest) {
   const capped = (m: any) => m.status === 'saved' && m.auto_saved && (applications.get(nameOf(m)) || 0) >= PER_COMPANY;
   const tracking = after ? [] : ((tracked.data || []) as any[]).filter((m) => fresh(m) && !capped(m));
   const more = { discovery: discovery.next ?? null, alerts: alerts.next ?? null };
-  const formatted = [...tracking, ...shown].map((m: any) => ({
+  // One card per role: the same job listed twice (two alert emails, Adzuna's three links to one MicroStrategy role, a
+  // saved row and a new one) showed twice in the Vault. A saved row wins, then the higher score. Applications all stay.
+  const roleKey = (m: any) =>
+    [nameOf(m), m.jobs.title, m.jobs.location]
+      .map((s) =>
+        String(s || '')
+          .trim()
+          .toLowerCase(),
+      )
+      .join('|');
+  const best = new Map<string, any>();
+  for (const m of [...tracking, ...shown]) {
+    if (m.status === 'applied') continue;
+    const had = best.get(roleKey(m));
+    const saved = (x: any) => (x.status === 'saved' ? 1 : 0);
+    if (!had || saved(m) > saved(had) || (saved(m) === saved(had) && m.score > had.score)) best.set(roleKey(m), m);
+  }
+  const once = [...tracking, ...shown].filter((m) => m.status === 'applied' || best.get(roleKey(m)) === m);
+  // A blank employer ("" or spaces from an alert email) showed an empty name: the company, else the link's site.
+  const companyName = (m: any) => {
+    const named = [m.jobs.employer, m.jobs.companies.name].map((n) => String(n || '').trim()).find(Boolean);
+    if (named) return named;
+    try {
+      return new URL(m.jobs.apply_url).hostname.replace(/^(www|jobs|careers)\./, '');
+    } catch {
+      return 'Unknown company';
+    }
+  };
+  const formatted = once.map((m: any) => ({
     id: m.id,
     score: m.score,
     reasoning: m.reasoning,
@@ -251,8 +294,8 @@ export async function GET(req: NextRequest) {
       salary_max: m.jobs.salary_max,
       salary_currency: m.jobs.salary_currency,
       company: {
-        name: m.jobs.employer || m.jobs.companies.name,
-        source: m.jobs.employer ? m.jobs.companies.name : null,
+        name: companyName(m),
+        source: String(m.jobs.employer || '').trim() ? m.jobs.companies.name : null,
         category: m.jobs.companies.category,
         provider: m.jobs.companies.ats_provider,
       },
