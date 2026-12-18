@@ -22,6 +22,7 @@ import {
   kitFacts,
   noticeOf,
   pastAnswers,
+  sanePay,
   START_QUESTION,
   withUnit,
   type Candidate,
@@ -547,5 +548,20 @@ describe("the owner's standing defaults (2026-12-19)", () => {
     expect(casual('I built RADAR at https://github.com/X/radar', low[0])).toBe(
       'i built radar at https://github.com/X/radar',
     );
+  });
+});
+
+describe('salary setup stays as you taught it (batch 02b)', () => {
+  it('a pay figure that makes no sense goes out with its unit and period', () => {
+    expect(sanePay('15 INR', 'text')).toBe('15 LPA (INR 15,00,000 a year)');
+    expect(sanePay('₹15', 'text')).toBe('15 LPA (INR 15,00,000 a year)');
+    expect(sanePay('15', 'number')).toBe('15');
+    expect(sanePay('USD 40k a year; open to discussion', 'text')).toBe('USD 40k a year; open to discussion');
+  });
+  it('your own salary answers are used as you taught them, and a typed salary never changes the kit', () => {
+    const c = person({ learned: { [learnKey('Target compensation')]: '40000' } });
+    expect(ask('Target compensation', c)).toBe('40000');
+    expect(kitFacts('What is your expected salary?', '25 LPA')).toEqual({});
+    expect(kitFacts('What is your current CTC?', '4.5')).toEqual({});
   });
 });

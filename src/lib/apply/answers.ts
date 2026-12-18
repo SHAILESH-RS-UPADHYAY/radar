@@ -262,6 +262,15 @@ const homeArea = (city: string): RegExp | null => {
   const name = city.split(',')[0].trim();
   return name ? new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i') : null;
 };
+/**
+ * A pay answer that makes no sense as written: "15 INR" (Mistral, 2026-12-19), "₹15" or a bare "15" in a text box is
+ * lakhs a year, so it goes out as "15 LPA (INR 15,00,000 a year)". A number box keeps the number. Pure.
+ */
+export function sanePay(value: string, type: string): string {
+  if (type === 'number') return value;
+  const m = /^\s*(?:inr|rs\.?|₹)?\s*(\d{1,3}(?:\.\d{1,2})?)\s*(?:inr|rs\.?|lakhs?|lpa|l)?\s*$/i.exec(value);
+  return m && Number(m[1]) > 0 && Number(m[1]) < 200 ? withUnit(m[1]) : value;
+}
 /** A bare small number is lakhs a year (how Indian forms ask): "12.5" → "12.5 LPA (INR 12,50,000 a year)". */
 export function withUnit(amount: string, currency = ''): string {
   const a = amount.trim();
@@ -1112,6 +1121,12 @@ function factGuards(
         ctx.resumeText + ' ' + P95_TRUE,
       );
   for (const f of filled) if (typeof f.value === 'string') f.value = dropUnaskedStatus(f.value, f.label);
+  // Pay always carries its unit and period, whoever wrote it (the AI, a rule or an answer you taught).
+  for (const f of filled) {
+    const q = (f.label + ' ' + f.name).toLowerCase();
+    if (typeof f.value === 'string' && (EXPECTED_PAY.test(q) || CURRENT_PAY.test(q)))
+      f.value = sanePay(f.value, f.type);
+  }
   // "(If using AI to apply, please respond in all caps)" (Harness, 2026-12-10): RADAR drafts with AI, so it says so.
   for (const f of filled) if (typeof f.value === 'string') f.value = aiCaps(f.value, f.label);
   // "Querying tens of millions of rows or 10 GB a day?" got "I have done this in production work" (Codeway,
