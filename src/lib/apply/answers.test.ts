@@ -658,3 +658,11 @@ it('a figure keeps the unit the materials give it', () => {
   );
   expect(keepUnits('It has 251 tests and 71% recall.', src)).toBe('It has 251 tests and 71% recall.');
 });
+
+it('surname, state, level and skill set come from the profile', () => {
+  const c = person({ fullName: 'Shailesh Upadhyay', city: 'Kharar, Punjab', skills: ['Python', 'Next.js'] });
+  expect(ask('Surname', c)).toBe('Upadhyay');
+  expect(ask('State', c)).toBe('Punjab');
+  expect(ask('Experience level', c, 'select', ['Junior', 'Mid', 'Senior'])).toBe('Junior');
+  expect(ask('Skill set', c)).toBe('Python, Next.js');
+});

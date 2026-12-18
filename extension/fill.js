@@ -973,11 +973,26 @@
       // A phone box beside its own country-code picker takes the local number only, once the picker holds the
       // country (chosen here from the number's code when it is empty). A picker RADAR cannot set keeps the full number.
       const code = (q.el.type === 'tel' || keyOf(q.label) === 'phone') && countryCodeBeside(q.el);
-      if (code && !code.shows && countryOf(text)) {
+      // A picker already on another country is set again: DataArt sat on United States and sent +1 979… (2026-12-19).
+      const country = code && countryOf(text);
+      const dial = country && Object.keys(DIAL).find((k) => DIAL[k] === country);
+      const wrong =
+        code &&
+        code.shows &&
+        country &&
+        !(code.text || '').includes('+' + dial) &&
+        !new RegExp(country, 'i').test(code.text || '');
+      if (country && (!code.shows || wrong)) {
         const pick = questionOf(code.ctrl);
-        if (pick && !userTyped.has(pick.el)) await answer(pick, [countryOf(text)]);
+        if (pick && !userTyped.has(pick.el)) await answer(pick, [country]);
       }
       if (code && (code.shows || countryCodeBeside(q.el)?.shows)) text = radarPreflight.localPhone(text);
+      // An Indian number in a box made for 10 digits (maxlength 10, "10-digit mobile") takes the 10 digits only.
+      else if (
+        /^\+?91/.test(text.replace(/[\s()-]/g, '')) &&
+        (q.el.maxLength === 10 || /10.?digit/i.test(`${q.label} ${q.el.placeholder || ''}`))
+      )
+        text = text.replace(/\D/g, '').slice(-10);
       await typeInto(q.el, text);
       // A box that keeps only digits turned "USD 40k a year" into "40" (Serko's Workable salary, 2026-12-10): give it
       // the whole number instead.
@@ -1015,7 +1030,7 @@
       const shows =
         /\+\d{1,4}\b/.test(said(ctrl)) ||
         (ctrl.tagName === 'SELECT' ? selectAnswered(ctrl) : ctrl.tagName === 'INPUT' && comboHasValue(ctrl));
-      return { ctrl, shows };
+      return { ctrl, shows, text: said(ctrl) };
     }
     return null;
   }
@@ -1850,7 +1865,9 @@
               }
             };
             input.addEventListener('input', (e) => {
-              if (!e.isTrusted || !e.inputType || autofilled()) {
+              // A script's value (untrusted) stays in the box but waits for a submit; autofill is wiped.
+              if (!e.isTrusted) return void (typed = false);
+              if (!e.inputType || autofilled()) {
                 input.value = '';
                 typed = false;
                 return;
@@ -1859,19 +1876,23 @@
               if (mirror && !radarPreflight.isPanelText(input.value)) mirror(el, input.value);
             });
             let taught = '';
-            const commit = () => {
+            // On blur only what you typed counts. A submit (↵, Enter, or a script's requestSubmit) counts whatever the box
+            // holds: autofill never submits, and a tool answering for you has to set the box and then submit it.
+            const commit = (submitted) => {
               const value = input.value.trim();
-              if (!typed || autofilled() || !value || value === taught || !teach) return;
+              if ((!typed && !submitted) || autofilled() || !value || value === taught || !teach) return;
+              if (radarPreflight.isPanelText(value)) return;
               taught = value;
+              if (!typed && mirror) mirror(el, value);
               teach(label, value, el);
             };
             box.addEventListener('submit', (e) => {
               e.preventDefault();
-              commit();
+              commit(true);
               input.blur(); // focus leaving the list lets it redraw at once
             });
             input.addEventListener('blur', () => {
-              commit();
+              commit(false);
               setTimeout(() => pendingNeeds && api.needs(pendingNeeds), 0);
             });
             item.append(...(tick ? [jump] : [jump, box]));
@@ -2461,7 +2482,11 @@
       }
     };
 
+    // Hidden behind other tabs: take a turn in front for the first fill (a hidden page may never draw its form).
+    const tookTurn = document.hidden && !AUTO ? await ask({ type: 'turn' }) : null;
+    if (tookTurn) await sleep(1500);
     const first = await exclusive(() => fillPass(packet));
+    if (tookTurn) setTimeout(() => ask({ type: 'turn-done' }), 4000);
     report(hud, [
       ['OK', `${first.filled} fields filled${first.kept ? ` · ${first.kept} already had your answer` : ''}`, 'ok'],
       ['PDF', ...PDF[first.pdf](packet)],

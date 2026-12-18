@@ -815,7 +815,22 @@ export function fillFromProfile(
   // "Legal First and Last Name" (Harvey, 2026-12-09) is the whole name, not the last one.
   if (/\bfirst (and|&) last name\b|\b(full|legal) (legal )?name\b/.test(label)) return text(c.fullName);
   if (field.name === 'first_name' || /\bfirst name\b/.test(label)) return text(first || '');
-  if (field.name === 'last_name' || /\b(last|family) name\b/.test(label)) return text(rest.join(' '));
+  if (/\bgiven name\b/.test(label)) return text(first || '');
+  // "Surname" (DataArt, 2026-12-19) is the last name too.
+  if (field.name === 'last_name' || /\b(last|family) name\b|\bsurname\b/.test(label)) return text(rest.join(' '));
+  if (/\bmiddle name\b/.test(label)) return text('');
+  // State / province: the part after the comma in your kit's city ("Kharar, Punjab"); a Tricity town is in Punjab.
+  if (/^(state|province|state\s*\/\s*province|region)\b/.test(label) && c.city) {
+    const st = c.city.split(',')[1]?.trim() || (TRICITY.test(c.city) ? 'Punjab' : '');
+    if (st) return field.options?.length ? option(pickOption(field.options, st)) : text(st);
+  }
+  // "Experience level" / "Seniority": one year of work is Junior (owner, 2026-12-19).
+  if (/\b(experience|seniority|career) level\b|^level\b|^seniority\b/.test(label) && field.options?.length) {
+    const lvl = field.options.find((o) => /junior|entry|associate/i.test(o));
+    if (lvl) return option(lvl);
+  }
+  if (/\bskill ?set\b|^(key |technical |primary )?skills\b/.test(label) && !field.options?.length && c.skills.length)
+    return text(c.skills.slice(0, 12).join(', '));
   if (field.name === 'name' || /^(full )?name\b/.test(field.label.toLowerCase())) return text(c.fullName);
   // "Referred by someone? Their email" asks about another person: never your own contact details.
   const someoneElse = /\brefer|recruiter|manager|reference|emergency\b/.test(label);

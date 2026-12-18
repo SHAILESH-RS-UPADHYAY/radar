@@ -50,6 +50,8 @@ async function toRadar(formTab, entry, message) {
     return chrome.tabs.sendMessage(other.id, message);
   }
 }
+let turns = Promise.resolve();
+const turnDone = new Map();
 const tellRadar = (entry, message, formTab) =>
   toRadar(formTab, entry, { ...message, matchId: entry.matchId, tailoredId: entry.tailoredId }).catch(() => {});
 const tellPage = (tabId, message) => chrome.tabs.sendMessage(tabId, message, { frameId: 0 }).catch(() => {});
@@ -486,6 +488,30 @@ const handlers = {
     if (!entry || !entry.auto) return { ok: false };
     await chrome.tabs.update(sender.tab.id, { active: true });
     await chrome.windows.update(sender.tab.windowId, { focused: true }).catch(() => {});
+    return { ok: true };
+  },
+  // A form tab opened behind others: a hidden tab gets no rendering, so Ashby never drew its fields (Mistral,
+  // 2026-12-19). Each takes a turn in front for its first fill, one at a time, then the tab you were on comes back.
+  async turn(msg, sender) {
+    const [was] = await chrome.tabs.query({ active: true, windowId: sender.tab.windowId });
+    const go = turns.then(() => chrome.tabs.update(sender.tab.id, { active: true }).catch(() => {}));
+    turns = go.then(
+      () =>
+        new Promise((done) => {
+          turnDone.set(sender.tab.id, () => {
+            if (was && was.id !== sender.tab.id) chrome.tabs.update(was.id, { active: true }).catch(() => {});
+            done();
+          });
+          setTimeout(() => turnDone.get(sender.tab.id)?.(), 20_000);
+        }),
+    );
+    await go;
+    return { ok: true };
+  },
+  async 'turn-done'(msg, sender) {
+    const done = turnDone.get(sender.tab.id);
+    turnDone.delete(sender.tab.id);
+    if (done) done();
     return { ok: true };
   },
   // From a form tab: an answer you typed in the panel, for RADAR to remember (relayed to the RADAR tab, which saves it).
