@@ -83,7 +83,8 @@ describe('a Gmail link only a reconnect can fix', () => {
     tables.gmail_links = [link()];
     mockFetch({ 'oauth2.googleapis.com/token': refused(code) });
     expect((await syncNow()).error).toBe(GMAIL_RECONNECT);
-    expect(only().last_error).toBe(GMAIL_RECONNECT);
+    // Only a refused token is dead everywhere; another client's refusal says nothing to production.
+    expect(only().last_error).toBe(code === 'invalid_grant' ? GMAIL_RECONNECT : null);
     expect(log()).toContain(code);
   });
 

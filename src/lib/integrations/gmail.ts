@@ -94,7 +94,8 @@ export const GMAIL_RECONNECT = 'Gmail needs to be reconnected. Press RECONNECT.'
 
 /** Google ended the access, or the stored token was sealed with another GMAIL_TOKEN_KEY. */
 export class GmailReconnectError extends Error {
-  constructor() {
+  /** `stored`: Google refused the token itself, so every server may skip the link until you reconnect. */
+  constructor(readonly stored = false) {
     super(GMAIL_RECONNECT);
   }
 }
@@ -123,7 +124,8 @@ export function needsReconnect(
   }
 }
 
-// Expired, revoked or replaced; and a token given to another Google client (a new GOOGLE_CLIENT_ID).
+// Expired, revoked or replaced: dead for every server. A token given to another Google client (a new GOOGLE_CLIENT_ID)
+// is dead only for this server, so that answer is not stored.
 const DEAD_TOKEN = ['invalid_grant', 'unauthorized_client'];
 
 // One access token per link while it is valid: a cycle reads replies and every alert source with it. Kept by the sealed
@@ -140,7 +142,7 @@ async function accessTokenFor(cfg: GmailConfig, userId: string, refreshTokenEnc:
     grant_type: 'refresh_token',
   }).catch((err: Error & { code?: string }) => {
     console.error('[GMAIL]', userId, 'access token refused:', err.code ?? err.name, err.message);
-    throw DEAD_TOKEN.includes(err.code ?? '') ? new GmailReconnectError() : err;
+    throw DEAD_TOKEN.includes(err.code ?? '') ? new GmailReconnectError(err.code === 'invalid_grant') : err;
   });
   const token = data.access_token!;
   accessTokens.set(refreshTokenEnc, {
@@ -163,7 +165,7 @@ export async function openInbox(
   try {
     return await accessTokenFor(cfg, link.user_id, link.refresh_token_enc);
   } catch (err) {
-    if (err instanceof GmailReconnectError)
+    if (err instanceof GmailReconnectError && err.stored)
       await supabase
         .from('gmail_links')
         .update({ last_error: GMAIL_RECONNECT })
