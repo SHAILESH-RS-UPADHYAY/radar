@@ -69,5 +69,98 @@
     return { submit: reasons.length === 0, reasons };
   }
 
-  globalThis.radarPreflight = { preflight, captchaIn, consentClass, isPanelText };
+  // ---- Small pure helpers fill.js uses, kept here so the repo's tests run them ----
+
+  /** A phone number without its country code, for a box whose code is picked apart: "+91 97922 63924" → "9792263924". */
+  function localPhone(phone) {
+    const s = String(phone || '').trim();
+    const digits = s.replace(/\D/g, '');
+    if (/^\+/.test(s)) {
+      // +91 / +1 / +44 …: the code is 1–3 digits; India and most numbers here leave 10 local digits.
+      if (digits.length > 10) return digits.slice(digits.length - 10);
+      return digits;
+    }
+    if (/^00/.test(s) && digits.length > 12) return digits.slice(digits.length - 10);
+    if (/^91\d{10}$/.test(digits)) return digits.slice(2);
+    return digits || s;
+  }
+
+  /** A suggestion that names the city you typed, as a whole word: "Chandigarh" in "Chandigarh, Chandigarh, India". */
+  function namesPlace(option, city) {
+    const n = (x) =>
+      String(x || '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, ' ')
+        .trim();
+    const c = n(String(city || '').split(',')[0]);
+    return !!c && new RegExp('(^| )' + c + '( |$)').test(n(option));
+  }
+
+  /**
+   * Which checkbox options are true for you: an option whose words name one of your skills or answers ("React" for
+   * "React.js", "Node.js / Express" for "Node.js"). Short names match only as whole words, so "Go" never ticks "Google".
+   */
+  function matchingChoices(options, values) {
+    const n = (x) =>
+      String(x || '')
+        .toLowerCase()
+        .replace(/\.js\b/g, '')
+        .replace(/[^a-z0-9+#]+/g, ' ')
+        .trim();
+    const want = values.map(n).filter(Boolean);
+    return options.filter((o) => {
+      const t = n(o);
+      if (!t) return false;
+      return want.some((w) => {
+        if (w === t) return true;
+        const whole = (a, b) => new RegExp('(^| )' + b.replace(/[+#]/g, '\\$&') + '( |$)').test(a);
+        return (w.length >= 2 && whole(t, w)) || (t.length >= 3 && whole(w, t));
+      });
+    });
+  }
+
+  /** The file name a form gets: First_Last_Resume.pdf / First_Last_Cover_Letter.pdf, no stray spaces. */
+  function fileName(fullName, kind) {
+    const who = String(fullName || '')
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((w) => w.replace(/[^\p{L}\p{N}-]/gu, ''))
+      .filter(Boolean)
+      .join('_');
+    const what = kind === 'cover' ? 'Cover_Letter' : 'Resume';
+    return (who ? who + '_' : '') + what + '.pdf';
+  }
+
+  /**
+   * The auto-send fuse's clock, by wall-clock time: a hidden tab throttles timers, so time left is always worked out
+   * from timestamps. Only hold() and resume() change it; nothing else (tab switches, clicks) does.
+   */
+  function fuseClock(ms, now = Date.now()) {
+    let left = ms;
+    let due = now + ms;
+    let held = false;
+    return {
+      left: (t = Date.now()) => (held ? left : Math.max(0, due - t)),
+      held: () => held,
+      hold(t = Date.now()) {
+        if (!held) [left, held] = [Math.max(0, due - t), true];
+      },
+      resume(t = Date.now()) {
+        if (held) [due, held] = [t + left, false];
+      },
+    };
+  }
+
+  globalThis.radarPreflight = {
+    preflight,
+    captchaIn,
+    consentClass,
+    isPanelText,
+    localPhone,
+    namesPlace,
+    matchingChoices,
+    fileName,
+    fuseClock,
+  };
 })();

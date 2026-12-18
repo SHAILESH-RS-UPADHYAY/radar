@@ -37,6 +37,19 @@ export interface Prepared {
   coverPdf?: { name: string; data: string } | null;
 }
 
+/**
+ * A slow AI step gets `ms`, then one more try with the same time, then an error the form tab shows. The written answers
+ * (drafted, then humanized) sat for 40-80 s+ with no end on Greenhouse and Ashby forms.
+ */
+export async function withRetry<T>(run: () => Promise<T>, ms: number, what: string): Promise<T> {
+  const once = () =>
+    Promise.race([
+      run(),
+      new Promise<never>((_, no) => setTimeout(() => no(new Error(`${what} took over ${ms / 1000} s`)), ms)),
+    ]);
+  return once().catch(() => once());
+}
+
 /** Read the posting's application form (or the questions given) and answer it; `draft: false` = facts only, fast. */
 export async function prepareForm(
   api: Api,
@@ -210,7 +223,7 @@ export async function oneClickApply(
       packet: await packForm(api, facts, company, undefined, { partial: readAhead }),
     });
     if (!readAhead) return;
-    const full = await draft();
+    const full = await withRetry(draft, 90_000, 'drafting the written answers');
     if (!full) throw new Error('the AI answers could not be drafted');
     armInExtension({ matchId, packet: await packForm(api, full, company, undefined, { resume: false }) });
   } catch (err) {
@@ -312,7 +325,11 @@ export async function answerPageQuestions(
   q: { matchId: string; id: number; fields: PageQuestion[]; company: string },
 ): Promise<void> {
   try {
-    const d = await prepareForm(api, q.matchId, { fields: q.fields });
+    const d = await withRetry(
+      () => prepareForm(api, q.matchId, { fields: q.fields }),
+      45_000,
+      'answering the questions',
+    );
     // The letter's PDF goes along when the page asked for an upload (Ashby's "Cover Letter" field is read in the page).
     const cover = d.coverPdf ? { cover: d.coverPdf } : {};
     armInExtension({

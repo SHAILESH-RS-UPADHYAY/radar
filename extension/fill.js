@@ -77,7 +77,9 @@
   // Forms built from web components (SmartRecruiters) keep their inputs inside shadow roots: search those too.
   function deepAll(root, selector) {
     const out = [...root.querySelectorAll(selector)];
-    for (const host of root.querySelectorAll('*')) if (host.shadowRoot) out.push(...deepAll(host.shadowRoot, selector));
+    // Never RADAR's own panel: its NEEDS YOU boxes were read as questions and sent to RADAR (Ramp's Ashby form).
+    for (const host of root.querySelectorAll('*'))
+      if (host.shadowRoot && !host.hasAttribute('data-radar-hud')) out.push(...deepAll(host.shadowRoot, selector));
     return out;
   }
   /** The name a web component gives its inner input (<spl-input label="First name">). */
@@ -279,6 +281,9 @@
       q.required =
         [...q.els, ...(q.hidden || [])].some((e) => e.required || e.getAttribute('aria-required') === 'true') ||
         /\*\s*$/.test(text.trim()) ||
+        /\(required\)\s*$/i.test(text.trim()) ||
+        // Nielsen marks the block, not the input (18+, legal authorisation, sponsorship, OCI were left out silently).
+        !!el.closest('[aria-required="true"], [data-required="true"], .required, [class*="is-required" i]') ||
         (!!head && /required/i.test(String(head.className))) ||
         // Ashby marks the block's title, not a lone checkbox's own label ("Privacy Notice*" → "Acknowledge").
         !!el.closest('[class*="fieldEntry"]')?.querySelector(':scope > label[class*="required" i]');
@@ -650,14 +655,11 @@
     // A place search that knows only the city ("Chandigarh" for "Chandigarh, India"): search the city alone and
     // take a suggestion that names it.
     if (loose && wanted.includes(',')) {
-      const city = norm(wanted.split(',')[0]);
       setValue(input, wanted.split(',')[0].trim());
       input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Unidentified', bubbles: true }));
       for (let i = 0; i < 40; i++) {
         await sleep(100);
-        const hit = optionsNow().find((o) =>
-          new RegExp('(^|[^a-z0-9])' + city + '($|[^a-z0-9])').test(norm(o.textContent)),
-        );
+        const hit = optionsNow().find((o) => radarPreflight.namesPlace(o.textContent, wanted));
         if (hit) return choose(hit);
       }
     }
@@ -780,6 +782,15 @@
       hit = true;
       if (!box.checked) box.click();
     }
+    // A group of boxes (Evio's 12 skills): tick every option whose words name one of the answers ("React" ~ "React.js").
+    if (!hit && els.length > 1 && els[0].type === 'checkbox') {
+      const yes = new Set(radarPreflight.matchingChoices(els.map(choiceText), values));
+      for (const box of els)
+        if (yes.has(choiceText(box))) {
+          hit = true;
+          if (!box.checked) box.click();
+        }
+    }
     // No exact option (a taught "Y Combinator job board" vs "Job Board (Indeed, …)"): one radio by meaning.
     if (!hit && els[0] && els[0].type === 'radio') {
       const pick = closest(
@@ -795,9 +806,18 @@
   }
 
   function pickSelect(el, submit, values) {
-    const option = [...el.options].find(
-      (o) => (submit && o.value === submit) || values.some((v) => o.value === v || norm(o.textContent) === norm(v)),
+    const real = [...el.options].filter(
+      (o) => o.value && !PLACEHOLDER.test(o.textContent.trim()) && !/^-?\s*none\s*-?$/i.test(o.textContent.trim()),
     );
+    const option =
+      [...el.options].find(
+        (o) => (submit && o.value === submit) || values.some((v) => o.value === v || norm(o.textContent) === norm(v)),
+      ) ||
+      // No exact option ("Chandigarh" in a Preferred Location list that says "Chandigarh / Mohali"): one by meaning.
+      closest(
+        real.map((o) => ({ o, t: norm(o.textContent) })),
+        values[0] || '',
+      )?.o;
     if (!option) return false;
     setValue(el, option.value);
     return true;
@@ -818,6 +838,13 @@
   // Greenhouse takes the file and empties its input: remember it, or the next pass uploads it again and pre-flight
   // says "no resume attached" about a form that shows your PDF.
   let attachedHere = false;
+  let whoAmI = ''; // your full name, for the files' names (First_Last_Resume.pdf)
+  const fileFor = (kind, kept) =>
+    whoAmI
+      ? radarPreflight.fileName(whoAmI, kind)
+      : String(kept || '')
+          .replace(/\s*_\s*/g, '_')
+          .replace(/\s+/g, '_');
   function attach(resume) {
     const input = fileInput();
     if (attachedHere) return 'kept';
@@ -827,7 +854,7 @@
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     const dt = new DataTransfer();
-    dt.items.add(new File([bytes], resume.name, { type: 'application/pdf' }));
+    dt.items.add(new File([bytes], fileFor('resume', resume.name), { type: 'application/pdf' }));
     input.files = dt.files;
     input.dispatchEvent(new Event('input', { bubbles: true }));
     input.dispatchEvent(new Event('change', { bubbles: true }));
@@ -848,7 +875,7 @@
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     const dt = new DataTransfer();
-    dt.items.add(new File([bytes], cover.name, { type: 'application/pdf' }));
+    dt.items.add(new File([bytes], fileFor('cover', cover.name), { type: 'application/pdf' }));
     input.files = dt.files;
     input.dispatchEvent(new Event('input', { bubbles: true }));
     input.dispatchEvent(new Event('change', { bubbles: true }));
@@ -875,6 +902,24 @@
       ok = true;
       const school = /\b(school|university|college|institution)\b/i.test(q.label);
       for (const v of values) ok = (await pickCombo(q.el, v, place, school)) && ok;
+      // A place picker keeps only a suggestion picked from its list (SmartRecruiters' City cleared typed text): read
+      // the field again after it settles, and pick with the keyboard when the click did not take.
+      if (place) {
+        q.el.blur(); // a real blur: the picker drops typed text it did not take
+        await sleep(900);
+        if (!answered(q) && values[0]) {
+          q.el.focus({ preventScroll: true });
+          setValue(q.el, String(values[0]).split(',')[0].trim());
+          await sleep(1200);
+          for (const key of ['ArrowDown', 'Enter'])
+            q.el.dispatchEvent(
+              new KeyboardEvent('keydown', { key, keyCode: key === 'Enter' ? 13 : 40, bubbles: true, composed: true }),
+            );
+          q.el.blur();
+          await sleep(900);
+        }
+        ok = answered(q);
+      }
     } else if (q.kind !== 'file') {
       let text = values.join(', ');
       // A number box takes only the number: "4.5 LPA" → 4.5, "USD 120k" → 120000.
@@ -917,6 +962,14 @@
             ? `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
             : `${p(d.getMonth() + 1)}/${p(d.getDate())}/${d.getFullYear()}`;
       }
+      // A phone box beside its own country-code picker takes the local number only, once the picker holds the
+      // country (chosen here from the number's code when it is empty). A picker RADAR cannot set keeps the full number.
+      const code = (q.el.type === 'tel' || keyOf(q.label) === 'phone') && countryCodeBeside(q.el);
+      if (code && !code.shows && countryOf(text)) {
+        const pick = questionOf(code.ctrl);
+        if (pick && !userTyped.has(pick.el)) await answer(pick, [countryOf(text)]);
+      }
+      if (code && (code.shows || countryCodeBeside(q.el)?.shows)) text = radarPreflight.localPhone(text);
       await typeInto(q.el, text);
       // A box that keeps only digits turned "USD 40k a year" into "40" (Serko's Workable salary, 2026-12-10): give it
       // the whole number instead.
@@ -931,9 +984,47 @@
     return ok;
   }
 
+  /**
+   * The country-code control beside a phone box (Greenhouse's Country list, SmartRecruiters' dial-code picker), or
+   * null when the box stands alone. `shows` tells whether it holds a country now.
+   */
+  const CODE_CTRL = /country|dial|flag|calling.?code|phone.?code|\biti\b/i;
+  function countryCodeBeside(el) {
+    let node = el;
+    for (let i = 0; i < 5 && node; i++) {
+      node = node.parentElement || node.getRootNode().host || null;
+      // Past the phone block (the whole form holds a "Country" select of its own): stop looking.
+      if (!node || deepAll(node, FIELD).filter(isShown).length > 3) break;
+      const others = deepAll(node, 'select, button, [role="combobox"], input').filter((c) => c !== el && isShown(c));
+      const said = (c) =>
+        c.tagName === 'SELECT' ? (c.selectedOptions[0] || {}).textContent || '' : c.textContent || c.value || '';
+      const ctrl = others.find(
+        (c) =>
+          /\+\d{1,4}\b/.test(said(c)) ||
+          CODE_CTRL.test(`${c.className} ${c.name || ''} ${c.id} ${c.getAttribute('aria-label') || ''}`),
+      );
+      if (!ctrl) continue;
+      const shows =
+        /\+\d{1,4}\b/.test(said(ctrl)) ||
+        (ctrl.tagName === 'SELECT' ? selectAnswered(ctrl) : ctrl.tagName === 'INPUT' && comboHasValue(ctrl));
+      return { ctrl, shows };
+    }
+    return null;
+  }
+  // ponytail: the dial codes RADAR's users have had; a number from elsewhere keeps its code in the box.
+  const DIAL = { 91: 'India', 1: 'United States', 44: 'United Kingdom', 49: 'Germany', 971: 'United Arab Emirates' };
+  const countryOf = (phone) => {
+    const m = /^\+(\d{1,3})/.exec(String(phone).replace(/[\s()-]/g, ''));
+    return m && (DIAL[m[1]] || DIAL[m[1].slice(0, 2)] || DIAL[m[1].slice(0, 1)]);
+  };
+
   // Controls you typed into yourself (trusted keystrokes): RADAR never replaces those.
   const userTyped = new WeakSet();
-  document.addEventListener('input', (e) => e.isTrusted && userTyped.add(e.target), true);
+  // Inside a shadow root (SmartRecruiters' phone box) the event reaches the document retargeted to the host: the real
+  // input is the first node of its path. A field you cleared or changed is yours from then on.
+  const edit = (e) => e.isTrusted && userTyped.add(e.composedPath()[0] || e.target);
+  document.addEventListener('input', edit, true);
+  document.addEventListener('change', edit, true);
 
   /** One packet answer, found by the form's own name or id, else by its label. Never overwrites your own answer. */
   async function fillField(field) {
@@ -942,6 +1033,10 @@
     const el = byNameOrId(field.name) || byLabel(field.label);
     const q = el && questionOf(el);
     if (!q) return { status: 'missing' };
+    // A field you typed in, changed or cleared yourself is never written again (the phone box, SmartRecruiters), and
+    // one RADAR already filled on this page keeps it: rewriting it on every pass logged "4 more fields filled on this
+    // step" over and over.
+    if (userTyped.has(q.el) || (radarWrote.has(q.el) && answered(q))) return { status: 'kept', q };
     // A written answer already on the page that you did not type here is the site's saved draft (Workable restores one
     // from another application, naming another company; Ottimate kept an old "Python and Angular" headline): RADAR's
     // answer for this job replaces it, in a text box as in a textarea. A search box too: Greenhouse brought back
@@ -968,7 +1063,7 @@
       if (!map.last_name) map.last_name = rest.join(' ');
     }
     // Forms ask for the country on their own line; your phone's code says it. The AI still answers it elsewhere.
-    if (!map.country && /^\+?91\b/.test(String(map.phone || ''))) map.country = 'India';
+    if (!map.country && countryOf(map.phone || '')) map.country = countryOf(map.phone);
     if (!map.full_name && map.first_name) map.full_name = [map.first_name, map.last_name].filter(Boolean).join(' ');
     return map;
   }
@@ -976,7 +1071,7 @@
   async function sweep(map, used) {
     let n = 0;
     for (const q of questions()) {
-      if (used.has(q.el) || !['text', 'combo', 'listbox'].includes(q.kind)) continue;
+      if (used.has(q.el) || userTyped.has(q.el) || !['text', 'combo', 'listbox'].includes(q.kind)) continue;
       const k = keyOf(q.label);
       // A place the site filled from your resume that is not your city ("Patiala, India" on Workable's Address,
       // MediaRadar 2026-12-09) is replaced; anything else already answered stays.
@@ -1029,6 +1124,7 @@
       for (const el of scope.querySelectorAll('textarea[name^="QA_"], input[type="text"][name^="QA_"]'))
         if (el.value && !radarWrote.has(el) && !userTyped.has(el)) setValue(el, '');
     const pass = { filled: 0, kept: 0, pdf: 'none' };
+    whoAmI = profileMap(packet).full_name || whoAmI;
     // The resume goes first: Workable reads it and writes its own Address ("Patiala, India") over what RADAR filled
     // (MediaRadar, 2026-12-09), so RADAR's answers come after that read.
     pass.pdf = attach(packet.resume || (await keptResume()));
@@ -1137,17 +1233,28 @@
         status(`${(sent && sent.error) || 'RADAR did not get them'}: these questions are yours`, 'err');
         return null;
       }
-      for (let i = 0; i < 560; i++) {
+      for (let i = 0; ; i++) {
         await sleep(1000);
         // RADAR answers within 245 s. Nothing by 250 s means the request died (the RADAR tab was reloaded or closed
         // mid-answer): ask once more rather than wait for an answer that can never come.
-        if (i === 250) await ask(request);
+        // RADAR answers most within a minute. Nothing at 45 s: ask once more (the RADAR tab may have been reloaded);
+        // nothing by 100 s: say so, and the questions go to NEEDS YOU instead of a spinner that never ends.
+        if (i === 45) await ask(request);
+        if (i >= 100) {
+          status(
+            `couldn't answer ${open.length} question${open.length > 1 ? 's' : ''} in time: they're under NEEDS YOU`,
+            'err',
+          );
+          return 0;
+        }
         const entry = await ask({ type: 'packet' });
         if (entry && entry.done) return null;
-        if (!entry || !entry.more || entry.more.id !== id) continue; // no reply: try again (OFF ends a released tab)
+        const got = entry && entry.more && (entry.more.id === id ? entry.more : entry.more[String(id)]);
+        if (!got) continue; // no reply: try again (OFF ends a released tab)
+        entry.more = got;
         if (entry.more.error) {
           status('RADAR could not answer them: ' + entry.more.error, 'err');
-          return null;
+          return 0;
         }
         return exclusive(async () => {
           let n = 0;
@@ -1172,8 +1279,6 @@
           return n;
         });
       }
-      status('RADAR did not answer in time: keep its tab open, then reload this page', 'err');
-      return null;
     }
   }
 
@@ -1215,6 +1320,7 @@
   function mountHud(job) {
     const host = document.createElement('div');
     host.style.cssText = 'all:initial;position:fixed;z-index:2147483647;right:16px;bottom:16px;';
+    host.setAttribute('data-radar-hud', '');
     const root = host.attachShadow({ mode: 'open' });
     root.innerHTML = `<style>
       :host{all:initial}[hidden]{display:none!important}
@@ -1644,9 +1750,14 @@
     let teach = null; // set by the run: (question, answer, el) => void
     let mirror = null; // set by the run: (el, text) => void, each keystroke
     let pendingNeeds = null;
+    const lastLine = { key: '', at: 0 };
     const api = {
       job: (text) => ($('.job').textContent = text),
       async log(tag, text, tone = 'ok') {
+        // The same line twice in a row within a minute says nothing new ("4 more fields filled on this step" loop).
+        const key = tag + text;
+        if (key === lastLine.key && Date.now() - lastLine.at < 60_000) return;
+        Object.assign(lastLine, { key, at: Date.now() });
         const line = document.createElement('div');
         line.className = 'line';
         line.innerHTML = `<span class="tag">[${tag}]</span> <span class="${tone}"></span>`;
@@ -1689,7 +1800,7 @@
         pendingNeeds = null;
         $('.needs').hidden = !list.length;
         $('.list').replaceChildren(
-          ...list.slice(0, 7).map(({ label, el }) => {
+          ...list.map(({ label, el }) => {
             const item = document.createElement('div');
             const jump = document.createElement('button');
             jump.className = 'jump';
@@ -1900,7 +2011,7 @@
 
   const LOGGED = 'Logged in RADAR · C2 · OPS. RADAR now watches for the reply.';
   const PDF = {
-    attached: (p) => [`${(p.resume || keptPdf).name} attached`, 'ok'],
+    attached: (p) => [`${fileFor('resume', (p.resume || keptPdf).name)} attached`, 'ok'],
     kept: () => ['a resume is already attached', 'ok'],
     none: (p) => [
       p.resume || keptPdf ? 'no upload field found' : 'no resume PDF: upload yours once in RADAR → Settings → RESUME',
@@ -2280,7 +2391,16 @@
     watchForConfirmation(hud);
     void askMore();
 
+    // A step is its questions, not how many boxes it has: SmartRecruiters' step 2 can hold as many fields as step 1.
+    // An answer the page wiped (Complif clears the name when its Application tab mounts again) counts as a new step,
+    // so it is filled again; a field you cleared yourself stays yours (userTyped).
+    const stepNow = () => {
+      const qs = questions();
+      return { sig: qs.map((q) => q.label).join('|'), done: qs.filter(answered).length };
+    };
+    let step = stepNow();
     let fields = visibleFields().length;
+    let needsShown = '';
     const startedAt = Date.now();
     for (const until = Date.now() + 30 * 60_000; Date.now() < until;) {
       await sleep(1200);
@@ -2288,7 +2408,25 @@
       if (!entry) continue; // no reply this tick (a busy or restarting worker): a released tab stops through OFF
       if (entry.done) return;
       const arrived = entry.version !== version && entry.packet;
-      const newStep = visibleFields().length !== fields;
+      const seen = stepNow();
+      const newStep = seen.sig !== step.sig || seen.done < step.done;
+      step = seen;
+      // NEEDS YOU follows the form: a field filled since (by you, a picker, or the page) leaves the list.
+      if (hud) {
+        const needs = stillEmpty();
+        const key = needs.map((n) => n.label).join('|');
+        if (key !== needsShown) {
+          needsShown = key;
+          hud.needs(needs);
+        }
+      }
+      // Written answers still missing after 4 minutes (two tries of 90 s each have run out): say so, and stop waiting.
+      if (packet.partial && Date.now() - startedAt > 240_000) {
+        packet = { ...packet, partial: false };
+        if (hud)
+          hud.log('ERR', "the written answers didn't arrive in 4 minutes: those boxes are under NEEDS YOU", 'err');
+        settle();
+      }
       // Heartbeat for debugging a form that waits: what the loop sees on each tick.
       document.documentElement.dataset.radarTick = JSON.stringify({
         t: Date.now(),
@@ -2304,7 +2442,7 @@
       if (WORKDAY && !arrived && !newStep && asking === 0 && !packet.partial && workdayNext()) {
         if (hud) hud.log('SYS', 'step complete: Save and Continue', 'dim');
         await sleep(2500);
-        fields = -1; // the next step gets its own pass, even if it happens to have as many fields
+        step = { sig: '', done: 0 }; // the next step gets its own pass, even if it happens to have as many fields
         continue;
       }
       // ZERO-DAY decides once every answer is in (or after 5 minutes without them).
@@ -2385,6 +2523,7 @@
       settle();
       void askMore();
       fields = visibleFields().length;
+      step = stepNow();
     }
   }
 

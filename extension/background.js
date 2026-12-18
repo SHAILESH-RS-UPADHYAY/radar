@@ -310,7 +310,14 @@ const handlers = {
     for (const tabId of tabs) {
       const entry = await read(tabId);
       const next = { ...entry, tailoredId: msg.tailoredId ?? entry.tailoredId };
-      if (msg.more) next.more = msg.more;
+      // Answers by request id: a second step's questions no longer wipe the first step's answers before they land
+      // (SmartRecruiters' "Preliminary questions" waited 120 s+ for an answer that had been replaced).
+      if (msg.more)
+        next.more = Object.fromEntries(
+          [...Object.entries(entry.more && !entry.more.id ? entry.more : {}), [String(msg.more.id), msg.more]].slice(
+            -8,
+          ),
+        );
       else if (msg.packet) Object.assign(next, { packet: merge(entry.packet, msg.packet), version: entry.version + 1 });
       else if (msg.error && entry.packet)
         Object.assign(next, {
@@ -334,7 +341,7 @@ const handlers = {
   },
   // From the form page: questions RADAR could not read ahead. RADAR's tab answers them (arm with `more`).
   async questions(msg, sender) {
-    const entry = await update(sender.tab.id, { more: null });
+    const entry = await read(sender.tab.id);
     if (!entry) return { ok: false, error: 'not a RADAR tab' };
     try {
       await toRadar(sender.tab.id, entry, {

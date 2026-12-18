@@ -104,6 +104,24 @@ export function rangeOption(options: string[], wanted: string): string {
   );
 }
 
+/** The option a number of years falls in: "0-1 years", "1 to 3 yrs", "Less than 2 years", "3+ years", "None". Pure. */
+export function yearsOption(options: string[], years: number): string {
+  for (const o of options) {
+    const s = o
+      .toLowerCase()
+      .replace(/\b(years?|yrs?)\b|of experience|experience/g, '')
+      .replace(/\bto\b/g, '-')
+      .trim();
+    let m;
+    if (years === 0 && /^(none|no experience|fresher|0)$/.test(s)) return o;
+    if ((m = /^(?:less than|under|<)\s*(\d+(?:\.\d+)?)$/.exec(s)) && years < +m[1]) return o;
+    if ((m = /^(?:more than|over|>)\s*(\d+(?:\.\d+)?)$/.exec(s)) && years > +m[1]) return o;
+    if (rangeOption([s.replace(/\s+/g, ' ')], String(years))) return o;
+    if ((m = /^(\d+)$/.exec(s)) && +m[1] === years) return o;
+  }
+  return '';
+}
+
 const pickOption = (options: string[] | undefined, wanted: string): string => {
   if (!options?.length || !wanted) return '';
   const w = wanted.toLowerCase().trim();
@@ -446,6 +464,41 @@ export function fillFromProfile(
     /\blanguages?\b.*\b(speak|spoken|fluent)|\b(spoken|fluent)\b.*\blanguages?\b/.test(label)
   )
     return text('English and Hindi');
+  // "Experience in years" / "Total years of experience": your resume says it. One about a tool ("years of experience
+  // with Kubernetes") stays with the AI, which never counts years the resume does not state.
+  if (
+    c.experienceYears !== null &&
+    /\b(years?|yrs)\b/.test(label) &&
+    /\bexperience\b/.test(label) &&
+    !/\bexperience\b[^?]*\b(with|using|in|on|as|of)\s+(?!years?\b|total\b|the (industry|field)\b)[a-z]/.test(
+      field.label.toLowerCase(),
+    )
+  ) {
+    const n = c.experienceYears;
+    if (field.options?.length) return option(yearsOption(field.options, n));
+    return text((field.type as string) === 'number' ? String(n) : n >= 1 ? `${n}+ year${n > 1 ? 's' : ''}` : '0');
+  }
+  // A list of checkboxes about skills or tools (Evio's 12): every option your resume's skills name, and no other.
+  if (
+    field.type === 'multiselect' &&
+    field.options?.length &&
+    /\b(skills?|tools?|technolog|languages?|frameworks?|stack|experience with|familiar)\b/.test(label) &&
+    c.skills.length
+  ) {
+    const norm = (x: string) =>
+      x
+        .toLowerCase()
+        .replace(/\.js\b/g, '')
+        .replace(/[^a-z0-9+#]+/g, ' ')
+        .trim();
+    const whole = (a: string, b: string) => new RegExp('(^| )' + b.replace(/[+#]/g, '\\$&') + '( |$)').test(a);
+    const mine = c.skills.map(norm).filter(Boolean);
+    const picked = field.options.filter((o) => {
+      const t = norm(o);
+      return !!t && mine.some((w) => w === t || (w.length >= 2 && whole(t, w)) || (t.length >= 3 && whole(w, t)));
+    });
+    if (picked.length) return { value: picked, note: 'the skills your resume names' };
+  }
   // A coding-contest rating you taught, on the form's own scale: CodeChef 2231 is 6 star, not "≥ 7 star", and a
   // Codeforces "rating" of 5054 is no rating at all, so it is N/A, not "2600+" (NK Securities, 2026-12-10).
   if (/\b(codechef|codeforces)\b/.test(label)) {
@@ -632,6 +685,9 @@ export function fillFromProfile(
       /^(what'?s |what is )?your (current )?(job )?(title|role|position)\b/i.test(field.label.trim()))
   )
     return text(c.currentTitle);
+  // Workable's "Headline" (left empty) is a one-line title: your current one.
+  if (/^(professional )?headline\b/.test(field.label.toLowerCase().trim()) && !field.options?.length)
+    return text(c.currentTitle);
   // A bare small number with no currency is lakhs a year (how Indian forms ask): say so.
   const unit = (a: string) => c.currency || (/^\d+(\.\d+)?$/.test(a.trim()) && Number(a) < 200 ? 'LPA' : '');
   const pay = (amount: string) => text(amount ? [amount, unit(amount)].filter(Boolean).join(' ') : '');
@@ -756,7 +812,7 @@ export function pastAnswers(learned: Record<string, string> | undefined, questio
 }
 
 const COVER =
-  /cover[\s_-]?letter|motivation(al)? letter|letter of motivation|anschreiben|message to the hiring (team|manager)/i;
+  /cover[\s_-]?letter|motivation(al)? letter|letter of motivation|anschreiben|message (to|for) the (hiring|recruit\w*) (team|manager)|hiring team message|note to the hiring/i;
 
 /**
  * A box or an upload that asks for a cover letter (also "motivation letter", German "Anschreiben", SmartRecruiters'

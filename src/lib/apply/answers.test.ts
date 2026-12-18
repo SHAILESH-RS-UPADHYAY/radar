@@ -454,3 +454,12 @@ describe('school search box (ClarityPay, 2026-12-10)', () => {
     );
   });
 });
+
+describe('yearsOption', () => {
+  it('picks the bracket a number of years falls in', async () => {
+    const { yearsOption } = await import('./answers');
+    expect(yearsOption(['Less than 1 year', '1-3 years', '3-5 years', '5+ years'], 1)).toBe('1-3 years');
+    expect(yearsOption(['0-1 years', '2 to 4 yrs'], 0)).toBe('0-1 years');
+    expect(yearsOption(['None', '1+ years'], 1)).toBe('1+ years');
+  });
+});
