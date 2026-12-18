@@ -51,6 +51,8 @@ export async function GET(req: NextRequest) {
         email: emailAddress,
         refresh_token_enc: sealToken(cfg, tokens.refresh_token),
         connected_at: new Date().toISOString(),
+        // Read from the start: failed syncs moved this on while the old link was dead, past mail nobody read.
+        last_synced_at: null,
         last_error: null,
       });
     if (error) {
@@ -58,6 +60,8 @@ export async function GET(req: NextRequest) {
       console.error('[GMAIL] saving link failed:', error.message);
       return back(isSchemaMissing(error) ? 'needs-migration' : 'failed');
     }
+    if (tokens.refresh_token_expires_in)
+      console.warn('[GMAIL]', userId, 'Google ends this link in', tokens.refresh_token_expires_in, 'seconds');
     return back('connected');
   } catch (err) {
     console.error('[GMAIL] callback failed:', err instanceof Error ? err.message : err);

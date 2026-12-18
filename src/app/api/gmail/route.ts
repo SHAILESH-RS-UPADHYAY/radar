@@ -3,7 +3,7 @@ import { auth } from '@clerk/nextjs/server';
 import { createServerClient } from '@/lib/supabase/client';
 import { isSchemaMissing } from '@/lib/supabase/errors';
 import { disconnectGmail, gmailConfig, syncGmail } from '@/lib/integrations/gmail';
-import { ALERT_PROVIDERS, type AlertReadState } from '@/lib/scraper/alert-email';
+import { ALERT_PROVIDERS, alertReadOn, type AlertReadState } from '@/lib/scraper/alert-email';
 import { runScrape } from '@/lib/pipeline/scrape';
 import { matchUser } from '@/lib/pipeline/match';
 import { serverError } from '@/lib/api';
@@ -29,8 +29,8 @@ interface AlertSourceStatus extends Partial<AlertReadState> {
   readAt: string | null;
 }
 
-/** Per alert source: what the last read found, and how many of its jobs are open in RADAR. */
-async function alertStatus(): Promise<AlertSourceStatus[]> {
+/** Per alert source: what the last read found on your link, and how many of its jobs are open in RADAR. */
+async function alertStatus(link: { connected_at: string; last_error: string | null }): Promise<AlertSourceStatus[]> {
   const supabase = createServerClient();
   const [{ data: states }, { data: companies }] = await Promise.all([
     supabase
@@ -53,7 +53,7 @@ async function alertStatus(): Promise<AlertSourceStatus[]> {
             .eq('company_id', company.id)
             .eq('is_active', true)
         : { count: 0 };
-      return { provider, open: count ?? 0, readAt: state?.synced_at ?? null, ...(state?.notes as AlertReadState) };
+      return { provider, open: count ?? 0, ...alertReadOn(link, state) };
     }),
   );
 }
@@ -68,7 +68,7 @@ export async function GET() {
     configured: !!gmailConfig(),
     ready: !error,
     link: data ?? null,
-    alerts: data ? await alertStatus() : [],
+    alerts: data ? await alertStatus(data) : [],
   });
 }
 

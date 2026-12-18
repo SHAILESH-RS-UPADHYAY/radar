@@ -14,11 +14,13 @@ import type { AlertProvider } from '@/types';
 import { recordAlertOwner } from '@/lib/integrations/alert-owner';
 import { gunzipSync } from 'node:zlib';
 import {
-  accessTokenFor,
   getMessage,
+  GMAIL_RECONNECT,
   gmailConfig,
+  GmailReconnectError,
   messageBodies,
   messageDate,
+  openInbox,
   searchMessages,
 } from '@/lib/integrations/gmail';
 import { createServerClient } from '@/lib/supabase/client';
@@ -441,6 +443,20 @@ export interface AlertReadState {
 }
 
 /**
+ * What Settings shows for one source on your link: a link that needs a reconnect says so on every source, and a read
+ * from before you (re)connected says nothing about this link.
+ */
+export function alertReadOn(
+  link: { connected_at: string; last_error: string | null },
+  state: { synced_at: string; notes: unknown } | undefined,
+): { readAt: string | null } & Partial<AlertReadState> {
+  if (link.last_error === GMAIL_RECONNECT)
+    return { readAt: state?.synced_at ?? link.connected_at, error: GMAIL_RECONNECT };
+  if (!state || Date.parse(state.synced_at) < Date.parse(link.connected_at)) return { readAt: null };
+  return { readAt: state.synced_at, ...(state.notes as AlertReadState) };
+}
+
+/**
  * The jobs in every linked inbox's alert emails from one source, newest card first. What was read is kept in
  * source_state (`alerts:<provider>`), so Settings can show whether your alerts are arriving.
  */
@@ -448,7 +464,9 @@ export async function scrapeAlertEmails(provider: AlertProvider): Promise<Scrape
   const cfg = gmailConfig();
   if (!cfg) return [];
   const supabase = createServerClient();
-  const { data: links, error } = await supabase.from('gmail_links').select('user_id, refresh_token_enc');
+  const { data: links, error } = await supabase
+    .from('gmail_links')
+    .select('user_id, refresh_token_enc, connected_at, last_error');
   if (error) throw new Error('Reading Gmail links failed: ' + error.message);
   if (!links?.length) return [];
 
@@ -458,7 +476,7 @@ export async function scrapeAlertEmails(provider: AlertProvider): Promise<Scrape
   for (const link of links) {
     const fromThisInbox: string[] = [];
     try {
-      const token = await accessTokenFor(cfg, link.user_id, link.refresh_token_enc);
+      const token = await openInbox(supabase, cfg, link);
       const ids = await searchMessages(token, `${WINDOW} ${source.query}`, MAX_EMAILS);
       state.emails += ids.length;
       for (const msg of await mapLimit(ids, 4, (id) => getMessage(token, id))) {
@@ -473,6 +491,7 @@ export async function scrapeAlertEmails(provider: AlertProvider): Promise<Scrape
         }
       }
     } catch (err) {
+      if (err instanceof GmailReconnectError) continue; // its link says so, on every source (alertReadOn)
       state.error = err instanceof Error ? err.message : String(err);
       console.warn('[ALERTS]', provider, link.user_id, state.error);
     }

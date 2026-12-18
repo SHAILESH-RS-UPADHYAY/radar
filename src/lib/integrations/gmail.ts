@@ -64,6 +64,8 @@ async function tokenRequest(body: Record<string, string>) {
     access_token?: string;
     refresh_token?: string;
     expires_in?: number;
+    /** Seconds until Google ends the link itself; absent on a link that lasts. */
+    refresh_token_expires_in?: number;
     error?: string;
     error_description?: string;
   };
@@ -84,22 +86,72 @@ export const exchangeCode = (cfg: GmailConfig, code: string) =>
     grant_type: 'authorization_code',
   });
 
-// One access token per inbox while it is valid: a cycle reads replies and three alert sources with it.
+/**
+ * What Settings, the scan and every alert source say about a link only a new consent can fix. Stored as the link's
+ * last_error, where it also marks the link: nothing reads that inbox by itself until you reconnect.
+ */
+export const GMAIL_RECONNECT = 'Gmail needs to be reconnected. Press RECONNECT.';
+
+/** Google ended the access, or the stored token was sealed with another GMAIL_TOKEN_KEY. */
+export class GmailReconnectError extends Error {
+  constructor() {
+    super(GMAIL_RECONNECT);
+  }
+}
+
+// Expired, revoked or replaced; and a token given to another Google client (a new GOOGLE_CLIENT_ID).
+const DEAD_TOKEN = ['invalid_grant', 'unauthorized_client'];
+
+// One access token per link while it is valid: a cycle reads replies and every alert source with it. Kept by the sealed
+// refresh token, so a new link (another inbox, perhaps) never reads with the old one's.
 const accessTokens = new Map<string, { token: string; until: number }>();
 
-/** A working access token for a linked inbox. Throws with `code: 'invalid_grant'` when the link was revoked. */
+/** A working access token for a linked inbox. Throws GmailReconnectError when only a reconnect can give one. */
 export async function accessTokenFor(cfg: GmailConfig, userId: string, refreshTokenEnc: string): Promise<string> {
-  const cached = accessTokens.get(userId);
+  const cached = accessTokens.get(refreshTokenEnc);
   if (cached && cached.until > Date.now()) return cached.token;
+  let refreshToken: string;
+  try {
+    refreshToken = decryptSecret(refreshTokenEnc, cfg.tokenKey);
+  } catch (err) {
+    console.error('[GMAIL]', userId, 'stored token does not open with this GMAIL_TOKEN_KEY:', (err as Error).message);
+    throw new GmailReconnectError();
+  }
   const data = await tokenRequest({
-    refresh_token: decryptSecret(refreshTokenEnc, cfg.tokenKey),
+    refresh_token: refreshToken,
     client_id: cfg.clientId,
     client_secret: cfg.clientSecret,
     grant_type: 'refresh_token',
+  }).catch((err: Error & { code?: string }) => {
+    console.error('[GMAIL]', userId, 'access token refused:', err.code ?? err.name, err.message);
+    throw DEAD_TOKEN.includes(err.code ?? '') ? new GmailReconnectError() : err;
   });
   const token = data.access_token!;
-  accessTokens.set(userId, { token, until: Date.now() + Math.max(60, (data.expires_in ?? 3600) - 300) * 1000 });
+  accessTokens.set(refreshTokenEnc, {
+    token,
+    until: Date.now() + Math.max(60, (data.expires_in ?? 3600) - 300) * 1000,
+  });
   return token;
+}
+
+/** accessTokenFor without you there: a link marked dead is not tried again, and one found dead gets the mark. */
+export async function openInbox(
+  supabase: SupabaseClient,
+  cfg: GmailConfig,
+  link: { user_id: string; refresh_token_enc: string; connected_at: string; last_error: string | null },
+): Promise<string> {
+  if (link.last_error === GMAIL_RECONNECT) throw new GmailReconnectError();
+  try {
+    return await accessTokenFor(cfg, link.user_id, link.refresh_token_enc);
+  } catch (err) {
+    if (err instanceof GmailReconnectError)
+      await supabase
+        .from('gmail_links')
+        .update({ last_error: GMAIL_RECONNECT })
+        .eq('user_id', link.user_id)
+        .eq('connected_at', link.connected_at); // not a link you made while this ran
+    throw err;
+  }
 }
 
 // ---- Gmail API ----
@@ -123,7 +175,12 @@ async function gmailGet<T>(path: string, accessToken: string): Promise<T> {
     headers: { authorization: 'Bearer ' + accessToken },
     signal: AbortSignal.timeout(20_000),
   });
-  if (!res.ok) throw new Error('Gmail API ' + res.status + ' on ' + path.split('?')[0]);
+  if (!res.ok) {
+    // Google ended this token early (access revoked): the next read asks for a new one and learns why.
+    if (res.status === 401)
+      for (const [link, t] of accessTokens) if (t.token === accessToken) accessTokens.delete(link);
+    throw new Error('Gmail API ' + res.status + ' on ' + path.split('?')[0]);
+  }
   return (await res.json()) as T;
 }
 
@@ -188,7 +245,7 @@ export async function disconnectGmail(supabase: SupabaseClient, userId: string) 
       // A token sealed with an old key cannot be revoked from here; deleting the row still unlinks it.
     }
   }
-  accessTokens.delete(userId);
+  if (data) accessTokens.delete(data.refresh_token_enc);
   const { error } = await supabase.from('gmail_links').delete().eq('user_id', userId);
   if (error) throw new Error(error.message);
 }
@@ -535,13 +592,13 @@ async function openApplication(
   return { id: match.id, stage: mail.stage, title, company: mail.company, applied_at: mail.at };
 }
 
-/** Read new application mail for one user and apply what it says to C2 · OPS. */
+/** Read new application mail for one user and apply what it says to C2 · OPS. Tries a link marked dead too (SYNC NOW). */
 export async function syncGmail(supabase: SupabaseClient, userId: string): Promise<GmailSyncResult> {
   const cfg = gmailConfig();
   if (!cfg) return { ...EMPTY, error: 'Gmail is not configured on the server.' };
   const { data: link } = await supabase
     .from('gmail_links')
-    .select('refresh_token_enc, last_synced_at')
+    .select('refresh_token_enc, connected_at, last_synced_at')
     .eq('user_id', userId)
     .maybeSingle();
   if (!link) return { ...EMPTY, error: 'Gmail is not connected.' };
@@ -550,7 +607,8 @@ export async function syncGmail(supabase: SupabaseClient, userId: string): Promi
     await supabase
       .from('gmail_links')
       .update({ last_synced_at: new Date().toISOString(), last_error: result.error || null })
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .eq('connected_at', link.connected_at); // not a link you made while this ran
     return result;
   };
 
@@ -558,10 +616,10 @@ export async function syncGmail(supabase: SupabaseClient, userId: string): Promi
   try {
     accessToken = await accessTokenFor(cfg, userId, link.refresh_token_enc);
   } catch (err) {
-    const expired = (err as { code?: string }).code === 'invalid_grant';
+    const dead = err instanceof GmailReconnectError;
     return finish({
       ...EMPTY,
-      error: expired ? 'Gmail access expired. Reconnect Gmail.' : 'Could not refresh Gmail access.',
+      error: dead ? GMAIL_RECONNECT : 'Could not refresh Gmail access. RADAR will retry on the next cycle.',
     });
   }
 
@@ -640,7 +698,15 @@ export async function syncGmail(supabase: SupabaseClient, userId: string): Promi
     return finish(result);
   } catch (err) {
     console.error('[GMAIL]', userId, err instanceof Error ? err.message : err);
-    return finish({ ...EMPTY, error: 'Reading Gmail failed. RADAR will retry on the next cycle.' });
+    // After a 401 the cached token is gone, so asking for one says whether the link itself is dead.
+    const dead = await accessTokenFor(cfg, userId, link.refresh_token_enc).then(
+      () => false,
+      (e) => e instanceof GmailReconnectError,
+    );
+    return finish({
+      ...EMPTY,
+      error: dead ? GMAIL_RECONNECT : 'Reading Gmail failed. RADAR will retry on the next cycle.',
+    });
   }
 }
 
@@ -667,26 +733,29 @@ export async function syncGmailIfStale(
 ): Promise<InboxRead> {
   const { data: link } = await supabase
     .from('gmail_links')
-    .select('last_synced_at')
+    .select('last_synced_at, last_error')
     .eq('user_id', userId)
     .maybeSingle();
   if (!link) return { linked: false, minutes: null, mails: 0, found: 0 };
+  if (link.last_error === GMAIL_RECONNECT)
+    return { linked: true, minutes: null, mails: 0, found: 0, error: GMAIL_RECONNECT };
   const age = link.last_synced_at ? Date.now() - Date.parse(link.last_synced_at) : Infinity;
   if (age < maxAgeMs) return { linked: true, minutes: Math.round(age / 60_000), mails: 0, found: 0 };
   const r = await syncGmail(supabase, userId);
   return { linked: true, minutes: null, mails: r.matched + r.created, found: r.created, error: r.error };
 }
 
-/** Sync every linked user, oldest sync first, until the time budget runs out. */
+/** Sync every linked user, oldest sync first, until the time budget runs out. Links that need a reconnect wait for it. */
 export async function syncAllGmail(supabase: SupabaseClient, deadline: number) {
   if (!gmailConfig()) return [];
   const { data: links, error } = await supabase
     .from('gmail_links')
-    .select('user_id')
+    .select('user_id, last_error')
     .order('last_synced_at', { ascending: true, nullsFirst: true });
   if (error) return [];
   const results: (GmailSyncResult & { userId: string })[] = [];
-  for (const { user_id } of links || []) {
+  for (const { user_id, last_error } of links || []) {
+    if (last_error === GMAIL_RECONNECT) continue;
     if (Date.now() > deadline - 10_000) break;
     try {
       results.push({ userId: user_id, ...(await syncGmail(supabase, user_id)) });
