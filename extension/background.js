@@ -446,6 +446,13 @@ const handlers = {
     return { ok: true };
   },
 
+  // A tab whose page says you already applied (and is logged): closed for you.
+  async 'close-tab'(msg, sender) {
+    const entry = await read(sender.tab.id);
+    if (entry && entry.done) chrome.tabs.remove(sender.tab.id).catch(() => {});
+    return { ok: true };
+  },
+
   // A frame filled the form: RADAR hears it, and the page's panel shows it (also a panel that loads after it).
   async filled(msg, sender) {
     const report = { frameId: sender.frameId, lines: msg.lines, labels: msg.labels };

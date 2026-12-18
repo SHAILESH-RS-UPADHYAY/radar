@@ -2014,6 +2014,15 @@
       done(text) {
         if (stopFuse) stopFuse();
         if (root.querySelector('.done')) return; // the watcher and the fuse can both see the confirmation
+        // After a send, a site may offer to save a profile: "Not now", never "Update profile" (owner, 2026-12-19).
+        setTimeout(() => {
+          const later = deepAll(document, 'button, a[role="button"]').find(
+            (b) => visible(b) && /^\s*(not now|no,? thanks|maybe later|skip( for now)?)\s*$/i.test(b.textContent || ''),
+          );
+          if (later) later.click();
+        }, 1500);
+        // A page that already says you applied has nothing left to do: logged, then the tab closes.
+        if (already()) setTimeout(() => ask({ type: 'close-tab' }), 4000);
         api.state('LOGGED', '#00FF41');
         $('.needs').hidden = true;
         $('.row').hidden = true;

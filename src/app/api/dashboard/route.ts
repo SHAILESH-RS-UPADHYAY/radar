@@ -25,7 +25,8 @@ import { locatedInIndia } from '@/lib/geo/city-companies';
 export const dynamic = 'force-dynamic';
 
 // Discovery hides new matches posted longer ago than this.
-const POSTING_MAX_AGE_MS = 120 * 86_400_000;
+// Posted in the last 14 days only (owner, 2026-12-19).
+const POSTING_MAX_AGE_MS = 14 * 86_400_000;
 const NO_ATS = { provider: null, identifier: null, externalId: '' };
 
 const job = (extra: string) => `
