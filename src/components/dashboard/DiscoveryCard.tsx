@@ -134,7 +134,7 @@ export function DiscoveryCard({
               title="You applied to this outside RADAR: log it in C2 · OPS (it counts toward the company's two)"
               className="min-h-6 py-1 font-mono text-[10px] tracking-[0.2em] text-dim transition-colors hover:text-phosphor max-sm:border max-sm:border-phosphor/15 max-sm:py-3"
             >
-              ALREADY APPLIED
+              + I APPLIED ELSEWHERE
             </button>
           </div>
         </div>

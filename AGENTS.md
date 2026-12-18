@@ -21,8 +21,11 @@ These rules hold for every session and every Claude account that applies to jobs
   checkbox behaviour are changed in the extension's code, never by ticking them by hand.
 - Before a form sends, read every answer: facts must match the owner's materials, and written answers are plain facts
   in 2 to 4 short sentences, with no jokes or metaphors (owner, 2026-12-19). A wrong answer is held, never sent.
-- HACK's fuse sends by itself 60 s after pre-flight passes (the owner's choice, 2026-12-09): read the form while it
-  burns and press HOLD on anything wrong. Switching on REVIEW BEFORE SEND in the extension popup holds every fuse for
+- HACK's fuse sends by itself 60 s after pre-flight passes, for a single tab only (the owner's choice, 2026-12-09):
+  read the form while it burns and press HOLD on anything wrong. With more than one RADAR tab open (a batch), or when
+  RADAR set a declaration (work authorisation, sponsorship, 18+, self-ID, citizenship, a consent box), the fuse holds
+  for SEND NOW (2026-12-19). A job is logged as applied only on the employer's success page, or when you close its
+  filled tab. Switching on REVIEW BEFORE SEND in the extension popup holds every fuse for
   SEND NOW instead. The panel's ▼ SUBMIT never sends by itself: when the checks pass it opens the same fuse card,
   which burns through tab switches until you HOLD it or press SEND NOW; otherwise it jumps to the first empty
   required question.

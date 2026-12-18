@@ -126,6 +126,26 @@ function indeedTurn(): number {
   indeedNext = Math.max(Date.now(), indeedNext) + 8_000;
   return wait;
 }
+// One job per company at a time, and a warning at a company's usual limit (Mistral takes 3 in 90 days, and RADAR opened
+// two of its jobs at once, 2026-12-19): the second ↯ HACK within 20 s opens it anyway.
+const openedAt = new Map<string, number>();
+const askedAt = new Map<string, number>();
+function companyCheck(company: string, appliedThere: number): string {
+  const k = company.toLowerCase().trim();
+  const now = Date.now();
+  const why =
+    appliedThere >= 3
+      ? `you have applied to ${company} ${appliedThere} times, and many companies cap applications (Mistral: 3 in 90 days)`
+      : now - (openedAt.get(k) || 0) < 30 * 60_000
+        ? `a ${company} job is already open from the last 30 minutes`
+        : '';
+  if (why && now - (askedAt.get(k) || 0) > 20_000) {
+    askedAt.set(k, now);
+    return why;
+  }
+  openedAt.set(k, now);
+  return '';
+}
 // Ties keep one order on every load (by id): cards that swapped places between loads sent ↯ HACK to the wrong job.
 const byScore = (a: MatchedJob, b: MatchedJob) => b.score - a.score || a.id.localeCompare(b.id);
 const PAGE = 40;
@@ -934,6 +954,12 @@ export default function DashboardPage() {
       void setStatus([id], 'dismissed');
       return;
     }
+    // ponytail: counts every application to the company, not the last 90 days (the list carries no applied date).
+    const limit = companyCheck(company, applied.filter((a) => a.job.company.name === company).length);
+    if (limit) {
+      setNotice({ tone: 'info', text: `Not opened: ${limit}. Press ↯ HACK again within 20 s to open it anyway.` });
+      return;
+    }
     const wait = /^https:\/\/([^/]+\.)?indeed\.[a-z.]+\//i.test(url) ? indeedTurn() : 0;
     if (wait) {
       setNotice({
@@ -1002,6 +1028,17 @@ export default function DashboardPage() {
           tone: e.needs ? 'info' : 'ok',
           text: `Form filled · ${e.filled} fields${e.needs ? ` · ${e.needs} required left for you` : ''}. Review it in that tab and press Submit.`,
         });
+      // You closed a tab RADAR opened: filled means you sent it (or had before), empty means not this job. Never again.
+      if (e.type === 'closed') {
+        void setStatus([e.matchId], e.filled ? 'applied' : 'dismissed', e.tailoredId ?? null);
+        setNotice({
+          tone: 'info',
+          text: e.filled
+            ? 'Tab closed after filling · logged as applied.'
+            : 'Tab closed · job dismissed, RADAR will not open it again.',
+        });
+        if (runMatch?.id === e.matchId) nextRun();
+      }
       if (e.type === 'applied') {
         // A page you adopted is not in this list yet: log it on the server, then reload so C2 · OPS shows it.
         if (!loaded.some((m) => m.id === e.matchId))

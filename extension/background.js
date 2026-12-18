@@ -404,7 +404,16 @@ const handlers = {
     const { packet, version, error, note, more, done, armedAt, report, auto, matchId } = entry;
     const { review } = await chrome.storage.local.get('review');
     const taken = !!matchId; // false: a page you adopted that no RADAR tab has picked up yet
-    return { packet, version, error, note, more, done, armedAt, report, auto, taken, review: review === true };
+    // A batch (other HACK tabs still open) never sends by itself: each tab waits for its SEND NOW (owner, 2026-12-19).
+    // The 60 s fuse is for one tab at a time.
+    const all = await chrome.storage.session.get(null);
+    const others = Object.entries(all).filter(
+      ([k, v]) => k.startsWith('tab:') && k !== 'tab:' + sender.tab.id && v && v.packet && !v.done && !v.auto,
+    ).length;
+    const hold = others
+      ? `held: ${others} more RADAR tab${others > 1 ? 's are' : ' is'} open, so this one waits for your SEND NOW`
+      : '';
+    return { packet, version, error, note, more, done, armedAt, report, auto, taken, review: review === true || hold };
   },
   // From the form page: questions RADAR could not read ahead. RADAR's tab answers them (arm with `more`).
   async questions(msg, sender) {
@@ -669,7 +678,16 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
   else await chrome.tabs.create({ url: autopilotUrl, pinned: true });
 });
 
-chrome.tabs.onRemoved.addListener((tabId) => chrome.storage.session.remove(key(tabId)));
+// A tab RADAR opened that you close: you sent it, did not like the job, or had applied before. RADAR logs it as
+// applied when the form was filled, else dismisses it, and never opens it again (owner, 2026-12-19).
+chrome.tabs.onRemoved.addListener(async (tabId) => {
+  const entry = await read(tabId);
+  await chrome.storage.session.remove(key(tabId));
+  if (!entry || entry.done || entry.auto || !entry.matchId) return;
+  const others = await tabsForMatch(entry.matchId);
+  if (others.length) return; // the same job is still open in another tab (an Apply that opened a new one)
+  tellRadar(entry, { type: 'closed', filled: entry.report || entry.packet?.fields?.length ? 1 : 0 });
+});
 
 // An Apply button that opens the employer's form in a new tab: that tab is RADAR's too, with the same answers.
 chrome.webNavigation.onCreatedNavigationTarget.addListener(async ({ sourceTabId, tabId }) => {

@@ -17,7 +17,18 @@ export interface PageQuestion {
 }
 
 export interface ExtensionEvent {
-  type: 'pong' | 'launched' | 'filled' | 'gone' | 'applied' | 'questions' | 'autopilot' | 'learn' | 'adopt' | 'landed';
+  type:
+    | 'pong'
+    | 'launched'
+    | 'filled'
+    | 'gone'
+    | 'applied'
+    | 'questions'
+    | 'autopilot'
+    | 'learn'
+    | 'adopt'
+    | 'landed'
+    | 'closed';
   version?: string;
   /** pong: whether the extension is switched on. Absent from versions before 1.41. */
   on?: boolean;

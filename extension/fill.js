@@ -1306,8 +1306,13 @@
   let fieldsBefore = 0;
   // Single-page forms (Ashby, Workable) swap the form for a message without a new page: the form is gone and no
   // field is marked invalid.
+  // A form that only vanished is not proof: a multi-step form hides one step before the next shows (DataArt was logged
+  // with half its form empty, 2026-12-19). It counts only with a success message on the page.
   const formGone = () =>
-    fieldsBefore >= 3 && visibleFields().length === 0 && !deepAll(document, '[aria-invalid="true"]').some(visible);
+    fieldsBefore >= 3 &&
+    visibleFields().length === 0 &&
+    !deepAll(document, '[aria-invalid="true"]').some(visible) &&
+    /thank|received|success|submitted|applied|we('ll| will) be in touch/i.test(pageText());
   // The employer turned the application away (Ramp's per-team limit, a duplicate): the form is gone, but nothing was sent.
   const REFUSED =
     /(couldn['’]?t|could not|unable to) submit your application|reached your application limit|not (eligible|able) to apply/i;
@@ -1815,7 +1820,9 @@
             const item = document.createElement('div');
             const jump = document.createElement('button');
             jump.className = 'jump';
-            jump.textContent = '⤷ ' + label;
+            // A box to tick (a consent, a declaration) is yours to tick in the form: no answer box (DataArt, 2026-12-19).
+            const tick = !!el && el.type === 'checkbox';
+            jump.textContent = (tick ? '☐ yours to tick: ' : '⤷ ') + label;
             jump.title = 'Go to this question in the form';
             if (el)
               jump.addEventListener('click', () => {
@@ -1867,7 +1874,7 @@
               commit();
               setTimeout(() => pendingNeeds && api.needs(pendingNeeds), 0);
             });
-            item.append(jump, box);
+            item.append(...(tick ? [jump] : [jump, box]));
             return item;
           }),
         );
@@ -2181,7 +2188,20 @@
       }
   }
   const AI_HOLD = 'held: RADAR ticked an AI-screening consent for you, so it waits for your SEND NOW';
-  const holdWhy = (p) => (captchaSeen ? CAPTCHA_HOLD : seniorHold(p) || (aiTicked.size ? AI_HOLD : ''));
+  // Declarations stay yours (owner, 2026-12-19): RADAR may pre-select your saved answer to work authorisation,
+  // sponsorship, 18+, self-ID, citizenship / OCI or a consent, but a form holding one never sends by itself.
+  const DECLARATION =
+    /sponsor|authori[sz](ed|ation) to work|work authori[sz]ation|right to work|eligible to work|legally (able|permitted)|\b18\b|legal age|age of majority|gender|\bsex\b|race|ethnic|veteran|disabilit|self[- ]?identif|\boci\b|overseas citizen|citizen|consent|privacy|terms|i agree|acknowledg|certif/i;
+  function declarationHold() {
+    const set = questions().filter(
+      (q) => q.label && DECLARATION.test(q.label) && answered(q) && !q.els.some((el) => userTyped.has(el)),
+    );
+    return set.length
+      ? `held: RADAR set "${set[0].label.slice(0, 50)}"${set.length > 1 ? ` and ${set.length - 1} more declaration(s)` : ''}: confirm, then SEND NOW`
+      : '';
+  }
+  const holdWhy = (p) =>
+    captchaSeen ? CAPTCHA_HOLD : seniorHold(p) || (aiTicked.size ? AI_HOLD : '') || declarationHold();
 
   const SUBMIT_TEXT = /^(submit( (my )?application)?|send( application)?|apply( now)?)$/i;
   function submitCandidates() {
@@ -2307,6 +2327,17 @@
     if (captchaNow()) return park(hud, ['a CAPTCHA is on the form: finish it, then press Submit']);
     const button = submitCandidates()[0];
     if (!button) return park(hud, ['no Submit button found: press it yourself']);
+    // Never with a required answer missing or one the page rejects (SRM's fuse sent with Mobile empty, 2026-12-19).
+    const gaps = questions()
+      .filter((q) => q.required && !answered(q))
+      .map((q) => q.label.slice(0, 40));
+    const bad = visibleFields()
+      .filter((el) => el.willValidate && !el.checkValidity())
+      .map((el) => (questionOf(el) || {}).label || el.name || 'a field');
+    if (gaps.length || bad.length)
+      return park(hud, [
+        'not sent: ' + [...new Set([...gaps, ...bad])].slice(0, 4).join(', ') + ' still empty or invalid',
+      ]);
     hud.log('SYS', "fuse burned down: pressing the form's Submit", 'dim');
     await ask({ type: 'armed', sent: sentAnswers() });
     const sentAt = Date.now();
@@ -2363,6 +2394,8 @@
     await sleep(600);
     const verdict = radarPreflight.preflight(snapshot(packet));
     if (!verdict.submit) return park(hud, verdict.reasons);
+    const declared = declarationHold();
+    if (declared && !AUTO.dryRun) return park(hud, [declared.replace(/^held: /, '')]);
     if (AUTO.dryRun) {
       ask({ type: 'autopilot', state: 'ready' });
       if (hud) {
@@ -2561,7 +2594,7 @@
           if (fuseWhyLine) fuseWhyLine('fuse: every check passes now', 'ok');
           fuseLit = true;
           // Held unless the switch is off: a reply that never came (DistantJob's fuse ran on 2026-12-09) holds it too.
-          const review = ask({ type: 'packet' }).then((e) => holdWhy(packet) || !!(e && e.review));
+          const review = ask({ type: 'packet' }).then((e) => holdWhy(packet) || (e && e.review) || false);
           if ((await burn(hud, review)) === 'sent') return;
         }
       }
@@ -2684,7 +2717,17 @@
       taughtHere.add(question);
       refreshNeeds2();
     });
+    // ✓ I SUBMITTED IT takes two presses: on Avathon a click meant for the cookie banner logged a fake application.
+    let sentAsked = 0;
     hud.on('sent', async () => {
+      if (!confirmed() && Date.now() - sentAsked > 6000) {
+        sentAsked = Date.now();
+        return hud.log(
+          'YOU',
+          'no success message on this page: press ✓ I SUBMITTED IT again within 6 s to log it',
+          'you',
+        );
+      }
       learnYours();
       const res = await ask({ type: 'submitted' });
       if (res && res.ok) hud.done(LOGGED);
