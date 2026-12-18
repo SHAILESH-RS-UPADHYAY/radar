@@ -262,17 +262,21 @@ const launching = new Map();
 // RADAR's own pages (the bridge runs only there): the only senders whose resume the extension keeps.
 const RADAR_PAGE = /^(http:\/\/localhost:(3000|3100)|https:\/\/radar-jobs\.tech)\//;
 
-// After an install, reload or update, RADAR tabs that were already open still hold the old bridge, which is cut
+// After an install, reload, update or enable, RADAR tabs that were already open still hold the old bridge, which is cut
 // off from this worker: ↯ HACK would do nothing until you reloaded the page. Give them a fresh one now.
-// The icon is painted on every start of this worker: Chrome sends neither event when you disable and enable RADAR in
+async function bridgeOpenTabs() {
+  const tabs = await chrome.tabs.query({ url: chrome.runtime.getManifest().content_scripts[0].matches });
+  for (const { id: tabId } of tabs)
+    chrome.scripting
+      .executeScript({ target: { tabId }, func: () => !globalThis.__radarBridge })
+      .then(([cut]) => cut.result && chrome.scripting.executeScript({ target: { tabId }, files: ['radar-bridge.js'] }))
+      .catch(() => {});
+}
+// On every start of this worker, not on an event: Chrome sends none when you disable and enable RADAR in
 // chrome://extensions. The startup listener is what starts the worker with the browser.
 showPower();
+bridgeOpenTabs();
 chrome.runtime.onStartup.addListener(showPower);
-chrome.runtime.onInstalled.addListener(async () => {
-  const tabs = await chrome.tabs.query({ url: chrome.runtime.getManifest().content_scripts[0].matches });
-  for (const tab of tabs)
-    chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['radar-bridge.js'] }).catch(() => {});
-});
 
 const handlers = {
   // From a RADAR page that just loaded: a page you adopted while no RADAR tab was open. Also remembers which RADAR
@@ -286,7 +290,8 @@ const handlers = {
     return pendingAdopt;
   },
   // From RADAR: open the form now. The packet may come with it, or a moment later through `arm`.
-  launch(msg, sender) {
+  async launch(msg, sender) {
+    if (!RADAR_PAGE.test(sender.url || '')) return { ok: false };
     const opening = isOff().then((off) => (off ? { ok: false, error: OFF_ERROR } : openForm(msg, sender)));
     launching.set(msg.matchId, opening);
     return opening.finally(() => launching.get(msg.matchId) === opening && launching.delete(msg.matchId));
@@ -598,7 +603,12 @@ const flash = (tabId, text, color) => {
   chrome.action.setBadgeBackgroundColor({ color, tabId });
   chrome.action.setBadgeText({ text, tabId });
   // Null, not '': an empty text of its own would hide OFF and the ZERO-DAY count on this tab.
-  setTimeout(() => chrome.action.setBadgeText({ text: null, tabId }).catch(() => {}), 4000);
+  // A tab's colour cannot be dropped the same way, so it takes the one every tab has.
+  setTimeout(async () => {
+    const everywhere = await chrome.action.getBadgeBackgroundColor({});
+    chrome.action.setBadgeBackgroundColor({ color: everywhere, tabId }).catch(() => {});
+    chrome.action.setBadgeText({ text: null, tabId }).catch(() => {});
+  }, 4000);
 };
 
 /** What RADAR needs to know about the page: read in the page, nothing else is taken. */

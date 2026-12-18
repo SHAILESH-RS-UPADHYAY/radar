@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { HudPanel } from '@/components/hud/Hud';
 import type { ApplicationKit } from '@/types';
 import { BRIDGE_HREF } from '@/lib/apply/bridge';
@@ -54,6 +54,30 @@ const GROUPS: { title: string; fields: [TextKey, string, string][] }[] = [
 const field =
   'w-full border border-phosphor/25 bg-black/60 px-3 py-2 font-mono text-sm text-phosphor placeholder:text-phosphor/30 focus:border-phosphor/70 focus:outline-none';
 const label = 'mb-2 block font-mono text-[10px] tracking-[0.3em] text-dim';
+
+/** The switch for an extension that is off. It goes once the extension says it is on. */
+function TurnItOn() {
+  const [silent, setSilent] = useState(false);
+  return (
+    <div className="my-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+      <button
+        type="button"
+        onClick={() => {
+          turnOnExtension();
+          setTimeout(() => setSilent(true), 2000);
+        }}
+        className="border border-phosphor bg-phosphor px-4 py-2.5 font-mono text-[11px] font-bold tracking-[0.2em] text-black transition-colors hover:bg-phosphor-hi"
+      >
+        TURN IT ON
+      </button>
+      <span role="status" className="text-sm text-hud-amber">
+        {silent
+          ? 'The extension did not answer. Check that it is enabled in chrome://extensions, then reload this page (F5).'
+          : 'The extension is off: it opens no form and fills nothing until you turn it on.'}
+      </span>
+    </div>
+  );
+}
 
 /**
  * CONFIG://05 — the answers application forms ask for again and again, saved once. ↯ HACK fills forms from it, the AI
@@ -203,20 +227,7 @@ export function ApplicationKitSection({
                 </span>
               )}
             </p>
-            {on === false && (
-              <div className="my-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-                <button
-                  type="button"
-                  onClick={turnOnExtension}
-                  className="border border-phosphor bg-phosphor px-4 py-2.5 font-mono text-[11px] font-bold tracking-[0.2em] text-black transition-colors hover:bg-phosphor-hi"
-                >
-                  TURN IT ON
-                </button>
-                <span className="text-sm text-hud-amber">
-                  The extension is off: it opens no form and fills nothing until you turn it on.
-                </span>
-              </div>
-            )}
+            {on === false && <TurnItOn />}
             <p className="mt-1 text-sm leading-relaxed text-dim">
               {extension
                 ? '↯ HACK on any card opens the form already filled: your details, every question answered, Yes/No and dropdowns picked, your PDF attached. You press Submit; RADAR logs it.'

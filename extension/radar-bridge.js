@@ -2,6 +2,10 @@
 // The RADAR page and the extension talk through window.postMessage; this script relays both ways.
 // It reads nothing from the page except messages addressed to it ({ radar: 'app' }).
 
+// The worker injects this by tab, and a tab can move on to another site in between: that page must not get a line to
+// the extension. The manifest's own list of RADAR's addresses decides.
+if (!chrome.runtime.getManifest().content_scripts[0].matches.includes(location.origin + '/*'))
+  throw new Error('not a RADAR page');
 // Re-injected by the worker after an update: one live copy per page.
 if (globalThis.__radarBridge) throw new Error('RADAR bridge already running');
 globalThis.__radarBridge = true;
@@ -9,35 +13,28 @@ globalThis.__radarBridge = true;
 const VERSION = chrome.runtime.getManifest().version;
 const toPage = (message) => window.postMessage({ radar: 'ext', ...message }, location.origin);
 
-// After the extension is reloaded or updated, this copy in an already-open RADAR tab is cut off from it
-// (chrome.runtime.id is gone and every call throws): say so instead of failing silently. A page reload fixes it.
-const STALE = 'the RADAR extension was updated: reload this page (F5) and click again';
+// After the extension is reloaded, updated or disabled, this copy in an already-open RADAR tab is cut off from it
+// (chrome.runtime.id is gone and every call throws). It stays silent: the worker puts a live copy in the page when it
+// is back, and an error from this one would contradict it. With no copy alive, RADAR says the extension did not answer.
 const alive = () => !!(chrome.runtime && chrome.runtime.id);
 
 // What RADAR shows about the extension: its version, whether it is switched on, and whether the popup's REVIEW BEFORE
 // SEND holds HACK's fuse (off unless switched on). Both are read as the worker reads them.
 const pong = () =>
-  alive()
-    ? chrome.storage.local.get(['review', 'off'], (s) =>
-        toPage({ type: 'pong', version: VERSION, review: s.review === true, on: !s.off }),
-      )
-    : toPage({ type: 'pong', version: VERSION });
+  chrome.storage.local.get(['review', 'off'], (s) =>
+    toPage({ type: 'pong', version: VERSION, review: s.review === true, on: !s.off }),
+  );
 
 window.addEventListener('message', (event) => {
   const msg = event.data;
-  if (event.source !== window || !msg || msg.radar !== 'app') return;
+  if (event.source !== window || !msg || msg.radar !== 'app' || !alive()) return;
   if (msg.type === 'ping') {
     pong();
     // The page is listening now: hand it a careers page you adopted before this tab existed.
-    if (alive())
-      chrome.runtime.sendMessage({ type: 'pending-adopt' }, (adopt) => {
-        void chrome.runtime.lastError;
-        if (adopt) toPage(adopt);
-      });
-    return;
-  }
-  if (!alive()) {
-    if (msg.type === 'launch') toPage({ type: 'launched', matchId: msg.matchId, ok: false, error: STALE });
+    chrome.runtime.sendMessage({ type: 'pending-adopt' }, (adopt) => {
+      void chrome.runtime.lastError;
+      if (adopt) toPage(adopt);
+    });
     return;
   }
   if (msg.type === 'arm')

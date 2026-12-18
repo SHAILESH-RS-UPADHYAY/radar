@@ -15,7 +15,7 @@ let worker: Worker;
 
 // The worker's own functions (extension/background.js), which its scope makes reachable from here.
 declare const popupHandlers: { power(msg: { on: boolean }): Promise<{ on: boolean }> };
-declare const handlers: { power(msg: object, sender: object): Promise<{ ok: boolean }> };
+declare const handlers: Record<'power' | 'launch', (msg: object, sender: object) => Promise<{ ok: boolean }>>;
 declare const write: (tabId: number, entry: object) => Promise<void>;
 declare const releaseTab: (tabId: number, reason: string) => Promise<void>;
 declare const flash: (tabId: number, text: string, color: string) => void;
@@ -50,6 +50,7 @@ const click = async (page: Page) => {
   return popup.endsWith('/popup.html') ? 'opens the panel' : 'fills the page';
 };
 const badge = (id?: number): Promise<string> => worker.evaluate((t) => chrome.action.getBadgeText({ tabId: t }), id);
+const colour = (id?: number) => worker.evaluate((t) => chrome.action.getBadgeBackgroundColor({ tabId: t }), id);
 const power = (on: boolean) => worker.evaluate((v) => popupHandlers.power({ on: v }), on);
 
 /** Run something in the open panel. Playwright lists no page for a toolbar popup, so this goes through the browser. */
@@ -79,18 +80,25 @@ async function inPanel(expression: string) {
   return value;
 }
 
-/** What the RADAR page hears from the extension about its power. */
-const listen = (page: Page) =>
-  page.evaluate(() => {
-    const w = window as unknown as { heard: unknown[] };
-    w.heard = [];
-    window.addEventListener(
-      'message',
-      (e) => e.data?.radar === 'ext' && e.data.type === 'pong' && w.heard.push(e.data.on),
-    );
-    window.postMessage({ radar: 'app', type: 'ping' }, location.origin);
+interface Said {
+  type: string;
+  on?: boolean;
+  ok?: boolean;
+}
+/** Keep what the extension says to a RADAR page, and ask for its state. */
+const listen = async (page: Page) => {
+  await page.evaluate(() => {
+    const w = window as unknown as { said: Said[] };
+    w.said = [];
+    window.addEventListener('message', (e) => e.data?.radar === 'ext' && w.said.push(e.data));
   });
-const lastHeard = (page: Page) => page.evaluate(() => (window as unknown as { heard: unknown[] }).heard.at(-1));
+  await tell(page, { type: 'ping' });
+};
+const tell = (page: Page, message: object) =>
+  page.evaluate((m) => window.postMessage({ radar: 'app', ...m }, location.origin), message);
+const said = (page: Page, type: string) =>
+  page.evaluate((t) => (window as unknown as { said: Said[] }).said.filter((e) => e.type === t), type);
+const saysOn = async (page: Page) => (await said(page, 'pong')).at(-1)?.on;
 
 test.beforeEach(async () => {
   profile = mkdtempSync(path.join(tmpdir(), 'radar-ext-'));
@@ -128,24 +136,37 @@ test('off: a click opens the switch on every tab, and the switch turns it back o
 test('RADAR Settings shows the power and turns it on, and no other site can', async () => {
   const radar = await visit(RADAR);
   await listen(radar);
-  await expect.poll(() => lastHeard(radar)).toBe(true);
-  await power(false);
-  await expect.poll(() => lastHeard(radar)).toBe(false);
+  await expect.poll(() => saysOn(radar)).toBe(true);
 
-  const refused = await worker.evaluate(
-    async (urls) => {
-      const answers = [];
-      for (const url of urls) answers.push((await handlers.power({ on: true }, { url, tab: { id: 1 } })).ok);
-      return answers;
+  const elsewhere = (type: 'power' | 'launch', msg: object) =>
+    worker.evaluate(
+      async ([t, m, urls]) => {
+        const answers = [];
+        for (const url of urls) answers.push((await handlers[t](m, { url, tab: { id: 1 } })).ok);
+        return answers;
+      },
+      [type, msg, [JOB, 'https://radar-jobs.tech.evil.example/', 'http://radar-jobs.tech/']] as const,
+    );
+  expect(await elsewhere('launch', { matchId: 'm1', url: JOB + 'apply' })).toEqual([false, false, false]);
+  // A tab can move on to another site just before the worker's bridge lands in it: there it must not run.
+  const runs = await worker.evaluate(
+    async (id) => {
+      const target = { tabId: id };
+      await chrome.scripting.executeScript({ target, files: ['radar-bridge.js'] }).catch(() => {});
+      return (await chrome.scripting.executeScript({ target, func: () => '__radarBridge' in globalThis }))[0].result;
     },
-    [JOB, 'https://radar-jobs.tech.evil.example/', 'http://radar-jobs.tech/'],
+    await tabId(await visit(JOB)),
   );
-  expect(refused).toEqual([false, false, false]);
-  await radar.evaluate(() => window.postMessage({ radar: 'app', type: 'power', on: false }, location.origin));
+  expect(runs).toBe(false);
+
+  await power(false);
+  await expect.poll(() => saysOn(radar)).toBe(false);
+  expect(await elsewhere('power', { on: true })).toEqual([false, false, false]);
+  await tell(radar, { type: 'power', on: false });
   expect(await badge()).toBe('OFF');
 
-  await radar.evaluate(() => window.postMessage({ radar: 'app', type: 'power', on: true }, location.origin));
-  await expect.poll(() => lastHeard(radar)).toBe(true);
+  await tell(radar, { type: 'power', on: true });
+  await expect.poll(() => saysOn(radar)).toBe(true);
   await expect.poll(() => badge()).toBe('');
   expect(await click(radar)).toBe('fills the page');
 });
@@ -162,6 +183,39 @@ test('a restart of the browser keeps the state, the badge and the panel', async 
   expect(await badge()).toBe('');
   expect(await click(await visit(JOB))).toBe('fills the page');
 });
+
+for (const how of ['reloaded', 'disabled and enabled'])
+  test(`${how} in chrome://extensions: still off, and a RADAR page open since before works`, async () => {
+    const radar = await visit(RADAR);
+    const job = await visit(JOB);
+    await power(false);
+    await listen(radar);
+    await expect.poll(() => said(radar, 'pong')).toHaveLength(1);
+
+    const admin = await visit('chrome://extensions');
+    const started = ctx.waitForEvent('serviceworker');
+    await admin.evaluate(
+      async ([id, reload]) => {
+        // Without developer mode Chrome disables an unpacked extension when it is reloaded.
+        await chrome.developerPrivate.updateProfileConfiguration({ inDeveloperMode: true });
+        if (reload) return chrome.developerPrivate.reload(id, { failQuietly: true });
+        await chrome.management.setEnabled(id, false);
+        await chrome.management.setEnabled(id, true);
+      },
+      [new URL(worker.url()).host, how === 'reloaded'] as const,
+    );
+    worker = await started;
+    await expect.poll(() => badge()).toBe('OFF');
+    expect(await click(job)).toBe('opens the panel');
+
+    await expect.poll(() => said(radar, 'pong')).toHaveLength(2); // from a live bridge, put there without a page load
+    await tell(radar, { type: 'power', on: true });
+    await expect.poll(() => saysOn(radar)).toBe(true);
+    await expect.poll(() => badge()).toBe('');
+    // One answer: the bridge that was cut off does not add its own.
+    await tell(radar, { type: 'launch', matchId: 'm1', tailoredId: null, url: JOB + 'apply' });
+    await expect.poll(() => said(radar, 'launched')).toMatchObject([{ ok: true }]);
+  });
 
 test('on: a tab RADAR holds keeps its panel over page loads, and gives it up when let go', async () => {
   const page = await visit(JOB + 'form');
@@ -180,4 +234,5 @@ test('a message flashed on one tab gives way to the badge every tab shows', asyn
   expect(await badge(id)).toBe('ERR');
   await power(false);
   await expect.poll(() => badge(id), { timeout: 8000 }).toBe('OFF');
+  expect(await colour(id)).toEqual(await colour());
 });
