@@ -131,6 +131,7 @@ from `POST /api/apply/prepare` (`draft: false` for the instant facts; `fields` f
 | RADAR → worker    | `arm {matchId, packet}`                           | answers for that tab, added to what it has (facts first, the AI's later) |
 | RADAR → worker    | `arm {matchId, more: {id, packet or error}}`      | the answers to the questions the tab asked                               |
 | RADAR → worker    | `arm {matchId, error}`                            | why there are no answers (before any) or a note (after some)             |
+| RADAR → worker    | `adopt-failed {tabId, error}`                     | RADAR could not take the page you adopted: its panel says why            |
 | form tab → worker | `packet`                                          | "what do I have?": the merged answers, their version, `more`, the state  |
 | form tab → worker | `questions {id, fields}`                          | questions RADAR has not seen, relayed to the RADAR tab                   |
 | form tab → worker | `filled {filled, needs, lines, labels}`           | relayed to RADAR, and to the page's panel from a frame                   |

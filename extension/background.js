@@ -279,15 +279,21 @@ bridgeOpenTabs();
 chrome.runtime.onStartup.addListener(showPower);
 
 const handlers = {
-  // From a RADAR page that just loaded: a page you adopted while no RADAR tab was open. Also remembers which RADAR
-  // address you use, so the next adopt opens that one.
+  // From a RADAR page that just loaded: the page you adopted, unless RADAR took it, or let go of it, in the meantime.
   async 'pending-adopt'(msg, sender) {
     if (!RADAR_PAGE.test(sender.url || '')) return null;
-    await chrome.storage.local.set({ radarOrigin: new URL(sender.url).origin });
     const { pendingAdopt } = await chrome.storage.session.get('pendingAdopt');
     if (!pendingAdopt || !/\/dashboard/.test(sender.url)) return null;
     await chrome.storage.session.remove('pendingAdopt');
-    return pendingAdopt;
+    const entry = await read(pendingAdopt.tabId);
+    return entry && !entry.matchId && !entry.error ? pendingAdopt : null;
+  },
+  // From RADAR: it could not take the page you adopted. The tab's panel says why, and the icon tries again.
+  async 'adopt-failed'(msg, sender) {
+    const entry = RADAR_PAGE.test(sender.url || '') ? await read(msg.tabId) : null;
+    if (!entry || entry.matchId) return { ok: false };
+    await write(msg.tabId, { ...entry, error: String(msg.error || 'RADAR could not take this page').slice(0, 300) });
+    return { ok: true };
   },
   // From RADAR: open the form now. The packet may come with it, or a moment later through `arm`.
   async launch(msg, sender) {
@@ -321,9 +327,10 @@ const handlers = {
   async packet(msg, sender) {
     const entry = await read(sender.tab.id);
     if (!entry) return null;
-    const { packet, version, error, note, more, done, armedAt, report, auto } = entry;
+    const { packet, version, error, note, more, done, armedAt, report, auto, matchId } = entry;
     const { review } = await chrome.storage.local.get('review');
-    return { packet, version, error, note, more, done, armedAt, report, auto, review: review === true };
+    const taken = !!matchId; // false: a page you adopted that no RADAR tab has picked up yet
+    return { packet, version, error, note, more, done, armedAt, report, auto, taken, review: review === true };
   },
   // From the form page: questions RADAR could not read ahead. RADAR's tab answers them (arm with `more`).
   async questions(msg, sender) {
@@ -553,7 +560,7 @@ const popupHandlers = {
   async reset() {
     await releaseAll('the RADAR extension was reset');
     await chrome.storage.session.clear();
-    await chrome.storage.local.remove(['off', 'radarOrigin']);
+    await chrome.storage.local.remove('off');
     await chrome.action.setBadgeText({ text: '' });
     await setEveryIcon();
     launching.clear();
@@ -629,7 +636,9 @@ async function adopt(tab) {
   if (await isOff()) return chrome.action.openPopup().catch(() => {});
   if (!tab || !/^https:/.test(tab.url || '')) return flash(tab && tab.id, 'https', '#FF5555');
   if (NEVER.test(tab.url)) return flash(tab.id, 'NO', '#FF5555'); // their terms forbid automation
-  if (await read(tab.id)) return flash(tab.id, 'ON', '#00FF41'); // already RADAR's
+  const held = await read(tab.id);
+  if (held && (held.packet || held.done || held.auto)) return flash(tab.id, 'ON', '#00FF41'); // already RADAR's
+  if (held) await releaseTab(tab.id, 'you started it again'); // it never got its answers: start over
   let page;
   try {
     [{ result: page }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: readPage });
@@ -658,19 +667,19 @@ async function adopt(tab) {
 
   // A RADAR dashboard tab does the work (it holds your session): an open one, else one opened in the background.
   const matches = chrome.runtime.getManifest().content_scripts[0].matches;
-  const radar = (await chrome.tabs.query({ url: matches })).find((t) => /\/dashboard/.test(t.url || ''));
   const message = { type: 'adopt', tabId: tab.id, page };
-  if (
-    radar &&
-    (await chrome.tabs.sendMessage(radar.id, message).then(
-      () => true,
-      () => false,
-    ))
-  )
-    return;
+  // Kept as well as sent: a dashboard that is still loading has nobody listening, and asks for it once it is up.
   await chrome.storage.session.set({ pendingAdopt: message });
-  const { radarOrigin } = await chrome.storage.local.get('radarOrigin');
-  await chrome.tabs.create({ url: (radarOrigin || PROD) + '/dashboard', active: false, index: tab.index + 1 });
+  for (const radar of await chrome.tabs.query({ url: matches }))
+    if (
+      /\/dashboard/.test(radar.url || '') &&
+      (await chrome.tabs.sendMessage(radar.id, message).then(
+        () => true,
+        () => false,
+      ))
+    )
+      return;
+  await chrome.tabs.create({ url: PROD + '/dashboard', active: false, index: tab.index + 1 });
 }
 
 chrome.action.onClicked.addListener(adopt);

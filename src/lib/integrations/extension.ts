@@ -138,6 +138,9 @@ export function keepResumeInExtension(resume: { name: string; data: string }) {
   send({ type: 'resume', ...resume });
 }
 
+/** RADAR could not take the page you adopted: its tab says why instead of waiting for answers. */
+export const adoptFailed = (tabId: number, error: string) => send({ type: 'adopt-failed', tabId, error });
+
 /**
  * Answers for a launched form: a packet (merged with what the tab already has, so facts can come first and the AI's
  * answers later), the answers to questions the tab asked (`more`), or why there are none.

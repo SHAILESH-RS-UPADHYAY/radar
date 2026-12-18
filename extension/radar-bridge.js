@@ -55,7 +55,11 @@ window.addEventListener('message', (event) => {
       () => void chrome.runtime.lastError,
     );
   // ZERO-DAY's controls and Settings' TURN IT ON: plain relays to the worker.
-  if (['switch', 'focus', 'close', 'badge', 'schedule', 'reload', 'review-mode', 'power'].includes(msg.type))
+  if (
+    ['switch', 'focus', 'close', 'badge', 'schedule', 'reload', 'review-mode', 'power', 'adopt-failed'].includes(
+      msg.type,
+    )
+  )
     return chrome.runtime.sendMessage(msg, () => void chrome.runtime.lastError);
   if (msg.type === 'launch')
     chrome.runtime.sendMessage(

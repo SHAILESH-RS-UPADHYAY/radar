@@ -25,6 +25,7 @@
   const shutDown = () => {
     if (OFF) return;
     OFF = true;
+    window.__radarFill = false; // handed to RADAR again, this same page gets a fresh copy
     for (const hook of offHooks)
       try {
         hook();
@@ -2406,6 +2407,12 @@
     for (let i = 0; i < 300 && entry && !entry.packet && !entry.error; i++) {
       await sleep(i < 20 ? 250 : 1000);
       entry = await ask({ type: 'packet' });
+      if (i === 25 && hud && entry && !entry.taken && !entry.error)
+        hud.log(
+          'YOU',
+          'RADAR has not picked this page up. Open its tab and sign in: the form fills after that.',
+          'you',
+        );
     }
     return entry;
   }
@@ -2538,7 +2545,7 @@
     entry = await waitForAnswers(entry, hud);
     if (!entry || !entry.packet) {
       hud.state('NO ANSWERS', '#FF5555');
-      hud.log('ERR', (entry && entry.error) || 'the answers did not arrive. Launch again from RADAR.', 'err');
+      hud.log('ERR', (entry && entry.error) || 'the answers did not arrive. Press the RADAR icon to try again.', 'err');
       if (AUTO) park(null, [(entry && entry.error) || 'the answers did not arrive']);
       return;
     }

@@ -48,7 +48,7 @@ describe('renderResumePdf', () => {
     expect((await PDFDocument.load(short)).getPageCount()).toBe(1);
     const long = await renderResumePdf(resume(120));
     expect((await PDFDocument.load(long)).getPageCount()).toBeGreaterThan(1);
-  });
+  }, 30_000); // the first render loads the fonts: 2.5 s alone, over the default 5 s when every suite starts at once
 });
 
 describe('renderLetterPdf', () => {

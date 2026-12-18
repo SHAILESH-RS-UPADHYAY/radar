@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '@clerk/nextjs';
 import type { useApi } from '@/lib/hooks/use-api';
 import {
+  adoptFailed,
   armInExtension,
   keepResumeInExtension,
   launchInExtension,
@@ -233,15 +234,23 @@ export async function adoptPage(
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(page),
-  });
-  const d = (await res.json().catch(() => ({}))) as {
+  }).catch(() => null);
+  const d = ((await res?.json().catch(() => null)) || {}) as {
     matchId?: string;
     company?: string;
     title?: string;
     appliedAt?: string | null;
     error?: string;
   };
-  if (!res.ok || !d.matchId) throw new Error(d.error || 'HTTP ' + res.status);
+  if (!res?.ok || !d.matchId) {
+    const why = !res
+      ? 'the server did not answer'
+      : res.status === 401
+        ? 'sign in to RADAR first'
+        : d.error || 'HTTP ' + res.status;
+    adoptFailed(tabId, `RADAR could not take this page: ${why}. Then press the RADAR icon to try again.`);
+    throw new Error(why);
+  }
   const job = { matchId: d.matchId, company: d.company || 'RADAR', title: d.title || '' };
   // Applied before: the panel says when, and nothing is filled or sent again.
   if (d.appliedAt !== undefined) {

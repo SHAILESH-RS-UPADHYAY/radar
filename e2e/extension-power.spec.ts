@@ -7,6 +7,7 @@ import { chromium, expect, test, type BrowserContext, type Page, type Worker } f
 // what Chrome does with one: it opens the popup the icon has on that tab, else it fires onClicked.
 const EXTENSION = path.resolve('extension');
 const RADAR = 'https://radar-jobs.tech/settings';
+const RADAR_DASHBOARD = 'https://radar-jobs.tech/dashboard';
 const JOB = 'https://jobs.example.com/';
 
 let profile: string;
@@ -18,6 +19,7 @@ declare const popupHandlers: { power(msg: { on: boolean }): Promise<{ on: boolea
 declare const handlers: Record<'power' | 'launch', (msg: object, sender: object) => Promise<{ ok: boolean }>>;
 declare const write: (tabId: number, entry: object) => Promise<void>;
 declare const releaseTab: (tabId: number, reason: string) => Promise<void>;
+declare const adopt: (tab: object) => Promise<void>;
 declare const flash: (tabId: number, text: string, color: string) => void;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the chrome.* API, without adding its types for one file
 declare const chrome: any;
@@ -98,6 +100,15 @@ const tell = (page: Page, message: object) =>
   page.evaluate((m) => window.postMessage({ radar: 'app', ...m }, location.origin), message);
 const said = (page: Page, type: string) =>
   page.evaluate((t) => (window as unknown as { said: Said[] }).said.filter((e) => e.type === t), type);
+/** Hand the page to RADAR, as a click on the icon does. */
+const fillPage = async (page: Page) => {
+  const id = await tabId(page);
+  await worker.evaluate(async (t) => adopt(await chrome.tabs.get(t)), id);
+  return id;
+};
+const panels = (page: Page) => page.locator('.hud').count();
+const entryOf = (id: number) =>
+  worker.evaluate(async (t) => (await chrome.storage.session.get('tab:' + t))['tab:' + t], id);
 const saysOn = async (page: Page) => (await said(page, 'pong')).at(-1)?.on;
 
 test.beforeEach(async () => {
@@ -235,4 +246,57 @@ test('a message flashed on one tab gives way to the badge every tab shows', asyn
   await power(false);
   await expect.poll(() => badge(id), { timeout: 8000 }).toBe('OFF');
   expect(await colour(id)).toEqual(await colour());
+});
+
+test('switched off and on again: the icon fills the same page without a reload', async () => {
+  const radar = await visit(RADAR_DASHBOARD);
+  await listen(radar);
+  const job = await visit(JOB);
+  await job.evaluate(() => {
+    document.body.innerHTML = `<form><label for="first_name">First name</label><input id="first_name" name="first_name">
+      <label for="email">Email</label><input id="email" name="email" type="email">
+      <label for="cv">Resume</label><input id="cv" type="file"><button>Submit application</button></form>`;
+  });
+  await fillPage(job);
+  await expect.poll(() => panels(job)).toBe(1);
+  await power(false);
+  await expect.poll(() => panels(job)).toBe(0);
+  await power(true);
+  await fillPage(job);
+  await expect.poll(() => panels(job)).toBe(1);
+  await expect.poll(() => said(radar, 'adopt')).toHaveLength(2);
+
+  await tell(radar, { type: 'launch', matchId: 'm1', tailoredId: null, url: JOB, tabId: await tabId(job) });
+  const field = (name: string, label: string, value: string) => ({ name, label, value, type: 'text', required: true });
+  const fields = [field('first_name', 'First name', 'Asha'), field('email', 'Email', 'asha@example.com')];
+  await tell(radar, { type: 'arm', matchId: 'm1', packet: { radar: 1, job: 'Acme', fields, asked: [] } });
+  await expect(job.locator('#first_name')).toHaveValue('Asha', { timeout: 15_000 });
+  await expect(job.locator('#email')).toHaveValue('asha@example.com');
+});
+
+test('a page RADAR could not take says why, and the icon tries again', async () => {
+  const radar = await visit(RADAR_DASHBOARD);
+  await listen(radar);
+  const job = await visit(JOB);
+  const id = await fillPage(job);
+  await expect.poll(() => said(radar, 'adopt')).toHaveLength(1);
+  await tell(radar, { type: 'adopt-failed', tabId: id, error: 'sign in first' });
+  await expect.poll(async () => (await entryOf(id)).error).toBe('sign in first');
+  await fillPage(job);
+  await expect.poll(() => said(radar, 'adopt')).toHaveLength(2);
+  expect((await entryOf(id)).error).toBe(null);
+});
+
+test('a dashboard still loading when the icon is pressed gets the page once it listens', async () => {
+  const radar = await visit(RADAR_DASHBOARD); // its bridge answers, but nothing on the page listens yet
+  const job = await visit(JOB);
+  const id = await fillPage(job);
+  await listen(radar);
+  await expect.poll(() => said(radar, 'adopt')).toMatchObject([{ tabId: id }]);
+  // Taken: a later ping does not hand it over a second time.
+  await tell(radar, { type: 'launch', matchId: 'm1', tailoredId: null, url: JOB, tabId: id });
+  await expect.poll(async () => (await entryOf(id)).matchId).toBe('m1');
+  await tell(radar, { type: 'ping' });
+  await expect.poll(async () => (await said(radar, 'pong')).length).toBeGreaterThan(1);
+  expect(await said(radar, 'adopt')).toHaveLength(1);
 });
