@@ -71,6 +71,12 @@ const TELLS: [RegExp, string][] = [
   [/^\s*([-*•]|\d+[.)])\s/m, 'list formatting'],
   [/\*\*|__|^#+\s/m, 'markdown'],
   [/;/, 'a semicolon'],
+  [/\bpassionate\b|\bled the development\b/i, 'banned wording ("passionate", "led the development")'],
+  [
+    /\b(twice as|faster than|like a|as if)\b[^.]{0,60}\b(blink|resentment|heartbeat|magic|rocket)/i,
+    'a joke or metaphor: plain facts only',
+  ],
+  [/\bnot (just|merely) [^.]{1,40}\bbut\b|\bit'?s not [^.,]{1,40}, it'?s\b/i, 'a not-X-but-Y contrast'],
   [/\bnot only\b[^.]*\bbut also\b/i, '"not only … but also"'],
   [/^\s*(as an?\b|i am writing|i'?m writing|with (over|more than) \d+)/i, 'a stock opening'],
   [/^\s*(you('re| are)\b|your (team|company|mission|work|product)\b)/i, 'opens by addressing the company'],
@@ -151,7 +157,7 @@ Look for: stock or inflated wording, generic praise of the company, rule-of-thre
 
 Check every claim, story, incident, person and number against the candidate's materials given above the answers. Anything they do not state is invented, and an invented detail is a lie on an application: quote it as an issue. A joke may exaggerate how a real fact felt, but a new event, person, number, habit or detail inside it is invented too. Credit is checked too: work the materials say was done with a team ("worked with the platform team on…") written as the candidate's alone ("I cut") is an overclaim, and work they say the candidate built written as a team's ("we built the billing service") undersells it. Quote either.
 
-An answer about the candidate, why this company, why a startup, a project or what they want next must carry one dry, self-aware line of humour resting on a fact from the materials. Without one it reads flat: say 'no personality: add one dry line built on "<exact words from the materials>"'. Never ask for humour on technical, factual (years of experience, yes or no, which tools), legal, visa or salary questions.
+A joke, a metaphor, a comparison or wordplay is an issue: quote it. So is any tool, feature, role or claim ("led the development") the materials do not state. So are the words passionate, leverage, delve, thrilled, cutting-edge, seamless, a list of three, and a not-X-but-Y contrast.
 
 An answer in a language other than its question's, or one that mixes two languages, is an issue: quote the words in the other language.
 
@@ -168,8 +174,8 @@ Rules:
 - Credit each piece of work exactly as the materials do: "I built" what they say the candidate built, "we" or "with the team" only for what they say was done with a team.
 - Answer the question asked, from the candidate's side. The first sentence is about the candidate, never a description of the company.
 - First person, plain words, contractions where natural. Mix short and longer sentences. One concrete detail beats three adjectives. No summary line at the end.
-- Where the question invites personality, the answer carries one dry line of humour that rests on a fact in the materials (it may exaggerate how that fact felt, never add an event, person or number). When the review asks for one, build it on the words it quotes. No stock developer jokes (coffee, caffeine, sleep, pizza, Stack Overflow). Never on technical, factual, legal, visa or salary questions.
-- Write each answer in its question's language, the humour line included: words quoted from the materials are translated, never pasted in English into a Spanish answer.
+- No jokes, metaphors or comparisons: plain facts in 2 to 4 short sentences. Never passionate, leverage, delve, thrilled, cutting-edge, seamless or "led the development".
+- Write each answer in its question's language: words quoted from the materials are translated, never pasted in English into a Spanish answer.
 - Keep the length the answer had (or shorter). No dashes, exclamation marks, semicolons, lists, markdown or emojis.
 
 Reply with JSON only: {"answers":[{"name":"<name>","value":"<the rewritten answer>"}]}`;
