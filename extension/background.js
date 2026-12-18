@@ -204,6 +204,14 @@ chrome.webNavigation.onCompleted.addListener(async ({ tabId, frameId, url }) => 
   if (frameId === 0 || FORM_FRAME.test(url)) inject(tabId, frameId);
 });
 
+// A step that changes the address without loading a page (SmartRecruiters' step 2): a panel the app dropped comes back.
+// fill.js runs once per page, so a tab that still has it is left alone.
+chrome.webNavigation.onHistoryStateUpdated.addListener(async ({ tabId, frameId, url }) => {
+  if (frameId !== 0 || !/^https:/.test(url)) return;
+  const entry = await read(tabId);
+  if (entry && !entry.done && !(await isOff())) inject(tabId, 0);
+});
+
 /** Open the form next to the RADAR tab and remember the tab as RADAR's (or fill the tab you adopted). */
 async function openForm(msg, sender) {
   if (msg.tabId) {

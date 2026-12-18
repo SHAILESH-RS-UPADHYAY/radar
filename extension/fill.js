@@ -1398,6 +1398,8 @@
       button.quit:hover{background:rgba(255,85,85,.1);color:#FF5555;border-color:#FF5555}
       .fold{display:grid;grid-template-rows:1fr;min-height:0;transition:grid-template-rows .38s cubic-bezier(.2,.8,.2,1),opacity .3s ease}
       .closed .fold{grid-template-rows:0fr;opacity:0}
+      /* Folded, the whole panel shrinks to its title bar, so it no longer covers the page's own Next or Submit. */
+      .hud.closed{width:250px}.closed .hex,.closed .job,.closed .sig{display:none}
       /* Never taller than the window: on a short screen the log and NEEDS YOU scroll, the header and SUBMIT stay. */
       .fold>div,.body,.needs{display:flex;flex-direction:column;min-height:0}
       .fold>div{overflow:hidden}
@@ -1866,8 +1868,7 @@
       },
       note: (text) => ($('.note').textContent = text),
       /**
-       * Before ZERO-DAY presses Submit: a 5 s countdown; resolves 'go' (time up or EXECUTE) or 'hold' (FREEZE, or you
-       * started changing the form).
+       * Before ZERO-DAY presses Submit: a 5 s countdown; resolves 'go' (time up or EXECUTE) or 'hold' (FREEZE).
        */
       countdown(sec, label) {
         return new Promise((resolve) => {
@@ -1888,15 +1889,9 @@
             if (over) return;
             over = true;
             clearInterval(timer);
-            document.removeEventListener('input', edited, true);
-            document.removeEventListener('change', edited, true);
             leave(box, how);
             resolve(how);
           };
-          // Your own change to the form (not RADAR's synthetic events) freezes it, so it never submits mid-edit.
-          const edited = (e) => e.isTrusted && !host.contains(e.target) && end('hold');
-          document.addEventListener('input', edited, true);
-          document.addEventListener('change', edited, true);
           t.textContent = left;
           const due = Date.now() + sec * 1000; // wall clock: a background tab throttles ticks
           const timer = setInterval(() => {
@@ -1911,9 +1906,9 @@
         });
       },
       /**
-       * HACK's auto-send: a burning fuse for `sec` seconds. HOLD pauses it (so does typing in the form), SEND NOW skips
-       * the wait, ABORT leaves Submit to you. With `review` (the popup's REVIEW BEFORE SEND, on unless you switch it
-       * off) it starts held, so nothing leaves before someone has read it. Resolves 'go' or 'abort'.
+       * HACK's auto-send: a burning fuse for `sec` seconds. Only HOLD pauses it, SEND NOW skips the wait, CANCEL leaves
+       * Submit to you. With `review` (the popup's REVIEW BEFORE SEND, or a reason such as a CAPTCHA on the form) it
+       * starts held, so nothing leaves before someone has read it. Resolves 'go' or 'abort'.
        */
       fuse(sec, review) {
         return new Promise((resolve) => {
@@ -1921,29 +1916,27 @@
           box.className = 'arm fuse';
           box.innerHTML = `<div><i class="corner c1"></i><i class="corner c2"></i><i class="corner c3"></i><i class="corner c4"></i>
             <b>// PAYLOAD ARMED · AUTO-SEND IN</b><div class="t"></div><div class="j"></div><div class="track"><i class="fill"></i></div>
-            <div class="row"><button class="btn" data-k="hold">⏸ HOLD</button><button class="btn" data-k="abort">✕ ABORT</button>
+            <div class="row"><button class="btn" data-k="hold">⏸ HOLD</button><button class="btn" data-k="abort">✕ CANCEL</button>
             <button class="btn go" data-k="go">⚡ SEND NOW</button></div></div>`;
           root.appendChild(box);
           draggable(box);
           const [clock, fill, why, hold] = ['.t', '.fill', '.j', '[data-k="hold"]'].map((s) => box.querySelector(s));
-          // Wall clock, not ticks: a background tab throttles timers to 1/s (1/min after 5 min), and a tick counter
-          // slowed or froze the fuse whenever you switched tabs. `left` is ms; `due` the moment it reaches zero.
-          let left = sec * 1000;
-          let due = Date.now() + left;
-          let held = false;
+          // Wall clock, not ticks: a background tab throttles timers to 1/s (1/min after 5 min), so the time left is
+          // worked out from timestamps. Only HOLD and CANCEL stop it: switching tabs, leaving the window and clicking or
+          // typing in the form do not (they held it before, and it waited for a RESUME nobody knew was needed).
+          const clockMs = radarPreflight.fuseClock(sec * 1000);
           let over = false;
           const shown = () => {
-            const s = Math.ceil(left / 1000);
+            const s = Math.ceil(clockMs.left() / 1000);
             return s >= 60 ? '1:00' : s >= 10 ? '0:' + s : String(s);
           };
           const paint = () => {
-            fill.style.width = (100 * left) / (sec * 1000) + '%';
+            fill.style.width = (100 * clockMs.left()) / (sec * 1000) + '%';
             tickTo(clock, shown());
           };
           const setHeld = (on, reason) => {
-            if (on && !held) left = Math.max(0, due - Date.now());
-            if (!on && held) due = Date.now() + left;
-            held = on;
+            if (on) clockMs.hold();
+            else clockMs.resume();
             box.classList.toggle('held', on);
             hold.textContent = on ? '▶ RESUME' : '⏸ HOLD';
             why.textContent = on ? reason : 'every field is filled · it sends itself unless you hold it';
@@ -1952,7 +1945,6 @@
             if (over) return;
             over = true;
             clearInterval(timer);
-            document.removeEventListener('input', typed, true);
             leave(box, how);
             stopFuse = null;
             fusing = null;
@@ -1961,23 +1953,20 @@
           // The application was logged another way (you pressed Submit yourself): the fuse stops for good.
           stopFuse = () => end('abort');
           fusing = () => box.scrollIntoView({ block: 'nearest' });
-          // You are editing the form: the fuse waits for you.
-          // Only your own typing holds it: RADAR's fills (and answers taught in the panel) fire synthetic events.
-          const typed = (e) =>
-            e.isTrusted && !held && !host.contains(e.target) && setHeld(true, 'held: you are editing the form');
-          document.addEventListener('input', typed, true);
-          setHeld(!!review, 'held for your review: read every answer, then SEND NOW');
+          setHeld(
+            !!review,
+            typeof review === 'string' ? review : 'held for your review: read every answer, then SEND NOW',
+          );
           clock.textContent = shown(); // the first number pops in with the card, not with a punch
           paint();
           const timer = setInterval(() => {
-            if (held) return;
-            left = Math.max(0, due - Date.now());
+            if (clockMs.held()) return;
             paint();
-            if (left <= 0) end('go');
+            if (clockMs.left() <= 0) end('go');
           }, 100);
           box.addEventListener('click', (e) => {
             const k = e.target.closest('button')?.dataset.k;
-            if (k === 'hold') setHeld(!held, 'held: review it, then RESUME or SEND NOW');
+            if (k === 'hold') setHeld(!clockMs.held(), 'held: review it, then RESUME or SEND NOW');
             else if (k) end(k);
           });
         });
@@ -2133,8 +2122,13 @@
       [...document.querySelectorAll('[id^="turnstile-container"], .cf-turnstile')].some(
         (b) => visible(b) && b.getBoundingClientRect().height > 30,
       ) && ![...document.querySelectorAll('[name="cf-turnstile-response"]')].some((t) => t.value);
+    // A CAPTCHA you can see, solved or not: once one was on the form, the fuse never burns by itself (OptiSol sent the
+    // moment its CAPTCHA was ticked, before anyone read the form).
+    if (turnstile || radarPreflight.captchaIn({ frames, solved: false })) captchaSeen = true;
     return turnstile || radarPreflight.captchaIn({ frames, solved });
   }
+  let captchaSeen = false;
+  const CAPTCHA_HOLD = 'held: this form had a CAPTCHA. Check every answer, then SEND NOW';
 
   const SUBMIT_TEXT = /^(submit( (my )?application)?|send( application)?|apply( now)?)$/i;
   function submitCandidates() {
@@ -2408,6 +2402,7 @@
       if (!entry) continue; // no reply this tick (a busy or restarting worker): a released tab stops through OFF
       if (entry.done) return;
       const arrived = entry.version !== version && entry.packet;
+      captchaNow(); // notes a CAPTCHA while it is still unsolved
       const seen = stepNow();
       const newStep = seen.sig !== step.sig || seen.done < step.done;
       step = seen;
@@ -2507,7 +2502,7 @@
           if (fuseWhyLine) fuseWhyLine('fuse: every check passes now', 'ok');
           fuseLit = true;
           // Held unless the switch is off: a reply that never came (DistantJob's fuse ran on 2026-12-09) holds it too.
-          const review = ask({ type: 'packet' }).then((e) => !!(e && e.review));
+          const review = ask({ type: 'packet' }).then((e) => (captchaSeen ? CAPTCHA_HOLD : !!(e && e.review)));
           if ((await burn(hud, review)) === 'sent') return;
         }
       }
@@ -2646,7 +2641,7 @@
       } catch {}
       if (verdict.submit) {
         fuseLit = true; // the watch loop must not light a second one
-        return burn(hud, false);
+        return burn(hud, captchaSeen ? CAPTCHA_HOLD : false);
       }
       const gap = questions().find((q) => q.required && !answered(q));
       const target = (gap && gap.el) || submitButton();
