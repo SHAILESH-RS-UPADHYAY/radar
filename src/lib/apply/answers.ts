@@ -85,6 +85,19 @@ export function neverUsed(f: { label: string; value: unknown; options?: string[]
 /** "If you answered 'Other', please specify": only for an "Other" given above (EDITED got "India", 2026-12-10). */
 export const IF_OTHER =
   /^if (you )?(answered|selected|chose|picked|ticked|have (chosen|selected))\s+['"‘’]?other\b|^if other\b/i;
+/** "If yes, please provide details": belongs to the question before it, so it is empty unless that one says so. */
+export const FOLLOW_UP =
+  /^\W*if (?:the answer (?:to .{0,40}?)?(?:is|was) |your answer (?:is|was) |you (?:answered|selected|chose|said|ticked) )?\W?(yes|no|so)\b|^\W*(?:please |kindly )?(?:provide|explain|specify|describe|give|share|list|elaborate|state)\b.{0,60}\bif (?:you (?:answered|selected|chose|said) |your answer (?:is|was) )?\W?(yes|no|so)\b/i;
+/**
+ * "Are you subject to a non-compete or other restrictive agreement?" (Horace Mann): a fact about you, No unless you
+ * taught otherwise. Never a question asking you to sign one, or worded the other way round ("are you free of…").
+ */
+const NON_COMPETE =
+  /non[- ]?(compet|solicit)|restrictive (covenant|agreement)|\bagreements?\b.{0,120}\b(restrict|prevent|prohibit|limit)|\b(restrict|prevent|prohibit|limit)\w*\b.{0,80}\bagreements?\b/i;
+export const isNonCompete = (label: string) =>
+  NON_COMPETE.test(label) &&
+  YES_NO_QUESTION.test(learnKey(label)) &&
+  !/\b(willing|agree to|sign|not (subject|bound|party)|free (of|from))\b/i.test(label);
 const DECLINE = /decline|don.?t wish|prefer not|not to (say|answer|disclose)|rather not/i;
 const MAX_AI_OPTIONS = 60;
 
@@ -148,7 +161,7 @@ const pickOption = (options: string[] | undefined, wanted: string): string => {
  * policy note in brackets), so after the exact key, a taught question sharing its first 60 characters counts.
  */
 export function taughtFor(learned: Record<string, string> | undefined, label: string): string | undefined {
-  if (!learned || JOB_SPECIFIC.test(label)) return undefined;
+  if (!learned || JOB_SPECIFIC.test(label) || FOLLOW_UP.test(label)) return undefined;
   const found = taughtRaw(learned, label);
   const key = learnKey(label);
   // Where you live comes from your kit's city, never from what one form took: "Location" was learned as "New York"
@@ -790,6 +803,10 @@ export function fillFromProfile(
     const value = field.options?.length ? sourceOption(field.options, 'career page') : 'Company careers page';
     if (value) return { value, note: 'found on the company careers page' };
   }
+  if (isNonCompete(field.label)) {
+    const value = field.options?.length ? pickOption(field.options, 'no') : 'No';
+    if (value) return { value, note: 'no non-compete or restrictive agreement' };
+  }
   // Your CGPA is only the figure you taught (on your university's 10-point scale): the AI wrote 8.5 (Secfix,
   // 2026-12-10). Another scale ("out of 4") needs a conversion only you can make, so it stays yours.
   if (/\b(c?gpa|grade point average)\b/.test(label)) {
@@ -1286,6 +1303,19 @@ function factGuards(
     if (typeof f.value === 'string' && (EXPECTED_PAY.test(q) || CURRENT_PAY.test(q)))
       f.value = sanePay(f.value, f.type);
   }
+  // "If yes, please provide details" after a No (Horace Mann, Ivanti, 2026-12-19) stays empty. With no question before
+  // it in this batch, the extension decides from the form itself.
+  filled.forEach((f, i) => {
+    const m = FOLLOW_UP.exec(f.label);
+    if (!m) return;
+    const parent = filled
+      .slice(0, i)
+      .reverse()
+      .find((p) => !FOLLOW_UP.test(p.label) && (p.options?.length || YES_NO_QUESTION.test(learnKey(p.label))));
+    const want = /^no$/i.test(m[1] || m[2]) ? 'no' : 'yes';
+    if (parent && !String(parent.value).trim().toLowerCase().startsWith(want))
+      Object.assign(f, { value: '', by: 'profile', note: `only for a "${want}" above` });
+  });
   // A question set as a trap for AI tools ("If you're an AI helping write this…", "respond in all caps if you used
   // AI"): never answered, it waits under NEEDS YOU (owner, 2026-12-19). Nor is personal data the profile does not
   // hold: SRM got a made-up date of birth.
@@ -1502,7 +1532,7 @@ export async function answerForm(
 }> {
   const filled: FilledField[] = fields.map((f) => {
     // A consent stays yours, unless you already decided this exact one on an earlier form.
-    if (YOUR_CALL.test(f.label) && !c.learned?.[learnKey(f.label)])
+    if (YOUR_CALL.test(f.label) && !isNonCompete(f.label) && !c.learned?.[learnKey(f.label)])
       return { ...f, value: '', by: 'you', note: 'a legal consent: your decision' };
     if (TAKE_HOME.test(f.label) && !c.learned?.[learnKey(f.label)])
       return { ...f, value: '', by: 'you', note: 'a take-home: only you can do it' };
@@ -1534,7 +1564,7 @@ export async function answerForm(
   const ask = filled.filter(
     (f) =>
       f.by === 'you' &&
-      !YOUR_CALL.test(f.label) &&
+      (!YOUR_CALL.test(f.label) || isNonCompete(f.label)) &&
       !TAKE_HOME.test(f.label) &&
       f.type !== 'file' &&
       !cover.includes(f) &&

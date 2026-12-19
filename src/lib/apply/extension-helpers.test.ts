@@ -18,6 +18,7 @@ type Helpers = {
   yearsAsked: (text: string) => number | null;
   asksVideo: (label: string) => boolean;
   wantsVideoFile: (label: string, near?: string) => boolean;
+  followUp: (label: string) => string;
   aiConsent: (label: string) => boolean;
   startDay: (now?: Date) => Date;
 };
@@ -105,6 +106,19 @@ describe('a question that wants a recorded video', () => {
     expect(h.wantsVideoFile('Video resume')).toBe(true);
     expect(h.wantsVideoFile('Upload', 'A 2 minute Loom about a project')).toBe(true);
     expect(h.wantsVideoFile('Portfolio')).toBe(false);
+  });
+});
+
+describe('a follow-up question', () => {
+  it('names the answer it waits for', () => {
+    expect(h.followUp('If yes, please provide details')).toBe('yes');
+    expect(h.followUp('If so, when?')).toBe('yes');
+    expect(h.followUp('If "Yes", who do you know?')).toBe('yes');
+    expect(h.followUp('*If the answer to the above question is "Yes," whom do you know?')).toBe('yes');
+    expect(h.followUp('Please provide details if you answered yes')).toBe('yes');
+    expect(h.followUp('If no, please explain')).toBe('no');
+    expect(h.followUp('If hired, can you provide proof of your right to work?')).toBe('');
+    expect(h.followUp('Are you subject to a non-compete? If yes, explain')).toBe('');
   });
 });
 

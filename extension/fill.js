@@ -387,6 +387,29 @@
 
   const questionOf = (el) => questions().find((q) => q.els.includes(el) || (q.hidden || []).includes(el));
 
+  /** "If yes, please provide details" under a question whose answer is not Yes (Horace Mann, Ivanti): stays empty. */
+  function followUpOff(q) {
+    const want = radarPreflight.followUp(q.label);
+    if (!want) return false;
+    const qs = questions();
+    const at = qs.findIndex((x) => x.el === q.el);
+    const said = (x) =>
+      x.kind === 'checkbox'
+        ? x.el.checked
+          ? 'yes'
+          : 'no'
+        : ((x.kind === 'combo' && comboChoice(x.el)) || chosenText(x)).trim();
+    const parent = qs
+      .slice(0, Math.max(at, 0))
+      .reverse()
+      .find(
+        (x) =>
+          !radarPreflight.followUp(x.label) &&
+          (!['text', 'textarea', 'file'].includes(x.kind) || /^(yes|no)\b/i.test(said(x))),
+      );
+    return !!parent && !said(parent).toLowerCase().startsWith(want);
+  }
+
   function byNameOrId(name) {
     const el = document.getElementById(name);
     if (el && scope.contains(el)) {
@@ -1091,6 +1114,7 @@
     const el = byNameOrId(field.name) || byLabel(field.label);
     const q = el && questionOf(el);
     if (!q) return { status: 'missing' };
+    if (followUpOff(q)) return { status: 'skip' };
     // A field you typed in, changed or cleared yourself is never written again (the phone box, SmartRecruiters), and
     // one RADAR already filled on this page keeps it: rewriting it on every pass logged "4 more fields filled on this
     // step" over and over.
@@ -1241,6 +1265,7 @@
         q.label &&
         (q.kind !== 'file' || isCoverInput(q.el)) &&
         !answered(q) &&
+        !followUpOff(q) &&
         !isKnown(norm(q.label)) &&
         !sentToRadar.has(norm(q.label)),
     );
@@ -1326,7 +1351,8 @@
             const asked = byName.get(f.name);
             // The page may have redrawn the question meanwhile: find it again by its label.
             const q = asked && (asked.el.isConnected ? asked : questions().find((x) => x.label === asked.label));
-            if (q && !answered(q) && (await answer(q, [].concat(f.value).filter(Boolean), f.submit))) n++;
+            if (q && !answered(q) && !followUpOff(q) && (await answer(q, [].concat(f.value).filter(Boolean), f.submit)))
+              n++;
           }
           if (hud) for (const why of more.pay || []) hud.log('PAY', why, 'dim');
           const left = open.length - n;

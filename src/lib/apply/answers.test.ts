@@ -16,10 +16,12 @@ describe('taughtFor', () => {
 });
 
 import {
+  answerForm,
   casual,
   companyPayKey,
   earliestOption,
   fillFromProfile,
+  isNonCompete,
   kitFacts,
   noticeOf,
   pastAnswers,
@@ -671,4 +673,31 @@ it('screening: travel and recent contact come from the owner defaults', () => {
   const c = person({});
   expect(ask('Are you willing to travel?', c, 'select', ['No', 'Up to 25%', 'Up to 50%'])).toBe('Up to 25%');
   expect(ask('Have you been contacted by us in the last 6 months?', c, 'select', ['Yes', 'No'])).toBe('No');
+});
+
+describe('batch 04 (2026-12-19)', () => {
+  const ctx = {
+    job: { title: 'Engineer', company: 'Acme', location: 'Remote', description: '' },
+    resumeText: '',
+    tailoredText: null,
+    deadline: 0,
+    draft: false,
+  };
+  const field = (name: string, label: string, options?: string[]) =>
+    ({ name, label, type: options ? 'select' : 'textarea', required: true, ...(options ? { options } : {}) }) as never;
+  const restrict =
+    'Are you subject to any agreement (Non-compete, non-solicitation, confidentiality) that may restrict your ability to be employed with Horace Mann';
+
+  it('a non-compete question is No, and its "if yes" details stay empty', async () => {
+    const c = person({ learned: { [learnKey('If yes, please provide details')]: 'I know Ravi' } });
+    const r = await answerForm(
+      [field('a', restrict, ['Yes', 'No']), field('b', 'If yes, please provide details')],
+      c,
+      ctx,
+    );
+    expect(r.fields.map((f) => f.value)).toEqual(['No', '']);
+    expect(ask(restrict, person())).toBe('No');
+    expect(isNonCompete('Are you willing to sign a non-compete agreement?')).toBe(false);
+    expect(isNonCompete('I agree to the terms of this agreement')).toBe(false);
+  });
 });

@@ -345,3 +345,20 @@ test('an upload that asks for a Loom is left alone', async () => {
   await expect(job.locator('.hud')).toContainText('wants a recorded video', { timeout: 15_000 });
   await expect(job.locator('#name')).toHaveValue('');
 });
+
+test('"if yes" details are filled only under a Yes', async () => {
+  const ask = (n: number) => `<label for="q${n}">Question ${n}?</label>
+    <select id="q${n}" name="q${n}" required><option value="">Select</option><option>Yes</option><option>No</option></select>
+    <label for="d${n}">If yes, please provide details ${n}</label><textarea id="d${n}" name="d${n}"></textarea>`;
+  const say = (name: string, label: string, value: string) => ({ name, label, value });
+  const { job } = await hack(`${NAME}${ask(1)}${ask(2)}<input type="file" id="resume">`, [
+    ME,
+    say('q1', 'Question 1?', 'No'),
+    say('d1', 'If yes, please provide details 1', 'wrong'),
+    say('q2', 'Question 2?', 'Yes'),
+    say('d2', 'If yes, please provide details 2', 'right'),
+  ]);
+  await expect(job.locator('#d2')).toHaveValue('right', { timeout: 15_000 });
+  await expect(job.locator('#q1')).toHaveValue('No');
+  await expect(job.locator('#d1')).toHaveValue('');
+});

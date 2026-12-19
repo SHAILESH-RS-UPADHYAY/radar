@@ -187,6 +187,22 @@
     return says(label) || says(near);
   };
 
+  /**
+   * "If yes, please provide details" hangs on the question before it: which answer it waits for ('yes' or 'no'), or ''
+   * for a question that stands alone.
+   */
+  function followUp(label) {
+    const t = String(label || '').replace(/["'‘’“”]/g, '');
+    const m =
+      /^\W*if (?:the answer (?:to .{0,40}?)?(?:is|was) |your answer (?:is|was) |you (?:answered|selected|chose|said|ticked) )?(yes|no|so)\b/i.exec(
+        t,
+      ) ||
+      /^\W*(?:please |kindly )?(?:provide|explain|specify|describe|give|share|list|elaborate|state)\b.{0,60}\bif (?:you (?:answered|selected|chose|said) |your answer (?:is|was) )?(yes|no|so)\b/i.exec(
+        t,
+      );
+    return m ? (/no/i.test(m[1]) ? 'no' : 'yes') : '';
+  }
+
   /** A box asking to let AI or automated tools process your application ("I consent to AI-assisted screening"). */
   const aiConsent = (label) => {
     const t = String(label || '').toLowerCase();
@@ -219,6 +235,7 @@
     yearsAsked,
     asksVideo,
     wantsVideoFile,
+    followUp,
     aiConsent,
     startDay,
   };
