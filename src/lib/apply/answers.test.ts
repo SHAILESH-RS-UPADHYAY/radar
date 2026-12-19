@@ -701,6 +701,24 @@ describe('batch 04 (2026-12-19)', () => {
     expect(isNonCompete('I agree to the terms of this agreement')).toBe(false);
   });
 
+  it('a posting that asks for no AI help keeps its facts and leaves the writing to you', async () => {
+    const r = await answerForm(
+      [
+        { name: 'e', label: 'Email', type: 'email', required: true },
+        { name: 'w', label: 'Why Acme? (Please avoid AI-generated responses)', type: 'textarea', required: true },
+        { name: 'h', label: 'How do you test?', type: 'text', required: true },
+      ],
+      person(),
+      { ...ctx, draft: true, deadline: Date.now() + 1000 },
+    );
+    expect(r.fields.map((f) => [f.by, f.value])).toEqual([
+      ['profile', 'asha@example.com'],
+      ['you', ''],
+      ['you', ''],
+    ]);
+    expect(r.aiError).toBeNull(); // the AI was never asked
+  });
+
   it('current pay is the kit figure, bare where the label says lakhs (Sigmoid)', async () => {
     const c = person({
       currency: '',

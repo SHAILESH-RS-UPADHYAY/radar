@@ -1253,6 +1253,33 @@ export function dropUnsupportedFigures(text: string, sources: string): string {
  * A tax or residency status said where nobody asked: "I … do not hold a US tax ID or local residency status." for
  * "Any other relevant information?" (Composio, 2026-12-10). It stays only when the question is about that status.
  */
+/**
+ * The sentence in a label or a JD that asks for no AI help ("Please avoid AI-generated responses", PriceLabs,
+ * 2026-12-19), or ''. One about AI work ("review AI-generated code") does not count. The extension has the same rule
+ * (noAiRule in preflight.js), for what only the page says. Pure.
+ */
+export function noAiRule(text: string): string {
+  for (const raw of String(text || '').split(/[.!?\n]+(?=\s|$)/)) {
+    const s = raw.replace(/\s+/g, ' ').trim();
+    const ai = '(?:ai|a\\.i\\.|chatgpt|llms?|artificial intelligence)\\b';
+    const has = (re: string) => new RegExp(re, 'i').test(s);
+    const about =
+      has('\\b(answers?|respon\\w*|appl(y|ying|ication\\w*)|writ\\w+|cover letters?|submi\\w+|own words|please)\\b') &&
+      !has('\\bwith or without\\b');
+    if (
+      has(
+        "\\b(do not|don['’]?t|must not|never|may not|should not|cannot) (use|rely on|submit|paste|copy|send) (\\w+[ ,]+){0,3}" +
+          ai,
+      ) ||
+      (about && has('\\b(avoid|refrain from|without) (\\w+ ){0,4}' + ai)) ||
+      (about &&
+        has(ai + '[- ](generated|written|assisted)') &&
+        has("\\b(avoid|no|not|without|reject\\w*|disqualif\\w*|discard\\w*|don['’]?t|spot|detect)\\b"))
+    )
+      return s.slice(0, 120);
+  }
+  return '';
+}
 /** A question that tries to catch an AI writing the application. */
 export const aiTrap = (label: string) =>
   /\b(if|when) (you('re| are)|this is being (written|filled)|you used?|using|used)\b[^?.]{0,40}\b(an? )?(ai|a\.i\.|llm|chatgpt|gpt|language model|bot|automated tool)\b/i.test(
@@ -1575,9 +1602,12 @@ export async function answerForm(
       Object.assign(f, { value: 'Company careers page', note: 'found on the company careers page' });
   });
 
+  // A form that asks for no AI help gets your facts and choices; its written answers are yours.
+  const noAi = noAiRule([...fields.map((f) => `${f.label}. ${f.help || ''}`), ctx.job.description].join('\n'));
+  const own = c.coverLetter?.trim() ? namedLetter(c.coverLetter, ctx.job.company) : '';
   // A cover letter is its own piece of writing: one letter for the job, put in the box or attached as a PDF.
   const cover = filled.filter(
-    (f) => f.by === 'you' && isCoverLetter(f) && ['file', 'textarea', 'text'].includes(f.type),
+    (f) => f.by === 'you' && isCoverLetter(f) && ['file', 'textarea', 'text'].includes(f.type) && (own || !noAi),
   );
   const ask = filled.filter(
     (f) =>
@@ -1585,11 +1615,11 @@ export async function answerForm(
       (!YOUR_CALL.test(f.label) || isNonCompete(f.label)) &&
       !TAKE_HOME.test(f.label) &&
       f.type !== 'file' &&
+      !(noAi && !f.options?.length) &&
       !cover.includes(f) &&
       (f.options?.length || 0) <= MAX_AI_OPTIONS,
   );
   // Your own letter wins: the same words on every form, so it goes in with your facts, before any AI answer.
-  const own = c.coverLetter?.trim() ? namedLetter(c.coverLetter, ctx.job.company) : '';
   const putLetter = (letter: string) => {
     for (const f of cover)
       Object.assign(

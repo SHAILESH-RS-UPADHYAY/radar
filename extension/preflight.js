@@ -203,6 +203,34 @@
     return m ? (/no/i.test(m[1]) ? 'no' : 'yes') : '';
   }
 
+  /**
+   * The sentence that asks for no AI help ("Please avoid AI-generated responses", PriceLabs), or ''. One about AI work
+   * ("review AI-generated code") does not count. The server has the same rule (noAiRule in answers.ts).
+   */
+  function noAiRule(text) {
+    for (const raw of String(text || '').split(/[.!?\n]+(?=\s|$)/)) {
+      const s = raw.replace(/\s+/g, ' ').trim();
+      const ai = '(?:ai|a\\.i\\.|chatgpt|llms?|artificial intelligence)\\b';
+      const has = (re) => new RegExp(re, 'i').test(s);
+      const about =
+        has(
+          '\\b(answers?|respon\\w*|appl(y|ying|ication\\w*)|writ\\w+|cover letters?|submi\\w+|own words|please)\\b',
+        ) && !has('\\bwith or without\\b');
+      if (
+        has(
+          "\\b(do not|don['’]?t|must not|never|may not|should not|cannot) (use|rely on|submit|paste|copy|send) (\\w+[ ,]+){0,3}" +
+            ai,
+        ) ||
+        (about && has('\\b(avoid|refrain from|without) (\\w+ ){0,4}' + ai)) ||
+        (about &&
+          has(ai + '[- ](generated|written|assisted)') &&
+          has("\\b(avoid|no|not|without|reject\\w*|disqualif\\w*|discard\\w*|don['’]?t|spot|detect)\\b"))
+      )
+        return s.slice(0, 120);
+    }
+    return '';
+  }
+
   /** The number an answer gives a numbers-only box: "3.84 LPA (…)" → "3.84", "USD 40k" → "40000", "INR 1,25,000" → "125000". */
   function bareNumber(text) {
     const t = String(text || '').replace(/\d{1,3}(?:,\d{2,3})*,\d{3}\b/g, (n) => n.replace(/,/g, ''));
@@ -244,6 +272,7 @@
     wantsVideoFile,
     followUp,
     bareNumber,
+    noAiRule,
     aiConsent,
     startDay,
   };

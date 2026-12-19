@@ -39,6 +39,8 @@ export interface Prepared {
   years?: number | null;
   /** You opt in to AI processing of applications (Application Kit): the extension pre-ticks those boxes. */
   aiConsent?: boolean;
+  /** The form or the JD asks for no AI help: the sentence that says so, else ''. */
+  noAi?: string;
 }
 
 /**
@@ -203,6 +205,7 @@ export async function packForm(
       ...(d.coverPdf ? { cover: d.coverPdf } : {}),
       ...(typeof d.years === 'number' ? { years: d.years } : {}),
       ...(d.aiConsent ? { aiConsent: true } : {}),
+      ...(d.noAi ? { noAi: d.noAi } : {}),
     },
   );
 }
@@ -347,7 +350,10 @@ export async function answerPageQuestions(
     const cover = d.coverPdf ? { cover: d.coverPdf } : {};
     armInExtension({
       matchId: q.matchId,
-      more: { id: q.id, packet: fillPacket(q.company, d.fields, undefined, cover) },
+      more: {
+        id: q.id,
+        packet: fillPacket(q.company, d.fields, undefined, { ...cover, ...(d.noAi ? { noAi: d.noAi } : {}) }),
+      },
     });
   } catch (err) {
     armInExtension({ matchId: q.matchId, more: { id: q.id, error: err instanceof Error ? err.message : String(err) } });

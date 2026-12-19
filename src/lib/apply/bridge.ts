@@ -12,7 +12,7 @@ export interface FillPacket {
   radar: 1;
   job: string;
   /** label and type let the extension find a field by its label when the name is unknown, and pick from comboboxes. */
-  fields: { name: string; label: string; type: string; value: string | string[]; submit?: string }[];
+  fields: { name: string; label: string; type: string; value: string | string[]; submit?: string; ai?: true }[];
   /** How RADAR chose each salary figure ("India job, JD range 10–15 LPA → 15 LPA"), for the panel's log. */
   pay?: string[];
   resume?: { name: string; data: string };
@@ -26,6 +26,8 @@ export interface FillPacket {
   years?: number;
   /** You opt in to AI processing: an AI-screening consent box is pre-ticked (and the form waits for your confirm). */
   aiConsent?: boolean;
+  /** The posting's own words asking for no AI help: its written answers are left to you, under NEEDS YOU. */
+  noAi?: string;
 }
 
 /** The packet for one form: only fields that have an answer; select values carry what the form submits. */
@@ -33,7 +35,7 @@ export function fillPacket(
   job: string,
   fields: FilledField[],
   resume?: FillPacket['resume'],
-  extra: Pick<FillPacket, 'asked' | 'partial' | 'cover' | 'years' | 'aiConsent'> = {},
+  extra: Pick<FillPacket, 'asked' | 'partial' | 'cover' | 'years' | 'aiConsent' | 'noAi'> = {},
 ): FillPacket {
   const pay = fields.filter((f) => f.note?.startsWith('salary: ')).map((f) => f.note!.slice(8));
   return {
@@ -50,6 +52,8 @@ export function fillPacket(
           label: f.label,
           type: f.type,
           value: f.value,
+          // Written by the AI (your own letter is not): held back when only the page itself asks for no AI help.
+          ...(f.by === 'ai' && !f.note?.startsWith('your letter') ? { ai: true as const } : {}),
           ...(i >= 0 && f.values?.[i] ? { submit: f.values[i] } : {}),
         };
       }),

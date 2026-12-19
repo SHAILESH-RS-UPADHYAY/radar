@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { noAiRule } from './answers';
 
 // The extension's own helpers (extension/preflight.js), run as the extension runs them.
 type Clock = {
@@ -20,6 +21,7 @@ type Helpers = {
   wantsVideoFile: (label: string, near?: string) => boolean;
   followUp: (label: string) => string;
   bareNumber: (text: string) => string;
+  noAiRule: (text: string) => string;
   aiConsent: (label: string) => boolean;
   startDay: (now?: Date) => Date;
 };
@@ -130,6 +132,31 @@ describe('a numbers-only box', () => {
     expect(h.bareNumber('INR 1,25,000 a month')).toBe('125000');
     expect(h.bareNumber('USD 40k a year; open to discussion')).toBe('40000');
     expect(h.bareNumber('Market rate')).toBe('');
+  });
+});
+
+describe('a form that asks for no AI help', () => {
+  it('reads the same on the page and on the server, and passes over AI work', () => {
+    const asks = [
+      'Why do you believe you’re a good fit for this role? (Please avoid AI-generated responses)',
+      'Answer in your own words, without AI',
+      "Please don't use AI for this application.",
+      'Please do not use AI tools',
+      'We reject AI-generated answers',
+      'Write this without the help of ChatGPT',
+    ];
+    const fine = [
+      'You will review AI-generated code and improve it',
+      'Have you shipped AI-generated content features?',
+      'We build tools with or without AI. Apply now!',
+      'We do not believe AI replaces people',
+      'Avoid AI hype: we ship',
+      'You can apply from anywhere. Teams without AI skills learn fast',
+    ];
+    for (const rule of [h.noAiRule, noAiRule]) {
+      for (const t of asks) expect(rule(t), t).not.toBe('');
+      for (const t of fine) expect(rule(t), t).toBe('');
+    }
   });
 });
 

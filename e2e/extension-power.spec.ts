@@ -113,6 +113,7 @@ interface Answer {
   name: string;
   label: string;
   value: string;
+  ai?: true;
 }
 /** Open a page holding this form and have RADAR fill it with these answers, as HACK does. */
 const hack = async (form: string, answers: Answer[], packet: object = {}) => {
@@ -375,4 +376,17 @@ test('a numbers-only pay box gets the number alone', async () => {
   );
   await expect(job.locator('#e')).toHaveValue('15 LPA (INR 15,00,000 a year)', { timeout: 15_000 });
   await expect(job.locator('#c')).toHaveValue('3.84');
+});
+
+test('a form that asks for no AI help: facts in, the writing under NEEDS YOU, the fuse waits', async () => {
+  const { job } = await hack(
+    `${NAME}<label for="w">Why us? (Please avoid AI-generated responses)</label><textarea id="w" name="w"></textarea>
+      <input type="file" id="resume">`,
+    [ME, { name: 'w', label: 'Why us? (Please avoid AI-generated responses)', value: 'written', ai: true }],
+    { resume: PDF, asked: ['Why us? (Please avoid AI-generated responses)'] },
+  );
+  await expect(job.locator('#name')).toHaveValue('Shailesh Upadhyay', { timeout: 15_000 });
+  await expect(job.locator('.hud .list')).toContainText('Why us?', { timeout: 15_000 });
+  await expect(job.locator('.hud')).toContainText('fuse waits', { timeout: 15_000 });
+  await expect(job.locator('#w')).toHaveValue('');
 });

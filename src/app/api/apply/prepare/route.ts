@@ -8,7 +8,7 @@ import { createServerClient } from '@/lib/supabase/client';
 import { isUuid } from '@/lib/validate';
 import { loadSettingsProfile, splitList } from '@/lib/resume/profile';
 import { applicationFormUrl, readApplicationForm, type ApplicationForm } from '@/lib/apply/form';
-import { answerForm, isCoverLetter, type Candidate } from '@/lib/apply/answers';
+import { answerForm, isCoverLetter, noAiRule, type Candidate } from '@/lib/apply/answers';
 import { usdRates } from '@/lib/apply/fx';
 import { renderLetterPdf } from '@/lib/resume/pdf';
 import { resumeToText, type TailorOutput } from '@/lib/ai/tailor';
@@ -179,6 +179,7 @@ export async function POST(req: NextRequest) {
     kitReady: !!kit,
     years: candidate.experienceYears ?? null,
     aiConsent: kit.ai_consent === 'yes',
+    noAi: noAiRule([...form.fields.map((f) => `${f.label}. ${f.help || ''}`), job.description || ''].join('\n')),
     ...result,
     // The form has an upload for the letter: the same text as a PDF, for the extension to attach.
     coverPdf:

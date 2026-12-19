@@ -387,6 +387,26 @@
 
   const questionOf = (el) => questions().find((q) => q.els.includes(el) || (q.hidden || []).includes(el));
 
+  // "Please avoid AI-generated responses" (PriceLabs), on the form or in the JD: facts and choices are still filled, the
+  // written answers are yours. They are owed, required or not, so the form waits for them.
+  let noAi = '';
+  const isWritten = (q) =>
+    q.kind === 'textarea' ||
+    (q.kind === 'text' &&
+      /^\W*(why|how|describe|tell us|explain|share|what (makes|excites|interests|specifically))\b/i.test(q.label));
+  const owed = (q) => q.required || (!!noAi && isWritten(q));
+  function readNoAi(packet, hud) {
+    if (noAi) return;
+    noAi =
+      (packet && packet.noAi) || radarPreflight.noAiRule([...questions().map((q) => q.label), pageText()].join('\n'));
+    if (noAi && hud)
+      hud.log(
+        'YOU',
+        `this form asks for no AI help ("${noAi.slice(0, 80)}"): its written answers are yours, under NEEDS YOU`,
+        'you',
+      );
+  }
+
   /** "If yes, please provide details" under a question whose answer is not Yes (Horace Mann, Ivanti): stays empty. */
   function followUpOff(q) {
     const want = radarPreflight.followUp(q.label);
@@ -1120,7 +1140,7 @@
     const el = byNameOrId(field.name) || byLabel(field.label);
     const q = el && questionOf(el);
     if (!q) return { status: 'missing' };
-    if (followUpOff(q)) return { status: 'skip' };
+    if (followUpOff(q) || (noAi && field.ai && ['text', 'textarea'].includes(q.kind))) return { status: 'skip' };
     // A field you typed in, changed or cleared yourself is never written again (the phone box, SmartRecruiters), and
     // one RADAR already filled on this page keeps it: rewriting it on every pass logged "4 more fields filled on this
     // step" over and over.
@@ -1231,7 +1251,7 @@
   function stillEmpty() {
     const seen = new Set();
     return questions()
-      .filter((q) => q.required && q.label && !answered(q) && !seen.has(q.label) && seen.add(q.label))
+      .filter((q) => owed(q) && q.label && !answered(q) && !seen.has(q.label) && seen.add(q.label))
       .map((q) => ({ label: q.label, el: q.el }));
   }
 
@@ -1348,6 +1368,7 @@
         return exclusive(async () => {
           let n = 0;
           const more = entry.more.packet || {};
+          readNoAi(more, hud);
           // The cover-letter upload gets the letter RADAR just wrote, as a PDF (a packet's fields carry no files).
           if ([...byName.values()].some((q) => q.kind === 'file')) {
             attachCover(more.cover);
@@ -1357,6 +1378,7 @@
             const asked = byName.get(f.name);
             // The page may have redrawn the question meanwhile: find it again by its label.
             const q = asked && (asked.el.isConnected ? asked : questions().find((x) => x.label === asked.label));
+            if (noAi && f.ai && q && ['text', 'textarea'].includes(q.kind)) continue;
             if (q && !answered(q) && !followUpOff(q) && (await answer(q, [].concat(f.value).filter(Boolean), f.submit)))
               n++;
           }
@@ -2336,7 +2358,7 @@
 
   /** What pre-flight sees: the form as it is now. */
   function snapshot(packet) {
-    const open = questions().filter((q) => q.required && q.label && !answered(q));
+    const open = questions().filter((q) => owed(q) && q.label && !answered(q));
     const fields = packet.fields.filter((f) => f.type !== 'file' && [].concat(f.value).filter(Boolean).length);
     const found = fields.filter((f) => {
       const el = byNameOrId(f.name) || byLabel(f.label);
@@ -2622,6 +2644,7 @@
     // Hidden behind other tabs: take a turn in front for the first fill (a hidden page may never draw its form).
     const tookTurn = document.hidden && !AUTO ? await ask({ type: 'turn' }) : null;
     if (tookTurn) await sleep(1500);
+    readNoAi(packet, hud);
     const first = await exclusive(() => fillPass(packet));
     if (tookTurn) setTimeout(() => ask({ type: 'turn-done' }), 4000);
     report(hud, [
@@ -2762,6 +2785,7 @@
       }
       if (!arrived && !newStep) continue;
       if (arrived) [packet, version] = [entry.packet, entry.version];
+      readNoAi(packet, hud);
       const pass = await exclusive(() => fillPass(packet));
       const lines = [];
       if (arrived) lines.push(['AI', `answers arrived · ${pass.filled} more filled`, 'ai']);
@@ -3038,15 +3062,10 @@
       hud.log('YOU', `this form wants a recorded video ("${video.label.slice(0, 80)}"), so RADAR left it alone`, 'you');
       return hud.log('SYS', 'record it yourself if you want this job; RADAR fills nothing here', 'dim');
     }
-    // A form that bans AI help (Tether: "do not use AI tools") gets nothing from RADAR, which is an AI tool.
-    const noAi = (pageText().match(
-      /(do not|don['’]t|must not|please (do not|don['’]t)) use (any )?(ai|chatgpt|llms?|generative ai)( tools?)?|without (the )?(help|use) of (ai|chatgpt)|no (ai|chatgpt)[- ]generated (answers|responses)/i,
-    ) || [])[0];
-    if (noAi) {
-      if (AUTO) return park(hud, ['the form says not to use AI tools']);
-      hud.state('NO AI', '#FFB000');
-      hud.log('YOU', `this form says "${noAi}", so RADAR filled nothing here`, 'you');
-      return hud.log('SYS', 'answer it yourself if you want this job', 'dim');
+    // ZERO-DAY never works on a form that asks for no AI help; HACK fills its facts and leaves the writing to you.
+    if (AUTO) {
+      readNoAi(entry.packet, null);
+      if (noAi) return park(hud, ['the form says not to use AI tools']);
     }
     hud.state('FILLING');
     await session(entry.packet, entry.version, hud).catch((e) => crashed(hud, e));
