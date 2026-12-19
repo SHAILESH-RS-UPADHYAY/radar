@@ -128,6 +128,8 @@ export interface ApplicationKit {
   disability_status: string;
   /** Facts and phrasing in the candidate's own words, for AI-drafted answers. */
   voice_notes: string;
+  /** What drives you and the tools you built for yourself: "Message to the hiring team" boxes get a short note from it. */
+  my_story: string;
   /** Your own cover letter, sent to every form that asks for one ("Dear Hiring Team" names the company). '' = RADAR writes one per job. */
   cover_letter: string;
   /** Comma-separated phrases that rule a job out ("crypto, night shift"). */

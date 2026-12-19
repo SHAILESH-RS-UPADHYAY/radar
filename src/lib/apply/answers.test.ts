@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { aiTrap, dropUnsupportedFigures, keepUnits, PERSONAL, rangeOption, taughtFor } from './answers';
+import { noteStyle } from './note';
 import { learnKey } from '@/lib/validate';
 
 describe('taughtFor', () => {
@@ -847,4 +848,76 @@ it('looks in your own portfolio and GitHub before a question is left to you', as
   expect(fields[0]).toMatchObject({ value: 'Tarjan', by: 'ai' });
   expect(read).toContain('<my_portfolio_and_github>');
   expect((await ask('')).fields[0]).toMatchObject({ value: '', by: 'you' }); // nothing says so: yours to answer
+});
+
+describe('a note to the hiring team', () => {
+  const story =
+    'My strength is that I build tools for problems I face in my own life. RADAR finds and fills job applications for me. Vettly is for interview prep.';
+  const GOOD =
+    "Hey, quick note from me. Job hunting was eating my evenings, so I wrote RADAR, which looks for openings and fills in the forms. Vettly started the same way: I was preparing for interviews alone and wanted someone to push back on my answers. I still open both every day, and when something annoys me I fix it that night. Your posting talks about cutting manual work for support teams. That's the kind of problem I like, and I'd bring the same habit to it.";
+  const note = (first: string, over: object = {}, label = 'Message to the hiring team') => {
+    let fixes = 0;
+    const complete = (async (system: string) => {
+      const reply = system.startsWith('You type one short note')
+        ? { note: first }
+        : system.startsWith('You review')
+          ? { reviews: [] }
+          : (fixes++, { answers: [{ name: 'm', value: GOOD }] });
+      return { text: JSON.stringify(reply), model: 'test' };
+    }) as never;
+    return answerForm(
+      [{ name: 'm', label, type: 'textarea', required: false }],
+      person({ story, coverLetter: 'Dear Hiring Team, my letter.' }),
+      {
+        job: {
+          title: 'Engineer',
+          company: 'Acme',
+          location: 'Remote',
+          description: 'Cut manual work for support teams.',
+        },
+        resumeText: '',
+        tailoredText: null,
+        deadline: Date.now() + 200_000,
+        complete,
+        ...over,
+      },
+    ).then((r) => ({ value: r.fields[0].value as string, by: r.fields[0].by, fixes }));
+  };
+  it('writes a clean note as it is, and not the cover letter', async () => {
+    for (const label of ['Message to the Hiring Team', 'Is there anything else you want us to know?', 'Why you?']) {
+      const got = await note(GOOD, {}, label);
+      expect(got.value.toLowerCase(), label).toBe(GOOD.toLowerCase());
+      expect(got.fixes).toBe(0);
+    }
+  });
+  it('sends AI wording, a wrong length, an invented number or a copied line back to the fixer', async () => {
+    for (const bad of [
+      GOOD.replace('I wrote RADAR', 'I leveraged my passion to build RADAR'),
+      'I build things.',
+      GOOD.replace('every day', 'every day with 5000 users'),
+      GOOD.replace('Hey, quick note from me.', 'My strength is that I build tools for problems I face in my own life.'),
+      GOOD.replace('Your posting talks', 'The posting talks'),
+      GOOD.replace('bring the same habit to it', 'say my approach to it aligns with this'),
+    ]) {
+      const got = await note(bad);
+      expect(got.fixes, bad.slice(0, 60)).toBe(1);
+      expect(got.value.toLowerCase()).toBe(GOOD.toLowerCase());
+    }
+  });
+  it('is left to you on a form that asks for no AI help', async () => {
+    const job = {
+      title: 'Engineer',
+      company: 'Acme',
+      location: 'Remote',
+      description: 'Please do not use AI to apply.',
+    };
+    expect(await note(GOOD, { job }, 'Why you?')).toMatchObject({ value: '', by: 'you' });
+  });
+  it('is told differently from job to job, in lowercase for some', () => {
+    const styles = ['Acme', 'Ivanti', 'Sigmoid', 'PriceLabs', 'Mastra', 'Kin', 'Indegene', 'Bosch'].map((j) =>
+      noteStyle(j),
+    );
+    expect(new Set(styles.map((s) => s.opening)).size).toBeGreaterThan(2);
+    expect(new Set(styles.map((s) => s.lower)).size).toBe(2);
+  });
 });

@@ -13,7 +13,8 @@ import type { FormField } from './form';
 import type { ApplicationKit } from '@/types';
 import { JOB_SPECIFIC, learnKey } from '@/lib/validate';
 import { checkAnswer } from './check';
-import { humanize, STOCK_PHRASES, type HumanizeReport } from './humanize';
+import { isHiringNote, NOTE_SYSTEM, noteProblems, noteStyle } from './note';
+import { aiTells, humanize, STOCK_PHRASES, type HumanizeReport } from './humanize';
 import { locatedInIndia } from '@/lib/geo/city-companies';
 import { currencyIn, type Rates } from './fx';
 
@@ -49,6 +50,8 @@ export interface Candidate {
   veteranStatus: string;
   disabilityStatus: string;
   voiceNotes: string;
+  /** Your own story (Settings → MY STORY): what a note to the hiring team is told from. */
+  story?: string;
   /** Your degree's first and last month, as "2022-08". */
   educationStart?: string;
   educationEnd?: string;
@@ -1170,11 +1173,14 @@ export function casual(value: string, label: string): string {
   let h = 0;
   for (const ch of learnKey(label)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   if (h % 3 || value.split(/\s+/).length > 60 || value === value.toUpperCase()) return value;
-  return value
+  return lowercase(value);
+}
+/** All lowercase, links kept as they are. */
+const lowercase = (value: string) =>
+  value
     .split(/(\S+:\/\/\S+)/)
     .map((part, i) => (i % 2 ? part : part.toLowerCase()))
     .join('');
-}
 
 /**
  * An answer you teach RADAR that is one of your standing facts goes to that fact in the Application Kit too, so every
@@ -1580,6 +1586,7 @@ export const namedLetter = (letter: string, company: string) =>
   company ? letter.trim().replace(/^Dear Hiring Team,/i, `Dear ${company} Hiring Team,`) : letter.trim();
 
 const Letter = z.object({ letter: z.string() });
+const Note = z.object({ note: z.string() });
 
 const COVER_SYSTEM = `You write the candidate's cover letter for one job, as the candidate would type it.
 
@@ -1652,6 +1659,7 @@ export async function answerForm(
 }> {
   const ai = ctx.complete ?? completeJson;
   const filled: FilledField[] = fields.map((f) => {
+    if (c.story && isHiringNote(f)) return { ...f, value: '', by: 'you' };
     const solved = aiTrap(f.label) ? null : checkAnswer(f.label);
     if (solved !== null) {
       const value = f.options?.length ? f.options.find((o) => o.trim().toLowerCase() === solved) || '' : solved;
@@ -1688,9 +1696,16 @@ export async function answerForm(
   // A form that asks for no AI help gets your facts and choices; its written answers are yours.
   const noAi = noAiRule([...fields.map((f) => `${f.label}. ${f.help || ''}`), ctx.job.description].join('\n'));
   const own = c.coverLetter?.trim() ? namedLetter(c.coverLetter, ctx.job.company) : '';
+  // "Message to the hiring team", "Anything else?", "Why you?": a short note from your own story.
+  const notes = c.story && !noAi ? filled.filter((f) => isHiringNote(f) && !aiTrap(f.label)) : [];
   // A cover letter is its own piece of writing: one letter for the job, put in the box or attached as a PDF.
   const cover = filled.filter(
-    (f) => f.by === 'you' && isCoverLetter(f) && ['file', 'textarea', 'text'].includes(f.type) && (own || !noAi),
+    (f) =>
+      f.by === 'you' &&
+      !notes.includes(f) &&
+      isCoverLetter(f) &&
+      ['file', 'textarea', 'text'].includes(f.type) &&
+      (own || !noAi),
   );
   const ask = filled.filter(
     (f) =>
@@ -1701,6 +1716,7 @@ export async function answerForm(
       f.type !== 'file' &&
       !(noAi && !f.options?.length) &&
       !cover.includes(f) &&
+      !notes.includes(f) &&
       (f.options?.length || 0) <= MAX_AI_OPTIONS,
   );
   // Your own letter wins: the same words on every form, so it goes in with your facts, before any AI answer.
@@ -1717,7 +1733,7 @@ export async function answerForm(
           : { value: letter, by: 'ai' as const, note: own ? 'your letter' : 'written for this job' },
       );
   };
-  if ((!ask.length && !cover.length) || ctx.draft === false) {
+  if ((!ask.length && !cover.length && !notes.length) || ctx.draft === false) {
     if (own && cover.length) putLetter(own);
     factGuards(filled, c, ctx);
     return {
@@ -1762,6 +1778,7 @@ export async function answerForm(
     ctx.tailoredText
       ? `<resume_tailored_for_this_job>\n${ctx.tailoredText.slice(0, 4000)}\n</resume_tailored_for_this_job>`
       : '',
+    c.story ? `<my_story>\n${c.story}\n</my_story>` : '',
     ctx.sources ? `<my_portfolio_and_github>\n${ctx.sources}\n</my_portfolio_and_github>` : '',
     memory.length ? `<answers_i_gave_before>\n${memory.join('\n\n')}\n</answers_i_gave_before>` : '',
     `<questions>\n${JSON.stringify(ask.map((f) => ({ name: f.name, label: f.label, type: f.type, required: f.required, ...(f.options ? { options: f.options } : {}), ...(f.help ? { help: f.help } : {}) })))}\n</questions>`,
@@ -1769,6 +1786,20 @@ export async function answerForm(
     .filter(Boolean)
     .join('\n\n');
 
+  const job = `${ctx.job.company} ${ctx.job.title}`;
+  const materials = [ctx.resumeText, ctx.sources, candidate.join('\n')].filter(Boolean).join('\n');
+  const noteDrafts = Promise.all(
+    notes.map((f, i) =>
+      ai(NOTE_SYSTEM, `${user}\n\n<note>\nBOX: ${f.label}\nHOW TO OPEN: ${noteStyle(job, i).opening}\n</note>`, {
+        deadline: ctx.deadline - 60_000,
+      })
+        .then((r) => Note.parse(JSON.parse(unfence(r.text))).note.trim())
+        .catch((e) => {
+          console.error('[NOTE] no note:', e instanceof Error ? e.message : e);
+          return '';
+        }),
+    ),
+  );
   // The letter is drafted while the questions are answered. A letter that fails leaves its field to you.
   const letterDraft =
     cover.length && !own
@@ -1816,11 +1847,24 @@ export async function answerForm(
     }
 
     const draft = await letterDraft;
+    const noted = await noteDrafts;
     const prose = filled.filter(isProse);
     const LETTER = '\u0000cover-letter';
     const { values, report } = await humanize(
       [
         ...prose.map((f) => ({ name: f.name, label: f.label, value: f.value as string })),
+        ...notes.flatMap((f, i) =>
+          noted[i]
+            ? [
+                {
+                  name: f.name,
+                  label: `${f.label} (a note of 60 to 110 words, one paragraph, about the candidate's own tools)`,
+                  value: noted[i],
+                  check: (v: string) => noteProblems(v, c.story!, materials),
+                },
+              ]
+            : [],
+        ),
         ...(draft
           ? [{ name: LETTER, label: 'Cover letter (keep the greeting, the paragraphs and the sign-off)', value: draft }]
           : []),
@@ -1828,6 +1872,8 @@ export async function answerForm(
       { context: user, deadline: ctx.deadline, company: ctx.job.company, complete: ai },
     );
     for (const f of prose) f.value = values.get(f.name) ?? f.value;
+    for (const f of notes)
+      Object.assign(f, { value: values.get(f.name) || '', by: 'ai', note: 'a note from your story' });
     // "Do you have experience with Dify?": a tool your materials never name gets an honest no, whatever the AI wrote.
     for (const f of prose) {
       const missing = missingTool(f.label, [ctx.resumeText, ctx.sources, JSON.stringify(c)].join(' '));
@@ -1844,10 +1890,26 @@ export async function answerForm(
     for (const f of prose)
       if (typeof f.value === 'string' && NEVER_NAME.test(f.value)) Object.assign(f, { value: '', by: 'you' });
     for (const f of prose) if (typeof f.value === 'string') f.value = casual(f.value, f.label);
+    // A note that still breaks a rule after the loop is yours to write, never sent as it is.
+    for (const f of notes) {
+      const left = f.value
+        ? [...noteProblems(f.value as string, c.story!, materials), ...aiTells(f.value as string)]
+        : ['no note'];
+      if (left.length) {
+        console.warn('[NOTE] left to you:', left.join(' · '));
+        Object.assign(f, { value: '', by: 'you', note: undefined });
+      } else if (noteStyle(job).lower) f.value = lowercase(f.value as string);
+    }
     const letter = cover.length ? own || (draft && values.get(LETTER)) || draft || null : null;
     const coverLetter = letter && dropInventedScene(teamCredit(dropSourceClaim(letter)));
     if (coverLetter) putLetter(coverLetter);
-    return { fields: filled, model, aiError: null, humanized: prose.length || draft ? report : null, coverLetter };
+    return {
+      fields: filled,
+      model,
+      aiError: null,
+      humanized: prose.length || draft || noted.some(Boolean) ? report : null,
+      coverLetter,
+    };
   } catch (err) {
     const aiError = err instanceof Error ? err.message : String(err);
     return { fields: filled, model: null, aiError, humanized: null, coverLetter: null };

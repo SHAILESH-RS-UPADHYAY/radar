@@ -63,6 +63,7 @@ const EMPTY_KIT: ApplicationKit = {
   veteran_status: '',
   disability_status: '',
   voice_notes: '',
+  my_story: '',
   cover_letter: '',
   deal_breakers: '',
   languages: '',
@@ -103,7 +104,7 @@ export function cleanKit(input: unknown): ApplicationKit {
         k,
         k === 'cover_letter'
           ? 5000
-          : k === 'voice_notes'
+          : k === 'voice_notes' || k === 'my_story'
             ? 1500
             : k === 'work_authorization' || k === 'deal_breakers'
               ? 200

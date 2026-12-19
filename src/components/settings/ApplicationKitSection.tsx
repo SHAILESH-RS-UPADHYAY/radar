@@ -15,6 +15,7 @@ type TextKey = Exclude<
   | 'remote_ok'
   | 'ai_consent'
   | 'voice_notes'
+  | 'my_story'
   | 'cover_letter'
   | 'learned'
 >;
@@ -111,6 +112,7 @@ export function ApplicationKitSection({
     'needs_sponsorship',
     'willing_to_relocate',
     'voice_notes',
+    'my_story',
     'cover_letter',
   ] as const;
   const set = kit ? keys.filter((k) => kit[k]).length : 0;
@@ -206,6 +208,21 @@ export function ApplicationKitSection({
               placeholder="Facts and phrasing the AI may use: what you are proud of, why you build, how you describe your work. Plain sentences, no bullet points needed."
               onBlur={(e) =>
                 e.target.value.trim() !== kit.voice_notes && onSave({ ...kit, voice_notes: e.target.value.trim() })
+              }
+              className={field + ' resize-y leading-relaxed'}
+            />
+          </label>
+
+          <label className="block">
+            <span className={label}>MY STORY · FOR NOTES TO THE HIRING TEAM</span>
+            <textarea
+              key={kit.my_story}
+              defaultValue={kit.my_story}
+              maxLength={1500}
+              rows={4}
+              placeholder="What you are good at and the tools you built for yourself. Boxes like Message to the hiring team, Anything else and Why you get a short note told from this, in new words for each job. Leave it empty and they get your cover letter or stay yours."
+              onBlur={(e) =>
+                e.target.value.trim() !== kit.my_story && onSave({ ...kit, my_story: e.target.value.trim() })
               }
               className={field + ' resize-y leading-relaxed'}
             />

@@ -174,9 +174,9 @@ Rules:
 - Credit each piece of work exactly as the materials do: "I built" what they say the candidate built, "we" or "with the team" only for what they say was done with a team.
 - Answer the question asked, from the candidate's side. The first sentence is about the candidate, never a description of the company.
 - First person, plain words, contractions where natural. Mix short and longer sentences. One concrete detail beats three adjectives. No summary line at the end.
-- No jokes, metaphors or comparisons: plain facts in 2 to 4 short sentences. Never passionate, leverage, delve, thrilled, cutting-edge, seamless or "led the development".
+- No jokes, metaphors or comparisons: plain facts in 2 to 4 short sentences, unless the question itself says how long the answer must be. Never passionate, leverage, delve, thrilled, cutting-edge, seamless or "led the development".
 - Write each answer in its question's language: words quoted from the materials are translated, never pasted in English into a Spanish answer.
-- Keep the length the answer had (or shorter). No dashes, exclamation marks, semicolons, lists, markdown or emojis.
+- Keep the length the answer had (or shorter), unless an issue asks for another length. No dashes, exclamation marks, semicolons, lists, markdown or emojis.
 
 Reply with JSON only: {"answers":[{"name":"<name>","value":"<the rewritten answer>"}]}`;
 
@@ -193,6 +193,8 @@ export interface Draft {
   name: string;
   label: string;
   value: string;
+  /** Rules of its own (a length, say): what it returns goes to the fixer with the rest. */
+  check?: (value: string) => string[];
 }
 
 export interface HumanizeReport {
@@ -220,7 +222,8 @@ export async function humanize(
     // 1. validate: RADAR's checks, then the reviewer.
     const issues = new Map<string, string[]>();
     for (const a of answers) {
-      const tells = aiTells(a.answer, opts.company);
+      const own = drafts.find((d) => d.name === a.name)?.check?.(a.answer) ?? [];
+      const tells = [...own, ...aiTells(a.answer, opts.company)];
       if (tells.length) issues.set(a.name, tells);
     }
     let reviewed = false;

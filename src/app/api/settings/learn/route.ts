@@ -3,6 +3,7 @@ import { auth } from '@clerk/nextjs/server';
 import { createServerClient } from '@/lib/supabase/client';
 import { cleanKit, JOB_SPECIFIC, learnKey } from '@/lib/validate';
 import { serverError } from '@/lib/api';
+import { isHiringNote } from '@/lib/apply/note';
 import { companyPayKey, FOLLOW_UP, isExpectedPay, kitFacts } from '@/lib/apply/answers';
 
 export const dynamic = 'force-dynamic';
@@ -22,7 +23,7 @@ export async function POST(req: NextRequest) {
   if (!learnKey(question) || !answer)
     return NextResponse.json({ error: 'Expected { question, answer }' }, { status: 400 });
   // A Seeq cover letter, learned, went out to every later form (EDITED, 2026-12-09): a job's own answer stays there.
-  if (JOB_SPECIFIC.test(question) || FOLLOW_UP.test(question))
+  if (JOB_SPECIFIC.test(question) || FOLLOW_UP.test(question) || isHiringNote({ label: question, type: 'textarea' }))
     return NextResponse.json({ learned: null, skipped: 'answer belongs to one job' });
 
   const supabase = createServerClient();

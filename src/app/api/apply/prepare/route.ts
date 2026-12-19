@@ -146,6 +146,7 @@ export async function POST(req: NextRequest) {
     educationStart: kit?.education_start || '',
     educationEnd: kit?.education_end || '',
     voiceNotes: kit?.voice_notes || '',
+    story: kit?.my_story || '',
     learned: kit?.learned || {},
     experienceYears: profile.is_fresher ? 0 : profile.experience_years,
     skills: profile.skills.length ? profile.skills : profile.resume_skills,
