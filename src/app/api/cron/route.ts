@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@/lib/supabase/client';
 import { runScrape } from '@/lib/pipeline/scrape';
 import { matchAllUsers } from '@/lib/pipeline/match';
+import { hideCountryLimited } from '@/lib/pipeline/country';
 import { retireClosedMatches, reviveReopenedMatches } from '@/lib/pipeline/verify';
 import { isCronAuthorized } from '@/lib/pipeline/cron-auth';
 
@@ -34,6 +35,17 @@ async function handle(req: NextRequest) {
     const retired = await retireClosedMatches(supabase);
     const revived = await reviveReopenedMatches(supabase);
     const matches = await matchAllUsers(supabase, deadline);
+    // New "Remote" jobs whose JD or form asks for another country's work permit leave the lists. A day's window covers
+    // a run that was skipped. A failure here never fails the scan.
+    let countryLimited = 0;
+    for (const m of matches) {
+      if (Date.now() > deadline - 30_000) break;
+      countryLimited += await hideCountryLimited(supabase, m.userId, {
+        since: new Date(startedAt - 86_400_000).toISOString(),
+      })
+        .then((hidden) => hidden.length)
+        .catch((e) => (console.error('[COUNTRY]', m.userId, e instanceof Error ? e.message : e), 0));
+    }
     const vaulted = matches.reduce((s, m) => s + m.vaulted, 0);
 
     const summary = {
@@ -46,6 +58,7 @@ async function handle(req: NextRequest) {
       notes: {
         retired,
         revived,
+        countryLimited,
         pruned: scrape.pruned,
         skippedForTime: scrape.skippedForTime,
         failures: scrape.results

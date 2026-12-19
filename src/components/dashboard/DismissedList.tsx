@@ -6,6 +6,8 @@ type Api = (url: string, init?: RequestInit) => Promise<Response>;
 type Row = {
   id: string;
   status_changed_at: string;
+  /** Why RADAR hid it, when RADAR did. */
+  notes: string | null;
   jobs: { title: string; employer: string | null; companies: { name: string } | { name: string }[] };
 };
 
@@ -60,6 +62,9 @@ export function DismissedList({ api, onRestored }: { api: Api; onRestored: () =>
             <li key={r.id} className="flex items-center justify-between gap-3 py-2 text-sm">
               <span className="min-w-0 truncate text-white">
                 {r.jobs.employer || c?.name} · <span className="text-dim">{r.jobs.title}</span>
+                {r.notes?.startsWith('Hidden: ') && (
+                  <span className="block truncate font-mono text-[10px] text-dim">{r.notes}</span>
+                )}
               </span>
               <button
                 type="button"

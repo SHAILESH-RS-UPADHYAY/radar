@@ -60,10 +60,11 @@ export async function GET(req: NextRequest) {
   if (since && !Number.isNaN(Date.parse(since))) {
     const { data, error } = await supabase
       .from('match_scores')
-      .select('id, score, status_changed_at, retired_at, jobs!inner(title, employer, companies!inner(name))')
+      .select('id, score, status_changed_at, retired_at, notes, jobs!inner(title, employer, companies!inner(name))')
       .eq('user_id', userId)
       .eq('status', 'dismissed')
       .gte('status_changed_at', new Date(since).toISOString())
+      .order('status_changed_at', { ascending: false })
       .limit(200);
     if (error) return serverError('API /vault dismissed', error);
     return NextResponse.json({ dismissed: data || [] });
