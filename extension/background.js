@@ -433,6 +433,12 @@ const handlers = {
   // From a RADAR page that just loaded: the page you adopted, unless RADAR took it, or let go of it, in the meantime.
   async 'pending-adopt'(msg, sender) {
     if (!RADAR_PAGE.test(sender.url || '')) return null;
+    if (/\/dashboard/.test(sender.url)) {
+      // Answers you gave while no RADAR tab was open.
+      const { learnLater = [] } = await chrome.storage.local.get('learnLater');
+      await chrome.storage.local.remove('learnLater');
+      for (const taught of learnLater) chrome.tabs.sendMessage(sender.tab.id, taught).catch(() => {});
+    }
     const { pendingAdopt } = await chrome.storage.session.get('pendingAdopt');
     if (!pendingAdopt || !/\/dashboard/.test(sender.url)) return null;
     await chrome.storage.session.remove('pendingAdopt');
@@ -623,11 +629,21 @@ const handlers = {
   async learn(msg, sender) {
     const entry = await read(sender.tab.id);
     if (!entry || !msg.question || !msg.answer) return { ok: false };
-    tellRadar(entry, {
+    const taught = {
       type: 'learn',
+      matchId: entry.matchId,
+      tailoredId: entry.tailoredId,
       question: String(msg.question).slice(0, 600),
       answer: String(msg.answer).slice(0, 2000),
-    });
+    };
+    try {
+      await toRadar(sender.tab.id, entry, taught);
+    } catch {
+      // No RADAR tab is open to save it: kept until one is (pending-adopt).
+      const { learnLater = [] } = await chrome.storage.local.get('learnLater');
+      await chrome.storage.local.set({ learnLater: [...learnLater, taught].slice(-200) });
+      return { ok: true, later: true };
+    }
     return { ok: true };
   },
   // From RADAR: START (on) or PAUSE / KILL SWITCH (off). Off stops every Submit at once.

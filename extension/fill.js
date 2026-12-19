@@ -1959,11 +1959,9 @@
             // Chrome keys its saved entries on a field's name and does not always honour autocomplete="off": a fresh
             // name per box leaves it nothing to offer.
             input.name = 'radar-teach-' + Math.random().toString(36).slice(2, 10);
-            // Only what you type, paste or dictate counts. On 8 Dec 2026 browser autofill put "RADAR" in every box, the
-            // boxes copied it into the form and the fuse armed. Typing, pasting and dictation arrive as InputEvents with
-            // an inputType; autofill arrives as a bare "input" Event and marks the box :autofill, so it is wiped, and so
-            // is anything a page script or another extension puts there (untrusted events).
-            let typed = false;
+            // Browser autofill never counts. On 8 Dec 2026 it put "RADAR" in every box, the boxes copied it into the form
+            // and the fuse armed. Typing, pasting and dictation arrive as InputEvents with an inputType; autofill arrives
+            // as a bare "input" Event and marks the box :autofill, so it is wiped at once.
             const autofilled = () => {
               try {
                 return input.matches(':autofill');
@@ -1972,34 +1970,28 @@
               }
             };
             input.addEventListener('input', (e) => {
-              // A script's value (untrusted) stays in the box but waits for a submit; autofill is wiped.
-              if (!e.isTrusted) return void (typed = false);
-              if (!e.inputType || autofilled()) {
-                input.value = '';
-                typed = false;
-                return;
-              }
-              typed = true;
+              if (!e.isTrusted) return; // a tool answering for you: saved on its change event
+              if (!e.inputType || autofilled()) return void (input.value = '');
               if (mirror && !radarPreflight.isPanelText(input.value)) mirror(el, input.value);
             });
             let taught = '';
-            // On blur only what you typed counts. A submit (↵, Enter, or a script's requestSubmit) counts whatever the box
-            // holds: autofill never submits, and a tool answering for you has to set the box and then submit it.
-            const commit = (submitted) => {
+            // Saved on change, on leaving the box and on Enter, once per answer. Only Enter used to save what a tool set in
+            // the box, and Sigmoid's answers were lost (2026-12-19).
+            const commit = () => {
               const value = input.value.trim();
-              if ((!typed && !submitted) || autofilled() || !value || value === taught || !teach) return;
+              if (autofilled() || !value || value === taught || !teach) return;
               if (radarPreflight.isPanelText(value)) return;
               taught = value;
-              if (!typed && mirror) mirror(el, value);
               teach(label, value, el);
             };
+            input.addEventListener('change', commit);
             box.addEventListener('submit', (e) => {
               e.preventDefault();
-              commit(true);
+              commit();
               input.blur(); // focus leaving the list lets it redraw at once
             });
             input.addEventListener('blur', () => {
-              commit(false);
+              commit();
               setTimeout(() => pendingNeeds && api.needs(pendingNeeds), 0);
             });
             item.append(...(tick ? [jump] : [jump, box]));
@@ -2903,8 +2895,11 @@
       if (q && (q.kind === 'text' || q.kind === 'textarea')) setValue(q.el, value);
       else if (q && !answered(q)) await exclusive(() => answer(q, [value]));
       else if (!q) await ask({ type: 'teach-frames', question, value }); // it lives in an embedded form
-      await ask({ type: 'learn', question, answer: value });
-      hud.log('OK', `learned "${question.slice(0, 48)}": RADAR answers it from now on`, 'ok');
+      const saved = await ask({ type: 'learn', question, answer: value });
+      const about = `"${question.slice(0, 48)}"`;
+      if (!saved || !saved.ok) hud.log('YOU', `${about} is in the form, but RADAR could not save it`, 'you');
+      else if (saved.later) hud.log('OK', `${about} is kept: RADAR learns it when you next open RADAR`, 'ok');
+      else hud.log('OK', `learned ${about}: RADAR answers it from now on`, 'ok');
       taughtHere.add(question);
       refreshNeeds2();
     });

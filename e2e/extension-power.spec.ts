@@ -84,6 +84,8 @@ async function inPanel(expression: string) {
 }
 
 interface Said {
+  question?: string;
+  answer?: string;
   type: string;
   on?: boolean;
   ok?: boolean;
@@ -444,4 +446,40 @@ test('a reload of the extension keeps the panel and the answers on every open fo
   await worker.evaluate(() => reattachForms());
   await job.waitForTimeout(500);
   await expect(bars[0]).toHaveCount(0);
+});
+
+test('a NEEDS YOU answer is saved on change and on leaving the box, not only on Enter', async () => {
+  const { radar, job } = await hack(
+    `${NAME}<label for="a">Favourite tool?</label><input id="a" required>
+     <label for="b">Favourite editor?</label><input id="b" required>
+     <label for="c">Favourite shell?</label><input id="c" required><input type="file" id="resume">`,
+    [ME],
+    { asked: ['Favourite tool?', 'Favourite editor?', 'Favourite shell?'] },
+  );
+  const box = (label: string) => job.locator('.list > div', { hasText: label }).locator('input');
+  const learned = async () => (await said(radar, 'learn')).map(({ question, answer }) => [question, answer]);
+
+  await box('Favourite tool?').pressSequentially('Docker');
+  await job.locator('#b').focus(); // left the box, no Enter
+  await expect(job.locator('#a')).toHaveValue('Docker');
+  await expect.poll(learned).toEqual([['Favourite tool?', 'Docker']]);
+
+  // A tool that answers for you sets the value and fires change.
+  await box('Favourite editor?').evaluate((el: HTMLInputElement) => {
+    el.value = 'VS Code';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await expect(job.locator('#b')).toHaveValue('VS Code');
+  await expect.poll(async () => (await learned()).length).toBe(2); // each answer once
+
+  // With every RADAR tab closed the answer waits, and goes to the next one that opens.
+  await radar.close();
+  await box('Favourite shell?').pressSequentially('bash');
+  await job.locator('#b').focus();
+  await expect(job.locator('.hud')).toContainText('RADAR learns it when you next open RADAR');
+  const next = await visit(RADAR_DASHBOARD);
+  await listen(next);
+  await tell(next, { type: 'pending-adopt' });
+  await expect.poll(async () => (await said(next, 'learn')).map((e) => e.answer)).toEqual(['bash']);
 });
