@@ -12,6 +12,7 @@ import { completeJson, unfence } from '@/lib/ai/tailor';
 import type { FormField } from './form';
 import type { ApplicationKit } from '@/types';
 import { JOB_SPECIFIC, learnKey } from '@/lib/validate';
+import { checkAnswer } from './check';
 import { humanize, STOCK_PHRASES, type HumanizeReport } from './humanize';
 import { locatedInIndia } from '@/lib/geo/city-companies';
 import { currencyIn, type Rates } from './fx';
@@ -1645,6 +1646,13 @@ export async function answerForm(
   coverLetter: string | null;
 }> {
   const filled: FilledField[] = fields.map((f) => {
+    const solved = aiTrap(f.label) ? null : checkAnswer(f.label);
+    if (solved !== null) {
+      const value = f.options?.length ? f.options.find((o) => o.trim().toLowerCase() === solved) || '' : solved;
+      return value
+        ? { ...f, value, by: 'profile', note: 'a check question, worked out' }
+        : { ...f, value: '', by: 'you', note: 'a check question RADAR is not sure of' };
+    }
     // A consent stays yours, unless you already decided this exact one on an earlier form.
     if (YOUR_CALL.test(f.label) && !isNonCompete(f.label) && !isPayQ(f.label) && !c.learned?.[learnKey(f.label)])
       return { ...f, value: '', by: 'you', note: 'a legal consent: your decision' };
@@ -1683,6 +1691,7 @@ export async function answerForm(
       f.by === 'you' &&
       (!YOUR_CALL.test(f.label) || isNonCompete(f.label) || isPayQ(f.label)) &&
       !TAKE_HOME.test(f.label) &&
+      checkAnswer(f.label) === null &&
       f.type !== 'file' &&
       !(noAi && !f.options?.length) &&
       !cover.includes(f) &&

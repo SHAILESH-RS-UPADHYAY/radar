@@ -796,3 +796,33 @@ describe('education dates', () => {
     expect(fill('Are you a 2027 graduate?') ?? '').not.toMatch(/2026/);
   });
 });
+
+it('works out a check question, and leaves an unsure one under NEEDS YOU', async () => {
+  const q = (name: string, label: string, options?: string[]) => ({
+    name,
+    label,
+    type: options ? ('select' as const) : ('text' as const),
+    required: true,
+    options,
+  });
+  const { fields } = await answerForm(
+    [
+      q('a', "How many E's are in 17?"),
+      q('b', "How many E's are in 17?", ['3', '4', '5']),
+      q('c', 'How many e are in your full name?'),
+    ],
+    person(),
+    {
+      job: { title: 'Engineer', company: 'Ivanti', location: 'Remote', description: '' },
+      resumeText: '',
+      tailoredText: null,
+      deadline: Date.now() + 1000,
+      draft: false,
+    },
+  );
+  expect(fields.map((f) => [f.value, f.by])).toEqual([
+    ['4', 'profile'],
+    ['4', 'profile'],
+    ['', 'you'],
+  ]);
+});
