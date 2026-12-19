@@ -380,19 +380,56 @@ chrome.runtime.onStartup.addListener(async () => {
   await TABS.remove(Object.keys(all).filter((k) => k.startsWith('tab:')));
 });
 
-// After a reload or update, form tabs RADAR was filling get a fresh fill script with the state they had (tabs that
-// are gone are forgotten). The old script, cut off, shows "RADAR updated" until this one takes over.
+/** fill.js into the page and into every form frame in it. */
+async function injectAll(tabId) {
+  await inject(tabId, 0);
+  for (const f of await chrome.webNavigation.getAllFrames({ tabId }).catch(() => []))
+    if (f.frameId && FORM_FRAME.test(f.url)) await inject(tabId, f.frameId);
+}
+
+/** Runs in the form's page: the cut-off copy steps down and a bar offers RADAR back. A live copy is left alone. */
+function showReattachBar() {
+  if (window.__radarFillAlive && window.__radarFillAlive()) return;
+  document.dispatchEvent(new CustomEvent('radar-takeover'));
+  if (document.getElementById('radar-reattach')) document.getElementById('radar-reattach').remove();
+  const bar = document.createElement('button');
+  bar.id = 'radar-reattach';
+  bar.type = 'button';
+  bar.textContent = 'RADAR updated · click to re-attach';
+  bar.style.cssText =
+    'all:initial;position:fixed;z-index:2147483647;top:12px;right:12px;padding:8px 12px;background:#020703;color:#00FF41;border:1px solid #00FF41;font:12px ui-monospace,Consolas,monospace;cursor:pointer';
+  bar.addEventListener('click', () => {
+    try {
+      chrome.runtime.sendMessage({ type: 'reattach' }, () => void chrome.runtime.lastError);
+    } catch {
+      location.reload(); // reloaded once more since: the page load brings RADAR back
+    }
+  });
+  document.documentElement.append(bar);
+}
+
+// After a reload or update, every form tab RADAR was filling shows "RADAR updated": a click puts the panel back with the
+// answers it had, and what you typed on the page stays. ZERO-DAY's tabs have nobody to click, so they get it at once.
+// Tabs that are gone are forgotten. This also runs each time the worker wakes: a tab with a live panel is left alone.
 async function reattachForms() {
   const all = await TABS.get(null);
   for (const k of Object.keys(all).filter((k) => k.startsWith('tab:'))) {
     const tabId = Number(k.slice(4));
     const tab = await chrome.tabs.get(tabId).catch(() => null);
     if (!tab) await TABS.remove(k);
-    else if (!all[k].done) inject(tabId, 0);
+    else if (all[k].done) continue;
+    else if (all[k].auto) injectAll(tabId);
+    else if (!NEVER.test(tab.url || '') && !AGGREGATOR.test(tab.url || ''))
+      chrome.scripting.executeScript({ target: { tabId }, func: showReattachBar }).catch(() => {});
   }
 }
 
 const handlers = {
+  // The "RADAR updated" bar on a form tab was clicked.
+  async reattach(msg, sender) {
+    if (await read(sender.tab.id)) await injectAll(sender.tab.id);
+    return { ok: true };
+  },
   // From a RADAR page that just loaded: the page you adopted, unless RADAR took it, or let go of it, in the meantime.
   async 'pending-adopt'(msg, sender) {
     if (!RADAR_PAGE.test(sender.url || '')) return null;
@@ -855,9 +892,7 @@ async function adopt(tab) {
     done: false,
     auto: null,
   });
-  inject(tab.id, 0);
-  for (const f of await chrome.webNavigation.getAllFrames({ tabId: tab.id }).catch(() => []))
-    if (f.frameId && FORM_FRAME.test(f.url)) inject(tab.id, f.frameId);
+  injectAll(tab.id);
   flash(tab.id, '↯', '#22D3EE');
 
   // A RADAR dashboard tab does the work (it holds your session): an open one, else one opened in the background.

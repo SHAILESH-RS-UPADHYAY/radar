@@ -22,7 +22,10 @@
     }
   };
   if (window.__radarFill && window.__radarFillAlive && window.__radarFillAlive()) return;
-  if (window.__radarFill) document.dispatchEvent(new CustomEvent('radar-takeover'));
+  // Always said: a reloaded extension runs in a new script world, where the old copy's __radarFill cannot be seen. Two
+  // panels stood on one form that way (2026-12-19). A live copy ignores it.
+  document.dispatchEvent(new CustomEvent('radar-takeover'));
+  if (document.getElementById('radar-reattach')) document.getElementById('radar-reattach').remove();
   window.__radarFill = true;
   window.__radarFillAlive = alive;
 

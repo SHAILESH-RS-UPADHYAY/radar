@@ -20,6 +20,7 @@ declare const handlers: Record<'power' | 'launch', (msg: object, sender: object)
 declare const write: (tabId: number, entry: object) => Promise<void>;
 declare const releaseTab: (tabId: number, reason: string) => Promise<void>;
 declare const adopt: (tab: object) => Promise<void>;
+declare const reattachForms: () => Promise<void>;
 declare const flash: (tabId: number, text: string, color: string) => void;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the chrome.* API, without adding its types for one file
 declare const chrome: any;
@@ -128,6 +129,17 @@ const hack = async (form: string, answers: Answer[], packet: object = {}) => {
   const fields = answers.map((a) => ({ type: 'text', required: true, ...a }));
   await tell(radar, { type: 'arm', matchId: 'm1', packet: { radar: 1, job: 'Acme', fields, asked: [], ...packet } });
   return { radar, job, id };
+};
+/** Reload the extension, as chrome://extensions or an update does. */
+const reloadExtension = async () => {
+  const admin = await visit('chrome://extensions');
+  const started = ctx.waitForEvent('serviceworker');
+  await admin.evaluate(async (id) => {
+    await chrome.developerPrivate.updateProfileConfiguration({ inDeveloperMode: true });
+    return chrome.developerPrivate.reload(id, { failQuietly: true });
+  }, new URL(worker.url()).host);
+  worker = await started;
+  await expect.poll(() => worker.evaluate(() => typeof popupHandlers)).toBe('object');
 };
 const PDF = { name: 'resume.pdf', data: Buffer.from('%PDF-1.4').toString('base64') };
 const NAME = '<label for="name">Name</label><input id="name" name="name" required>';
@@ -400,4 +412,36 @@ test('a pay question is never answered like a consent', async () => {
   );
   await expect(job.locator('.hud')).toContainText('fuse waits', { timeout: 15_000 });
   await expect(job.locator('#p')).toHaveValue('');
+});
+
+test('a reload of the extension keeps the panel and the answers on every open form', async () => {
+  const { job, id } = await hack(
+    `${NAME}<label for="why">Why us?</label><textarea id="why" required></textarea>
+    <input type="file" id="resume">`,
+    [ME],
+    { asked: ['Why us?'] },
+  );
+  await expect(job.locator('#name')).toHaveValue('Shailesh Upadhyay', { timeout: 15_000 });
+  const other = await visit(JOB + 'other');
+  await worker.evaluate((t) => write(t, { packet: null, version: 0, done: false, matchId: 'm2' }), await tabId(other));
+  await reloadExtension();
+  // Every open form tab shows the bar, in front or not; the panel that was cut off is gone.
+  const bars = [job, other].map((p) => p.getByText('RADAR updated · click to re-attach'));
+  for (const bar of bars) await expect(bar).toHaveCount(1);
+  await expect.poll(() => panels(job)).toBe(0);
+  await job.locator('#why').evaluate((el: HTMLTextAreaElement) => (el.value = 'typed by hand'));
+
+  await job.bringToFront();
+  await bars[0].click();
+  await expect.poll(() => panels(job)).toBe(1);
+  await expect(bars[0]).toHaveCount(0);
+  await expect(job.locator('.hud')).toContainText('1 fields filled');
+  await expect(job.locator('#why')).toHaveValue('typed by hand'); // the page was not reloaded
+  await expect(bars[1]).toHaveCount(1); // the other tab waits for its own click
+  expect((await entryOf(id)).packet.fields).toHaveLength(1);
+
+  // The worker going to sleep and waking is no reload: no bar over a live panel.
+  await worker.evaluate(() => reattachForms());
+  await job.waitForTimeout(500);
+  await expect(bars[0]).toHaveCount(0);
 });
