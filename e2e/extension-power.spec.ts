@@ -362,3 +362,17 @@ test('"if yes" details are filled only under a Yes', async () => {
   await expect(job.locator('#q1')).toHaveValue('No');
   await expect(job.locator('#d1')).toHaveValue('');
 });
+
+test('a numbers-only pay box gets the number alone', async () => {
+  const { job } = await hack(
+    `${NAME}<label for="c">Current CTC</label><input id="c" name="c" inputmode="decimal">
+      <label for="e">Expected CTC</label><input id="e" name="e"><input type="file" id="resume">`,
+    [
+      ME,
+      { name: 'c', label: 'Current CTC', value: '3.84 LPA (INR 3,84,000 a year)' },
+      { name: 'e', label: 'Expected CTC', value: '15 LPA (INR 15,00,000 a year)' },
+    ],
+  );
+  await expect(job.locator('#e')).toHaveValue('15 LPA (INR 15,00,000 a year)', { timeout: 15_000 });
+  await expect(job.locator('#c')).toHaveValue('3.84');
+});

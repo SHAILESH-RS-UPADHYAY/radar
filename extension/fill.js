@@ -980,11 +980,17 @@
       }
     } else if (q.kind !== 'file') {
       let text = values.join(', ');
-      // A number box takes only the number: "4.5 LPA" → 4.5, "USD 120k" → 120000.
-      if (q.el.type === 'number') {
-        const m = /(\d+(?:[.,]\d+)?)\s*(k)?/i.exec(text.replace(/,(?=\d{3}\b)/g, ''));
-        if (!m) return false;
-        text = String(Number(m[1].replace(',', '.')) * (m[2] ? 1000 : 1));
+      // A number box takes only the number: "4.5 LPA" → 4.5, "USD 120k" → 120000. A text box can be one too: a
+      // numeric keyboard, or a pay box whose hint is a bare number.
+      const numeric =
+        q.el.type === 'number' ||
+        (/salary|ctc|compensation|\bpay\b|lakh|lpa/i.test(q.label) &&
+          (/^(numeric|decimal)$/.test(q.el.inputMode) ||
+            /^\^?(\\d|\[0-9)/.test(q.el.getAttribute('pattern') || '') ||
+            /^\s*(e\.?g\.?,?\s*)?[\d.,]+\s*$/.test(q.el.placeholder || '')));
+      if (numeric) {
+        text = radarPreflight.bareNumber(text);
+        if (!text) return false;
       }
       // A box with a length limit takes whole sentences that fit, never a cut-off word (Luxasia's 127, 2026-12-09).
       const max = q.el.maxLength > 0 ? q.el.maxLength : 0;

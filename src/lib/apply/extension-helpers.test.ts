@@ -19,6 +19,7 @@ type Helpers = {
   asksVideo: (label: string) => boolean;
   wantsVideoFile: (label: string, near?: string) => boolean;
   followUp: (label: string) => string;
+  bareNumber: (text: string) => string;
   aiConsent: (label: string) => boolean;
   startDay: (now?: Date) => Date;
 };
@@ -119,6 +120,16 @@ describe('a follow-up question', () => {
     expect(h.followUp('If no, please explain')).toBe('no');
     expect(h.followUp('If hired, can you provide proof of your right to work?')).toBe('');
     expect(h.followUp('Are you subject to a non-compete? If yes, explain')).toBe('');
+  });
+});
+
+describe('a numbers-only box', () => {
+  it('gets the figure alone', () => {
+    expect(h.bareNumber('3.84 LPA (INR 3,84,000 a year)')).toBe('3.84');
+    expect(h.bareNumber('15 LPA (INR 15,00,000 a year)')).toBe('15');
+    expect(h.bareNumber('INR 1,25,000 a month')).toBe('125000');
+    expect(h.bareNumber('USD 40k a year; open to discussion')).toBe('40000');
+    expect(h.bareNumber('Market rate')).toBe('');
   });
 });
 

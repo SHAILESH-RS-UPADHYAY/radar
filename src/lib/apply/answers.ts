@@ -249,7 +249,9 @@ export const START_QUESTION =
 const IMMEDIATE = /^(0+( days?)?|immediate(ly)?\b.*|asap|right away|available now|now|no notice( period)?)$/i;
 /** The pay you get now, however it is asked: "current CTC", "present salary", "last drawn CTC", "CCTC". */
 const CURRENT_PAY =
-  /\b(current|present|last drawn) (annual |yearly |fixed |base |total )?(ctc|salary|compensation|pay|package)|\bcctc\b/;
+  /\b(current|present|last drawn) ((annual|yearly|monthly|fixed|base|total|gross|net|in|hand|take|home) ){0,3}(ctc|salary|compensation|pay|package)|\bcctc\b/;
+/** "Current CTC (In Lakhs - INR)", "Expected CTC (LPA)": the box wants the bare figure. */
+const IN_LAKHS = /\b(lakhs?|lacs?|lpa)\b/i;
 /** Shift and working-hours questions ("rotational shifts", "overlap 4 hours with PST"), never one about past shifts. */
 const SHIFT_Q =
   /\bshifts?\b|\brotational\b|\bnight (work|hours)\b|\b(us|uk|est|pst|cst|cet|gmt|emea|apac) (time ?zones?|hours|business hours)\b|\btime ?zones?\b[^?]{0,40}\b(overlap|work|flexib)|\boverlap\b[^?]{0,40}\b(hours|time ?zones?)\b/;
@@ -283,6 +285,12 @@ export function sanePay(value: string, type: string): string {
   if (type === 'number') return value;
   const m = /^\s*(?:inr|rs\.?|₹)?\s*(\d{1,3}(?:\.\d{1,2})?)\s*(?:inr|rs\.?|lakhs?|lpa|l)?\s*$/i.exec(value);
   return m && Number(m[1]) > 0 && Number(m[1]) < 200 ? withUnit(m[1]) : value;
+}
+/** A pay answer for a box whose label already says lakhs: "3.84 LPA (INR 3,84,000 a year)" → "3.84". Pure. */
+export function bareLakhs(value: string, label: string): string {
+  const m =
+    IN_LAKHS.test(label) && /^\s*(?:inr|rs\.?|₹)?\s*(\d{1,3}(?:\.\d+)?)\s*(?:lpa|lakhs?|l)?\s*(?:\(|$)/i.exec(value);
+  return m && Number(m[1]) < 200 ? m[1] : value;
 }
 /** A bare small number is lakhs a year (how Indian forms ask): "12.5" → "12.5 LPA (INR 12,50,000 a year)". */
 export function withUnit(amount: string, currency = ''): string {
@@ -776,7 +784,7 @@ export function fillFromProfile(
   // The pay you expect comes from your kit's figures for the job's currency, never from another form's answer.
   const kitPay = taught && EXPECTED_PAY.test(label) && (abroadPay(job, field.type, c, field.label) || c.expectedCtc);
   // So does the pay you get now: one form's old "4.5" never beats your kit's figure.
-  const kitNow = taught && CURRENT_PAY.test(label) && c.currentCtc;
+  const kitNow = taught && CURRENT_PAY.test(label) && c.currentCtc && !/in[- ]?hand|take[- ]?home/.test(label);
   // Every RADAR job comes from the company's own board: a taught "LinkedIn job post" went to StackOne (2026-12-10).
   const sourceQ =
     field.type !== 'url' &&
@@ -993,6 +1001,15 @@ export function fillFromProfile(
         ? (job.salary?.currency || '').toUpperCase() || currencyIn(job.location) || 'USD'
         : null);
     const r = job.rates;
+    // "Current monthly salary", "current in-hand salary": the month's figure (3.84 LPA is INR 32,000).
+    if (
+      /^\d+(\.\d+)?( lpa)?$/i.test(lakhs.trim()) &&
+      (!asked || asked === 'INR') &&
+      /month|in[- ]?hand|take[- ]?home/.test(label)
+    ) {
+      const m = Math.round((parseFloat(lakhs) * 100_000) / 12);
+      return text(`INR ${m.toLocaleString('en-IN')} a month`);
+    }
     if (lakhs && /^\d+(\.\d+)?( lpa)?$/i.test(lakhs.trim()) && asked && asked !== 'INR' && r?.INR && r[asked]) {
       const yearly = ((parseFloat(lakhs) * 100_000) / r.INR) * r[asked];
       const monthly = /month/i.test(field.label);
@@ -1060,6 +1077,7 @@ export function pastAnswers(learned: Record<string, string> | undefined, questio
   if (!learned || !questions.length) return [];
   const asked = questions.map((q) => new Set(meaning(q)));
   return Object.entries(learned)
+    .filter(([question]) => !CURRENT_PAY.test(question)) // the kit's figure only: an old form's "4.5" is not your pay
     .map(([question, answer]) => {
       const words = meaning(question);
       const closeness = Math.max(
@@ -1301,7 +1319,7 @@ function factGuards(
   for (const f of filled) {
     const q = (f.label + ' ' + f.name).toLowerCase();
     if (typeof f.value === 'string' && (EXPECTED_PAY.test(q) || CURRENT_PAY.test(q)))
-      f.value = sanePay(f.value, f.type);
+      f.value = bareLakhs(sanePay(f.value, f.type), f.label);
   }
   // "If yes, please provide details" after a No (Horace Mann, Ivanti, 2026-12-19) stays empty. With no question before
   // it in this batch, the extension decides from the form itself.

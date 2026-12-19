@@ -700,4 +700,39 @@ describe('batch 04 (2026-12-19)', () => {
     expect(isNonCompete('Are you willing to sign a non-compete agreement?')).toBe(false);
     expect(isNonCompete('I agree to the terms of this agreement')).toBe(false);
   });
+
+  it('current pay is the kit figure, bare where the label says lakhs (Sigmoid)', async () => {
+    const c = person({
+      currency: '',
+      currentCtc: '3.84',
+      expectedCtc: '15',
+      learned: {
+        [learnKey('Current CTC (In Lakhs - INR)')]: '4.5',
+        [learnKey('Current in hand salary')]: 'INR 32,000',
+      },
+    });
+    const job = { ...ctx.job, location: 'Bengaluru, India' };
+    const labels = [
+      'Current CTC (In Lakhs - INR)',
+      'Expected CTC (In Lakhs - INR)',
+      'Current CTC',
+      'Current in hand salary',
+      'Current monthly salary',
+    ];
+    const r = await answerForm(
+      labels.map((l, i) => ({ name: 'f' + i, label: l, type: 'text', required: true })),
+      c,
+      { ...ctx, job },
+    );
+    expect(r.fields.map((f) => f.value)).toEqual([
+      '3.84',
+      '15',
+      '3.84 LPA (INR 3,84,000 a year)',
+      'INR 32,000',
+      'INR 32,000 a month',
+    ]);
+    expect(
+      pastAnswers({ [learnKey('What is your current salary')]: '4.5 LPA' }, ['What is your current salary?']),
+    ).toEqual([]);
+  });
 });

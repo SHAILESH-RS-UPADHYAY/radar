@@ -203,6 +203,13 @@
     return m ? (/no/i.test(m[1]) ? 'no' : 'yes') : '';
   }
 
+  /** The number an answer gives a numbers-only box: "3.84 LPA (…)" → "3.84", "USD 40k" → "40000", "INR 1,25,000" → "125000". */
+  function bareNumber(text) {
+    const t = String(text || '').replace(/\d{1,3}(?:,\d{2,3})*,\d{3}\b/g, (n) => n.replace(/,/g, ''));
+    const m = /(\d+(?:[.,]\d+)?)\s*(k\b)?/i.exec(t);
+    return m ? String(Number(m[1].replace(',', '.')) * (m[2] ? 1000 : 1)) : '';
+  }
+
   /** A box asking to let AI or automated tools process your application ("I consent to AI-assisted screening"). */
   const aiConsent = (label) => {
     const t = String(label || '').toLowerCase();
@@ -236,6 +243,7 @@
     asksVideo,
     wantsVideoFile,
     followUp,
+    bareNumber,
     aiConsent,
     startDay,
   };
