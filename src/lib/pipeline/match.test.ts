@@ -54,6 +54,21 @@ describe('vaultMoves', () => {
     const rows = [row('a', 90), row('b', 85), row('c', 70), row('d', 69)];
     expect(vaultMoves(rows, 70, 1, []).add.map((r) => r.id)).toEqual(['a', 'b', 'c']);
   });
+  it('never saves a MAYBE job or a job abroad, and sends back one RADAR saved before', () => {
+    const abroad = (id: string, more: Partial<VaultRow> = {}): VaultRow => {
+      const r = row(id, 90, more);
+      return { ...r, jobs: { ...r.jobs, location: 'Berlin, Germany', work_type: 'onsite' } };
+    };
+    const rows = [
+      row('a', 90, { notes: 'Maybe: remote, needs the right to work in the United States' }),
+      abroad('b'),
+      abroad('c', { status: 'saved', auto_saved: true }),
+      row('d', 90),
+    ];
+    const moves = vaultMoves(rows, 70, 1, []);
+    expect(moves.add.map((r) => r.id)).toEqual(['d']);
+    expect(moves.drop).toEqual(['c']);
+  });
   it('sends what RADAR saved back once the bar rises past it, the role is too senior or was applied to elsewhere', () => {
     const saved = (id: string, score: number, more: Partial<VaultRow> & { title?: string; exp?: string } = {}) =>
       row(id, score, { status: 'saved', auto_saved: true, ...more });

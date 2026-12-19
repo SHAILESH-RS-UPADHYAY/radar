@@ -6,6 +6,7 @@
 // removed from the Vault is never re-added: only rows still in status 'new' are promoted.
 // Everything at or above your bar goes in, GHOST MODE and MANUAL OVERRIDE alike (syncVault).
 
+import { abroadPlace, MAYBE_NOTE } from '@/lib/discovery/filters';
 import { alertOwnership } from '@/lib/integrations/alert-owner';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { calibrate, embedText, parseEmbedding, resumeShift, similarityAll, toVectorLiteral } from '@/lib/ai/embeddings';
@@ -85,7 +86,15 @@ export interface VaultRow {
   auto_saved: boolean;
   score: number;
   reasoning: string | null;
-  jobs: { title: string; employer: string | null; experience_required: string | null; companies: { name: string } };
+  notes?: string | null;
+  jobs: {
+    title: string;
+    employer: string | null;
+    experience_required: string | null;
+    location?: string | null;
+    work_type?: string | null;
+    companies: { name: string };
+  };
 }
 
 const repeats = (applied: readonly Applied[], r: Pick<VaultRow, 'jobs'>) =>
@@ -99,17 +108,24 @@ const repeats = (applied: readonly Applied[], r: Pick<VaultRow, 'jobs'>) =>
  */
 export function vaultMoves(rows: VaultRow[], bar: number, years: number, applied: readonly Applied[]) {
   const senior = (r: VaultRow) => tooSeniorFor(r.jobs.experience_required, years, r.jobs.title);
+  // A job abroad (MAYBE) is yours to decide: never saved for GHOST. ponytail: one with a visa offer stays out too;
+  // the offer is read from the JD, which this read does not load.
+  const abroad = (r: VaultRow) =>
+    !!r.notes?.startsWith(MAYBE_NOTE) || !!abroadPlace(r.jobs.location ?? null, r.jobs.work_type ?? null);
   return {
     add: rows.filter(
       (r) =>
         r.status === 'new' &&
         r.score >= bar &&
         !senior(r) &&
+        !abroad(r) &&
         !(r.reasoning || '').includes(ESTIMATE) &&
         !repeats(applied, r),
     ),
     drop: rows
-      .filter((r) => r.status === 'saved' && r.auto_saved && (r.score < bar || senior(r) || repeats(applied, r)))
+      .filter(
+        (r) => r.status === 'saved' && r.auto_saved && (r.score < bar || senior(r) || abroad(r) || repeats(applied, r)),
+      )
       .map((r) => r.id),
   };
 }
@@ -147,7 +163,7 @@ export async function syncVault(
     const { data, error } = await supabase
       .from('match_scores')
       .select(
-        'id, job_id, status, auto_saved, score, reasoning, jobs!inner(title, employer, experience_required, companies!inner(name))',
+        'id, job_id, status, auto_saved, score, reasoning, notes, jobs!inner(title, employer, experience_required, location, work_type, companies!inner(name))',
       )
       .eq('user_id', userId)
       .eq('jobs.is_active', true)

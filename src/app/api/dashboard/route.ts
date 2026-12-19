@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
+import { mapLimit } from '@/lib/scraper/utils';
 import { NextResponse, type NextRequest } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -225,14 +226,15 @@ export async function GET(req: NextRequest) {
         .map((m: any) => m.jobs.id as string),
     ),
   ];
-  for (let i = 0; i < abroadIds.length; i += 100) {
-    const { data, error: jdError } = await supabase
-      .from('jobs')
-      .select('id, description, location')
-      .in('id', abroadIds.slice(i, i + 100));
+  const chunks = Array.from({ length: Math.ceil(abroadIds.length / 100) }, (_, i) =>
+    abroadIds.slice(i * 100, i * 100 + 100),
+  );
+  // ponytail: JDs read on every load, 4 reads at a time; store the offer per job at scrape time if this gets slow.
+  await mapLimit(chunks, 4, async (ids) => {
+    const { data, error: jdError } = await supabase.from('jobs').select('id, description, location').in('id', ids);
     if (jdError) console.error('[DASHBOARD] reading JDs of jobs abroad failed:', jdError.message);
     for (const j of data || []) offers.set(j.id, abroadOffer(`${j.location || ''}\n${j.description || ''}`));
-  }
+  });
   const shown = [...candidates.values()].filter(fresh);
 
   // RADAR's own saves leave the Vault once the company has its two open applications; your own saves stay.

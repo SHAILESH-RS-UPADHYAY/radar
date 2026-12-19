@@ -297,10 +297,16 @@ export default function DashboardPage() {
     for (const m of loaded)
       if (m.status === 'applied' && isOpenApplication(m.stage))
         applications.set(companyOf(m), (applications.get(companyOf(m)) || 0) + 1);
-    const { kept, hidden } = capPerCompany(
-      loaded.filter((m) => m.status === 'new').map((m) => ({ ...m, company: companyOf(m) })),
-      applications,
-    );
+    // MAYBE (jobs abroad) is capped on its own, so it never takes a company's slots in the main feed.
+    const cap = (list: MatchedJob[]) =>
+      capPerCompany(
+        list.map((m) => ({ ...m, company: companyOf(m) })),
+        applications,
+      );
+    const main = cap(loaded.filter((m) => m.status === 'new' && !m.maybe));
+    const maybe = cap(loaded.filter((m) => m.status === 'new' && !!m.maybe));
+    const kept = [...main.kept, ...maybe.kept];
+    const hidden = main.hidden;
     const listed = new Set(kept.map((m) => m.id));
     return {
       matches: loaded.filter((m) => m.status !== 'new' || listed.has(m.id)),
@@ -869,7 +875,11 @@ export default function DashboardPage() {
     return { auto, you: list.length - auto };
   };
   // "+N MORE FROM": every loaded role of one company, whatever the lane, pile, place or filters, best first.
-  const focusList = focus ? loaded.filter((m) => m.status === 'new' && companyOf(m) === focus).sort(byScore) : [];
+  const focusList = focus
+    ? loaded
+        .filter((m) => m.status === 'new' && companyOf(m) === focus && !m.maybe === (activeTab !== 'maybe'))
+        .sort(byScore)
+    : [];
   const focused = focusList.length > 0;
   const showCompany = (company: string) => {
     setFocus(company);

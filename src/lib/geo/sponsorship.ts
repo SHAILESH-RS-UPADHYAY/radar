@@ -9,13 +9,16 @@ const RELOCATION =
   /\brelocation (?:support|assistance|package|bonus|help)\b|\brelocation (?:is )?(?:provided|offered|available|covered)\b|\bwill relocate\b|\b(?:offer|provide)s? relocation\b/i;
 // A sentence that says no: "no sponsorship", "unable to sponsor", "must be authorized to work without sponsorship".
 const NEGATIVE =
-  /\b(?:no|not|unable|cannot|can't|won't|don't|do not|does not|without|never|isn't|is not)\b.{0,40}\b(?:sponsor|relocat)|\b(?:sponsor\w*|relocation)\b.{0,25}\b(?:not|unavailable|isn't)\b/i;
+  /\b(?:no|not|unable|cannot|can't|won't|don't|do not|does not|without|never|isn't|is not)\b.{0,40}\b(?:sponsor|relocat)|\b(?:sponsor\w*|relocation)\b.{0,25}\b(?:no|not|none|n\/a|false|unavailable|isn't)\b/i;
 
-/** 'visa' or 'relocation' when a sentence of the JD (or the location) offers it and no part of that sentence says no. Pure. */
+/**
+ * 'visa' or 'relocation' when a sentence of the JD (or the location) offers it and no part of that sentence says no.
+ * A question ("Is visa sponsorship available?") offers nothing. Pure.
+ */
 export function abroadOffer(text: string): AbroadOffer | null {
   let relocation = false;
-  for (const s of text.replace(/[’‘]/g, "'").split(/[\n.!?;•]+/)) {
-    if (NEGATIVE.test(s)) continue;
+  for (const s of text.replace(/[’‘]/g, "'").split(/(?<=[\n.!?;•])/)) {
+    if (s.trim().endsWith('?') || NEGATIVE.test(s)) continue;
     if (VISA.test(s)) return 'visa';
     if (RELOCATION.test(s)) relocation = true;
   }

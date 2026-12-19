@@ -26,6 +26,10 @@ describe('abroadOffer', () => {
     'No relocation.',
     'Relocation is not offered.',
     'Will you now or in the future require sponsorship?',
+    'Visa sponsorship available: No',
+    'Relocation provided: No',
+    'Relocation package: N/A',
+    'Is visa sponsorship available?',
     'A great team in Berlin.',
     '',
   ])('says nothing for %j', (text) => expect(abroadOffer(text)).toBeNull());

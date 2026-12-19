@@ -38,7 +38,10 @@ async function all(status: string, active: boolean) {
 let user = process.argv[2];
 if (!user) throw new Error('usage: discovery-filters.mts <user id | name>');
 if (!user.startsWith('user_')) {
-  const { data } = await db.from('user_profiles').select('id, full_name').ilike('full_name', user + '%');
+  const { data } = await db
+    .from('user_profiles')
+    .select('id, full_name')
+    .ilike('full_name', user + '%');
   if (data?.length !== 1) throw new Error('Name matched ' + (data?.length ?? 0) + ' users');
   user = data[0].id;
 }
@@ -47,7 +50,9 @@ const { data: me } = await db
   .select('experience_years, is_fresher, posting_max_age_days')
   .eq('id', user)
   .maybeSingle()
-  .then((r) => (r.error ? db.from('user_profiles').select('experience_years, is_fresher').eq('id', user).maybeSingle() : r));
+  .then((r) =>
+    r.error ? db.from('user_profiles').select('experience_years, is_fresher').eq('id', user).maybeSingle() : r,
+  );
 const [applied, fresh] = await Promise.all([all('applied', false), all('new', true)]);
 const { count: countryDismissed } = await db
   .from('match_scores')
@@ -66,7 +71,10 @@ const list: Applied[] = applied.map((m) => ({
 const offers = new Map<string, AbroadOffer | null>();
 const abroadIds = fresh.filter((m) => abroadPlace(m.jobs.location, m.jobs.work_type)).map((m) => m.jobs.id);
 for (let i = 0; i < abroadIds.length; i += 100) {
-  const { data, error } = await db.from('jobs').select('id, description, location').in('id', abroadIds.slice(i, i + 100));
+  const { data, error } = await db
+    .from('jobs')
+    .select('id, description, location')
+    .in('id', abroadIds.slice(i, i + 100));
   if (error) throw new Error(error.message);
   for (const j of data || []) offers.set(j.id, abroadOffer(`${j.location || ''}\n${j.description || ''}`));
 }
@@ -83,7 +91,10 @@ const tally = (rows: any[], old: boolean) => {
   for (const k of HIDDEN_BY) t[k] = 0;
   for (const m of rows) {
     const r = old
-      ? bucket({ ...m, notes: m.notes?.startsWith(MAYBE_NOTE) ? null : m.notes }, { ...base, maxAgeMs: 14 * 864e5, offers: new Map() })
+      ? bucket(
+          { ...m, notes: m.notes?.startsWith(MAYBE_NOTE) ? null : m.notes },
+          { ...base, maxAgeMs: 14 * 864e5, offers: new Map() },
+        )
       : bucket(m, { ...base, maxAgeMs: days * 864e5, offers });
     const to = old && r.to === 'maybe' ? 'abroad' : r.to;
     t[to] += 1;
@@ -99,9 +110,12 @@ for (const [label, rows] of [
   const after = tally(rows, false);
   console.log(`\n${label}: ${rows.length} new matches on open jobs (age window now ${days} days)`);
   console.log('bucket'.padEnd(16), 'before'.padStart(7), 'after'.padStart(7));
-  for (const k of Object.keys(after)) console.log(k.padEnd(16), String(before[k]).padStart(7), String(after[k]).padStart(7));
+  for (const k of Object.keys(after))
+    console.log(k.padEnd(16), String(before[k]).padStart(7), String(after[k]).padStart(7));
 }
-console.log(`\nApplications: ${applied.length}. Dismissed by the old country check (back in MAYBE after the next cron): ${countryDismissed}`);
+console.log(
+  `\nApplications: ${applied.length}. Dismissed by the old country check (back in MAYBE after the next cron): ${countryDismissed}`,
+);
 
 // What a wider window would bring back, and the places sent to MAYBE (most common first): the rows above, no new read.
 for (const d of [7, 14, 30, 60, 120]) {
@@ -113,7 +127,14 @@ for (const m of fresh) {
   const a = abroadPlace(m.jobs.location, m.jobs.work_type);
   if (a) places.set(a.place, (places.get(a.place) || 0) + 1);
 }
-console.log('\nPlaces read as abroad:', [...places].sort((a, b) => b[1] - a[1]).slice(0, 60).map(([p, n]) => `${p} (${n})`).join('; '));
+console.log(
+  '\nPlaces read as abroad:',
+  [...places]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 60)
+    .map(([p, n]) => `${p} (${n})`)
+    .join('; '),
+);
 const byProvider = new Map<string, number>();
 for (const m of fresh)
   if (m.jobs.posted_at && Date.now() - Date.parse(m.jobs.posted_at) > 120 * 864e5)

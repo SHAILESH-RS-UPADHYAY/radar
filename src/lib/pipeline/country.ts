@@ -108,37 +108,41 @@ export async function hideCountryLimited(
 
 /**
  * Brings back the matches older runs dismissed for a country limit, into MAYBE: the status goes back to new through the
- * Vault's own move, and the note names MAYBE. Matches you dismissed yourself carry no such note and stay dismissed.
+ * Vault's own move, and the note names MAYBE and keeps the old reason ("Maybe: Hidden: needs the right to work in X"),
+ * so these rows can be found again. Matches you dismissed yourself stay dismissed: one you brought back with UNDO
+ * kept the old note, so a dismissal long after the job was first seen is taken as yours.
+ * ponytail: "long after" is 2 days (the cron checks jobs first seen in the last day); a hand dismissal inside that
+ * window comes back once, and a second dismissal keeps it away (its note then starts with Maybe).
  */
 export async function restoreCountryLimited(supabase: SupabaseClient, userId: string): Promise<number> {
   const { data, error } = await supabase
     .from('match_scores')
-    .select('id, notes')
+    .select('id, notes, first_seen_at, status_changed_at')
     .eq('user_id', userId)
     .eq('status', 'dismissed')
     .like('notes', OLD_NOTE + '%')
     .limit(1000);
   if (error) throw new Error('Reading country-limited matches failed: ' + error.message);
-  const rows = (data || []) as { id: string; notes: string }[];
-  if (!rows.length) return 0;
-  const moved = await setMatchStatus(
-    supabase,
-    userId,
-    rows.map((r) => r.id),
-    'new',
+  const rows = (
+    (data || []) as { id: string; notes: string; first_seen_at: string; status_changed_at: string | null }[]
+  ).filter(
+    (r) => !r.status_changed_at || Date.parse(r.status_changed_at) - Date.parse(r.first_seen_at) < 2 * 86_400_000,
   );
-  if (moved.error) throw new Error('Restoring country-limited matches failed: ' + moved.error);
-  for (const country of new Set(rows.map((r) => r.notes.slice(OLD_NOTE.length)))) {
-    const { error: e } = await supabase
-      .from('match_scores')
-      .update({ notes: `${MAYBE_NOTE}remote, needs the right to work in ${country}` })
-      .eq('user_id', userId)
-      .eq('notes', OLD_NOTE + country)
-      .in(
-        'id',
-        rows.map((r) => r.id),
-      );
-    if (e) throw new Error('Noting restored matches failed: ' + e.message);
+  // The ids go in the request URL: 100 at a time, as the dashboard reads them.
+  for (let i = 0; i < rows.length; i += 100) {
+    const chunk = rows.slice(i, i + 100);
+    const ids = chunk.map((r) => r.id);
+    const moved = await setMatchStatus(supabase, userId, ids, 'new');
+    if (moved.error) throw new Error('Restoring country-limited matches failed: ' + moved.error);
+    for (const note of new Set(chunk.map((r) => r.notes))) {
+      const { error: e } = await supabase
+        .from('match_scores')
+        .update({ notes: MAYBE_NOTE + note })
+        .eq('user_id', userId)
+        .eq('notes', note)
+        .in('id', ids);
+      if (e) throw new Error('Noting restored matches failed: ' + e.message);
+    }
   }
   return rows.length;
 }

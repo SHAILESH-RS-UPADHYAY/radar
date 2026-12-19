@@ -29,6 +29,12 @@ export function fakeDb(tables: Record<string, Row[]>) {
         filters.push((r) => values.includes(r[column]));
         return query;
       },
+      /** Only a trailing % (a prefix match), the one form the app uses. */
+      like(column: string, pattern: string) {
+        filters.push((r) => String(r[column] ?? '').startsWith(pattern.replace(/%$/, '')));
+        return query;
+      },
+      limit: () => query,
       order: () => query,
       update(values: Row) {
         change = values;

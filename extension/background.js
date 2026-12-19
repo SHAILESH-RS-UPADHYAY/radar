@@ -836,16 +836,18 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
 
 // A tab RADAR opened that you close: you sent it, did not like the job, or had applied before. RADAR logs it as
 // applied when the form was filled, else dismisses it, and never opens it again (owner, 2026-12-19).
-// A tab RADAR could not fill (no answers came, or they failed, e.g. Indeed's "too many requests") and a whole window
-// closed at once say nothing about the job: those are left as they were.
+// A tab RADAR never filled (no answers came, or they failed, e.g. Indeed's "too many requests") says nothing about the
+// job, and neither does an unfilled tab in a window closed at once: those are left as they were. A filled tab is
+// logged as before, however it closed.
 chrome.tabs.onRemoved.addListener(async (tabId, removeInfo) => {
   const entry = await read(tabId);
   await TABS.remove(key(tabId));
   if (!entry || entry.done || entry.gone || entry.auto || !entry.matchId) return;
-  if (removeInfo?.isWindowClosing || !entry.packet || entry.error) return;
+  const filled = entry.report && entry.report.lines?.length ? 1 : 0;
+  if (!entry.packet || (!filled && (removeInfo?.isWindowClosing || entry.error))) return;
   const others = await tabsForMatch(entry.matchId);
   if (others.length) return; // the same job is still open in another tab (an Apply that opened a new one)
-  tellRadar(entry, { type: 'closed', filled: entry.report && entry.report.lines?.length ? 1 : 0 });
+  tellRadar(entry, { type: 'closed', filled });
 });
 
 // An Apply button that opens the employer's form in a new tab: that tab is RADAR's too, with the same answers.
