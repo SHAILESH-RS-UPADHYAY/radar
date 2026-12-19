@@ -724,7 +724,14 @@
     // A gender-identity list says "Man" and "Woman" where your profile says "Male" (Trainline's survey, 2026-12-10).
     const identity = { male: 'Man', female: 'Woman' }[w];
     if (!strict && identity) return pickCombo(input, identity, loose, strict);
+    // A place list without Kharar or another Tricity town (WNS, Indegene on SmartRecruiters, 2026-12-19): the nearest
+    // city it surely lists, Chandigarh, then Mohali. Never left open or half typed.
+    if (loose && /\b(kharar|mohali|zirakpur|panchkula|sas nagar)\b/i.test(wanted)) {
+      for (const near of ['Chandigarh, India', 'Mohali, India'])
+        if (norm(near) !== w && (await pickCombo(input, near, loose, strict))) return true;
+    }
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    input.blur();
     setValue(input, '');
     return false;
   }
@@ -2595,7 +2602,7 @@
     // so it is filled again; a field you cleared yourself stays yours (userTyped).
     const stepNow = () => {
       const qs = questions();
-      return { sig: qs.map((q) => q.label).join('|'), done: qs.filter(answered).length };
+      return { sig: location.pathname + '#' + qs.map((q) => q.label).join('|'), done: qs.filter(answered).length };
     };
     let step = stepNow();
     let fields = visibleFields().length;

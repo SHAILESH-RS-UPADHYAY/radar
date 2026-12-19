@@ -585,7 +585,7 @@ describe('salary picker (batch 02b)', () => {
     expect(pay({ location: 'Noida, India', description: 'Salary 6 - 8 LPA' })?.value).toBe(
       '10 LPA (INR 10,00,000 a year)',
     );
-    expect(pay({ location: 'Noida, India', description: 'Up to 20 LPA' })?.value).toBe('20 LPA (INR 20,00,000 a year)');
+    expect(pay({ location: 'Noida, India', description: 'Up to 20 LPA' })?.value).toBe('19 LPA (INR 19,00,000 a year)');
     const saved = person({ currency: '', expectedCtc: '15' });
     expect(pay({ location: 'Pune, India', description: 'We pay well.' }, 'Expected CTC', 'text', saved)?.value).toBe(
       '15 LPA (INR 15,00,000 a year)',
@@ -665,4 +665,10 @@ it('surname, state, level and skill set come from the profile', () => {
   expect(ask('State', c)).toBe('Punjab');
   expect(ask('Experience level', c, 'select', ['Junior', 'Mid', 'Senior'])).toBe('Junior');
   expect(ask('Skill set', c)).toBe('Python, Next.js');
+});
+
+it('screening: travel and recent contact come from the owner defaults', () => {
+  const c = person({});
+  expect(ask('Are you willing to travel?', c, 'select', ['No', 'Up to 25%', 'Up to 50%'])).toBe('Up to 25%');
+  expect(ask('Have you been contacted by us in the last 6 months?', c, 'select', ['Yes', 'No'])).toBe('No');
 });

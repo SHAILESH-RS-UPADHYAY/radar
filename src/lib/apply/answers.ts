@@ -404,7 +404,10 @@ export function inrPick(
 ): { value: string; why: string } {
   const own = Number((/\d+(\.\d+)?/.exec(saved) || [])[0]) || 0;
   const range = postedLpa(job);
-  const n = Math.max(range ? range[1] : own < 200 ? own : 0, 10);
+  // "Up to 20 LPA" is a ceiling, not an offer: a little under it (19), never under 10 (owner, 2026-12-19). A range
+  // gets its top, which is always above its minimum.
+  const capOnly = !!range && range[0] === range[1];
+  const n = Math.max(range ? (capOnly ? Math.round(range[1] * 0.93) : range[1]) : own < 200 ? own : 0, 10);
   let why = range
     ? `India job, JD range ${range[0] === range[1] ? 'up to ' + range[1] : range[0] + '–' + range[1]} LPA → ${n} LPA${range[1] < 10 ? ' (your 10 LPA floor)' : ''}`
     : `India job, no range in the JD → ${n} LPA${own >= 10 && own < 200 ? ' (your saved figure)' : ' (your 10 LPA floor)'}`;
@@ -815,6 +818,23 @@ export function fillFromProfile(
   // "Legal First and Last Name" (Harvey, 2026-12-09) is the whole name, not the last one.
   if (/\bfirst (and|&) last name\b|\b(full|legal) (legal )?name\b/.test(label)) return text(c.fullName);
   if (field.name === 'first_name' || /\bfirst name\b/.test(label)) return text(first || '');
+  // SmartRecruiters' screening step (owner, 2026-12-19): open to travel, and not contacted by this company lately.
+  if (
+    /\b(willing|able|open|comfortable)\b.*\btravel\b|\btravel (requirement|percentage|%)|how much travel/.test(label)
+  ) {
+    if (!field.options?.length) return text('Yes, up to 25%');
+    const pick =
+      field.options.find((o) => /\b25\s*%/.test(o)) ||
+      field.options.find((o) => /\b(up to|<|less than)\s*\d+\s*%/i.test(o)) ||
+      field.options.find((o) => /^yes\b/i.test(o));
+    if (pick) return option(pick);
+  }
+  if (
+    /\b(recently|previously|in the (last|past) \d+ months?)\b.*\b(contacted|interviewed|applied|employed|worked)\b|\bhave you (ever )?(been contacted|interviewed|applied) (by|with|to|at) (us|this company|our)/.test(
+      label,
+    )
+  )
+    return field.options?.length ? option(pickOption(field.options, 'No')) : text('No');
   if (/\bgiven name\b/.test(label)) return text(first || '');
   // "Surname" (DataArt, 2026-12-19) is the last name too.
   if (field.name === 'last_name' || /\b(last|family) name\b|\bsurname\b/.test(label)) return text(rest.join(' '));
