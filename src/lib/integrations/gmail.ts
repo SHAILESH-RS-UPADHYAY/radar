@@ -8,7 +8,7 @@
 // Only the subject, the sender's name and the verdict are stored; bodies are read in memory and dropped.
 // Job-alert emails (Indeed, LinkedIn, Welcome to the Jungle) are read as job sources: src/lib/scraper/alert-email.ts.
 
-import { createHash } from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { decryptSecret, encryptSecret } from '@/lib/crypto';
 import { SITE_URL } from '@/lib/site';
@@ -22,6 +22,33 @@ const GMAIL = 'https://gmail.googleapis.com/gmail/v1/users/me';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 /** Holds the OAuth state between /api/gmail/connect and /api/gmail/callback. */
 export const GMAIL_STATE_COOKIE = 'radar_gmail_state';
+const STATE_TTL_MS = 10 * 60_000;
+
+/**
+ * The OAuth state: the Clerk user, an expiry and a nonce, signed with the Gmail token key. The callback can trust the
+ * user in it when Clerk loses the session on the way back from Google (dev instance on the real domain).
+ */
+export function signState(tokenKey: string, userId: string, now = Date.now()): string {
+  const body = Buffer.from(
+    JSON.stringify({ u: userId, e: now + STATE_TTL_MS, n: randomBytes(12).toString('base64url') }),
+  ).toString('base64url');
+  return body + '.' + createHmac('sha256', tokenKey).update(body).digest('base64url');
+}
+
+/** The user a state was signed for, or null when it is tampered with, malformed or expired. */
+export function verifyState(tokenKey: string, state: string, now = Date.now()): string | null {
+  const [body, sig, extra] = state.split('.');
+  if (!body || !sig || extra !== undefined) return null;
+  const want = createHmac('sha256', tokenKey).update(body).digest();
+  const got = Buffer.from(sig, 'base64url');
+  if (got.length !== want.length || !timingSafeEqual(got, want)) return null;
+  try {
+    const { u, e } = JSON.parse(Buffer.from(body, 'base64url').toString());
+    return typeof u === 'string' && u && typeof e === 'number' && e > now ? u : null;
+  } catch {
+    return null;
+  }
+}
 
 export interface GmailConfig {
   clientId: string;

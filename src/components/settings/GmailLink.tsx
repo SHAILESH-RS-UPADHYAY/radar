@@ -31,6 +31,10 @@ const OUTCOMES: Record<string, Notice> = {
     text: 'Gmail linked. Every 6 hours RADAR reads recruiter replies into C2 · OPS and your job alerts into Discovery.',
   },
   denied: { tone: 'info', text: 'Gmail link cancelled. Nothing was stored.' },
+  'signed-out': {
+    tone: 'alert',
+    text: 'You were signed out while Google was asking. Sign in and connect Gmail again.',
+  },
   'state-mismatch': { tone: 'alert', text: 'That Gmail link expired or was opened in another browser. Connect again.' },
   'no-refresh-token': {
     tone: 'alert',

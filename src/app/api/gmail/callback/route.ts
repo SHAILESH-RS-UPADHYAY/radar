@@ -9,6 +9,7 @@ import {
   GMAIL_STATE_COOKIE,
   revokeToken,
   sealToken,
+  verifyState,
 } from '@/lib/integrations/gmail';
 import { SITE_URL } from '@/lib/site';
 
@@ -23,8 +24,6 @@ function back(outcome: string) {
 
 // GET — Google returns here with ?code&state, or ?error when the user cancels.
 export async function GET(req: NextRequest) {
-  const { userId } = await auth();
-  if (!userId) return NextResponse.redirect(SITE_URL + '/sign-in');
   const cfg = gmailConfig();
   if (!cfg) return back('not-configured');
 
@@ -32,6 +31,12 @@ export async function GET(req: NextRequest) {
   const state = params.get('state');
   // The state must be the one /api/gmail/connect set in this browser, or the callback is forged.
   if (!state || state !== req.cookies.get(GMAIL_STATE_COOKIE)?.value) return back('state-mismatch');
+  // Clerk's dev instance can drop the session on the way back from Google; the signed state still names the user.
+  const stateUser = verifyState(cfg.tokenKey, state);
+  const { userId: sessionUser } = await auth();
+  if (!stateUser) return back(sessionUser ? 'state-mismatch' : 'signed-out');
+  if (sessionUser && sessionUser !== stateUser) return back('state-mismatch');
+  const userId = sessionUser ?? stateUser;
   if (params.get('error')) return back('denied');
   const code = params.get('code');
   if (!code) return back('failed');

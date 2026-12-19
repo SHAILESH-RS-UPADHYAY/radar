@@ -6,11 +6,12 @@ import { decryptSecret, encryptSecret } from '@/lib/crypto';
 import { ALERT_PROVIDERS, alertReadOn, scrapeAlertEmails } from '@/lib/scraper/alert-email';
 import { fakeDb, type Row } from '@/test/fake-db';
 import { mockFetch } from '@/test/mock-fetch';
-import { GMAIL_RECONNECT, GMAIL_STATE_COOKIE, syncAllGmail, syncGmail, syncGmailIfStale } from './gmail';
+import { GMAIL_RECONNECT, GMAIL_STATE_COOKIE, signState, syncAllGmail, syncGmail, syncGmailIfStale } from './gmail';
 
 const tables: Record<string, Row[]> = {};
 vi.mock('@/lib/supabase/client', () => ({ createServerClient: () => fakeDb(tables) }));
-vi.mock('@clerk/nextjs/server', () => ({ auth: async () => ({ userId: 'user_1' }) }));
+const clerk = vi.hoisted(() => ({ userId: 'user_1' as string | null }));
+vi.mock('@clerk/nextjs/server', () => ({ auth: async () => ({ userId: clerk.userId }) }));
 
 const KEY = 'the-key-on-this-server';
 const OLD_KEY = 'the-key-before-the-move';
@@ -59,6 +60,7 @@ beforeEach(() => {
   vi.stubEnv('GOOGLE_CLIENT_SECRET', 'the-client-secret');
   vi.stubEnv('GMAIL_TOKEN_KEY', KEY);
   logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+  clerk.userId = 'user_1';
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -170,12 +172,64 @@ describe('what an alert source shows', () => {
 });
 
 describe('reconnecting', () => {
-  const back = () =>
+  const back = (query = 'code=c', state = signState(KEY, 'user_1')) =>
     callback(
-      new NextRequest('https://radar-jobs.tech/api/gmail/callback?code=c&state=s', {
-        headers: { cookie: `${GMAIL_STATE_COOKIE}=s` },
+      new NextRequest(`https://radar-jobs.tech/api/gmail/callback?${query}&state=${state}`, {
+        headers: { cookie: `${GMAIL_STATE_COOKIE}=${state}` },
       }),
     );
+  const outcome = async (res: Promise<Response>) =>
+    new URL((await res).headers.get('location')!).searchParams.get('gmail');
+  const linked = {
+    'oauth2.googleapis.com/token': { access_token: 'at-new', refresh_token: '1//new', expires_in: 3600 },
+    '/profile': { emailAddress: 'me@example.com' },
+  };
+
+  it('saves the token for the user in the signed state when Clerk lost the session', async () => {
+    clerk.userId = null;
+    mockFetch(linked);
+    expect(await outcome(back())).toBe('connected');
+    expect(only().user_id).toBe('user_1');
+  });
+
+  it('refuses a tampered state, even when the cookie matches it', async () => {
+    const [body, sig] = signState(KEY, 'user_1').split('.');
+    const forged = Buffer.from(JSON.stringify({ u: 'user_2', e: Date.now() + 60_000, n: 'x' })).toString('base64url');
+    mockFetch(linked);
+    expect(await outcome(back('code=c', `${forged}.${sig}`))).toBe('state-mismatch');
+    clerk.userId = null;
+    expect(await outcome(back('code=c', `${body}.${sig}x`))).toBe('signed-out');
+    expect(tables.gmail_links ?? []).toHaveLength(0);
+  });
+
+  it('refuses an expired state, and never sends a signed-out user to /sign-in', async () => {
+    const old = signState(KEY, 'user_1', Date.now() - 11 * 60_000);
+    mockFetch(linked);
+    expect(await outcome(back('code=c', old))).toBe('state-mismatch');
+    clerk.userId = null;
+    const res = await back('code=c', old);
+    expect(res.headers.get('location')).not.toContain('/sign-in');
+    expect(await outcome(Promise.resolve(res))).toBe('signed-out');
+    expect(tables.gmail_links ?? []).toHaveLength(0);
+  });
+
+  it('refuses a state signed for someone else than the signed-in user', async () => {
+    mockFetch(linked);
+    expect(await outcome(back('code=c', signState(KEY, 'user_2')))).toBe('state-mismatch');
+  });
+
+  it('says denied when the consent is cancelled', async () => {
+    expect(await outcome(back('error=access_denied'))).toBe('denied');
+  });
+
+  it('saves nothing without a refresh token', async () => {
+    mockFetch({
+      'oauth2.googleapis.com/token': { access_token: 'at-new', expires_in: 3600 },
+      'oauth2.googleapis.com/revoke': {},
+    });
+    expect(await outcome(back())).toBe('no-refresh-token');
+    expect(tables.gmail_links ?? []).toHaveLength(0);
+  });
 
   it.each(DEAD)('seals with the current key, clears the error and reads the mail it missed (%s)', async (_, die) => {
     await die();
