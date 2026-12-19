@@ -826,3 +826,25 @@ it('works out a check question, and leaves an unsure one under NEEDS YOU', async
     ['', 'you'],
   ]);
 });
+
+it('looks in your own portfolio and GitHub before a question is left to you', async () => {
+  let read = '';
+  const complete = (async (_system: string, user: string) => {
+    read = user;
+    const known = /Tarjan/.test(user);
+    return { text: JSON.stringify({ answers: [{ name: 'q', value: known ? 'Tarjan' : '' }] }), model: 'test' };
+  }) as never;
+  const ask = (sources: string) =>
+    answerForm([{ name: 'q', label: 'Graph algorithm used most', type: 'text', required: true }], person(), {
+      job: { title: 'Engineer', company: 'Acme', location: 'Remote', description: '' },
+      resumeText: 'Python',
+      tailoredText: null,
+      sources,
+      deadline: Date.now() + 120_000,
+      complete,
+    });
+  const { fields } = await ask('GITHUB\nFinds cycles with Tarjan.');
+  expect(fields[0]).toMatchObject({ value: 'Tarjan', by: 'ai' });
+  expect(read).toContain('<my_portfolio_and_github>');
+  expect((await ask('')).fields[0]).toMatchObject({ value: '', by: 'you' }); // nothing says so: yours to answer
+});

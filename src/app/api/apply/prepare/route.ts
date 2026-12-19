@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 import { cleanKit } from '@/lib/validate';
+import { foundFacts, ownSources } from '@/lib/apply/sources';
 import { NextResponse, type NextRequest } from 'next/server';
 import { auth, currentUser } from '@clerk/nextjs/server';
 import { z } from 'zod';
@@ -152,6 +153,9 @@ export async function POST(req: NextRequest) {
     projects: links?.projects || [],
   };
 
+  // Your own pages are read only when the AI answers: the first, instant fill waits for nothing.
+  const sources =
+    body.draft === false ? '' : await ownSources({ portfolio: candidate.portfolio, github: candidate.github });
   const result = await answerForm(form.fields, candidate, {
     job: {
       title: job.title,
@@ -163,10 +167,30 @@ export async function POST(req: NextRequest) {
     },
     resumeText: resume?.resume_text || '',
     tailoredText,
+    sources,
     // Leaves a margin under maxDuration; the form tab waits for the answers meanwhile.
     deadline: startedAt + 240_000,
     draft: body.draft,
   });
+
+  // A fact found in your own pages or resume is kept for the next form. An answer you already taught is never replaced.
+  const found = foundFacts(
+    result.fields,
+    `${resume?.resume_text || ''}\n${sources}`,
+    kit.learned,
+    job.employer || company.name,
+  );
+  if (Object.keys(found).length) {
+    const { data: now } = await supabase.from('user_profiles').select('application_kit').eq('id', userId).maybeSingle();
+    const latest = cleanKit(now?.application_kit);
+    const { error: e } = now
+      ? await supabase
+          .from('user_profiles')
+          .update({ application_kit: cleanKit({ ...latest, learned: { ...found, ...latest.learned } }) })
+          .eq('id', userId)
+      : { error: null };
+    if (e) console.error('[SOURCES] found facts not kept:', e.message);
+  }
 
   return NextResponse.json({
     source: form.source,
