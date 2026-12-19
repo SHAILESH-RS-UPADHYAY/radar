@@ -719,6 +719,25 @@ describe('batch 04 (2026-12-19)', () => {
     expect(r.aiError).toBeNull(); // the AI was never asked
   });
 
+  it('"expectations in terms of compensation" is pay, not a consent (PriceLabs)', async () => {
+    const r = await answerForm(
+      [
+        { name: 'p', label: 'What are your expectations in terms of compensation?', type: 'text', required: true },
+        {
+          name: 'a',
+          label: 'Do you agree to the compensation terms?',
+          type: 'select',
+          required: true,
+          options: ['Yes', 'No'],
+        },
+        { name: 't', label: 'I accept the terms and conditions', type: 'select', required: true, options: ['Yes'] },
+      ],
+      person({ expectedCtc: '15', currency: '' }),
+      { ...ctx, job: { ...ctx.job, location: 'India (Remote)' } },
+    );
+    expect(r.fields.map((f) => f.value)).toEqual(['15 LPA (INR 15,00,000 a year)', '', '']);
+  });
+
   it('current pay is the kit figure, bare where the label says lakhs (Sigmoid)', async () => {
     const c = person({
       currency: '',

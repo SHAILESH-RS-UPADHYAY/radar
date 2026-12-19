@@ -387,7 +387,18 @@ const EURO_PLACE =
 const money = (n: number) => (n >= 10_000 ? Math.round(n / 1000) + 'k' : n.toLocaleString('en-US'));
 /** "What pay do you expect?", in English or Spanish. */
 const EXPECTED_PAY =
-  /\b(expected|desired)\b[^?.]{0,25}\b(ctc|salary|pay|compensation|package|remuneration|base|annual|rate|range|income|wage|stipend|lpa)|(salary|pay|compensation|ctc) (expectation|requirement)|pretensi[oó]n(es)? salarial|expectativa salarial|salario (esperado|deseado|pretendido)|aspiraci[oó]n salarial|(from )?which amount[^?]{0,30}offers|considering offers from|\bectc\b/;
+  /\b(expected|desired)\b[^?.]{0,25}\b(ctc|salary|pay|compensation|package|remuneration|base|annual|rate|range|income|wage|stipend|lpa)|(salary|pay|compensation|ctc) (expectation|requirement)|pretensi[oó]n(es)? salarial|expectativa salarial|salario (esperado|deseado|pretendido)|aspiraci[oó]n salarial|(from )?which amount[^?]{0,30}offers|considering offers from|\bectc\b|\bexpectations?\b[^?.]{0,40}\b(ctc|salary|pay|compensation|package|remuneration)\b|\b(salary|compensation|pay|ctc) (range )?(are )?you('re| are)? (looking for|seeking|expecting|targeting)/;
+/**
+ * A question about your pay, checked before the consent words: PriceLabs' "What are your expectations in terms of
+ * compensation?" was left as a consent because of "terms" (2026-12-19). Agreeing to a stated salary stays yours.
+ */
+export const isPayQ = (label: string) => {
+  const l = label.toLowerCase();
+  return (
+    (EXPECTED_PAY.test(l) || CURRENT_PAY.test(l)) &&
+    !/\b(i|you) (agree|consent|acknowledge|confirm|certify|accept)\b/.test(l)
+  );
+};
 /** A question written in Spanish: "¿Cuál es…?", "Indícanos tus pretensiones salariales". */
 const SPANISH =
   /[¿¡ñ]|\b(tus?|cu[aá]l(es)?|cu[aá]nto|ind[ií]canos|pretensi[oó]n(es)?|salarial(es)?|expectativa|sueldo|disponibilidad)\b/i;
@@ -1577,7 +1588,7 @@ export async function answerForm(
 }> {
   const filled: FilledField[] = fields.map((f) => {
     // A consent stays yours, unless you already decided this exact one on an earlier form.
-    if (YOUR_CALL.test(f.label) && !isNonCompete(f.label) && !c.learned?.[learnKey(f.label)])
+    if (YOUR_CALL.test(f.label) && !isNonCompete(f.label) && !isPayQ(f.label) && !c.learned?.[learnKey(f.label)])
       return { ...f, value: '', by: 'you', note: 'a legal consent: your decision' };
     if (TAKE_HOME.test(f.label) && !c.learned?.[learnKey(f.label)])
       return { ...f, value: '', by: 'you', note: 'a take-home: only you can do it' };
@@ -1612,7 +1623,7 @@ export async function answerForm(
   const ask = filled.filter(
     (f) =>
       f.by === 'you' &&
-      (!YOUR_CALL.test(f.label) || isNonCompete(f.label)) &&
+      (!YOUR_CALL.test(f.label) || isNonCompete(f.label) || isPayQ(f.label)) &&
       !TAKE_HOME.test(f.label) &&
       f.type !== 'file' &&
       !(noAi && !f.options?.length) &&

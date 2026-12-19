@@ -2735,6 +2735,7 @@
             q.required &&
             !answered(q) &&
             CONSENTISH.test(consentText(q)) &&
+            !radarPreflight.notConsent(consentText(q)) &&
             radarPreflight.consentClass(consentText(q)) !== 'arbitration' &&
             !FALSE_FACT.test(q.label + ' ' + blockText(q.el))
           ) {
@@ -2747,6 +2748,7 @@
             q.required &&
             !answered(q) &&
             CONSENTISH.test(consentText(q)) &&
+            !radarPreflight.notConsent(consentText(q)) &&
             radarPreflight.consentClass(consentText(q)) !== 'arbitration' &&
             !FALSE_FACT.test(q.label + ' ' + blockText(q.el))
           ) {

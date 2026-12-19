@@ -22,6 +22,7 @@ type Helpers = {
   followUp: (label: string) => string;
   bareNumber: (text: string) => string;
   noAiRule: (text: string) => string;
+  notConsent: (label: string) => boolean;
   aiConsent: (label: string) => boolean;
   startDay: (now?: Date) => Date;
 };
@@ -157,6 +158,15 @@ describe('a form that asks for no AI help', () => {
       for (const t of asks) expect(rule(t), t).not.toBe('');
       for (const t of fine) expect(rule(t), t).toBe('');
     }
+  });
+});
+
+describe('a pay question that shares a word with a consent', () => {
+  it('is not a consent, unless it asks you to agree', () => {
+    expect(h.notConsent('What are your expectations in terms of compensation?')).toBe(true);
+    expect(h.notConsent('Are you bound by a non-compete agreement?')).toBe(true);
+    expect(h.notConsent('I agree to the compensation terms')).toBe(false);
+    expect(h.notConsent('I accept the terms and privacy policy')).toBe(false);
   });
 });
 

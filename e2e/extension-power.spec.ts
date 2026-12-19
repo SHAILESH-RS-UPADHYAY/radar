@@ -390,3 +390,14 @@ test('a form that asks for no AI help: facts in, the writing under NEEDS YOU, th
   await expect(job.locator('.hud')).toContainText('fuse waits', { timeout: 15_000 });
   await expect(job.locator('#w')).toHaveValue('');
 });
+
+test('a pay question is never answered like a consent', async () => {
+  const label = 'What are your expectations in terms of compensation?';
+  const { job } = await hack(
+    `${NAME}<label for="p">${label}</label><input id="p" name="p" required><input type="file" id="resume">`,
+    [ME],
+    { resume: PDF, asked: [label] },
+  );
+  await expect(job.locator('.hud')).toContainText('fuse waits', { timeout: 15_000 });
+  await expect(job.locator('#p')).toHaveValue('');
+});

@@ -32,6 +32,15 @@
     return hit ? hit[0] : 'other';
   }
 
+  /**
+   * Not a consent, whatever words it shares with one: a question about pay ("expectations in terms of compensation",
+   * PriceLabs) or about a non-compete agreement. Only "I agree …" wording keeps it one.
+   */
+  const notConsent = (label) =>
+    /\b(salary|compensation|ctc|remuneration|pay (range|expectation)|lpa)\b|non[- ]?compet|non[- ]?solicit|restrictive (covenant|agreement)/i.test(
+      label || '',
+    ) && !/\b(i|you) (hereby )?(agree|consent|acknowledge|confirm|certify|accept)\b/i.test(label);
+
   const short = (s) => (s.length > 60 ? s.slice(0, 57) + '…' : s);
 
   // RADAR's own panel words are never an answer. On 8 Dec 2026 browser autofill typed "RADAR" into the panel's boxes,
@@ -261,6 +270,7 @@
     preflight,
     captchaIn,
     consentClass,
+    notConsent,
     isPanelText,
     localPhone,
     namesPlace,
