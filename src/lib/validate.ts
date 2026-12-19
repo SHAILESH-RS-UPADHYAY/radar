@@ -66,6 +66,8 @@ const EMPTY_KIT: ApplicationKit = {
   cover_letter: '',
   deal_breakers: '',
   languages: '',
+  education_start: '',
+  education_end: '',
 };
 
 /** How a question is remembered: the same words, whatever their case, punctuation or asterisks. */
@@ -108,6 +110,8 @@ export function cleanKit(input: unknown): ApplicationKit {
               : 120,
       );
   }
+  for (const k of ['education_start', 'education_end'] as const)
+    if (!/^(19|20)\d{2}-(0[1-9]|1[0-2])$/.test(kit[k])) kit[k] = '';
   // What you taught RADAR on forms (never the panel's own words, which browser autofill once fed back): kept through every save, so a Settings edit never forgets it.
   if (o.learned && typeof o.learned === 'object') {
     const learned = Object.entries(o.learned as Record<string, unknown>)

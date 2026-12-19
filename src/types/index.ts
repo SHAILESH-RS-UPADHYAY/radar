@@ -134,6 +134,9 @@ export interface ApplicationKit {
   deal_breakers: string;
   /** Comma-separated languages you work in; a posting demanding another is ruled out. Empty = gate off. */
   languages: string;
+  /** When your degree began and ended, as "2022-08". Fills every form's education dates. */
+  education_start: string;
+  education_end: string;
   /** Answers you taught RADAR from a form ("What is your current salary?" → "12 LPA"), by question. */
   learned?: Record<string, string>;
 }

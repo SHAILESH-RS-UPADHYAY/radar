@@ -48,6 +48,9 @@ export interface Candidate {
   veteranStatus: string;
   disabilityStatus: string;
   voiceNotes: string;
+  /** Your degree's first and last month, as "2022-08". */
+  educationStart?: string;
+  educationEnd?: string;
   experienceYears: number | null;
   skills: string[];
   targetRoles: string[];
@@ -586,6 +589,59 @@ export function visaFor(location: string | null | undefined): string {
   return 'an employer-sponsored work visa';
 }
 
+const MONTHS = 'January February March April May June July August September October November December'.split(' ');
+const EDUCATION =
+  /\b(education|schools?|university|college|degree|bachelor'?s?|course|graduat\w*|passing|pass(ed)?[- ]?out)\b/;
+const EDU_START = /\b(start\w*|beg[ai]n\w*|enrol\w*|join\w*|admission)\b|^education: from\b/;
+const EDU_END = /\b(end\w*|until|finish\w*|complet\w*|graduat\w*|passing|pass(ed)?[- ]?out)\b|^education: to\b/;
+
+/**
+ * Your degree's dates, in the shape the box wants: a month, a year, or both. The extension puts "Education" before a
+ * bare "Start date month" that sits under a School box, so a job's dates never get these. Pure.
+ */
+export function educationDate(
+  field: Pick<FormField, 'label' | 'options' | 'help'>,
+  c: Pick<Candidate, 'educationStart' | 'educationEnd'>,
+): string {
+  const q = field.label.toLowerCase();
+  if (
+    !EDUCATION.test(q) ||
+    /high school|secondary|\b(10th|12th|hsc|ssc)\b|years of|how many|master|ph\.?d|doctora/.test(q) ||
+    YES_NO_QUESTION.test(learnKey(q)) ||
+    q.split(/\s+/).length > 14
+  )
+    return '';
+  const dated =
+    /\b(date|dates|month|year|when|period|duration)\b/.test(q) || /^education: (start|end|from|to)\b/.test(q);
+  if (!dated) return '';
+  const part = (iso = '') => {
+    if (!iso) return '';
+    const [year, m] = iso.split('-');
+    const month = MONTHS[Number(m) - 1];
+    const asksMonth = /\bmonth\b/.test(q);
+    const asksYear = /\byear\b/.test(q);
+    if (field.options?.length) {
+      const o = field.options.map((x) => x.trim().toLowerCase());
+      const is = (...want: string[]) => field.options![o.findIndex((x) => want.includes(x))];
+      return (
+        is(`${month} ${year}`.toLowerCase(), `${month.slice(0, 3)} ${year}`.toLowerCase(), `${m}/${year}`) ||
+        (!asksMonth && is(year)) ||
+        (!asksYear && is(month.toLowerCase(), month.slice(0, 3).toLowerCase(), m, String(Number(m)))) ||
+        ''
+      );
+    }
+    if (asksMonth && !asksYear) return month;
+    if (asksYear && !asksMonth) return year;
+    return /mm\s*\/\s*yyyy/i.test(`${field.label} ${field.help || ''}`) ? `${m}/${year}` : `${month} ${year}`;
+  };
+  const [start, end] = [EDU_START.test(q), EDU_END.test(q)];
+  if ((start && end) || /\b(dates|period|duration)\b/.test(q)) {
+    const both = [part(c.educationStart), part(c.educationEnd)];
+    return both.every(Boolean) && !field.options?.length ? both.join(' to ') : '';
+  }
+  return start ? part(c.educationStart) : end ? part(c.educationEnd) : '';
+}
+
 export function fillFromProfile(
   field: FormField,
   c: Candidate,
@@ -605,6 +661,8 @@ export function fillFromProfile(
 
   // A cover-letter upload is left for the letter RADAR writes (a "Motivation letter" upload got the resume before).
   if (field.type === 'file') return isCoverLetter(field) ? null : { value: 'resume.pdf', note: 'your resume PDF' };
+  const studied = educationDate(field, c);
+  if (studied) return { value: studied, note: 'your degree dates' };
   // Sponsorship depends on where the job is, so it outranks an answer taught on another form.
   if (/sponsor/.test(label)) {
     let need = sponsorshipFor(job.location, c.needsSponsorship);

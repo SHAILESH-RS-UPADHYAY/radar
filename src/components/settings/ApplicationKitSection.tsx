@@ -41,6 +41,13 @@ const GROUPS: { title: string; fields: [TextKey, string, string][] }[] = [
     ],
   },
   {
+    title: 'DEGREE',
+    fields: [
+      ['education_start', 'DEGREE STARTED', '2022-08'],
+      ['education_end', 'DEGREE ENDED', '2026-05'],
+    ],
+  },
+  {
     title: 'GATE · NEVER SHOW ME',
     fields: [
       ['deal_breakers', 'DEAL-BREAKERS', 'crypto, night shift, unpaid'],

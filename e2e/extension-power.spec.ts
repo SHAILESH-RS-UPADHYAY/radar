@@ -84,6 +84,8 @@ async function inPanel(expression: string) {
 }
 
 interface Said {
+  id?: number;
+  fields?: { name: string; label: string }[];
   question?: string;
   answer?: string;
   type: string;
@@ -536,4 +538,35 @@ test("SmartRecruiters' city list closes on a pick, and +91 is not typed twice", 
   await expect(job.locator('#alt')).toHaveValue('9792263924', { timeout: 20_000 });
   await expect(job.locator('#city input')).toHaveValue('Chandigarh, Chandigarh, India', { timeout: 20_000 });
   await expect(job.locator('#city [role="option"]')).toHaveCount(0);
+});
+
+test('education dates are asked as education, and a month and a year go into their own boxes', async () => {
+  const month = (id: string) =>
+    `<select id="${id}" name="${id}"><option value="">Select</option><option>May</option><option>August</option></select>`;
+  const { radar, job } = await hack(
+    `${NAME}<label for="t">Job title</label><input id="t" value="Engineer">
+     <label for="j">Start date year</label><input id="j" type="number">
+     <label for="s">School</label><input id="s" value="Chandigarh University">
+     <label for="sm">Start date month</label>${month('sm')}<label for="sy">Start date year</label><input id="sy" type="number">
+     <label for="em">End date month</label>${month('em')}<label for="ey">End date year</label><input id="ey" type="number">
+     <input type="file" id="resume">`,
+    [ME],
+  );
+  await expect.poll(async () => (await said(radar, 'questions')).length, { timeout: 20_000 }).toBeGreaterThan(0);
+  const [asked] = await said(radar, 'questions');
+  expect(asked.fields!.map((f) => f.label)).toEqual([
+    'Employment: Start date year',
+    'Education: Start date month',
+    'Education: Start date year',
+    'Education: End date month',
+    'Education: End date year',
+  ]);
+  const values = ['', 'August', '2022', 'May', '2026'];
+  const fields = asked.fields!.map((f, i) => ({ ...f, value: values[i] }));
+  await tell(radar, { type: 'arm', matchId: 'm1', more: { id: asked.id, packet: { radar: 1, job: 'Acme', fields } } });
+  await expect(job.locator('#ey')).toHaveValue('2026', { timeout: 20_000 });
+  await expect(job.locator('#sm')).toHaveValue('August');
+  await expect(job.locator('#sy')).toHaveValue('2022');
+  await expect(job.locator('#em')).toHaveValue('May');
+  await expect(job.locator('#j')).toHaveValue('');
 });

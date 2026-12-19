@@ -94,6 +94,21 @@
     return digits || s;
   }
 
+  /**
+   * Whose date a bare "Start date month" is: 'Education: ' under a School or Degree box, 'Employment: ' under a Company or
+   * Title one, '' when the form does not say. `before` = the labels above it, nearest first (Sigmoid, 2026-12-19).
+   */
+  function dateSection(label, before) {
+    const l = String(label || '').toLowerCase();
+    if (!/^\W*(start|end|from|to|month|year)\b/.test(l) || l.split(/\s+/).length > 5) return '';
+    for (const b of before.slice(0, 10)) {
+      if (/\b(school|university|college|institution|degree|discipline|major|field of study)\b/i.test(b))
+        return 'Education: ';
+      if (/\b(company|employer|organi[sz]ation|job title|title|position|role)\b/i.test(b)) return 'Employment: ';
+    }
+    return '';
+  }
+
   /** A suggestion that names the city you typed, as a whole word: "Chandigarh" in "Chandigarh, Chandigarh, India". */
   function namesPlace(option, city) {
     const n = (x) =>
@@ -274,6 +289,7 @@
     isPanelText,
     localPhone,
     namesPlace,
+    dateSection,
     matchingChoices,
     fileName,
     fuseClock,

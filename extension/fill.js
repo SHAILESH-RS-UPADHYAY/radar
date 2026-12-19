@@ -1314,6 +1314,17 @@
   const sentToRadar = new Set(); // labels already asked in this tab: never twice
 
   /** Ask RADAR about the open questions it has not seen; fill its answers. Returns how many were filled. */
+  /** The question as RADAR should read it: a bare "Start date month" says whose date it is. */
+  const askedAs = (q) => {
+    const all = questions();
+    const at = all.findIndex((x) => x.el === q.el);
+    const above = all
+      .slice(0, Math.max(at, 0))
+      .reverse()
+      .map((x) => x.label);
+    return radarPreflight.dateSection(q.label, above) + q.label;
+  };
+
   async function askRadar(packet, hud) {
     const known = (packet.asked || []).map(norm);
     const isKnown = (l) =>
@@ -1355,7 +1366,7 @@
         id,
         fields: [...byName].map(([name, q]) => ({
           name,
-          label: q.label.slice(0, 600),
+          label: askedAs(q).slice(0, 600),
           type: q.kind === 'text' && ['email', 'tel', 'url'].includes(q.el.type) ? q.el.type : TYPE[q.kind],
           required: q.required,
           ...(q.options && q.options.length ? { options: q.options.slice(0, 200).map((o) => o.slice(0, 300)) } : {}),
@@ -2925,7 +2936,7 @@
       if (q && (q.kind === 'text' || q.kind === 'textarea')) setValue(q.el, value);
       else if (q && !answered(q)) await exclusive(() => answer(q, [value]));
       else if (!q) await ask({ type: 'teach-frames', question, value }); // it lives in an embedded form
-      const saved = await ask({ type: 'learn', question, answer: value });
+      const saved = await ask({ type: 'learn', question: q ? askedAs(q) : question, answer: value });
       const about = `"${question.slice(0, 48)}"`;
       if (!saved || !saved.ok) hud.log('YOU', `${about} is in the form, but RADAR could not save it`, 'you');
       else if (saved.later) hud.log('OK', `${about} is kept: RADAR learns it when you next open RADAR`, 'ok');

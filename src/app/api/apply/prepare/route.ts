@@ -142,6 +142,8 @@ export async function POST(req: NextRequest) {
     pronouns: kit?.pronouns || '',
     veteranStatus: kit?.veteran_status || '',
     disabilityStatus: kit?.disability_status || '',
+    educationStart: kit?.education_start || '',
+    educationEnd: kit?.education_end || '',
     voiceNotes: kit?.voice_notes || '',
     learned: kit?.learned || {},
     experienceYears: profile.is_fresher ? 0 : profile.experience_years,

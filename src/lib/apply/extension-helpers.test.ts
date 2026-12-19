@@ -13,6 +13,7 @@ type Clock = {
 type Helpers = {
   localPhone: (p: string) => string;
   namesPlace: (option: string, city: string) => boolean;
+  dateSection: (label: string, before: string[]) => string;
   matchingChoices: (options: string[], values: string[]) => string[];
   fileName: (name: string, kind: 'resume' | 'cover') => string;
   fuseClock: (ms: number, now?: number) => Clock;
@@ -47,6 +48,16 @@ describe('city picker', () => {
     expect(h.namesPlace('Chandigarh University', 'Chandigarh')).toBe(true);
     expect(h.namesPlace('Chandigarhpur', 'Chandigarh')).toBe(false);
     expect(h.namesPlace('New York', 'Chandigarh, India')).toBe(false);
+  });
+});
+
+describe('a bare start or end date', () => {
+  it('belongs to the nearest school or job above it', () => {
+    const school = ['Start date month', 'Discipline', 'Degree', 'School', 'Email'];
+    expect(h.dateSection('Start date year', school)).toBe('Education: ');
+    expect(h.dateSection('End date', ['Title', 'Company name', ...school])).toBe('Employment: ');
+    expect(h.dateSection('Start date', ['Phone', 'Email'])).toBe('');
+    expect(h.dateSection('Earliest start date', school)).toBe('');
   });
 });
 

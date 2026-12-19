@@ -773,3 +773,26 @@ describe('batch 04 (2026-12-19)', () => {
     ).toEqual([]);
   });
 });
+
+describe('education dates', () => {
+  const c = person({ educationStart: '2022-08', educationEnd: '2026-05' });
+  const fill = (label: string, over: object = {}) =>
+    fillFromProfile({ name: 'q', label, type: 'text', required: true, ...over }, c, '')?.value;
+  it('gives the month, the year or both, as the box asks', () => {
+    expect(fill('Education: Start date month')).toBe('August');
+    expect(fill('Education: Start date year')).toBe('2022');
+    expect(fill('Education: End date month')).toBe('May');
+    expect(fill('Education: End date year')).toBe('2026');
+    expect(fill('Graduation date')).toBe('May 2026');
+    expect(fill('When did you graduate from university?')).toBe('May 2026');
+    expect(fill('University start date', { help: 'MM/YYYY' })).toBe('08/2022');
+    expect(fill('Dates attended college')).toBe('August 2022 to May 2026');
+    expect(fill('Education: End month', { type: 'select', options: ['Jan', 'May', 'Aug'] })).toBe('May');
+    expect(fill('Graduation year', { type: 'select', options: ['2025', '2026', '2027'] })).toBe('2026');
+  });
+  it("never gives them to a job's dates, a high school or another question", () => {
+    for (const label of ['Start date month', 'Employment: Start date month', 'High school graduation year'])
+      expect(fill(label) ?? '', label).not.toMatch(/2022|2026|August|May/);
+    expect(fill('Are you a 2027 graduate?') ?? '').not.toMatch(/2026/);
+  });
+});
