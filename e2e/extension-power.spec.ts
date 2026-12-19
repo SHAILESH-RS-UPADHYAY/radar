@@ -483,3 +483,57 @@ test('a NEEDS YOU answer is saved on change and on leaving the box, not only on 
   await tell(next, { type: 'pending-adopt' });
   await expect.poll(async () => (await said(next, 'learn')).map((e) => e.answer)).toEqual(['bash']);
 });
+
+test("SmartRecruiters' city list closes on a pick, and +91 is not typed twice", async () => {
+  const { job } = await hack(
+    `${NAME}<div id="city"></div><div id="phone"></div>
+     <div><label for="alt">Mobile</label><span>+91</span><input id="alt" name="alt" type="tel"></div>
+     <input type="file" id="resume">`,
+    [ME],
+    { asked: ['City', 'Phone number', 'Mobile'] },
+  );
+  // Built as SmartRecruiters does: the list in its own shadow root, the picking heard on the component around it.
+  await job.evaluate(() => {
+    const part = (at: Element, tag: string, html: string) => {
+      const host = at.appendChild(document.createElement(tag));
+      host.attachShadow({ mode: 'open' }).innerHTML = html;
+      return host;
+    };
+    const city = part(document.querySelector('#city')!, 'spl-autocomplete', '<input id="c"><div id="list"></div>');
+    city.setAttribute('label', 'City');
+    const input = city.shadowRoot!.querySelector('input')!;
+    const list = city.shadowRoot!.querySelector('#list')!;
+    let picked = '';
+    input.addEventListener('input', () => {
+      const typed = input.value.toLowerCase();
+      list.innerHTML = '';
+      for (const name of ['Chandigarh, Chandigarh, India', 'Mohali, Punjab, India'])
+        if (typed && name.toLowerCase().startsWith(typed.split(',')[0]))
+          part(list, 'spl-option', `<div role="option">${name}</div>`);
+    });
+    city.addEventListener('click', (e) => {
+      const option = e.composedPath().find((n) => (n as Element).getAttribute?.('role') === 'option') as Element;
+      if (!option) return;
+      picked = input.value = option.textContent!;
+      list.innerHTML = '';
+    });
+    input.addEventListener('blur', () => setTimeout(() => (input.value = picked), 100));
+    const phone = part(
+      document.querySelector('#phone')!,
+      'spl-phone',
+      '<button type="button" class="picker"></button><input type="tel" aria-label="Phone number">',
+    );
+    part(phone.shadowRoot!.querySelector('button')!, 'spl-flag', '<span>+91</span>');
+  });
+  const radar = ctx.pages().find((p) => p.url() === RADAR_DASHBOARD)!;
+  const fields = [
+    { name: 'x1', label: 'City', type: 'text', required: true, value: 'Kharar' },
+    { name: 'x2', label: 'Phone number', type: 'tel', required: true, value: '+919792263924' },
+    { name: 'alt', label: 'Mobile', type: 'tel', required: true, value: '+919792263924' },
+  ];
+  await tell(radar, { type: 'arm', matchId: 'm1', packet: { radar: 1, job: 'Acme', fields } });
+  await expect(job.locator('#phone input')).toHaveValue('9792263924', { timeout: 40_000 });
+  await expect(job.locator('#alt')).toHaveValue('9792263924', { timeout: 20_000 });
+  await expect(job.locator('#city input')).toHaveValue('Chandigarh, Chandigarh, India', { timeout: 20_000 });
+  await expect(job.locator('#city [role="option"]')).toHaveCount(0);
+});

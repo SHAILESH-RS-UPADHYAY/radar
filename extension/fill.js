@@ -603,7 +603,7 @@
     while ((proto = Object.getPrototypeOf(proto)) && !(desc = Object.getOwnPropertyDescriptor(proto, 'value')));
     if (desc && desc.set) desc.set.call(el, value);
     else el.value = value;
-    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
     el.dispatchEvent(new Event('change', { bubbles: true }));
   }
 
@@ -620,9 +620,11 @@
     el.dispatchEvent(new Event('blur', { bubbles: true }));
   }
 
+  // Composed, as a person's click is: SmartRecruiters' city list hears a click outside the option's shadow root, so the
+  // click never reached it and the list stayed open (Indegene, 2026-12-19).
   const clickLike = (el) => {
     for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'])
-      el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window }));
+      el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, composed: true, view: window }));
   };
 
   // A Yes/No button can be a submit button of the form (Ashby's are): its click must never submit the application.
@@ -699,6 +701,14 @@
       hit.scrollIntoView({ block: 'nearest' });
       clickLike(hit);
       await sleep(200);
+      // A place list still open did not take the click: its own keys, then Escape, so it never covers the next field.
+      if (loose && hit.isConnected && visible(hit))
+        for (const key of ['ArrowDown', 'Enter', 'Escape']) {
+          if (!hit.isConnected || !visible(hit)) break;
+          const keyCode = { ArrowDown: 40, Enter: 13, Escape: 27 }[key];
+          input.dispatchEvent(new KeyboardEvent('keydown', { key, keyCode, bubbles: true, composed: true }));
+          await sleep(150);
+        }
       return true;
     };
 
@@ -1073,7 +1083,10 @@
         const pick = questionOf(code.ctrl);
         if (pick && !userTyped.has(pick.el)) await answer(pick, [country]);
       }
-      if (code && (code.shows || countryCodeBeside(q.el)?.shows)) text = radarPreflight.localPhone(text);
+      const now = code && countryCodeBeside(q.el);
+      // A picker left on another country's code keeps the full number: without it the number would be a wrong one.
+      if (now && now.shows && !(dial && /\+\d/.test(now.text) && !now.text.includes('+' + dial)))
+        text = radarPreflight.localPhone(text);
       // An Indian number in a box made for 10 digits (maxlength 10, "10-digit mobile") takes the 10 digits only.
       else if (
         /^\+?91/.test(text.replace(/[\s()-]/g, '')) &&
@@ -1081,6 +1094,10 @@
       )
         text = text.replace(/\D/g, '').slice(-10);
       await typeInto(q.el, text);
+      // A box that puts the code in front by itself: "+91" and "+9198…" make "+91 9198…".
+      const typed = q.el.value.replace(/\D/g, '');
+      if (dial && typed.startsWith(dial + dial) && typed.length > dial.length + 10)
+        await typeInto(q.el, radarPreflight.localPhone(text));
       // A box that keeps only digits turned "USD 40k a year" into "40" (Serko's Workable salary, 2026-12-10): give it
       // the whole number instead.
       if (/^\d+$/.test(q.el.value) && /\d\s*k\b/i.test(text) && q.el.value !== text) {
@@ -1098,6 +1115,12 @@
    * The country-code control beside a phone box (Greenhouse's Country list, SmartRecruiters' dial-code picker), or
    * null when the box stands alone. `shows` tells whether it holds a country now.
    */
+  const deepText = (n) =>
+    n.nodeType === 3
+      ? n.nodeValue
+      : /^(style|script|svg)$/i.test(n.nodeName)
+        ? ''
+        : [...(n.shadowRoot ? n.shadowRoot.childNodes : []), ...n.childNodes].map(deepText).join('');
   const CODE_CTRL = /country|dial|flag|calling.?code|phone.?code|\biti\b/i;
   function countryCodeBeside(el) {
     let node = el;
@@ -1107,13 +1130,20 @@
       if (!node || deepAll(node, FIELD).filter(isShown).length > 3) break;
       const others = deepAll(node, 'select, button, [role="combobox"], input').filter((c) => c !== el && isShown(c));
       const said = (c) =>
-        c.tagName === 'SELECT' ? (c.selectedOptions[0] || {}).textContent || '' : c.textContent || c.value || '';
+        c.tagName === 'SELECT' ? (c.selectedOptions[0] || {}).textContent || '' : deepText(c) || c.value || '';
       const ctrl = others.find(
         (c) =>
           /\+\d{1,4}\b/.test(said(c)) ||
           CODE_CTRL.test(`${c.className} ${c.name || ''} ${c.id} ${c.getAttribute('aria-label') || ''}`),
       );
-      if (!ctrl) continue;
+      if (!ctrl) {
+        // No picker, only the code written beside the box.
+        const code = deepAll(node, '*').find(
+          (e) => e !== el && !e.children.length && isShown(e) && /^\s*\(?\+\d{1,4}\)?\s*$/.test(e.textContent),
+        );
+        if (code) return { ctrl: code, shows: true, text: code.textContent };
+        continue;
+      }
       const shows =
         /\+\d{1,4}\b/.test(said(ctrl)) ||
         (ctrl.tagName === 'SELECT' ? selectAnswered(ctrl) : ctrl.tagName === 'INPUT' && comboHasValue(ctrl));
