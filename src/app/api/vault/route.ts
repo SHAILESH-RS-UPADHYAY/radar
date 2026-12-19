@@ -20,6 +20,7 @@ export async function PATCH(req: NextRequest) {
     ids?: unknown;
     status?: unknown;
     resumeVersionId?: unknown;
+    sourceUrl?: unknown;
   } | null;
   const ids = Array.isArray(body?.ids) ? body.ids.filter(isUuid).slice(0, 500) : [];
   const status = body?.status as Status;
@@ -33,6 +34,16 @@ export async function PATCH(req: NextRequest) {
   const version = isUuid(body?.resumeVersionId) ? body.resumeVersionId : null;
   const { updated, error } = await setMatchStatus(createServerClient(), userId, ids, status, version);
   if (error) return NextResponse.json({ error }, { status: 500 });
+  // Where it was sent from (the extension's form tab): kept in the application's notes when they are empty.
+  const src =
+    typeof body?.sourceUrl === 'string' && /^https?:\/\//.test(body.sourceUrl) ? body.sourceUrl.slice(0, 500) : '';
+  if (status === 'applied' && src)
+    await createServerClient()
+      .from('match_scores')
+      .update({ notes: 'Sent from ' + src })
+      .eq('user_id', userId)
+      .in('id', ids)
+      .is('notes', null);
   return NextResponse.json({ updated });
 }
 

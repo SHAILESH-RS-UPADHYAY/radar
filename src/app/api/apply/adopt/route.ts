@@ -16,6 +16,8 @@ const Body = z.object({
   heading: z.string().max(400).default(''),
   siteName: z.string().max(200).default(''),
   text: z.string().max(20000).default(''),
+  // Typed by you (C2 · OPS "add applied job"): wins over what the page suggests.
+  company: z.string().max(200).default(''),
 });
 
 // POST { url, title, heading, siteName, text } — the extension's ↯ RADAR button on a page RADAR did not open: find
@@ -40,7 +42,7 @@ export async function POST(req: NextRequest) {
     return serverError('API /apply/adopt', err);
   }
 
-  const employer = employerFromPage(url, page.siteName, page.title);
+  const employer = page.company.trim() || employerFromPage(url, page.siteName, page.title);
   const title = (page.heading || page.title.split(/\s[|\-–—]\s/)[0] || 'Job at ' + employer).trim().slice(0, 300);
   // Applied already (this posting however it is linked, or the same role at the same company, also when you applied on
   // another site and RADAR read it in Gmail, rejected or not): say so, never twice. FirstWork's Ashby form was sent on

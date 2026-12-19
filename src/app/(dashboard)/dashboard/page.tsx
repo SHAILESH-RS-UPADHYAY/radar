@@ -1,5 +1,7 @@
 'use client';
 
+import { AddApplied } from '@/components/dashboard/AddApplied';
+import { DismissedList } from '@/components/dashboard/DismissedList';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link, { useLinkStatus } from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -925,6 +927,9 @@ export default function DashboardPage() {
     const m = loaded.find((x) => x.id === id);
     if (!m) return;
     const company = m.job.company.name;
+    // Applied is final: never filled or opened again.
+    if (m.status === 'applied')
+      return void setNotice({ tone: 'info', text: `Already applied to ${company} · ${m.job.title}. Not opened.` });
     let url = m.job.form_url || m.job.resolved_url || m.job.apply_url;
     // A board job (Indeed, LinkedIn, 4dayweek…) applies through an account there: look for the same role on the
     // employer's own ATS first, where RADAR can fill it.
@@ -1035,7 +1040,7 @@ export default function DashboardPage() {
           tone: 'info',
           text: e.filled
             ? 'Tab closed after filling · logged as applied.'
-            : 'Tab closed · job dismissed, RADAR will not open it again.',
+            : 'Tab closed with nothing filled · job dismissed. Undo it under C2 · OPS → DISMISSED.',
         });
         if (runMatch?.id === e.matchId) nextRun();
       }
@@ -1954,6 +1959,11 @@ export default function DashboardPage() {
               <PageTitle kicker="// C2 · OPS" title="Command & control">
                 Every application, where it stands, and what RADAR has noticed since you applied.
               </PageTitle>
+              <AddApplied
+                api={api}
+                onAdded={(text) => (setNotice({ tone: 'ok', text }), tellOtherTabs(), void fetchMatches())}
+              />
+              <DismissedList api={api} onRestored={() => (tellOtherTabs(), void fetchMatches())} />
 
               {!opsReady && (
                 <div className="mb-6">

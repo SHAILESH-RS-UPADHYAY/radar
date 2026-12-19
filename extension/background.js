@@ -283,6 +283,7 @@ async function openForm(msg, sender) {
       matchId: msg.matchId,
       tailoredId: msg.tailoredId || null,
       radarTab: sender.tab.id,
+      origin: new URL(sender.tab.url).origin,
     });
     return { ok: true };
   }
@@ -313,6 +314,7 @@ async function openForm(msg, sender) {
     matchId: msg.matchId,
     tailoredId: msg.tailoredId || null,
     radarTab: sender.tab.id,
+    origin: new URL(sender.tab.url).origin,
     armedAt: 0,
     report: null,
     done: false,
@@ -323,6 +325,29 @@ async function openForm(msg, sender) {
   const now = await chrome.tabs.get(tab.id).catch(() => null);
   if (now && now.status === 'complete') inject(tab.id, 0);
   return { ok: true };
+}
+
+// PATCH the match to applied, 3 tries with backoff (a 502 from a deploy, a dropped connection).
+async function markApplied(entry, url) {
+  let error = '';
+  for (const wait of [0, 1500, 4000]) {
+    if (wait) await new Promise((r) => setTimeout(r, wait));
+    try {
+      const res = await fetch(entry.origin + '/api/vault', {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ ids: [entry.matchId], status: 'applied', sourceUrl: url }),
+      });
+      if (res.ok) return { ok: true };
+      error =
+        res.status === 401 ? 'signed out of RADAR: sign in, then press ✓ I SUBMITTED IT again' : 'HTTP ' + res.status;
+      if (res.status < 500) break;
+    } catch (e) {
+      error = String((e && e.message) || e);
+    }
+  }
+  return { ok: false, error };
 }
 
 // A launch still opening its tab: answers that arrive meanwhile wait for it instead of finding no tab.
@@ -437,6 +462,7 @@ const handlers = {
   // The form tab found the posting gone: RADAR says so instead of leaving you with an empty tab.
   async gone(msg, sender) {
     const entry = await read(sender.tab.id);
+    if (entry) await update(sender.tab.id, { gone: true }); // closed by RADAR, not by you: no "closed" verdict
     if (entry) tellRadar(entry, { type: 'gone' });
     // A ZERO-DAY run waits for its tab's verdict: give it one before the tab goes.
     if (entry && entry.auto)
@@ -609,6 +635,15 @@ const handlers = {
     if (!entry || entry.done) return { ok: !!entry, already: !!entry };
     await write(sender.tab.id, { ...entry, done: true });
     tellRadar(entry, { type: 'applied', confirmation: msg.confirmation || null, sent: entry.sent || null });
+    // Saved on the server too, so it reaches C2 · OPS even with no RADAR tab open to pass it on (batch 03: submitted
+    // jobs stayed "new"). The answer goes back to the panel, which shows a failure.
+    if (entry.matchId && entry.origin) {
+      const saved = await markApplied(entry, sender.tab.url);
+      if (!saved.ok) {
+        await write(sender.tab.id, { ...entry, done: false });
+        return { ok: false, error: saved.error };
+      }
+    }
     if (sender.frameId !== 0) tellPage(sender.tab.id, { type: 'frame-report', done: true });
     return { ok: true };
   },
@@ -716,10 +751,10 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
 chrome.tabs.onRemoved.addListener(async (tabId) => {
   const entry = await read(tabId);
   await chrome.storage.session.remove(key(tabId));
-  if (!entry || entry.done || entry.auto || !entry.matchId) return;
+  if (!entry || entry.done || entry.gone || entry.auto || !entry.matchId) return;
   const others = await tabsForMatch(entry.matchId);
   if (others.length) return; // the same job is still open in another tab (an Apply that opened a new one)
-  tellRadar(entry, { type: 'closed', filled: entry.report || entry.packet?.fields?.length ? 1 : 0 });
+  tellRadar(entry, { type: 'closed', filled: entry.report && entry.report.lines?.length ? 1 : 0 });
 });
 
 // An Apply button that opens the employer's form in a new tab: that tab is RADAR's too, with the same answers.

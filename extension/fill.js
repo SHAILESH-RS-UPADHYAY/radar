@@ -1312,10 +1312,14 @@
   // =====================================================================================================
 
   const CONFIRM =
-    /thanks? (you )?for (applying|your application|submitting)|application (has been |was |is )?(submitted|received|sent|complete)|we('ve| have) (received|got) your application|successfully (submitted|applied)|you('ve| have) (successfully )?applied|application submitted/gi;
+    /thanks? (you )?for (applying|your application|submitting)|application (has been |was |is )?(submitted|received|sent|complete)|we('ve| have) (received|got) your application|(successfully|been) submitted|successfully applied|your application (is|was) (on its way|in)|you('ve| have) (successfully )?applied|application submitted/gi;
   const confirmations = () => (pageText().match(CONFIRM) || []).length;
   const pageText = () => (document.body && document.body.innerText.slice(0, 20000)) || '';
-  const confirmedPath = () => /\/(thanks|thank-you|confirmation|submitted)(\/|$|\?)/i.test(location.pathname);
+  // Lever /thanks, SmartRecruiters /success (also .../confirmation), Greenhouse /confirmation, Zoho "Success".
+  const confirmedPath = () =>
+    /\/(thanks|thank-you|thankyou|confirmation|submitted|success|application-submitted)(\/|$|\?)/i.test(
+      location.pathname,
+    );
   // How many confirmation phrases the page had while you filled it: only a new one counts.
   let textBefore = 0;
   let fieldsBefore = 0;
@@ -2045,6 +2049,15 @@
   // =====================================================================================================
 
   const LOGGED = 'Logged in RADAR · C2 · OPS. RADAR now watches for the reply.';
+  // The server's answer to a send: logged, or why not (it was retried 3 times), so a lost save is never silent.
+  function logged(hud, res) {
+    if (res && res.ok) return hud.done(LOGGED);
+    hud.log(
+      'ERR',
+      'not saved in RADAR: ' + ((res && res.error) || 'no answer from RADAR') + ' · press ✓ I SUBMITTED IT to retry',
+      'err',
+    );
+  }
   const PDF = {
     attached: (p) => [`${fileFor('resume', (p.resume || keptPdf).name)} attached`, 'ok'],
     kept: () => ['a resume is already attached', 'ok'],
@@ -2138,7 +2151,7 @@
       if (!armedAt || Date.now() - armedAt > 5 * 60_000 || !confirmed()) return;
       clearInterval(watch);
       const res = await ask({ type: 'submitted' });
-      if (hud && res && res.ok) hud.done(LOGGED);
+      if (hud) logged(hud, res);
     }, 900);
   }
 
@@ -2381,7 +2394,7 @@
       if (confirmed()) {
         const text = (pageText().match(CONFIRM) || [''])[0];
         const res = await ask({ type: 'submitted', confirmation: { url: location.href, text } });
-        if (res && res.ok) hud.done(LOGGED);
+        logged(hud, res);
         return;
       }
       // Greenhouse may email a one-time code before it accepts: RADAR reads it from your Gmail and types it.
@@ -2454,7 +2467,7 @@
       if (confirmed()) {
         const text = (pageText().match(CONFIRM) || [''])[0];
         const res = await ask({ type: 'submitted', confirmation: { url: location.href, text } });
-        if (hud && res && res.ok) hud.done(LOGGED);
+        if (hud) logged(hud, res);
         return;
       }
       if (captchaNow()) return park(hud, ['a CAPTCHA appeared after Submit: finish it in this tab']);
@@ -2764,7 +2777,7 @@
       }
       learnYours();
       const res = await ask({ type: 'submitted' });
-      if (res && res.ok) hud.done(LOGGED);
+      logged(hud, res);
     });
     // ▼ SUBMIT: a form with every check passing opens the fuse (it burns until you HOLD it, through tab switches; SEND
     // NOW sends at once). It never sends straight away. Otherwise it takes you to the first required question still
@@ -2803,7 +2816,7 @@
     if (entry.armedAt && Date.now() - entry.armedAt < 5 * 60_000 && confirmed()) {
       hud.log('OK', 'employer confirmed the application', 'ok');
       const res = await ask({ type: 'submitted' });
-      if (res && res.ok) hud.done(LOGGED);
+      logged(hud, res);
       return;
     }
     // A frame filled the form before this page finished loading.
@@ -2826,7 +2839,10 @@
     // Fill after the page's own app has taken over its inputs, or it may reset them while hydrating.
     for (let i = 0; i < 40 && document.readyState !== 'complete'; i++) await sleep(250);
     await sleep(400);
-    if (postingGone()) {
+    // Gone only when a rendered page still says so 3 s later: Weekday's blank app shell was read as gone and its tab
+    // closed in 5 s with nothing filled (2026-12-19).
+    const rendered = () => (document.body?.innerText || '').trim().length > 150;
+    if (postingGone() && rendered() && (await sleep(3000), postingGone() && rendered())) {
       hud.state('POSTING GONE', '#FF5555');
       hud.log('ERR', 'this posting no longer exists: the employer took it down', 'err');
       hud.log('SYS', 'reported to RADAR: it leaves your lists, and this tab closes', 'dim');
@@ -2868,7 +2884,7 @@
         if (confirmedPath() || confirmations() > 0) {
           const text = pageText().replace(/\s+/g, ' ').slice(0, 300);
           const res = await ask({ type: 'submitted', confirmation: { url: location.href, text } });
-          if (res && res.ok) return hud.done(LOGGED);
+          if (res && res.ok) return logged(hud, res);
           break;
         }
         await new Promise((r) => setTimeout(r, 1000));
