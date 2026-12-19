@@ -17,6 +17,15 @@ it('never reads an address inside the server network', async () => {
   for (const ip of ['127.0.0.1', '10.0.0.5', '169.254.169.254', '192.168.1.4', '172.20.0.1'])
     expect(await isPublic('https://example.com/', at(ip)), ip).toBe(false);
   expect(await isPublic('http://example.com/', at('93.184.216.34'))).toBe(false);
+  // A public A record does not cover an internal AAAA one (fetch may connect over IPv6).
+  const both = (v6: string) =>
+    (async () => [
+      { address: '93.184.216.34', family: 4 },
+      { address: v6, family: 6 },
+    ]) as unknown as Parameters<typeof isPublic>[1];
+  for (const v6 of ['::1', 'fd00::5', 'fe80::1', '::ffff:169.254.169.254', '::ffff:10.0.0.1'])
+    expect(await isPublic('https://example.com/', both(v6)), v6).toBe(false);
+  expect(await isPublic('https://example.com/', both('2606:2800:220:1::1'))).toBe(true);
   expect(await isPublic('https://169.254.169.254/latest', at('93.184.216.34'))).toBe(false);
 });
 

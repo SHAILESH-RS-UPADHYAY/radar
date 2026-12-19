@@ -25,13 +25,28 @@ for (const [net, bits] of [
   ['224.0.0.0', 3],
 ] as const)
   inside.addSubnet(net, bits, 'ipv4');
+// IPv6: unspecified, loopback, unique local, link-local, multicast, and IPv4-mapped (checked as the IPv4 it maps).
+for (const [net, bits] of [
+  ['::', 128],
+  ['::1', 128],
+  ['fc00::', 7],
+  ['fe80::', 10],
+  ['ff00::', 8],
+] as const)
+  inside.addSubnet(net, bits, 'ipv6');
 
-/** A public https address: every IPv4 its name resolves to is outside the server's network. */
+const internal = ({ address, family }: { address: string; family: number }) => {
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address);
+  if (mapped) return inside.check(mapped[1], 'ipv4');
+  return family === 6 ? inside.check(address, 'ipv6') : inside.check(address, 'ipv4');
+};
+
+/** A public https address: every address its name resolves to (IPv4 and IPv6) is outside the server's network. */
 export async function isPublic(url: string, resolve: typeof lookup = lookup): Promise<boolean> {
   const { protocol, hostname, port } = new URL(url);
   if (protocol !== 'https:' || port || isIP(hostname.replace(/^\[|\]$/g, ''))) return false;
-  const found = await resolve(hostname, { all: true, family: 4 }).catch(() => []);
-  return found.length > 0 && found.every((a) => !inside.check(a.address, 'ipv4'));
+  const found = await resolve(hostname, { all: true }).catch(() => []);
+  return found.length > 0 && !found.some(internal);
 }
 
 async function read(url: string): Promise<string> {

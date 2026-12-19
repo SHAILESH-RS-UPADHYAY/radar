@@ -47,12 +47,18 @@ export interface Prepared {
  * A slow AI step gets `ms`, then one more try with the same time, then an error the form tab shows. The written answers
  * (drafted, then humanized) sat for 40-80 s+ with no end on Greenhouse and Ashby forms.
  */
-export async function withRetry<T>(run: () => Promise<T>, ms: number, what: string): Promise<T> {
-  const once = () =>
-    Promise.race([
-      run(),
-      new Promise<never>((_, no) => setTimeout(() => no(new Error(`${what} took over ${ms / 1000} s`)), ms)),
-    ]);
+export async function withRetry<T>(run: (signal: AbortSignal) => Promise<T>, ms: number, what: string): Promise<T> {
+  // A try that runs out of time is cancelled, so the retry never runs next to it on the server.
+  const once = () => {
+    const stop = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    return Promise.race([
+      run(stop.signal),
+      new Promise<never>((_, no) => {
+        timer = setTimeout(() => (stop.abort(), no(new Error(`${what} took over ${ms / 1000} s`))), ms);
+      }),
+    ]).finally(() => clearTimeout(timer));
+  };
   return once().catch(() => once());
 }
 
@@ -60,13 +66,14 @@ export async function withRetry<T>(run: () => Promise<T>, ms: number, what: stri
 export async function prepareForm(
   api: Api,
   matchId: string,
-  opts: { draft?: boolean; fields?: PageQuestion[] } = {},
+  { signal, ...opts }: { draft?: boolean; fields?: PageQuestion[]; signal?: AbortSignal } = {},
 ): Promise<Prepared> {
   const send = () =>
     api('/api/apply/prepare', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ matchId, ...opts }),
+      signal,
     });
   // A dropped connection ("Failed to fetch", e.g. while a new deploy goes live) gets one more try.
   const res = await send().catch(() => new Promise<Response>((ok) => setTimeout(() => ok(send()), 2500)));
@@ -219,7 +226,7 @@ export async function packForm(
 export async function oneClickApply(
   api: Api,
   job: { matchId: string; url: string; company: string; tabId?: number },
-  draft: () => Promise<Prepared | null> = () => prepareForm(api, job.matchId),
+  draft: (signal?: AbortSignal) => Promise<Prepared | null> = (signal) => prepareForm(api, job.matchId, { signal }),
 ): Promise<void> {
   const { matchId, company } = job;
   launchInExtension({ url: job.url, matchId, tailoredId: null, tabId: job.tabId });
@@ -342,7 +349,7 @@ export async function answerPageQuestions(
 ): Promise<void> {
   try {
     const d = await withRetry(
-      () => prepareForm(api, q.matchId, { fields: q.fields }),
+      (signal) => prepareForm(api, q.matchId, { fields: q.fields, signal }),
       45_000,
       'answering the questions',
     );

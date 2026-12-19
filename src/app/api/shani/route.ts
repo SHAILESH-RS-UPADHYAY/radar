@@ -86,16 +86,27 @@ export async function GET(req: NextRequest) {
   }
 }
 
-// PATCH { ids: match ids, status } — the same move as the Vault (Discovery / Vault / Applied / dismissed)
+// PATCH { ids: match ids, status } — the same move as the Vault, between Discovery, the Vault and dismissed. Never to
+// or from applied: a job is logged as applied only when its form went out, and an application's stage stays.
+const MOVES = ['new', 'saved', 'dismissed'] as const;
 export async function PATCH(req: NextRequest) {
   const userId = tokenUser(req.headers.get('authorization'));
   if (!userId) return fail('Unauthorized', 401);
   const body = (await req.json().catch(() => null)) as { ids?: unknown; status?: unknown } | null;
   const ids = Array.isArray(body?.ids) ? body.ids.filter(isUuid).slice(0, 50) : [];
-  const status = body?.status as Status;
-  if (!ids.length || !STATUSES.includes(status))
-    return fail('Expected { ids: string[], status: new|saved|applied|dismissed }', 400);
-  const { updated, error } = await setMatchStatus(createServerClient(), userId, ids, status);
+  const status = body?.status as (typeof MOVES)[number];
+  if (!ids.length || !MOVES.includes(status))
+    return fail('Expected { ids: string[], status: new|saved|dismissed }', 400);
+  const supabase = createServerClient();
+  const { data: rows, error: readError } = await supabase
+    .from('match_scores')
+    .select('id, status')
+    .eq('user_id', userId)
+    .in('id', ids);
+  if (readError) return serverError('API /shani PATCH', readError);
+  const movable = (rows || []).filter((r) => r.status !== 'applied').map((r) => r.id as string);
+  if (!movable.length) return NextResponse.json({ updated: 0 });
+  const { updated, error } = await setMatchStatus(supabase, userId, movable, status);
   if (error) return serverError('API /shani PATCH', error);
   return NextResponse.json({ updated });
 }
