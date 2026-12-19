@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@/lib/supabase/client';
 import { runScrape } from '@/lib/pipeline/scrape';
 import { matchAllUsers } from '@/lib/pipeline/match';
-import { hideCountryLimited } from '@/lib/pipeline/country';
+import { hideCountryLimited, restoreCountryLimited } from '@/lib/pipeline/country';
 import { retireClosedMatches, reviveReopenedMatches } from '@/lib/pipeline/verify';
 import { isCronAuthorized } from '@/lib/pipeline/cron-auth';
 
@@ -40,6 +40,9 @@ async function handle(req: NextRequest) {
     let countryLimited = 0;
     for (const m of matches) {
       if (Date.now() > deadline - 30_000) break;
+      await restoreCountryLimited(supabase, m.userId).catch((e) =>
+        console.error('[COUNTRY] restore', m.userId, e instanceof Error ? e.message : e),
+      );
       countryLimited += await hideCountryLimited(supabase, m.userId, {
         since: new Date(startedAt - 86_400_000).toISOString(),
       })

@@ -133,11 +133,11 @@ export const isKnownCity = (name: string) => {
 
 const FOREIGN_CITIES = new Set(['San Francisco', 'New York', 'London', 'Toronto', 'Singapore', 'Dubai']);
 const INDIA_PLACES =
-  /\b(india|bharat|karnataka|maharashtra|telangana|tamil nadu|haryana|uttar pradesh|kerala|gujarat|west bengal|punjab|rajasthan|madhya pradesh|odisha|andhra pradesh|goa|indore|lucknow|bhubaneswar|nagpur|mysuru|mysore|visakhapatnam|vizag|surat|vadodara|bhopal|patna|mangaluru|mangalore|trichy|tiruchirappalli|dehradun|nashik)\b/;
+  /\b(india|bharat|karnataka|maharashtra|telangana|tamil nadu|haryana|uttar pradesh|kerala|gujarat|west bengal|punjab|rajasthan|madhya pradesh|odisha|andhra pradesh|goa|indore|lucknow|bhubaneswar|nagpur|mysuru|mysore|visakhapatnam|vizag|surat|vadodara|bhopal|patna|mangaluru|mangalore|trichy|tiruchirappalli|dehradun|nashik|madurai|guwahati|assam|jharkhand|chhattisgarh|ranchi|raipur|vijayawada|kozhikode|calicut|rajkot|ludhiana|amritsar|jodhpur|udaipur|hubli|hubballi|belgaum|belagavi|faridabad|ghaziabad|bihar|uttarakhand|himachal pradesh|chandigarh)\b/;
 // Words that name nowhere in particular. They split a location too: "Remote (APAC)" says nothing, "Remote (United
 // States)" names a place.
 const NOWHERE_IN_PARTICULAR =
-  /\b(remote|anywhere|worldwide|global|international|multiple locations?|various|flexible|hybrid|on-?site|work from home|wfh|apac|asia[- ]pacific|asia)\b/g;
+  /\b(remote|anywhere|worldwide|global|international|multiple locations?|various|flexible|hybrid|on-?site|work from home|wfh|apac|asia[- ]pacific|asia|(?:location )?not specified|unspecified|tbd|to be determined|n\/a|jobs?|locations?)\b/g;
 // Every alias of every Indian city in one pattern, built once: this runs for each job on every scan and render.
 const INDIAN_CITY = new RegExp(
   `(^|[^a-z])(${Object.keys(CITY_ALIASES)

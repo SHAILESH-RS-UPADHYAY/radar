@@ -1,0 +1,114 @@
+import { describe, expect, it } from 'vitest';
+import { abroadPlace, bucket, MAYBE_NOTE, type Rules } from './filters';
+
+const NOW = Date.parse('2026-12-20T00:00:00Z');
+const rules = (over: Partial<Rules> = {}): Rules => ({
+  years: 1,
+  yearsSet: true,
+  maxAgeMs: 14 * 86_400_000,
+  now: NOW,
+  repeats: () => false,
+  offers: new Map(),
+  ...over,
+});
+const match = (job: Record<string, unknown> = {}, over: Record<string, unknown> = {}) => ({
+  id: 'm1',
+  status: 'new',
+  auto_saved: false,
+  notes: null,
+  ...over,
+  jobs: {
+    id: 'j1',
+    title: 'Software Engineer',
+    location: 'Bengaluru, India',
+    work_type: 'onsite',
+    apply_url: 'https://boards.greenhouse.io/acme/jobs/1',
+    posted_at: '2026-12-15T00:00:00Z',
+    experience_required: null,
+    salary_min: null,
+    salary_max: null,
+    salary_currency: null,
+    ...job,
+  },
+});
+const to = (m: ReturnType<typeof match>, r = rules()) => bucket(m, r).to;
+
+describe('which Discovery bucket a job lands in', () => {
+  it('keeps India and remote-anywhere jobs in the main feed, as before', () => {
+    for (const location of [
+      'Bengaluru, India',
+      'Remote - India',
+      'Remote',
+      'Anywhere',
+      'Remote (Worldwide)',
+      'Global',
+      'APAC',
+      'Remote, Asia',
+    ])
+      expect(
+        to(match({ location, work_type: /remote|anywhere|global|apac|asia/i.test(location) ? 'remote' : 'onsite' })),
+        location,
+      ).toBe('main');
+  });
+
+  it('sends on-site, hybrid and one-country remote jobs abroad to MAYBE with the reason', () => {
+    expect(bucket(match({ location: 'Berlin, Germany' }), rules())).toEqual({
+      to: 'maybe',
+      reason: 'On-site in Berlin, Germany, sponsorship not mentioned',
+    });
+    expect(bucket(match({ location: 'London, UK', work_type: 'hybrid' }), rules())).toMatchObject({
+      reason: 'Hybrid in London, UK, sponsorship not mentioned',
+    });
+    expect(bucket(match({ location: 'Remote - United States', work_type: 'remote' }), rules())).toMatchObject({
+      to: 'maybe',
+      reason: 'Remote, United States only, sponsorship not mentioned',
+    });
+  });
+
+  it('keeps a job abroad in the main feed with its badge when the JD offers a visa or relocation', () => {
+    expect(bucket(match({ location: 'Berlin, Germany' }), rules({ offers: new Map([['j1', 'visa']]) }))).toEqual({
+      to: 'main',
+      offer: 'visa',
+    });
+    expect(bucket(match({ location: 'Dublin, Ireland' }), rules({ offers: new Map([['j1', 'relocation']]) }))).toEqual({
+      to: 'main',
+      offer: 'relocation',
+    });
+  });
+
+  it('lists a match the country check noted under MAYBE, and keeps hiding an auto-saved job abroad from the Vault', () => {
+    expect(
+      bucket(
+        match(
+          { location: 'Remote', work_type: 'remote' },
+          { notes: MAYBE_NOTE + 'remote, needs the right to work in the United States' },
+        ),
+        rules(),
+      ),
+    ).toEqual({
+      to: 'maybe',
+      reason: 'remote, needs the right to work in the United States',
+    });
+    expect(to(match({ location: 'Berlin, Germany' }, { status: 'saved', auto_saved: true }))).toBe('abroad');
+    expect(to(match({ location: 'Berlin, Germany' }, { status: 'saved', auto_saved: false }))).toBe('main');
+  });
+
+  it('still hides by the other product rules first', () => {
+    expect(to(match({ posted_at: '2026-11-01T00:00:00Z' }))).toBe('ancient');
+    expect(to(match({ posted_at: '2026-11-01T00:00:00Z' }), rules({ maxAgeMs: 60 * 86_400_000 }))).toBe('main');
+    expect(to(match({ title: 'Account Executive' }))).toBe('sales');
+    expect(to(match({ title: 'Software Engineering Intern' }))).toBe('internship');
+    expect(to(match({ apply_url: 'https://acme.com/' }))).toBe('notAJobPage');
+    expect(to(match({ apply_url: 'https://careers.acme.com/#/positions/42' }))).toBe('main');
+    expect(to(match({ title: 'Senior Staff Engineer' }))).toBe('tooSenior');
+    expect(to(match(), rules({ repeats: () => true }))).toBe('applied');
+    expect(to(match({ title: 'Account Executive', location: 'Berlin, Germany' }, { status: 'applied' }))).toBe('main');
+  });
+});
+
+describe('abroadPlace', () => {
+  it('reads remote locations with slashes and parentheses', () => {
+    expect(abroadPlace('Remote / Canada', 'remote')).toEqual({ remote: true, place: 'Canada' });
+    expect(abroadPlace('Remote (India)', 'remote')).toBeNull();
+  });
+});

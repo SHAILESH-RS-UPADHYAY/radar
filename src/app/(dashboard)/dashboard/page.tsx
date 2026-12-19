@@ -193,13 +193,26 @@ function ShowMore({
 const byRecent = (a: MatchedJob, b: MatchedJob) => (b.status_changed_at || '').localeCompare(a.status_changed_at || '');
 
 /** Discovery's lane picker: DRAGNET (every lane at once) is the default, so no lane's jobs sit out of sight. */
-type LaneTab = Section | 'all';
+type LaneTab = Section | 'all' | 'maybe';
 const SECTIONS: { key: LaneTab; label: string; hint: string }[] = [
   { key: 'all', label: 'DRAGNET', hint: 'every lane at once' },
   { key: 'dream', label: 'DREAM', hint: 'your picked companies' },
   { key: 'recommended', label: 'RECOMMENDED', hint: 'best fits elsewhere' },
   { key: 'startup', label: 'STARTUPS', hint: 'early-stage teams' },
+  // Jobs abroad whose posting says nothing about a visa or relocation (owner, 2026-12-20): kept out of the feed and GHOST.
+  { key: 'maybe', label: 'MAYBE', hint: 'abroad, no visa stated' },
 ];
+/** What each Discovery filter held back, in the words the HIDDEN BY FILTERS panel shows. */
+const HIDDEN_LABELS: Record<string, string> = {
+  applied: 'Applied already',
+  ancient: 'Posted too long ago',
+  tooSenior: 'Asks more years',
+  internship: 'Internship',
+  belowPayFloor: 'Pay under your floor',
+  notAJobPage: 'Not a job page',
+  sales: 'Sales track',
+  abroad: 'Abroad (Vault)',
+};
 
 function EmptyState({
   label,
@@ -338,6 +351,7 @@ export default function DashboardPage() {
   const [vaultFilters, setVaultFilters] = useStoredFilters(VAULT_FILTERS_KEY);
   const [discoveryFilters, setDiscoveryFilters] = useStoredFilters(DISCOVERY_FILTERS_KEY);
   const [opsQuery, setOpsQuery] = useState('');
+  const [hiddenBy, setHiddenBy] = useState<Record<string, number>>({});
   const [seniority, setSeniority] = useState<{ years: number | null; hidden: number; applied: number }>({
     years: null,
     hidden: 0,
@@ -498,6 +512,7 @@ export default function DashboardPage() {
         ghostFillFailed.current = false;
         setMore(data.more || { discovery: null, alerts: null });
         setSeniority({ years: data.years ?? null, hidden: data.tooSenior || 0, applied: data.alreadyApplied || 0 });
+        setHiddenBy(data.hidden || {});
       }
       setVaultSettings(data.settings || null);
       setOpsReady(data.opsReady !== false);
@@ -549,6 +564,12 @@ export default function DashboardPage() {
           hidden: s.hidden + (data.tooSenior || 0),
           applied: s.applied + (data.alreadyApplied || 0),
         }));
+        setHiddenBy((h) => {
+          const sum = { ...h };
+          for (const [k, n] of Object.entries((data.hidden || {}) as Record<string, number>))
+            sum[k] = (sum[k] || 0) + n;
+          return sum;
+        });
       } catch (err) {
         console.warn('[DASHBOARD] load more failed:', err);
         setNotice({ tone: 'alert', text: 'Could not load more matches. Try again in a moment.' });
@@ -796,7 +817,8 @@ export default function DashboardPage() {
     place === 'global' ? 'ANYWHERE' : place === 'remote' ? 'REMOTE' : place === 'mine' ? 'MY CITIES' : place.slice(5);
   const briefing = briefingId ? (loaded.find((m) => m.id === briefingId) ?? null) : null;
 
-  const available = shown.filter((m) => m.status === 'new');
+  const available = shown.filter((m) => m.status === 'new' && !m.maybe);
+  const maybeList = shown.filter((m) => m.status === 'new' && !!m.maybe);
   // The Vault shows only postings that are still open; one the company took down simply drops out.
   // A job RADAR auto-saved whose score fell under your bar leaves the Vault (the next scan moves it back to
   // Discovery for good); what you saved yourself stays.
@@ -821,7 +843,8 @@ export default function DashboardPage() {
   const today = todaysTen(saved, undefined, sunk);
   const archived = applied.filter((m) => CLOSED_STAGES.includes(m.stage || 'applied'));
   const activeOps = applied.filter((m) => !CLOSED_STAGES.includes(m.stage || 'applied'));
-  const laneOf = (key: LaneTab) => (key === 'all' ? available : available.filter((m) => m.section === key));
+  const laneOf = (key: LaneTab) =>
+    key === 'maybe' ? maybeList : key === 'all' ? available : available.filter((m) => m.section === key);
   const inLane = [...laneOf(activeTab)].sort(byScore);
   const discovery = applyFilters(inLane, discoveryFilters);
   // Companies whose other roles Discovery holds back, most first, and how often you applied to each.
@@ -832,12 +855,15 @@ export default function DashboardPage() {
   const heldList = Object.entries(heldBack).sort((a, b) => b[1] - a[1]);
   // OVERCLOCK: the Discovery jobs from 50% up to your bar, the ones a tailored resume can lift into the Vault.
   const candidates = shown
-    .filter((m) => m.status === 'new' && m.job.is_active && m.score >= OVERCLOCK_MIN && m.score < bar)
+    .filter((m) => m.status === 'new' && !m.maybe && m.job.is_active && m.score >= OVERCLOCK_MIN && m.score < bar)
     .sort(byScore);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- a new view starts at its first page, with every company
   useEffect(() => (setPageSize(PAGE), setFocus(null)), [primaryTab, activeTab, route]);
-  const isAuto = (m: MatchedJob) => applyLane(m.job).lane === 'auto';
-  const pile = (list: MatchedJob[]) => (route === 'all' ? list : list.filter((m) => isAuto(m) === (route === 'auto')));
+  // A MAYBE job never goes to GHOST MODE: you decide on those yourself.
+  const isAuto = (m: MatchedJob) => !m.maybe && applyLane(m.job).lane === 'auto';
+  // MAYBE lists every job abroad whatever the pile: none of them is GHOST's.
+  const pile = (list: MatchedJob[]) =>
+    route === 'all' || activeTab === 'maybe' ? list : list.filter((m) => isAuto(m) === (route === 'auto'));
   const piles = (list: MatchedJob[]) => {
     const auto = list.filter(isAuto).length;
     return { auto, you: list.length - auto };
@@ -1307,7 +1333,7 @@ export default function DashboardPage() {
               <aside className={SIDEBAR}>
                 <RouteSwitch value={route} onChange={setRoute} counts={piles(discovery)} />
                 <HudPanel label="LANES" status={available.length + ' NEW'} bodyClassName="p-0">
-                  <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-1">
+                  <div className="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-1">
                     {SECTIONS.map((s) => {
                       const active = activeTab === s.key;
                       return (
@@ -1346,6 +1372,26 @@ export default function DashboardPage() {
                     })}
                   </div>
                 </HudPanel>
+
+                {Object.values(hiddenBy).some((n) => n > 0) && (
+                  <details className="border border-phosphor/15 bg-black/70" data-testid="hidden-by-filters">
+                    <summary className="cursor-pointer px-4 py-3 font-mono text-[11px] font-bold tracking-[0.25em] text-ink/80 hover:text-phosphor">
+                      HIDDEN BY FILTERS · {Object.values(hiddenBy).reduce((a, n) => a + n, 0)}
+                    </summary>
+                    <ul className="border-t border-phosphor/10 px-4 py-3 font-mono text-[11px] text-dim">
+                      {Object.entries(hiddenBy)
+                        .filter(([, n]) => n > 0)
+                        .sort((a, b) => b[1] - a[1])
+                        .map(([k, n]) => (
+                          <li key={k} className="flex justify-between py-0.5">
+                            <span>{HIDDEN_LABELS[k] ?? k}</span>
+                            <span className="text-white/80">{n}</span>
+                          </li>
+                        ))}
+                    </ul>
+                    <p className="px-4 pb-3 text-[11px] text-dim">Counted on the pages loaded so far.</p>
+                  </details>
+                )}
 
                 {inLane.length > 0 && (
                   <FilterRail

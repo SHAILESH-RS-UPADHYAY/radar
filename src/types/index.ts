@@ -74,6 +74,8 @@ export type Stage = (typeof STAGES)[number];
 
 /** GET /api/settings (and POST /api/settings/resume): the editable profile, without resume text or vectors. */
 export interface SettingsProfile {
+  /** Discovery hides new matches posted longer ago than this; null until migration 031. */
+  posting_max_age_days?: number | null;
   full_name: string | null;
   location: string | null;
   is_fresher: boolean;

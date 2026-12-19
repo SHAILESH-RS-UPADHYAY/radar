@@ -58,6 +58,15 @@ export function DiscoveryCard({
                 {job.work_type.toUpperCase()}
               </span>
             )}
+            {job.offer && (
+              <span
+                data-testid="offer-badge"
+                className="border border-hud-cyan/50 px-2 py-1 text-hud-cyan"
+                title="The posting offers this to people moving from abroad"
+              >
+                {job.offer === 'visa' ? 'VISA SPONSOR' : 'RELOCATION'}
+              </span>
+            )}
             {postedTag(match) === 'NEW' && job.is_active && (
               <span className="border border-hud-amber/50 px-2 py-1 text-hud-amber">NEW · APPLY EARLY</span>
             )}
@@ -69,6 +78,11 @@ export function DiscoveryCard({
             className="text-lg font-bold leading-snug text-white sm:text-xl"
           />
           <JobFacts job={job} />
+          {match.maybe && (
+            <p data-testid="maybe-reason" className="mt-2 font-mono text-[11px] text-hud-amber">
+              MAYBE · {match.maybe}
+            </p>
+          )}
           <SkillChips matching={match.matching_skills} missing={match.missing_skills} />
           <p className="mt-4 text-sm leading-relaxed text-dim">
             <span className="text-phosphor">&gt; </span>

@@ -193,7 +193,18 @@ describe('inStrictCity (autopilot)', () => {
 
 describe('locatedInIndia', () => {
   it('reads Indian cities, states and the country, places abroad, and says nothing for remote or unstated', () => {
-    for (const loc of ['Bengaluru', 'Gurgaon, Haryana', 'Remote, India', 'Indore', 'Hybrid - Mohali', 'Pune, MH, IN'])
+    for (const loc of [
+      'Bengaluru',
+      'Gurgaon, Haryana',
+      'Remote, India',
+      'Indore',
+      'Hybrid - Mohali',
+      'Pune, MH, IN',
+      'Guwahati',
+      'Faridabad',
+      'Kozhikode',
+      'Raipur',
+    ])
       expect(locatedInIndia(loc)).toBe(true);
     for (const loc of [
       'London',
@@ -212,6 +223,12 @@ describe('locatedInIndia', () => {
       '',
       null,
       'Multiple locations',
+      // Placeholders boards put in the location box (124 and 88 of the owner's matches read as abroad, 2026-12-20).
+      'Not specified',
+      'Location not specified',
+      'Remote job',
+      'TBD',
+      'N/A',
       'APAC',
       'Remote (APAC)',
       'Remote - Global',

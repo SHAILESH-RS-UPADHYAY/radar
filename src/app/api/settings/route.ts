@@ -1,3 +1,4 @@
+import { AGE_DAYS } from '@/lib/discovery/age';
 import { NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { createServerClient } from '@/lib/supabase/client';
@@ -40,6 +41,7 @@ interface SettingsPatch {
   skills?: unknown;
   vault_min_score?: unknown;
   auto_vault?: unknown;
+  posting_max_age_days?: unknown;
   auto_overclock?: unknown;
   overclock_daily_cap?: unknown;
   dream_companies?: unknown;
@@ -76,6 +78,11 @@ export async function PATCH(req: Request) {
   if (typeof body.vault_min_score === 'number')
     update.vault_min_score = Math.max(0, Math.min(100, Math.round(body.vault_min_score)));
   if (typeof body.auto_vault === 'boolean') update.auto_vault = body.auto_vault;
+  if (body.posting_max_age_days !== undefined) {
+    if (!AGE_DAYS.includes(body.posting_max_age_days as never))
+      return NextResponse.json({ error: 'posting_max_age_days: ' + AGE_DAYS.join(' | ') }, { status: 400 });
+    update.posting_max_age_days = body.posting_max_age_days;
+  }
   if (typeof body.auto_overclock === 'boolean') update.auto_overclock = body.auto_overclock;
   if (typeof body.overclock_daily_cap === 'number')
     update.overclock_daily_cap = Math.max(0, Math.min(20, Math.round(body.overclock_daily_cap)));
@@ -101,11 +108,14 @@ export async function PATCH(req: Request) {
       if (isSchemaMissing(error))
         return NextResponse.json(
           {
-            error: update.application_kit
-              ? 'The Application Kit needs migration 009. Run supabase/migrations/009_sources_apply_kit.sql.'
-              : update.portfolio
-                ? 'Portfolio needs migration 008. Run supabase/migrations/008_portfolio.sql.'
-                : 'This setting needs migration 007. Run supabase/migrations/007_discovery_verify_autopilot.sql.',
+            error:
+              'posting_max_age_days' in update
+                ? 'The posting age window needs migration 031. Run supabase/migrations/031_posting_age_window.sql.'
+                : update.application_kit
+                  ? 'The Application Kit needs migration 009. Run supabase/migrations/009_sources_apply_kit.sql.'
+                  : update.portfolio
+                    ? 'Portfolio needs migration 008. Run supabase/migrations/008_portfolio.sql.'
+                    : 'This setting needs migration 007. Run supabase/migrations/007_discovery_verify_autopilot.sql.',
           },
           { status: 503 },
         );

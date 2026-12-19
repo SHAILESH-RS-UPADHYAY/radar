@@ -7,6 +7,9 @@ import { readApplicationForm } from '@/lib/apply/form';
 import { locatedInIndia } from '@/lib/geo/city-companies';
 import { countryLimit } from '@/lib/geo/country-limit';
 import { mapLimit } from '@/lib/scraper/utils';
+import { setMatchStatus } from '@/lib/vault/vault';
+import { MAYBE_NOTE } from '@/lib/discovery/filters';
+import { abroadOffer } from '@/lib/geo/sponsorship';
 
 interface Row {
   id: string;
@@ -26,9 +29,13 @@ interface Row {
 const unsaid = (location: string | null) =>
   locatedInIndia(location) === null && !/anywhere|worldwide|global|apac|asia/i.test(location || '');
 
+/** The note older runs wrote when they dismissed a match; restoreCountryLimited moves those to MAYBE. */
+const OLD_NOTE = 'Hidden: needs the right to work in ';
+
 /**
- * Dismisses your matches first seen since `since` that are limited to a country other than India. The reason goes to
- * the match's notes; a job you bring back with UNDO keeps that note, so it is never hidden twice.
+ * Moves your matches first seen since `since` that are limited to a country other than India to Discovery's MAYBE
+ * (owner, 2026-12-20; they were dismissed before). The reason goes to the match's notes, so each is checked once. A JD
+ * that offers a visa or relocation keeps the job in the main feed.
  */
 export async function hideCountryLimited(
   supabase: SupabaseClient,
@@ -70,6 +77,7 @@ export async function hideCountryLimited(
   }
   const found = await mapLimit(rows, 6, async (m) => {
     const j = m.jobs;
+    if (abroadOffer(jds.get(m.job_id) || '')) return null;
     let country = countryLimit(jds.get(m.job_id) || '');
     if (!country && /^(greenhouse|lever)$/.test(j.companies.ats_provider || '')) {
       const form = await readApplicationForm({
@@ -87,18 +95,50 @@ export async function hideCountryLimited(
   for (const country of new Set(hidden.map((h) => h.country))) {
     const { error: e } = await supabase
       .from('match_scores')
-      .update({
-        status: 'dismissed',
-        auto_saved: false,
-        status_changed_at: new Date().toISOString(),
-        notes: `Hidden: needs the right to work in ${country}`,
-      })
+      .update({ status: 'new', auto_saved: false, notes: `${MAYBE_NOTE}remote, needs the right to work in ${country}` })
       .eq('user_id', userId)
       .in(
         'id',
         hidden.filter((h) => h.country === country).map((h) => h.id),
       );
-    if (e) throw new Error('Hiding country-limited matches failed: ' + e.message);
+    if (e) throw new Error('Moving country-limited matches to MAYBE failed: ' + e.message);
   }
   return hidden;
+}
+
+/**
+ * Brings back the matches older runs dismissed for a country limit, into MAYBE: the status goes back to new through the
+ * Vault's own move, and the note names MAYBE. Matches you dismissed yourself carry no such note and stay dismissed.
+ */
+export async function restoreCountryLimited(supabase: SupabaseClient, userId: string): Promise<number> {
+  const { data, error } = await supabase
+    .from('match_scores')
+    .select('id, notes')
+    .eq('user_id', userId)
+    .eq('status', 'dismissed')
+    .like('notes', OLD_NOTE + '%')
+    .limit(1000);
+  if (error) throw new Error('Reading country-limited matches failed: ' + error.message);
+  const rows = (data || []) as { id: string; notes: string }[];
+  if (!rows.length) return 0;
+  const moved = await setMatchStatus(
+    supabase,
+    userId,
+    rows.map((r) => r.id),
+    'new',
+  );
+  if (moved.error) throw new Error('Restoring country-limited matches failed: ' + moved.error);
+  for (const country of new Set(rows.map((r) => r.notes.slice(OLD_NOTE.length)))) {
+    const { error: e } = await supabase
+      .from('match_scores')
+      .update({ notes: `${MAYBE_NOTE}remote, needs the right to work in ${country}` })
+      .eq('user_id', userId)
+      .eq('notes', OLD_NOTE + country)
+      .in(
+        'id',
+        rows.map((r) => r.id),
+      );
+    if (e) throw new Error('Noting restored matches failed: ' + e.message);
+  }
+  return rows.length;
 }

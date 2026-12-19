@@ -1,5 +1,6 @@
 'use client';
 
+import { AGE_DAYS, DEFAULT_AGE_DAYS } from '@/lib/discovery/age';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -899,6 +900,31 @@ export default function SettingsPage() {
                     onKeyUp={() => save({ vault_min_score: profile.vault_min_score }, 'Minimum score')}
                   />
                 </div>
+
+                <label className="mt-6 flex items-center justify-between gap-4 border-t border-phosphor/10 pt-5">
+                  <span>
+                    <span className="block text-sm text-ink">Posting age in Discovery</span>
+                    <span className="mt-1 block text-xs leading-relaxed text-dim">
+                      New matches posted longer ago than this are hidden.
+                    </span>
+                  </span>
+                  <select
+                    value={profile.posting_max_age_days ?? DEFAULT_AGE_DAYS}
+                    disabled={profile.posting_max_age_days == null}
+                    aria-label="Posting age window"
+                    className="border border-phosphor/25 bg-black px-2 py-1 font-mono text-xs text-phosphor disabled:opacity-40"
+                    onChange={(e) => {
+                      const days = Number(e.target.value);
+                      update({ posting_max_age_days: days }, { posting_max_age_days: days }, 'Posting age');
+                    }}
+                  >
+                    {AGE_DAYS.map((d) => (
+                      <option key={d} value={d}>
+                        {d} days
+                      </option>
+                    ))}
+                  </select>
+                </label>
 
                 <div className="mt-6 border-t border-phosphor/10 pt-5">
                   <button

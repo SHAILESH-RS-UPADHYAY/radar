@@ -7,29 +7,16 @@ import { createServerClient } from '@/lib/supabase/client';
 import { isSchemaMissing } from '@/lib/supabase/errors';
 import type { OpsEvent } from '@/components/dashboard/types';
 import { applicationFormUrl, atsFromUrl } from '@/lib/apply/form';
-import {
-  ALERT_SOURCE_KEYS,
-  belowPayFloor,
-  capCompany,
-  isInternship,
-  parseCursor,
-  type Cursor,
-} from '@/lib/vault/filters';
+import { ALERT_SOURCE_KEYS, capCompany, parseCursor, type Cursor } from '@/lib/vault/filters';
 import { alertOwnership } from '@/lib/integrations/alert-owner';
 import { appliedTo, MAIL_JOB_URL, type Applied } from '@/lib/apply/applied';
 import { PER_COMPANY, isOpenApplication } from '@/types';
 import { serverError } from '@/lib/api';
-import { tooSeniorFor } from '@/lib/ai/matcher';
-import { locatedInIndia } from '@/lib/geo/city-companies';
+import { abroadOffer, type AbroadOffer } from '@/lib/geo/sponsorship';
+import { abroadPlace, ageDays, bucket, HIDDEN_BY, type HiddenBy } from '@/lib/discovery/filters';
 
 export const dynamic = 'force-dynamic';
 
-// Discovery hides new matches posted longer ago than this.
-// Posted in the last 14 days only (owner, 2026-12-19).
-// Sales-track roles are skipped (owner, 2026-12-19); the card tag uses the same words.
-const SALES =
-  /\b(sales|pre-?sales|account (executive|manager)|business development|bdr|sdr|customer success|partnerships?)\b/i;
-const POSTING_MAX_AGE_MS = 14 * 86_400_000;
 const NO_ATS = { provider: null, identifier: null, externalId: '' };
 
 const job = (extra: string) => `
@@ -157,6 +144,12 @@ export async function GET(req: NextRequest) {
     .maybeSingle()
     .then((r) => r);
 
+  const ageSetting = supabase
+    .from('user_profiles')
+    .select('posting_max_age_days')
+    .eq('id', userId)
+    .maybeSingle()
+    .then((r) => r);
   const ownsPromise = alertOwnership(supabase, userId);
   let tier = 0;
   let [tracked, discovery, alerts] = await load(supabase, userId, TIERS[tier], after);
@@ -192,57 +185,30 @@ export async function GET(req: NextRequest) {
   }));
   const repeated = new Set<string>();
   const repeats = (m: any) => !!appliedTo(appliedList, employerOf(m), m.jobs.title) && !!repeated.add(m.id);
-  // A new signal posted months ago is an evergreen ad or a filled role (some boards still list 2-year-old ones).
-  const ancient = (m: any) => m.jobs.posted_at && Date.now() - Date.parse(m.jobs.posted_at) > POSTING_MAX_AGE_MS;
-  // A role asking clearly more years than Preferences say (with 1 year: 3-5, 5+ and senior titles) is not shown in any
-  // tab. Your applications and what you saved yourself stay.
   const me = (await profile).data;
   const years = me?.is_fresher ? 0 : (me?.experience_years ?? 99);
-  let tooSenior = 0;
-  const senior = (m: any) =>
-    m.status !== 'applied' &&
-    !(m.status === 'saved' && !m.auto_saved) &&
-    tooSeniorFor(m.jobs.experience_required, years, m.jobs.title) &&
-    ++tooSenior > 0;
-  // Not what you are looking for, in any list (what you saved yourself stays): an internship when you have a year or
-  // more (Techolution, Handshake came up for a full-time search), or disclosed pay under the floor (₹2.5 LPA,
-  // ₹30-60k a month).
-  const yearsSet = !!me && (me.is_fresher || me.experience_years != null);
-  const unwanted = (m: any) =>
-    m.status !== 'applied' &&
-    !(m.status === 'saved' && !m.auto_saved) &&
-    ((yearsSet && years >= 1 && isInternship(m.jobs.title)) ||
-      belowPayFloor({ job: m.jobs } as any) ||
-      abroadOnsite(m) ||
-      notAJobPage(m) ||
-      SALES.test(m.jobs.title));
-  // Where you apply (owner, 2026-12-19): remote open to anyone, and anything in India. Remote limited to another
-  // country, hybrid or on-site abroad need visa sponsorship, which no posting here states, so they are not shown.
-  // ponytail: language and degree demands live in the JD text, which this list does not load; the matcher's job.
-  function abroadOnsite(m: any): boolean {
-    const loc = String(m.jobs.location || '');
-    if (/anywhere|worldwide|global|apac|asia/i.test(loc)) return false;
-    const remote = m.jobs.work_type === 'remote' || /remote/i.test(loc);
-    const place = remote
-      ? loc
-          .replace(/\b(fully |100% )?remote\b/gi, ' ')
-          .replace(/[-–—():,|]+/g, ' ')
-          .trim()
-      : loc;
-    if (remote && !place) return false;
-    return locatedInIndia(place) === false;
-  }
-  // A link to a site's front page is no posting (DocsDocs opened its homepage, 2026-12-19). Gmail-only jobs stay.
-  function notAJobPage(m: any): boolean {
-    try {
-      const u = new URL(m.jobs.apply_url);
-      return u.hostname !== 'mail.google.com' && /^\/?$/.test(u.pathname) && !u.search;
-    } catch {
-      return true;
-    }
-  }
-  const fresh = (m: any) =>
-    m.status === 'applied' || (!repeats(m) && !(m.status === 'new' && ancient(m)) && !senior(m) && !unwanted(m));
+  // The posting age window is a setting (migration 031); without the column it is the default, 14 days.
+  const { data: age } = await ageSetting;
+  const maxAgeDays = ageDays(age?.posting_max_age_days);
+  const hidden = Object.fromEntries(HIDDEN_BY.map((k) => [k, 0])) as Record<HiddenBy, number>;
+  const offers = new Map<string, AbroadOffer | null>();
+  const maybe = new Map<string, string>();
+  const rules = {
+    years,
+    yearsSet: !!me && (me.is_fresher || me.experience_years != null),
+    maxAgeMs: maxAgeDays * 86_400_000,
+    now: Date.now(),
+    repeats,
+    offers,
+  };
+  /** Kept in the main feed or MAYBE; a hidden match is counted under the filter that hid it. */
+  const fresh = (m: any) => {
+    const b = bucket(m, rules);
+    if (b.to === 'main') return true;
+    if (b.to === 'maybe') return !!maybe.set(m.id, b.reason);
+    hidden[b.to] += 1;
+    return false;
+  };
   // Alert jobs are shown only to the account whose inbox they came from (see alert-owner.ts).
   const owns = await ownsPromise;
   const fromAlerts = (m: any) => ALERT_SOURCE_KEYS.includes(m.jobs.companies.ats_provider);
@@ -251,6 +217,22 @@ export async function GET(req: NextRequest) {
     if (!fromAlerts(m) || owns(m.jobs.external_id)) candidates.set(m.id, m);
   // Every candidate goes to the page. It holds each company to its share (PER_COMPANY) over all it has loaded, and
   // lists the rest under "more from this company": nothing is left out here.
+  // A job abroad stays in the feed when its JD offers a visa or relocation (owner, 2026-12-20): read only those JDs.
+  const abroadIds = [
+    ...new Set(
+      [...candidates.values(), ...((after ? [] : tracked.data) || [])]
+        .filter((m: any) => m.status !== 'applied' && abroadPlace(m.jobs.location, m.jobs.work_type))
+        .map((m: any) => m.jobs.id as string),
+    ),
+  ];
+  for (let i = 0; i < abroadIds.length; i += 100) {
+    const { data, error: jdError } = await supabase
+      .from('jobs')
+      .select('id, description, location')
+      .in('id', abroadIds.slice(i, i + 100));
+    if (jdError) console.error('[DASHBOARD] reading JDs of jobs abroad failed:', jdError.message);
+    for (const j of data || []) offers.set(j.id, abroadOffer(`${j.location || ''}\n${j.description || ''}`));
+  }
   const shown = [...candidates.values()].filter(fresh);
 
   // RADAR's own saves leave the Vault once the company has its two open applications; your own saves stay.
@@ -300,6 +282,7 @@ export async function GET(req: NextRequest) {
     stage_changed_at: m.stage_changed_at ?? null,
     applied_at: m.applied_at ?? (m.status === 'applied' ? m.status_changed_at : null),
     notes: m.notes ?? null,
+    maybe: maybe.get(m.id) ?? null,
     resume_version_id: m.resume_version_id ?? null,
     last_event: null as OpsEvent | null,
     events: [] as OpsEvent[],
@@ -327,6 +310,7 @@ export async function GET(req: NextRequest) {
       salary_min: m.jobs.salary_min,
       salary_max: m.jobs.salary_max,
       salary_currency: m.jobs.salary_currency,
+      offer: offers.get(m.jobs.id) ?? null,
       company: {
         name: companyName(m),
         source: String(m.jobs.employer || '').trim() ? m.jobs.companies.name : null,
@@ -336,7 +320,8 @@ export async function GET(req: NextRequest) {
     },
   }));
 
-  if (after) return NextResponse.json({ matches: formatted, more, tooSenior, alreadyApplied: repeated.size });
+  const tooSenior = hidden.tooSenior;
+  if (after) return NextResponse.json({ matches: formatted, more, tooSenior, alreadyApplied: repeated.size, hidden });
 
   // Recruiter replies and RADAR events per application, newest first (five each). The table arrives with migration 006.
   const applied = formatted.filter((m) => m.status === 'applied');
@@ -401,6 +386,9 @@ export async function GET(req: NextRequest) {
     tooSenior,
     /** Roles hidden because you applied to them already (any listing, Gmail included). */
     alreadyApplied: repeated.size,
+    /** Matches each Discovery filter held back on the pages read (see src/lib/discovery/filters.ts). */
+    hidden,
+    maxAgeDays,
     years: me?.is_fresher ? 0 : (me?.experience_years ?? null),
     opsReady,
     versionsReady,
