@@ -177,6 +177,16 @@
       String(label || ''),
     );
 
+  /**
+   * An upload that wants a video: its label or the text beside it says video, Loom or recording. Never what the box
+   * accepts: Ashby's own Resume box lists video/* (Empirical Security, Mastra, Kin, 2026-12-19). A resume never is one.
+   */
+  const wantsVideoFile = (label, near = '') => {
+    const says = (t) => /\bvideos?\b|\bloom\b|\brecord(ing|ed)?\b/i.test(String(t || ''));
+    if (/\b(resume|résumé|cv|curriculum vitae)\b/i.test(String(label || ''))) return /\bvideo\b/i.test(label);
+    return says(label) || says(near);
+  };
+
   /** A box asking to let AI or automated tools process your application ("I consent to AI-assisted screening"). */
   const aiConsent = (label) => {
     const t = String(label || '').toLowerCase();
@@ -208,6 +218,7 @@
     fuseClock,
     yearsAsked,
     asksVideo,
+    wantsVideoFile,
     aiConsent,
     startDay,
   };

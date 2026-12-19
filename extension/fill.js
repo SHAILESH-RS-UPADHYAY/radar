@@ -2352,6 +2352,15 @@
     (
       el.closest('[class*="fieldEntry"], fieldset, .field, .application-question') || el.parentElement?.parentElement
     )?.innerText?.slice(0, 800) || '';
+  /** The text around one control, up to where the next question starts. */
+  const besideText = (el) => {
+    let box = el;
+    for (let up = el.parentElement; up && up !== document.body; up = up.parentElement) {
+      if (deepAll(up, CONTROL).some((c) => c !== el && isShown(c))) break;
+      box = up;
+    }
+    return (box.innerText || '').slice(0, 400);
+  };
   // A consent box whose own label is only "Yes", under "you agree to the Candidate Privacy Notice" (Neo Financial,
   // 2026-12-10), reads as the text around it.
   const consentText = (q) =>
@@ -2987,8 +2996,9 @@
     const video = questions().find(
       (q) =>
         q.required &&
-        (radarPreflight.asksVideo(q.label) ||
-          (q.kind === 'file' && /video|\.mp4|\.mov|\.webm/i.test(q.el.accept || ''))),
+        (q.kind === 'file'
+          ? radarPreflight.wantsVideoFile(q.label, besideText(q.el))
+          : radarPreflight.asksVideo(q.label)),
     );
     if (video) {
       if (AUTO) return park(hud, ['the form asks for a recorded video']);

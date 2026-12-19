@@ -17,6 +17,7 @@ type Helpers = {
   fuseClock: (ms: number, now?: number) => Clock;
   yearsAsked: (text: string) => number | null;
   asksVideo: (label: string) => boolean;
+  wantsVideoFile: (label: string, near?: string) => boolean;
   aiConsent: (label: string) => boolean;
   startDay: (now?: Date) => Date;
 };
@@ -96,6 +97,14 @@ describe('a question that wants a recorded video', () => {
     expect(h.asksVideo('Video introduction')).toBe(true);
     expect(h.asksVideo('Have you worked on video upload pipelines?')).toBe(false);
     expect(h.asksVideo('Years of experience with video streaming')).toBe(false);
+  });
+  it('reads an upload by its label and the text beside it, and never takes a resume for a video', () => {
+    for (const label of ['Resume', 'CV', 'Resume/CV', 'Résumé']) expect(h.wantsVideoFile(label)).toBe(false);
+    expect(h.wantsVideoFile('Resume', 'Drop a file or record one')).toBe(false);
+    expect(h.wantsVideoFile('Intro video')).toBe(true);
+    expect(h.wantsVideoFile('Video resume')).toBe(true);
+    expect(h.wantsVideoFile('Upload', 'A 2 minute Loom about a project')).toBe(true);
+    expect(h.wantsVideoFile('Portfolio')).toBe(false);
   });
 });
 

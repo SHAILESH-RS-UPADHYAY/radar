@@ -109,6 +109,28 @@ const fillPage = async (page: Page) => {
 const panels = (page: Page) => page.locator('.hud').count();
 const entryOf = (id: number) =>
   worker.evaluate(async (t) => (await chrome.storage.local.get('tab:' + t))['tab:' + t], id);
+interface Answer {
+  name: string;
+  label: string;
+  value: string;
+}
+/** Open a page holding this form and have RADAR fill it with these answers, as HACK does. */
+const hack = async (form: string, answers: Answer[], packet: object = {}) => {
+  const radar = await visit(RADAR_DASHBOARD);
+  await listen(radar);
+  const job = await visit(JOB + 'form');
+  await job.evaluate((html) => {
+    document.body.innerHTML = `<form>${html}<button>Submit application</button></form>`;
+  }, form);
+  const id = await fillPage(job);
+  await tell(radar, { type: 'launch', matchId: 'm1', tailoredId: null, url: JOB + 'form', tabId: id });
+  const fields = answers.map((a) => ({ type: 'text', required: true, ...a }));
+  await tell(radar, { type: 'arm', matchId: 'm1', packet: { radar: 1, job: 'Acme', fields, asked: [], ...packet } });
+  return { radar, job, id };
+};
+const PDF = { name: 'resume.pdf', data: Buffer.from('%PDF-1.4').toString('base64') };
+const NAME = '<label for="name">Name</label><input id="name" name="name" required>';
+const ME = { name: 'name', label: 'Name', value: 'Shailesh Upadhyay' };
 const saysOn = async (page: Page) => (await said(page, 'pong')).at(-1)?.on;
 
 test.beforeEach(async () => {
@@ -299,4 +321,27 @@ test('a dashboard still loading when the icon is pressed gets the page once it l
   await tell(radar, { type: 'ping' });
   await expect.poll(async () => (await said(radar, 'pong')).length).toBeGreaterThan(1);
   expect(await said(radar, 'adopt')).toHaveLength(1);
+});
+
+test("Ashby's resume box accepts video files and still gets the resume", async () => {
+  const { job } = await hack(
+    `${NAME}<label for="t">Transcript</label><input id="t" type="file" required><p>Have you built a video player?</p>
+      <textarea></textarea><div class="_fieldEntry"><label class="_required" for="r">Resume</label>
+      <input id="r" type="file" required accept="application/pdf,.pdf,image/*,video/*,audio/*"></div>`,
+    [ME],
+    { resume: PDF },
+  );
+  await expect(job.locator('#name')).toHaveValue('Shailesh Upadhyay', { timeout: 15_000 });
+  expect(await job.locator('#r').evaluate((i: HTMLInputElement) => i.files?.[0]?.name)).toBe(
+    'Shailesh_Upadhyay_Resume.pdf',
+  );
+});
+
+test('an upload that asks for a Loom is left alone', async () => {
+  const { job } = await hack(
+    `${NAME}<div><label for="v">Intro</label><p>Upload a short Loom</p><input id="v" type="file" required></div>`,
+    [ME],
+  );
+  await expect(job.locator('.hud')).toContainText('wants a recorded video', { timeout: 15_000 });
+  await expect(job.locator('#name')).toHaveValue('');
 });
