@@ -1,5 +1,6 @@
 'use client';
 
+import { needsLogin } from '@/lib/apply/lane';
 import { motion } from 'framer-motion';
 import { Brackets } from '@/components/hud/Hud';
 import { BriefingButton, JobFacts, JobTitle, openOnClick, ScoreMeter, SkillChips } from './SkillChips';
@@ -61,7 +62,12 @@ export function DiscoveryCard({
               <span className="border border-hud-amber/50 px-2 py-1 text-hud-amber">NEW · APPLY EARLY</span>
             )}
           </div>
-          <JobTitle title={job.title} onOpen={open} className="text-lg font-bold leading-snug text-white sm:text-xl" />
+          <JobTitle
+            title={job.title}
+            onOpen={open}
+            login={needsLogin(job)}
+            className="text-lg font-bold leading-snug text-white sm:text-xl"
+          />
           <JobFacts job={job} />
           <SkillChips matching={match.matching_skills} missing={match.missing_skills} />
           <p className="mt-4 text-sm leading-relaxed text-dim">

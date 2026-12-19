@@ -15,7 +15,17 @@ const SALES =
   /\b(sales|pre-?sales|account (executive|manager)|business development|bdr|sdr|customer success|partnerships?)\b/i;
 
 /** The job title: a button that opens the JD terminal where one is wired (plain text on the landing sample). */
-export function JobTitle({ title, onOpen, className }: { title: string; onOpen?: () => void; className: string }) {
+export function JobTitle({
+  title,
+  onOpen,
+  className,
+  login,
+}: {
+  title: string;
+  onOpen?: () => void;
+  className: string;
+  login?: boolean;
+}) {
   return (
     <h3 className={className}>
       {onOpen ? (
@@ -35,6 +45,14 @@ export function JobTitle({ title, onOpen, className }: { title: string; onOpen?:
           className="ml-2 inline-block border border-hud-amber/50 px-1.5 align-middle font-mono text-[9px] tracking-[0.2em] text-hud-amber"
         >
           SALES TRACK
+        </span>
+      )}
+      {login && (
+        <span
+          title="This site wants an account before you can apply: RADAR never signs up for you, so it stays out of GHOST"
+          className="ml-2 inline-block border border-dim/50 px-1.5 align-middle font-mono text-[9px] tracking-[0.2em] text-dim"
+        >
+          LOGIN NEEDED
         </span>
       )}
     </h3>

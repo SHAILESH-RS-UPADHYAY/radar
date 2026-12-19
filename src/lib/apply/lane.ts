@@ -54,6 +54,9 @@ export function applyLane(job: Parameters<typeof applyUrl>[0]): { lane: Lane; vi
   return { lane: 'you', via };
 }
 
+/** Applying there needs an account (Workday, job boards): kept out of GHOST and tagged LOGIN NEEDED on its card. */
+export const needsLogin = (job: Parameters<typeof applyUrl>[0]) => ['WORKDAY', 'BOARD'].includes(applyLane(job).via);
+
 // Query parameters that name the posting itself (Greenhouse embed token, ?gh_jid=, Indeed jk…); the rest is tracking.
 const ID_PARAMS = ['for', 'token', 'gh_jid', 'jk', 'vjk', 'id', 'jobid', 'job_id', 'currentjobid'];
 

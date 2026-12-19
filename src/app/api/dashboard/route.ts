@@ -26,6 +26,9 @@ export const dynamic = 'force-dynamic';
 
 // Discovery hides new matches posted longer ago than this.
 // Posted in the last 14 days only (owner, 2026-12-19).
+// Sales-track roles are skipped (owner, 2026-12-19); the card tag uses the same words.
+const SALES =
+  /\b(sales|pre-?sales|account (executive|manager)|business development|bdr|sdr|customer success|partnerships?)\b/i;
 const POSTING_MAX_AGE_MS = 14 * 86_400_000;
 const NO_ATS = { provider: null, identifier: null, externalId: '' };
 
@@ -210,14 +213,33 @@ export async function GET(req: NextRequest) {
     !(m.status === 'saved' && !m.auto_saved) &&
     ((yearsSet && years >= 1 && isInternship(m.jobs.title)) ||
       belowPayFloor({ job: m.jobs } as any) ||
-      abroadOnsite(m));
-  // India or remote only (owner, 2026-12-19): an office job in Berlin or New York is not shown; remote stays (the
-  // salary rules cover foreign remote companies).
+      abroadOnsite(m) ||
+      notAJobPage(m) ||
+      SALES.test(m.jobs.title));
+  // Where you apply (owner, 2026-12-19): remote open to anyone, and anything in India. Remote limited to another
+  // country, hybrid or on-site abroad need visa sponsorship, which no posting here states, so they are not shown.
   // ponytail: language and degree demands live in the JD text, which this list does not load; the matcher's job.
   function abroadOnsite(m: any): boolean {
     const loc = String(m.jobs.location || '');
-    if (m.jobs.work_type === 'remote' || /remote|anywhere|worldwide|global/i.test(loc)) return false;
-    return locatedInIndia(loc) === false;
+    if (/anywhere|worldwide|global|apac|asia/i.test(loc)) return false;
+    const remote = m.jobs.work_type === 'remote' || /remote/i.test(loc);
+    const place = remote
+      ? loc
+          .replace(/\b(fully |100% )?remote\b/gi, ' ')
+          .replace(/[-–—():,|]+/g, ' ')
+          .trim()
+      : loc;
+    if (remote && !place) return false;
+    return locatedInIndia(place) === false;
+  }
+  // A link to a site's front page is no posting (DocsDocs opened its homepage, 2026-12-19). Gmail-only jobs stay.
+  function notAJobPage(m: any): boolean {
+    try {
+      const u = new URL(m.jobs.apply_url);
+      return u.hostname !== 'mail.google.com' && /^\/?$/.test(u.pathname) && !u.search;
+    } catch {
+      return true;
+    }
   }
   const fresh = (m: any) =>
     m.status === 'applied' || (!repeats(m) && !(m.status === 'new' && ancient(m)) && !senior(m) && !unwanted(m));

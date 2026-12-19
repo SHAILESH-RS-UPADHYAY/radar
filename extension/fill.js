@@ -2989,6 +2989,16 @@
       hud.log('YOU', `this form wants a recorded video ("${video.label.slice(0, 80)}"), so RADAR left it alone`, 'you');
       return hud.log('SYS', 'record it yourself if you want this job; RADAR fills nothing here', 'dim');
     }
+    // A form that bans AI help (Tether: "do not use AI tools") gets nothing from RADAR, which is an AI tool.
+    const noAi = (pageText().match(
+      /(do not|don['’]t|must not|please (do not|don['’]t)) use (any )?(ai|chatgpt|llms?|generative ai)( tools?)?|without (the )?(help|use) of (ai|chatgpt)|no (ai|chatgpt)[- ]generated (answers|responses)/i,
+    ) || [])[0];
+    if (noAi) {
+      if (AUTO) return park(hud, ['the form says not to use AI tools']);
+      hud.state('NO AI', '#FFB000');
+      hud.log('YOU', `this form says "${noAi}", so RADAR filled nothing here`, 'you');
+      return hud.log('SYS', 'answer it yourself if you want this job', 'dim');
+    }
     hud.state('FILLING');
     await session(entry.packet, entry.version, hud).catch((e) => crashed(hud, e));
   }

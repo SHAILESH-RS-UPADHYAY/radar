@@ -1,5 +1,6 @@
 'use client';
 
+import { needsLogin } from '@/lib/apply/lane';
 import { motion } from 'framer-motion';
 import { Brackets } from '@/components/hud/Hud';
 import { BriefingButton, JobFacts, JobTitle, openOnClick, ScoreMeter, SkillChips } from './SkillChips';
@@ -70,7 +71,12 @@ export function VaultCard({
             {match.auto_saved && <span className={badge + ' border-hud-cyan/40 text-hud-cyan'}>AUTO-MATCHED</span>}
             {postingClosed(job) && <span className={badge + ' border-hud-red/40 text-hud-red'}>POSTING CLOSED</span>}
           </div>
-          <JobTitle title={job.title} onOpen={open} className="text-lg font-bold leading-snug text-white sm:text-xl" />
+          <JobTitle
+            title={job.title}
+            onOpen={open}
+            login={needsLogin(job)}
+            className="text-lg font-bold leading-snug text-white sm:text-xl"
+          />
           <JobFacts job={job} statedExp={statedExp} />
           <SkillChips matching={match.matching_skills} missing={match.missing_skills} maxMatching={8} maxMissing={5} />
           <p className="mt-4 text-sm leading-relaxed text-dim">

@@ -943,6 +943,15 @@ export default function DashboardPage() {
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null);
       if (found?.url) url = found.url;
+      // No employer page found: never open the board, whose Apply starts a sign-up (Himalayas, 4dayweek, Jobicy).
+      // Indeed and LinkedIn stay yours to open by hand.
+      else if (!/indeed\.|linkedin\.com/i.test(url)) {
+        setNotice({
+          tone: 'info',
+          text: `${company}'s own page for this role was not found, and RADAR does not sign up on job boards. Open it yourself if you want it.`,
+        });
+        return;
+      }
     }
     // The same posting already applied to (another lane, an alert that linked it differently): never open it twice.
     const key = postingKey(url);
