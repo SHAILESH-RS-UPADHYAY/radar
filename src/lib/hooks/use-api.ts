@@ -35,9 +35,17 @@ export function useApi() {
         const signal = isGet && !init.signal ? AbortSignal.timeout(GET_MS) : init.signal;
         return fetch(input, { ...init, headers, signal });
       };
+      // A gateway error (502/503: a deploy restarting, Bosch's answers on 2026-12-19) is tried twice more, after
+      // 1.5 s and 4 s. The request never reached the app then, so sending it again does not repeat any work.
       const once = async () => {
-        const res = await send(false);
-        return res.status === 401 ? send(true) : res;
+        let res = await send(false);
+        if (res.status === 401) res = await send(true);
+        for (const wait of [1500, 4000]) {
+          if (![502, 503].includes(res.status)) break;
+          await new Promise((r) => setTimeout(r, wait));
+          res = await send(false);
+        }
+        return res;
       };
       if (!isGet) return once();
       try {

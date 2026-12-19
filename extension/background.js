@@ -7,12 +7,15 @@
 // on a careers page: RADAR then adopts that tab and fills it the same way.
 
 const key = (tabId) => 'tab:' + tabId;
-const read = async (tabId) => (await chrome.storage.session.get(key(tabId)))[key(tabId)] || null;
+// Each RADAR tab's state (its answers, its job): in local storage, so reloading or updating the extension keeps open
+// forms working (session storage is wiped then). Cleared when the browser starts, where tab ids begin again.
+const TABS = chrome.storage.local;
+const read = async (tabId) => (await TABS.get(key(tabId)))[key(tabId)] || null;
 // The icon's panel: the ON/OFF switch and RESET. A click opens it wherever it is set; elsewhere a click fills the page.
 const PANEL = 'popup.html';
 const write = (tabId, value) => {
   chrome.action.setPopup({ tabId, popup: PANEL }).catch(() => {});
-  return chrome.storage.session.set({ [key(tabId)]: value });
+  return TABS.set({ [key(tabId)]: value });
 };
 const update = async (tabId, change) => {
   const entry = await read(tabId);
@@ -58,7 +61,7 @@ const tellPage = (tabId, message) => chrome.tabs.sendMessage(tabId, message, { f
 
 /** The tabs RADAR opened for this match that are still waiting to be sent. */
 async function tabsForMatch(matchId, includeDone = false) {
-  const all = await chrome.storage.session.get(null);
+  const all = await TABS.get(null);
   return Object.entries(all)
     .filter(([k, v]) => k.startsWith('tab:') && v && v.matchId === matchId && (includeDone || !v.done))
     .map(([k]) => Number(k.slice(4)));
@@ -231,7 +234,7 @@ const setEveryIcon = async () => {
 async function releaseTab(tabId, reason) {
   const entry = await read(tabId);
   if (!entry) return;
-  await chrome.storage.session.remove(key(tabId));
+  await TABS.remove(key(tabId));
   await setTabIcon(tabId);
   chrome.tabs.sendMessage(tabId, { type: 'radar-off' }).catch(() => {}); // every frame of the tab stops
   if (entry.auto && entry.radarTab && !entry.done)
@@ -239,7 +242,7 @@ async function releaseTab(tabId, reason) {
 }
 
 async function releaseAll(reason) {
-  const all = await chrome.storage.session.get(null);
+  const all = await TABS.get(null);
   for (const k of Object.keys(all)) if (k.startsWith('tab:')) await releaseTab(Number(k.slice(4)), reason);
 }
 
@@ -370,7 +373,24 @@ async function bridgeOpenTabs() {
 // chrome://extensions. The startup listener is what starts the worker with the browser.
 showPower();
 bridgeOpenTabs();
+reattachForms();
 chrome.runtime.onStartup.addListener(showPower);
+chrome.runtime.onStartup.addListener(async () => {
+  const all = await TABS.get(null);
+  await TABS.remove(Object.keys(all).filter((k) => k.startsWith('tab:')));
+});
+
+// After a reload or update, form tabs RADAR was filling get a fresh fill script with the state they had (tabs that
+// are gone are forgotten). The old script, cut off, shows "RADAR updated" until this one takes over.
+async function reattachForms() {
+  const all = await TABS.get(null);
+  for (const k of Object.keys(all).filter((k) => k.startsWith('tab:'))) {
+    const tabId = Number(k.slice(4));
+    const tab = await chrome.tabs.get(tabId).catch(() => null);
+    if (!tab) await TABS.remove(k);
+    else if (!all[k].done) inject(tabId, 0);
+  }
+}
 
 const handlers = {
   // From a RADAR page that just loaded: the page you adopted, unless RADAR took it, or let go of it, in the meantime.
@@ -433,7 +453,7 @@ const handlers = {
     const taken = !!matchId; // false: a page you adopted that no RADAR tab has picked up yet
     // A batch (other HACK tabs still open) never sends by itself: each tab waits for its SEND NOW (owner, 2026-12-19).
     // The 60 s fuse is for one tab at a time.
-    const all = await chrome.storage.session.get(null);
+    const all = await TABS.get(null);
     const others = Object.entries(all).filter(
       ([k, v]) => k.startsWith('tab:') && k !== 'tab:' + sender.tab.id && v && v.packet && !v.done && !v.auto,
     ).length;
@@ -472,6 +492,21 @@ const handlers = {
     return { ok: true };
   },
 
+  // The panel's health dot: is RADAR's server reachable, and are you signed in there?
+  async health(msg, sender) {
+    const entry = await read(sender.tab.id);
+    const origin = (entry && entry.origin) || PROD;
+    try {
+      const res = await fetch(origin + '/api/settings', { credentials: 'include' });
+      if (res.ok) return { ok: true };
+      return {
+        ok: false,
+        why: res.status === 401 ? 'signed out of RADAR: sign in at ' + origin : 'RADAR answered HTTP ' + res.status,
+      };
+    } catch {
+      return { ok: false, why: 'RADAR server not reachable' };
+    }
+  },
   // A tab whose page says you already applied (and is logged): closed for you.
   async 'close-tab'(msg, sender) {
     const entry = await read(sender.tab.id);
@@ -680,7 +715,7 @@ const handlers = {
 // From the toolbar popup.
 const popupHandlers = {
   async state() {
-    const all = await chrome.storage.session.get(null);
+    const all = await TABS.get(null);
     const { resume, off, review } = await chrome.storage.local.get(['resume', 'off', 'review']);
     return {
       on: !off,
@@ -750,7 +785,7 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
 // applied when the form was filled, else dismisses it, and never opens it again (owner, 2026-12-19).
 chrome.tabs.onRemoved.addListener(async (tabId) => {
   const entry = await read(tabId);
-  await chrome.storage.session.remove(key(tabId));
+  await TABS.remove(key(tabId));
   if (!entry || entry.done || entry.gone || entry.auto || !entry.matchId) return;
   const others = await tabsForMatch(entry.matchId);
   if (others.length) return; // the same job is still open in another tab (an Apply that opened a new one)

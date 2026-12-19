@@ -108,7 +108,7 @@ const fillPage = async (page: Page) => {
 };
 const panels = (page: Page) => page.locator('.hud').count();
 const entryOf = (id: number) =>
-  worker.evaluate(async (t) => (await chrome.storage.session.get('tab:' + t))['tab:' + t], id);
+  worker.evaluate(async (t) => (await chrome.storage.local.get('tab:' + t))['tab:' + t], id);
 const saysOn = async (page: Page) => (await said(page, 'pong')).at(-1)?.on;
 
 test.beforeEach(async () => {

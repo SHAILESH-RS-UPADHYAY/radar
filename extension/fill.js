@@ -12,8 +12,19 @@
 //                 "I submitted it"), RADAR logs it in C2 · OPS.
 
 (() => {
-  if (window.__radarFill) return;
+  // One live copy per page. A copy left from before an extension reload or update is cut off (its chrome.runtime has
+  // no id): the new one tells it to step down and takes over.
+  const alive = () => {
+    try {
+      return !!chrome.runtime.id;
+    } catch {
+      return false;
+    }
+  };
+  if (window.__radarFill && window.__radarFillAlive && window.__radarFillAlive()) return;
+  if (window.__radarFill) document.dispatchEvent(new CustomEvent('radar-takeover'));
   window.__radarFill = true;
+  window.__radarFillAlive = alive;
 
   const TOP = window === window.top;
   // ZERO-DAY's settings for this tab ({ dryRun, consents }), or null: then you press Submit, as always.
@@ -34,6 +45,9 @@
       }
   };
   chrome.runtime.onMessage.addListener((msg) => msg && msg.type === 'radar-off' && shutDown());
+  document.addEventListener('radar-takeover', () => {
+    if (!alive()) shutDown();
+  });
   const sleep = (ms) => new Promise((resolve) => setTimeout(() => OFF || resolve(), ms));
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   // A reply that has not come in 20 s counts as none: a worker that hangs holds a reply up to 5 minutes, and a form
@@ -50,8 +64,22 @@
         });
       } catch {
         resolve(null); // the extension was reloaded: this page's script is orphaned
+        orphaned();
       }
     });
+  // Cut off by a reload or update and nothing took over yet: say so in a bar, a click reloads the page (RADAR keeps the
+  // tab's answers and fills it again).
+  let orphanBar = null;
+  function orphaned() {
+    if (orphanBar || window !== window.top || !document.body) return;
+    orphanBar = document.createElement('button');
+    orphanBar.textContent = 'RADAR updated · click to re-attach';
+    orphanBar.style.cssText =
+      'all:initial;position:fixed;z-index:2147483647;top:12px;right:12px;padding:8px 12px;background:#020703;color:#00FF41;border:1px solid #00FF41;font:12px ui-monospace,Consolas,monospace;cursor:pointer';
+    orphanBar.addEventListener('click', () => location.reload());
+    document.body.append(orphanBar);
+  }
+  offHooks.push(() => orphanBar && orphanBar.remove());
   const norm = (s) =>
     String(s || '')
       .toLowerCase()
@@ -1384,6 +1412,7 @@
       .dragging header{cursor:grabbing}
       header:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(0,255,65,.10),transparent);
         transform:translateX(-100%);animation:scan 2.6s linear infinite;pointer-events:none}
+      .ver{opacity:.55;font-size:10px;margin-left:4px}.hp{display:inline-block;width:7px;height:7px;border-radius:50%;margin-left:6px;background:#888}
       .dot{width:12px;height:12px;border-radius:50%;border:1px solid #00FF41;background:conic-gradient(from 0deg,rgba(0,255,65,.85),transparent 30%);
         animation:spin 1.6s linear infinite;flex:none}
       .title{letter-spacing:.28em;font-size:10px;color:#00FF41;animation:glitch 4s steps(1) infinite}
@@ -1536,7 +1565,7 @@
     </style>
     <section class="hud" role="status" aria-live="polite">
       <i class="corner c1"></i><i class="corner c2"></i><i class="corner c3"></i><i class="corner c4"></i>
-      <header title="Drag to move · double-click to fold"><span class="dot"></span><span class="title">RADAR://FILL</span>
+      <header title="Drag to move · double-click to fold"><span class="dot"></span><span class="title">RADAR://FILL</span><span class="ver"></span><i class="hp" title="checking…"></i>
         <span class="job"></span><span class="sig" aria-hidden="true"><i></i><i></i><i></i></span>
         <span class="state">ARMED</span><button class="min" title="Fold / unfold" aria-label="Fold or unfold">▾</button>
         <button class="x" data-act="close" title="Close RADAR on this tab" aria-label="Close RADAR on this tab"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 1l8 8M9 1l-8 8"/></svg></button></header>
@@ -1553,6 +1582,16 @@
     // Apps that hydrate the whole document (Greenhouse is a Remix app) drop nodes they did not render: put it back.
     const keep = setInterval(() => host.isConnected || document.documentElement.appendChild(host), 400);
     const $ = (s) => root.querySelector(s);
+    // Version, and a health dot: green when this script, the RADAR server and your sign-in all answer.
+    $('.ver').textContent = 'v' + chrome.runtime.getManifest().version;
+    const health = async () => {
+      const h = (await ask({ type: 'health' })) || { ok: false, why: 'the extension worker did not answer' };
+      $('.hp').style.background = h.ok ? '#00FF41' : '#FF5555';
+      $('.hp').title = h.ok ? 'RADAR server reachable, signed in' : h.why;
+    };
+    health();
+    const healthTimer = setInterval(health, 60_000);
+    offHooks.push(() => clearInterval(healthTimer));
     const hud = $('.hud');
     let stopFuse = null;
     let fusing = null; // set while a fuse card is up: brings it into view
@@ -2324,20 +2363,30 @@
     if (codeTried) return false;
     codeTried = true;
     hud.log('SYS', 'the employer emailed a security code: reading it from your Gmail…', 'dim');
+    // 60 s at most (this runs inside the send, which holds other fills back), and a failed read never throws.
     let code = null;
-    for (let t = 0; t < 24 && !code; t++) {
-      const res = await ask({ type: 'security-code', since: sentAt });
+    for (let t = 0; t < 12 && !code && !OFF; t++) {
+      const res = await ask({ type: 'security-code', since: sentAt }).catch(() => null);
       code = res && res.code;
       if (!code) await sleep(5000);
     }
-    if (!code) {
-      hud.log('ERR', 'no security code arrived in Gmail within 2 minutes', 'err');
+    const boxes = deepAll(document, '[id^="security-input"]').filter(visible);
+    if (!code || !boxes.length) {
+      hud.log(
+        'YOU',
+        'no security code arrived in Gmail within 60 s: type it from your email, then press Submit',
+        'you',
+      );
+      hud.needs([{ label: 'security code (from your email)', el: boxes[0] || null }, ...stillEmpty()]);
       return false;
     }
-    const boxes = deepAll(document, '[id^="security-input"]').filter(visible);
-    // Greenhouse shows one box per character; some forms one box for the whole code.
-    if (boxes.length > 1) boxes.forEach((b, n) => setValue(b, code[n] || ''));
-    else setValue(boxes[0], code);
+    try {
+      // Greenhouse shows one box per character; some forms one box for the whole code.
+      if (boxes.length > 1) boxes.forEach((b, n) => setValue(b, code[n] || ''));
+      else setValue(boxes[0], code);
+    } catch {
+      return false;
+    }
     hud.log('OK', 'security code typed from your Gmail', 'ok');
     await sleep(500);
     const again = submitCandidates()[0];
@@ -2366,6 +2415,24 @@
       hud.note("Auto-send aborted. Review, then press ▼ SUBMIT or the form's Submit; RADAR logs it.");
     return 'aborted';
   }
+  // Chrome compiles a pattern attribute with the /v flag, and reading validity on a page pattern it cannot compile
+  // logs an error under the extension (Lever's email box, 2026-12-19). Such a box gets RADAR's own check: required
+  // and empty is invalid, anything else passes.
+  function validOk(el) {
+    const pattern = el.getAttribute && el.getAttribute('pattern');
+    if (pattern) {
+      try {
+        new RegExp('^(?:' + pattern + ')$', 'v');
+      } catch {
+        return !(el.required && !String(el.value || '').trim());
+      }
+    }
+    try {
+      return el.checkValidity();
+    } catch {
+      return !(el.required && !String(el.value || '').trim());
+    }
+  }
   async function sendNow(hud) {
     if (captchaNow()) return park(hud, ['a CAPTCHA is on the form: finish it, then press Submit']);
     const button = submitCandidates()[0];
@@ -2375,7 +2442,7 @@
       .filter((q) => q.required && !answered(q))
       .map((q) => q.label.slice(0, 40));
     const bad = visibleFields()
-      .filter((el) => el.willValidate && !el.checkValidity())
+      .filter((el) => el.willValidate && !validOk(el))
       .map((el) => (questionOf(el) || {}).label || el.name || 'a field');
     if (gaps.length || bad.length)
       return park(hud, [
