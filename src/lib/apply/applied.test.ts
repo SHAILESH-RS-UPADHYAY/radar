@@ -46,6 +46,20 @@ describe('appliedTo', () => {
     expect(held(open, 'Open', 'Data Engineer')).toBe(false);
   });
 
+  it("knows a company by its board's handle (Indegene, Bosch, WNS on SmartRecruiters)", () => {
+    const title = 'Lead Associate - Data Science';
+    for (const [name, handle] of [
+      ['Indegene', 'Indegenelimited'],
+      ['Bosch', 'Boschgroup'],
+      ['WNS', 'Wnsglobalservices144'],
+    ]) {
+      expect(held([{ company: name, title }], handle, 'Lead Associate-Data Science'), handle).toBe(true);
+      expect(held([{ company: handle, title }], name, title), name).toBe(true);
+    }
+    expect(held([{ company: 'WNS', title }], 'Wnsglobalservices144', 'Lead Associate')).toBe(false);
+    expect(held([{ company: 'Data Group', title }], 'Datasolutions', title)).toBe(false);
+  });
+
   it('holds nothing for a mail that named no role, and keeps each micro1 job apart', () => {
     expect(held([{ company: 'Okta', title: 'Application', gmail: true }], 'Okta', 'Software Engineer')).toBe(false);
     const micro1 = [{ company: 'micro1:job-a', title: 'Software Engineer' }];

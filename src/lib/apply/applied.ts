@@ -46,12 +46,22 @@ const role = (title: string) => {
   const t = words(title);
   return { title: t, core: roleCore(title), level: [...new Set(t.match(LEVELS))].sort().join(' ') };
 };
+/**
+ * The name inside a board's own handle: SmartRecruiters writes "Indegenelimited", "Boschgroup" and
+ * "Wnsglobalservices144" for Indegene, Bosch and WNS, so roles already sent there came back as new (2026-12-19).
+ */
+const unglued = (key: string) => {
+  const name = key.replace(/(limited|ltd|inc|llc|gmbh|group|global|services|solutions|technologies|\d+)+$/, '');
+  return name.length >= 3 && !COMMON_FIRST.test(name) ? name : key;
+};
 const firm = (company: string) => {
   const name = words(company);
   const first = name.split(' ')[0] || '';
   // "micro1:<job id>" is one micro1 job (one platform, many clients' roles): it never stands for another.
   const head = first.length >= 4 && !COMMON_FIRST.test(first) && !company.includes(':') ? first : '';
-  return { key: companyKey(company), head, single: !name.includes(' ') };
+  const key = companyKey(company);
+  const single = !name.includes(' ');
+  return { key, head, single, bare: single && !company.includes(':') ? unglued(key) : key };
 };
 type Role = ReturnType<typeof role>;
 type Firm = ReturnType<typeof firm>;
@@ -68,8 +78,9 @@ const loose = (x: Role, y: Role) =>
   x.title === y.title ||
   (x.level === y.level &&
     ((x.core.includes(' ') && x.core === y.core) || inside(x.title, y.title) || inside(y.title, x.title)));
-/** The same key ("Mistral AI", "Mistral"), or one name just the other's first word ("Clara", "Clara Lending"). */
-const sameFirm = (x: Firm, y: Firm) => x.key === y.key || (!!x.head && x.head === y.head && (x.single || y.single));
+/** The same key ("Mistral AI", "Mistral"), the same name in a board's handle (see unglued), or one name just the other's first word ("Clara", "Clara Lending"). */
+const sameFirm = (x: Firm, y: Firm) =>
+  x.key === y.key || x.bare === y.bare || (!!x.head && x.head === y.head && (x.single || y.single));
 
 type Entry = Role & Firm & { a: Applied };
 const indexes = new WeakMap<readonly Applied[], Map<string, Entry[]>>();
@@ -84,6 +95,7 @@ function indexOf(apps: readonly Applied[]) {
     if (!e.title || !e.key) continue;
     put(e.key, e);
     if (e.head) put('^' + e.head, e);
+    put('=' + e.bare, e);
   }
   return index;
 }
@@ -98,7 +110,11 @@ export function appliedTo(apps: readonly Applied[], company: string, title: stri
   if (!index) indexes.set(apps, (index = indexOf(apps)));
   const f = firm(company);
   const r = role(title);
-  const near = [...(index.get(f.key) ?? []), ...(f.head ? (index.get('^' + f.head) ?? []) : [])];
+  const near = [
+    ...(index.get(f.key) ?? []),
+    ...(index.get('=' + f.bare) ?? []),
+    ...(f.head ? (index.get('^' + f.head) ?? []) : []),
+  ];
   return near.find((e) => sameFirm(e, f) && (e.a.gmail ? loose(e, r) : e.title === r.title))?.a ?? null;
 }
 
