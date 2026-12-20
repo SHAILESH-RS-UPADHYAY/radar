@@ -25,7 +25,12 @@ export const MIN_SAMPLE = 5;
 // ponytail: annual floors only; monthly INR or JPY above the floor slips through. Store a pay period if bands skew.
 const ANNUAL_FLOOR: Record<string, number> = { INR: 100_000, JPY: 1_000_000 };
 
-type PayRow = { salary_min: number | null; salary_max: number | null; salary_currency: string | null };
+type PayRow = {
+  salary_min: number | null;
+  salary_max: number | null;
+  salary_currency: string | null;
+  salary_period?: string | null;
+};
 
 const at = (sorted: number[], p: number) => {
   const i = (sorted.length - 1) * p;
@@ -37,7 +42,7 @@ const at = (sorted: number[], p: number) => {
 export function payBand(rows: PayRow[], currency: string): PayBand | null {
   const floor = ANNUAL_FLOOR[currency] ?? 10_000;
   const mids = rows
-    .filter((r) => r.salary_currency === currency)
+    .filter((r) => r.salary_currency === currency && r.salary_period !== 'hour')
     .map((r) => (r.salary_min && r.salary_max ? (r.salary_min + r.salary_max) / 2 : r.salary_min || r.salary_max || 0))
     .filter((m) => m >= floor)
     .sort((a, b) => a - b);

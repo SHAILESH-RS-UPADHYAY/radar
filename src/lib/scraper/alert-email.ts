@@ -386,12 +386,9 @@ export function parseAlertEmail(
     .map((c) => {
       // OpenTrain pays by the hour ($30-$80/hr): kept in the description, never read as a yearly salary.
       const said = source.readMail ? null : SALARY.exec(c.snippet);
-      const pay = parseSalaryRange(said?.[0]);
-      // Indeed's "₹30,000 - ₹60,000 a month" is kept as a year's pay, like every other source's.
-      if (said && /^\s*(a|per|\/)\s*month/i.test(c.snippet.slice(said.index + said[0].length))) {
-        pay.min = pay.min && pay.min * 12;
-        pay.max = pay.max && pay.max * 12;
-      }
+      // The words right after the figure say its period (Indeed's "₹30,000 - ₹60,000 a month"); parseSalaryRange
+      // turns it into a year's pay and records the period.
+      const pay = parseSalaryRange(said && said[0] + c.snippet.slice(said.index + said[0].length).slice(0, 15));
       return finalizeJob({
         external_id: c.link.id,
         title: c.title.slice(0, 300),
@@ -402,6 +399,7 @@ export function parseAlertEmail(
         salary_min: pay.min,
         salary_max: pay.max,
         salary_currency: pay.currency,
+        salary_period: pay.period,
         posted_at: mail.date,
         employer: c.company || null,
       });

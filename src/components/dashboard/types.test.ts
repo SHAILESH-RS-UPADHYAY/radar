@@ -109,6 +109,15 @@ describe('formatSalary', () => {
     );
     // Under ₹2 lakh it is a month's pay (Indeed's "₹30,000 - ₹60,000 a month").
     expect(formatSalary({ ...job, salary_min: 30000, salary_max: 60000 })).toBe('₹30k–60k/mo');
+    // A row whose period is known is stored as a year's pay: never read as a month's again.
+    expect(formatSalary({ ...job, salary_min: 360000, salary_max: 720000, salary_period: 'month' })).toBe(
+      '₹30k–60k/mo',
+    );
+    expect(formatSalary({ ...job, salary_min: 180000, salary_max: null, salary_period: 'month' })).toBe('₹15k/mo');
+    expect(formatSalary({ ...job, salary_min: 180000, salary_max: null, salary_period: 'year' })).toBe('1.8 LPA');
+    expect(
+      formatSalary({ ...job, salary_min: 30, salary_max: 80, salary_currency: 'USD', salary_period: 'hour' }),
+    ).toBe('$30–80/hr');
   });
 });
 

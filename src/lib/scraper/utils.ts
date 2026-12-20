@@ -15,6 +15,8 @@ export interface ScrapedJob {
   salary_min: number | null;
   salary_max: number | null;
   salary_currency: string | null;
+  /** What the posting's figure was per: 'month' figures are stored ×12 already, 'hour' ones as they are. */
+  salary_period?: SalaryPeriod | null;
   experience_required: ExperienceLevel | null;
   skills: string[];
   posted_at: string | null;
@@ -390,13 +392,34 @@ export function parseSalaryNumber(value: unknown): number | null {
   return Math.round(n);
 }
 
-/** "$120K – $150K" / "₹12L-18L" → { min, max, currency } */
+export type SalaryPeriod = 'year' | 'month' | 'hour';
+
+/** The period the words beside a figure name ("a month", "/hr", "LPA"), or null when they name none. Pure. */
+export function salaryPeriod(text: string): SalaryPeriod | null {
+  if (/\/\s*h(?:ou)?r\b|\b(?:per|an|a) hour\b|\bhourly\b/i.test(text)) return 'hour';
+  if (/\/\s*mo(?:nth)?\b|\b(?:per|a) month\b|\bmonthly\b|\bp\.?\s?m\.?$/i.test(text)) return 'month';
+  if (
+    /\blpa\b|\blakhs? per annum\b|\bper annum\b|\b(?:per|a) year\b|\/\s*y(?:ea)?r\b|\bannual(?:ly)?\b|\byearly\b/i.test(
+      text,
+    )
+  )
+    return 'year';
+  return null;
+}
+
+/**
+ * "$120K – $150K" / "₹30,000 - ₹60,000 a month" → { min, max, currency, period }. The one place pay becomes a year's:
+ * a monthly figure is multiplied by 12 here and nowhere else; an hourly one is kept as it is (see salaryPeriod).
+ */
 export function parseSalaryRange(text: string | null | undefined): {
   min: number | null;
   max: number | null;
   currency: string | null;
+  period: SalaryPeriod | null;
 } {
-  if (!text) return { min: null, max: null, currency: null };
+  if (!text) return { min: null, max: null, currency: null, period: null };
+  const period = salaryPeriod(text);
+  const yearly = (n: number | null) => (n !== null && period === 'month' ? n * 12 : n);
   const currency = /₹|inr|lpa|lakh/i.test(text)
     ? 'INR'
     : /€|eur/i.test(text)
@@ -407,8 +430,13 @@ export function parseSalaryRange(text: string | null | undefined): {
           ? 'USD'
           : null;
   const nums = text.replace(/,/g, '').match(/\d+(?:\.\d+)?\s*(?:k|m|lpa|lakh)?/gi) || [];
-  const values = nums.map(parseSalaryNumber).filter((n): n is number => n !== null && n > 0);
-  return { min: values[0] ?? null, max: values[1] ?? null, currency };
+  // "12-18 LPA", "$120-150k": a unit written once, on the last figure, belongs to the bare ones before it too.
+  const unit = /(k|m|lpa|lakh)$/i.exec(nums[nums.length - 1]?.trim() || '')?.[1] || '';
+  const values = nums
+    .map((n) => (unit && /^\d+(?:\.\d+)?\s*$/.test(n) ? n + unit : n))
+    .map(parseSalaryNumber)
+    .filter((n): n is number => n !== null && n > 0);
+  return { min: yearly(values[0] ?? null), max: yearly(values[1] ?? null), currency, period };
 }
 
 export function toIso(value: unknown): string | null {

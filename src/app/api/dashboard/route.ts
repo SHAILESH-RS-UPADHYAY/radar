@@ -23,7 +23,7 @@ const NO_ATS = { provider: null, identifier: null, externalId: '' };
 const job = (extra: string) => `
   jobs!inner (
     id, external_id, title, location, work_type, skills, apply_url, department, employer, posted_at, is_active,
-    experience_required, salary_min, salary_max, salary_currency,${extra}
+    experience_required, salary_min, salary_max, salary_currency, salary_period,${extra}
     companies!inner ( name, category, ats_provider, ats_identifier )
   )`;
 const BASE =
@@ -312,6 +312,7 @@ export async function GET(req: NextRequest) {
       salary_min: m.jobs.salary_min,
       salary_max: m.jobs.salary_max,
       salary_currency: m.jobs.salary_currency,
+      salary_period: m.jobs.salary_period ?? null,
       offer: offers.get(m.jobs.id) ?? null,
       company: {
         name: companyName(m),

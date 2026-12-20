@@ -70,11 +70,13 @@ describe('Indeed alerts', () => {
       salary_min: 600000,
       salary_max: 1200000,
       salary_currency: 'INR',
+      salary_period: 'year',
       posted_at: DATE,
     });
     // A month's pay is kept as a year's.
     expect(b).toMatchObject({ title: 'AI Engineer', employer: 'Fitelo', location: 'Chandigarh', salary_max: 720000 });
     expect(b.salary_min).toBe(360000);
+    expect(b.salary_period).toBe('month');
   });
 
   it('reads the plain-text part and skips roles RADAR does not look for', () => {

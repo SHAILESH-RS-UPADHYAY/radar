@@ -160,9 +160,8 @@ export async function scrapeLever(slug: string): Promise<ScrapedJob[]> {
             : job.workplaceType === 'onsite'
               ? 'in-office'
               : inferWorkType(location),
-      salary_min: parseSalaryNumber(job.salaryRange?.min),
-      salary_max: parseSalaryNumber(job.salaryRange?.max),
-      salary_currency: job.salaryRange?.currency || null,
+      // Lever says the interval: per-year-salary, per-month-salary, per-hour-wage. A month's pay is stored ×12.
+      ...leverPay(job.salaryRange),
       posted_at: toIso(job.createdAt),
       employer: null,
     });
@@ -201,6 +200,7 @@ export async function scrapeAshby(board: string): Promise<ScrapedJob[]> {
         salary_min: pay.min,
         salary_max: pay.max,
         salary_currency: pay.currency,
+        salary_period: pay.period,
         posted_at: toIso(job.publishedAt),
         employer: null,
       });
@@ -392,6 +392,7 @@ async function scrapeBreezy(subdomain: string): Promise<ScrapedJob[]> {
       salary_min: pay.min,
       salary_max: pay.max,
       salary_currency: pay.currency,
+      salary_period: pay.period,
       posted_at: toIso(job.published_date),
       employer: null,
     });
@@ -647,4 +648,25 @@ export async function scrapeCompany(provider: string | null, identifier: string 
       throw new Error('No adapter for provider: ' + provider);
   }
   return jobs.filter((j) => j.external_id && j.title && j.apply_url && isRelevantTitle(j.title));
+}
+
+/** Lever's salaryRange as a year's pay, with the period its interval names. Pure. */
+export function leverPay(range: { min?: unknown; max?: unknown; currency?: string; interval?: string } | undefined) {
+  const period = /hour/i.test(range?.interval || '')
+    ? 'hour'
+    : /month/i.test(range?.interval || '')
+      ? 'month'
+      : range?.interval
+        ? 'year'
+        : null;
+  const yearly = (v: unknown) => {
+    const n = parseSalaryNumber(v);
+    return n !== null && period === 'month' ? n * 12 : n;
+  };
+  return {
+    salary_min: yearly(range?.min),
+    salary_max: yearly(range?.max),
+    salary_currency: range?.currency || null,
+    salary_period: period as 'year' | 'month' | 'hour' | null,
+  };
 }

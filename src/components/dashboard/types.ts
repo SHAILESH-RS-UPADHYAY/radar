@@ -45,6 +45,8 @@ export interface MatchedJob {
     salary_min: number | null;
     salary_max: number | null;
     salary_currency: string | null;
+    /** 'month' and 'year' figures are stored as a year's pay; 'hour' as an hour's; null on rows before migration 032. */
+    salary_period?: 'year' | 'month' | 'hour' | null;
     /** A job abroad whose JD offers a visa or relocation. */
     offer?: 'visa' | 'relocation' | null;
     /** provider: where RADAR read the job (an ATS like greenhouse, a job board like remotive). */
@@ -87,9 +89,21 @@ export const ACTION_STATUS: Record<MatchAction, MatchStatus> = {
 };
 
 export function formatSalary(
-  job: Pick<MatchedJob['job'], 'salary_min' | 'salary_max' | 'salary_currency'>,
+  job: Pick<MatchedJob['job'], 'salary_min' | 'salary_max' | 'salary_currency' | 'salary_period'>,
 ): string | null {
   if (!job.salary_min && !job.salary_max) return null;
+  // A known period: the figures are a year's (month) or an hour's, stored that way when the job was read.
+  if (job.salary_period) {
+    const sign = ({ INR: '₹', USD: '$', EUR: '€', GBP: '£' } as Record<string, string>)[job.salary_currency || ''];
+    const nums = [job.salary_min, job.salary_max].filter((n): n is number => !!n);
+    const k = (n: number) => (n >= 1000 ? Math.round(n / 1000) + 'k' : String(Math.round(n)));
+    const money = (list: number[]) =>
+      (sign ?? (job.salary_currency ? job.salary_currency + ' ' : '')) + list.map(k).join('–');
+    if (job.salary_period === 'hour') return money(nums) + '/hr';
+    if (job.salary_period === 'month') return money(nums.map((n) => n / 12)) + '/mo';
+    if (job.salary_currency === 'INR')
+      return nums.map((n) => String(Math.round((n / 100_000) * 10) / 10)).join('–') + ' LPA';
+  }
   // Indian pay reads in lakhs per annum: 1800000–2600000 → "18–26 LPA". Under ₹2 lakh it is a month's (payLpa).
   const top = Math.max(job.salary_min || 0, job.salary_max || 0);
   const inr = [job.salary_min, job.salary_max].filter((n): n is number => !!n);

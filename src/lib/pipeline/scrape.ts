@@ -295,6 +295,7 @@ async function scrapeOne(
           salary_min: whole(j.salary_min),
           salary_max: whole(j.salary_max),
           salary_currency: j.salary_currency,
+          salary_period: j.salary_period ?? null,
           experience_required: j.experience_required,
           skills: j.skills,
           apply_url: j.apply_url,

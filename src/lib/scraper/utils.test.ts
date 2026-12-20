@@ -114,10 +114,10 @@ describe('inferWorkType', () => {
 
 describe('parseSalaryRange', () => {
   it('parses currency, k-suffix and ranges', () => {
-    expect(parseSalaryRange('$120K – $150K')).toEqual({ min: 120000, max: 150000, currency: 'USD' });
-    expect(parseSalaryRange('€75k–110k')).toEqual({ min: 75000, max: 110000, currency: 'EUR' });
-    expect(parseSalaryRange('12 LPA')).toEqual({ min: 1200000, max: null, currency: 'INR' });
-    expect(parseSalaryRange(null)).toEqual({ min: null, max: null, currency: null });
+    expect(parseSalaryRange('$120K – $150K')).toEqual({ min: 120000, max: 150000, currency: 'USD', period: null });
+    expect(parseSalaryRange('€75k–110k')).toEqual({ min: 75000, max: 110000, currency: 'EUR', period: null });
+    expect(parseSalaryRange('12 LPA')).toEqual({ min: 1200000, max: null, currency: 'INR', period: 'year' });
+    expect(parseSalaryRange(null)).toEqual({ min: null, max: null, currency: null, period: null });
   });
 });
 

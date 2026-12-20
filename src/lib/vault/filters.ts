@@ -247,9 +247,12 @@ export function expBucket(m: MatchedJob, stated?: StatedExperience): ExpBucket {
  * ₹2 lakh is a month's pay ("₹30-60k/month" is 7.2 LPA), not a year's.
  */
 export function payLpa(m: MatchedJob): number | null {
-  const { salary_min, salary_max, salary_currency } = m.job;
-  if (salary_currency !== 'INR') return null;
+  const { salary_min, salary_max, salary_currency, salary_period } = m.job;
+  if (salary_currency !== 'INR' || salary_period === 'hour') return null;
   const top = Math.max(salary_min || 0, salary_max || 0);
+  // A known period was turned into a year's pay when the job was read (parseSalaryRange): never converted again.
+  if (salary_period) return top > 0 ? top / 100_000 : null;
+  // ponytail: rows stored before migration 032 have no period, so a small figure is still taken as a month's.
   if (top >= 5_000 && top < 200_000) return (top * 12) / 100_000;
   return top >= 200_000 ? top / 100_000 : null;
 }
