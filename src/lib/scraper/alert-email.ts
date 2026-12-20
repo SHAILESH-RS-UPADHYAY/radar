@@ -233,7 +233,7 @@ function splitCompanyPlace(line: string): [string, string] | null {
   return null;
 }
 
-const SALARY =
+export const SALARY =
   /(?:₹|rs\.?|inr|\$|£|€)\s*[\d,.]+\s*[kml]?(?:\s*(?:-|–|to)\s*(?:₹|rs\.?|inr|\$|£|€)?\s*[\d,.]+\s*[kml]?)?/i;
 
 const same = (a: string, b: string) =>
