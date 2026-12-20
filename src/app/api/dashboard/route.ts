@@ -2,7 +2,8 @@
 
 import { mapLimit } from '@/lib/scraper/utils';
 import { NextResponse, type NextRequest } from 'next/server';
-import { auth } from '@clerk/nextjs/server';
+import { auth, currentUser } from '@clerk/nextjs/server';
+import { claimLegacyProfile } from '@/lib/auth/legacy-claim';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createServerClient } from '@/lib/supabase/client';
 import { isSchemaMissing } from '@/lib/supabase/errors';
@@ -137,6 +138,17 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Unknown place in the list' }, { status: 400 });
 
   const supabase = createServerClient();
+  // First production sign-in (no profile yet): take over the old dev profile with the same verified email, if any,
+  // before anything is read. Costs one indexed lookup per load.
+  const { data: hasRow, error: rowError } = await supabase
+    .from('user_profiles')
+    .select('id')
+    .eq('id', userId)
+    .maybeSingle();
+  if (!hasRow && !rowError) {
+    const me = await currentUser();
+    if (me) await claimLegacyProfile(supabase, me);
+  }
   // Query builders are lazy; .then() starts this one now so it runs alongside the match queries.
   const profile = supabase
     .from('user_profiles')
