@@ -411,14 +411,18 @@ export function salaryPeriod(text: string): SalaryPeriod | null {
  * "$120K – $150K" / "₹30,000 - ₹60,000 a month" → { min, max, currency, period }. The one place pay becomes a year's:
  * a monthly figure is multiplied by 12 here and nowhere else; an hourly one is kept as it is (see salaryPeriod).
  */
-export function parseSalaryRange(text: string | null | undefined): {
+export function parseSalaryRange(
+  text: string | null | undefined,
+  /** Where the period is read: the figure and the words right after it, when `text` is the figure alone. */
+  periodText: string = text || '',
+): {
   min: number | null;
   max: number | null;
   currency: string | null;
   period: SalaryPeriod | null;
 } {
   if (!text) return { min: null, max: null, currency: null, period: null };
-  const period = salaryPeriod(text);
+  const period = salaryPeriod(periodText);
   const yearly = (n: number | null) => (n !== null && period === 'month' ? n * 12 : n);
   const currency = /₹|inr|lpa|lakh/i.test(text)
     ? 'INR'
@@ -429,14 +433,27 @@ export function parseSalaryRange(text: string | null | undefined): {
         : /\$|usd/i.test(text)
           ? 'USD'
           : null;
-  const nums = text.replace(/,/g, '').match(/\d+(?:\.\d+)?\s*(?:k|m|lpa|lakh)?/gi) || [];
-  // "12-18 LPA", "$120-150k": a unit written once, on the last figure, belongs to the bare ones before it too.
-  const unit = /(k|m|lpa|lakh)$/i.exec(nums[nums.length - 1]?.trim() || '')?.[1] || '';
-  const values = nums
-    .map((n) => (unit && /^\d+(?:\.\d+)?\s*$/.test(n) ? n + unit : n))
-    .map(parseSalaryNumber)
-    .filter((n): n is number => n !== null && n > 0);
+  // "12-18 LPA", "$120-150k": a unit written once after a range belongs to its first figure too (only inside the range).
+  const ranged = text
+    .replace(/,/g, '')
+    .replace(/(\d+(?:\.\d+)?)(\s*(?:-|–|to)\s*[₹$€£]?\s*)(\d+(?:\.\d+)?)\s*(k|m|lpa|lakhs?)\b/gi, '$1$4$2$3$4');
+  const nums = ranged.match(/\d+(?:\.\d+)?\s*(?:k|m|lpa|lakh)?/gi) || [];
+  const values = nums.map(parseSalaryNumber).filter((n): n is number => n !== null && n > 0);
   return { min: yearly(values[0] ?? null), max: yearly(values[1] ?? null), currency, period };
+}
+
+/** A pay figure in running text: a currency sign and a number or a range ("₹30,000 - ₹60,000"). */
+export const SALARY =
+  /(?:₹|rs\.?|inr|\$|£|€)\s*[\d,.]+\s*[kml]?(?:\s*(?:-|–|to)\s*(?:₹|rs\.?|inr|\$|£|€)?\s*[\d,.]+\s*[kml]?)?|\b\d+(?:\.\d+)?(?:\s*(?:-|–|to)\s*\d+(?:\.\d+)?)?\s*(?:lpa|lakhs?)\b/i;
+
+/**
+ * The pay a card or a JD states: the first figure in it, read with the words right after it for the period, so a
+ * number or a word elsewhere ("2 days ago", "monthly offsites") never changes it. Pure.
+ */
+export function salaryIn(text: string | null | undefined) {
+  const said = text ? SALARY.exec(text) : null;
+  if (!said || !text) return parseSalaryRange(null);
+  return parseSalaryRange(said[0], said[0] + text.slice(said.index + said[0].length, said.index + said[0].length + 15));
 }
 
 export function toIso(value: unknown): string | null {

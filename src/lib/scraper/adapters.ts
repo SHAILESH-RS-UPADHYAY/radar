@@ -652,13 +652,16 @@ export async function scrapeCompany(provider: string | null, identifier: string 
 
 /** Lever's salaryRange as a year's pay, with the period its interval names. Pure. */
 export function leverPay(range: { min?: unknown; max?: unknown; currency?: string; interval?: string } | undefined) {
-  const period = /hour/i.test(range?.interval || '')
+  const interval = range?.interval || '';
+  const period = /hour/i.test(interval)
     ? 'hour'
-    : /month/i.test(range?.interval || '')
+    : /month/i.test(interval)
       ? 'month'
-      : range?.interval
+      : /year|annual/i.test(interval)
         ? 'year'
         : null;
+  // A day's, a week's or a one-time figure is no year's pay: left out rather than guessed.
+  if (interval && !period) return { salary_min: null, salary_max: null, salary_currency: null, salary_period: null };
   const yearly = (v: unknown) => {
     const n = parseSalaryNumber(v);
     return n !== null && period === 'month' ? n * 12 : n;

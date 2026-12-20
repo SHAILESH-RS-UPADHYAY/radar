@@ -29,6 +29,7 @@ import {
   isRelevantTitle,
   jobKey,
   parseSalaryRange,
+  salaryIn,
   searchTerms,
   splitEnvList,
   toIso,
@@ -734,7 +735,8 @@ async function scrapeGoogleJobs(): Promise<ScrapedJob[]> {
         const link = item.link || item.jobProviders?.[0]?.link;
         if (!item.title || !link || !isRelevantTitle(item.title)) continue;
         const externalId = `googlejobs:${createHash('sha1').update(`${item.companyName}:${item.title}:${link}`).digest('hex').slice(0, 16)}`;
-        const pay = parseSalaryRange(item.description);
+        // The first figure in the JD and the words after it: a word elsewhere in it never sets the period.
+        const pay = salaryIn(item.description);
 
         jobs.set(
           externalId,

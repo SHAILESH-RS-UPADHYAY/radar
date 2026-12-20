@@ -251,7 +251,8 @@ export function payLpa(m: MatchedJob): number | null {
   if (salary_currency !== 'INR' || salary_period === 'hour') return null;
   const top = Math.max(salary_min || 0, salary_max || 0);
   // A known period was turned into a year's pay when the job was read (parseSalaryRange): never converted again.
-  if (salary_period) return top > 0 ? top / 100_000 : null;
+  // Under ₹50k a year is no salary at all ("2-4 years" read as pay): unknown, never under the floor.
+  if (salary_period) return top >= 50_000 ? top / 100_000 : null;
   // ponytail: rows stored before migration 032 have no period, so a small figure is still taken as a month's.
   if (top >= 5_000 && top < 200_000) return (top * 12) / 100_000;
   return top >= 200_000 ? top / 100_000 : null;

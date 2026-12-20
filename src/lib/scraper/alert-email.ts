@@ -25,7 +25,8 @@ import {
 } from '@/lib/integrations/gmail';
 import { createServerClient } from '@/lib/supabase/client';
 import { isKnownCity } from '@/lib/geo/city-companies';
-import { decodeEntities, finalizeJob, isRelevantTitle, mapLimit, parseSalaryRange, type ScrapedJob } from './utils';
+import { decodeEntities, finalizeJob, isRelevantTitle, mapLimit, salaryIn, type ScrapedJob } from './utils';
+export { SALARY } from './utils';
 
 export { ALERT_PROVIDERS, type AlertProvider } from '@/types';
 
@@ -233,9 +234,6 @@ function splitCompanyPlace(line: string): [string, string] | null {
   return null;
 }
 
-export const SALARY =
-  /(?:₹|rs\.?|inr|\$|£|€)\s*[\d,.]+\s*[kml]?(?:\s*(?:-|–|to)\s*(?:₹|rs\.?|inr|\$|£|€)?\s*[\d,.]+\s*[kml]?)?/i;
-
 const same = (a: string, b: string) =>
   a.toLowerCase().replace(/[^a-z0-9]/g, '') === b.toLowerCase().replace(/[^a-z0-9]/g, '');
 
@@ -385,10 +383,8 @@ export function parseAlertEmail(
     .filter((c) => c.title && isRelevantTitle(c.title))
     .map((c) => {
       // OpenTrain pays by the hour ($30-$80/hr): kept in the description, never read as a yearly salary.
-      const said = source.readMail ? null : SALARY.exec(c.snippet);
-      // The words right after the figure say its period (Indeed's "₹30,000 - ₹60,000 a month"); parseSalaryRange
-      // turns it into a year's pay and records the period.
-      const pay = parseSalaryRange(said && said[0] + c.snippet.slice(said.index + said[0].length).slice(0, 15));
+      // The words right after the figure say its period (Indeed's "₹30,000 - ₹60,000 a month"): see salaryIn.
+      const pay = salaryIn(source.readMail ? null : c.snippet);
       return finalizeJob({
         external_id: c.link.id,
         title: c.title.slice(0, 300),

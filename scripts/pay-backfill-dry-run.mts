@@ -6,8 +6,8 @@
 //   npx tsx scripts/pay-backfill-dry-run.mts rows.json
 
 import { readFileSync, writeFileSync } from 'node:fs';
-import { ALERT_SOURCES, SALARY } from '@/lib/scraper/alert-email';
-import { parseSalaryRange } from '@/lib/scraper/utils';
+import { ALERT_SOURCES } from '@/lib/scraper/alert-email';
+import { salaryIn } from '@/lib/scraper/utils';
 import { belowPayFloor, payLpa } from '@/lib/vault/filters';
 
 // The rows come from one read-only SELECT on the Oracle database (psql over `ssh radar`, see the header), saved as
@@ -27,9 +27,7 @@ const fixes: Fix[] = [];
 for (const j of rows) {
   if (!j.salary_min && !j.salary_max) continue;
   const text: string = j.description || '';
-  const said = SALARY.exec(text);
-  if (!said) continue;
-  const pay = parseSalaryRange(said[0] + text.slice(said.index + said[0].length).slice(0, 15));
+  const pay = salaryIn(text);
   if (pay.period !== 'month') continue;
   const stored = Math.max(j.salary_min || 0, j.salary_max || 0);
   const yearly = Math.max(pay.min || 0, pay.max || 0);
@@ -74,7 +72,7 @@ writeFileSync(
 -- Made by scripts/pay-backfill-dry-run.mts from the live rows: ${fixes.length} alert-email jobs whose card says "a month".
 --   already ×12 at ingest: the period is set, the pay stays.
 --   stored as the month's figure: the pay is multiplied by 12 and the period set.
--- The old values are kept in backup columns first.
+-- The old values are kept in backup columns first. Safe to run twice: a fixed row has a period, so it is skipped.
 --
 -- Rollback:
 --   UPDATE jobs SET salary_min = salary_min_before_033, salary_max = salary_max_before_033, salary_period = NULL
@@ -93,12 +91,12 @@ UPDATE jobs SET salary_min_before_033 = salary_min, salary_max_before_033 = sala
   );
 
 UPDATE jobs SET salary_period = 'month'
-  WHERE backfilled_033 AND id IN (
+  WHERE backfilled_033 AND salary_period IS NULL AND id IN (
     ${values(fixes.filter((f) => f.kind === 'already-yearly'))}
   );
 
 UPDATE jobs SET salary_min = salary_min * 12, salary_max = salary_max * 12, salary_period = 'month'
-  WHERE backfilled_033 AND id IN (
+  WHERE backfilled_033 AND salary_period IS NULL AND id IN (
     ${values(fixes.filter((f) => f.kind === 'raw-monthly'))}
   );
 COMMIT;

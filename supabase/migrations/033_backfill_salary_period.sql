@@ -2,7 +2,7 @@
 -- Made by scripts/pay-backfill-dry-run.mts from the live rows: 1936 alert-email jobs whose card says "a month".
 --   already ×12 at ingest: the period is set, the pay stays.
 --   stored as the month's figure: the pay is multiplied by 12 and the period set.
--- The old values are kept in backup columns first.
+-- The old values are kept in backup columns first. Safe to run twice: a fixed row has a period, so it is skipped.
 --
 -- Rollback:
 --   UPDATE jobs SET salary_min = salary_min_before_033, salary_max = salary_max_before_033, salary_period = NULL
@@ -1956,7 +1956,7 @@ UPDATE jobs SET salary_min_before_033 = salary_min, salary_max_before_033 = sala
   );
 
 UPDATE jobs SET salary_period = 'month'
-  WHERE backfilled_033 AND id IN (
+  WHERE backfilled_033 AND salary_period IS NULL AND id IN (
     '41977a78-f9b7-4717-9f10-a1d9ffe6817f',
     'c475c6d8-be70-4bc7-81d2-28478622e0ff',
     '5e9fac15-874d-4837-aab2-bfabe3d8c396',
@@ -2003,7 +2003,7 @@ UPDATE jobs SET salary_period = 'month'
   );
 
 UPDATE jobs SET salary_min = salary_min * 12, salary_max = salary_max * 12, salary_period = 'month'
-  WHERE backfilled_033 AND id IN (
+  WHERE backfilled_033 AND salary_period IS NULL AND id IN (
     'e2d5b593-eb75-448f-bbad-c3d8dcfefa18',
     'fa0bb10a-b6aa-4d55-bab3-5a38fee72185',
     '3fb64120-3735-49a9-b0cf-7207e9d45854',
