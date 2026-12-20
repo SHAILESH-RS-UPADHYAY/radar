@@ -32,7 +32,9 @@ for (const j of rows) {
   const stored = Math.max(j.salary_min || 0, j.salary_max || 0);
   const yearly = Math.max(pay.min || 0, pay.max || 0);
   // Stored ×12 already (since b33b9f4): only the period is missing. Stored as the month's figure (before it): ×12 too.
-  const kind = Math.abs(stored - yearly) <= 12 ? 'already-yearly' : Math.abs(stored * 12 - yearly) <= 12 ? 'raw-monthly' : null;
+  // Placeholder figures ("₹1 a month") are no pay: under ₹50k a year they are left alone. Exact matches only.
+  if (yearly < 50_000) continue;
+  const kind = stored === yearly ? 'already-yearly' : stored * 12 === yearly ? 'raw-monthly' : null;
   if (!kind) continue;
   fixes.push({
     id: j.id,
