@@ -12,6 +12,7 @@ export function DiscoveryCard({
   onOpen,
   onInfiltrate,
   onHack,
+  hackNote,
   more,
 }: {
   match: MatchedJob;
@@ -22,6 +23,8 @@ export function DiscoveryCard({
   onInfiltrate: (id: string) => void;
   /** ↯ HACK (with the RADAR extension): one click, the form opens filled; you press Submit. */
   onHack?: (id: string) => void;
+  /** Why ↯ HACK opened no tab for this job, shown under the button. */
+  hackNote?: string;
   /** This company's other roles that Discovery holds back (PER_COMPANY), and how to list them all. */
   more?: { count: number; onShow: () => void };
 }) {
@@ -123,6 +126,11 @@ export function DiscoveryCard({
                 INFILTRATE ▸
               </button>
             </>
+          )}
+          {hackNote && (
+            <p role="alert" className="font-mono text-[10px] leading-snug text-hud-red">
+              {hackNote}
+            </p>
           )}
           {!onHack && (
             <a

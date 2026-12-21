@@ -118,7 +118,9 @@ export async function POST(req: NextRequest) {
     phone: kit?.phone || '',
     // Where you live (a taught answer), not the first of the cities you would work in.
     city:
-      ['location city', 'where is your current location', 'current city'].map((k) => kit?.learned?.[k]).find(Boolean) ||
+      ['city', 'location city', 'where is your current location', 'current city']
+        .map((k) => kit?.learned?.[k])
+        .find(Boolean) ||
       splitList(profile.location).find((c) => c.toLowerCase() !== 'remote') ||
       '',
     linkedin: links?.linkedin || '',

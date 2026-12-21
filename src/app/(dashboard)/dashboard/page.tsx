@@ -7,6 +7,7 @@ import Link, { useLinkStatus } from 'next/link';
 import { useRouter } from 'next/navigation';
 import { UserButton, useUser } from '@clerk/nextjs';
 import { AnimatePresence, motion } from 'framer-motion';
+import { oneByOne } from '@/lib/apply/turn';
 import { useApi } from '@/lib/hooks/use-api';
 import { isBoardUrl } from '@/lib/apply/employer';
 import { BootTrace } from '@/components/dashboard/BootTrace';
@@ -919,6 +920,7 @@ export default function DashboardPage() {
         onOpen={setBriefingId}
         onInfiltrate={(id) => startRun([id])}
         onHack={extension ? hackNow : undefined}
+        hackNote={hackNotes[m.id]}
         more={held ? { count: held, onShow: () => showCompany(company) } : undefined}
       />
     );
@@ -959,13 +961,24 @@ export default function DashboardPage() {
   // ↯ HACK (RADAR extension), one click: the form opens in a new tab at once while RADAR reads it and drafts the
   // answers; the extension fills it as soon as they arrive. You review it there and press the employer's Submit.
   const extension = useExtension();
-  const hackNow = async (id: string) => {
+  // Why a job's HACK opened no tab, by match: the one notice at the top is replaced by the next click, so in a batch
+  // the reason was gone before it could be read and the job looked skipped.
+  const [hackNotes, setHackNotes] = useState<Record<string, string>>({});
+  const hackTurn = useRef(oneByOne(800));
+  const hackNow = (id: string) => hackTurn.current(() => openHack(id));
+  /** True when a tab was asked for. */
+  const openHack = async (id: string): Promise<boolean> => {
     const m = loaded.find((x) => x.id === id);
-    if (!m) return;
+    if (!m) return false;
     const company = m.job.company.name;
+    setHackNotes((all) => Object.fromEntries(Object.entries(all).filter(([k]) => k !== id)));
+    const stop = (text: string) => {
+      setNotice({ tone: 'info', text });
+      setHackNotes((all) => ({ ...all, [id]: text }));
+      return false;
+    };
     // Applied is final: never filled or opened again.
-    if (m.status === 'applied')
-      return void setNotice({ tone: 'info', text: `Already applied to ${company} · ${m.job.title}. Not opened.` });
+    if (m.status === 'applied') return stop(`Already applied to ${company} · ${m.job.title}. Not opened.`);
     let url = m.job.form_url || m.job.resolved_url || m.job.apply_url;
     // A board job (Indeed, LinkedIn, 4dayweek…) applies through an account there: look for the same role on the
     // employer's own ATS first, where RADAR can fill it.
@@ -981,13 +994,10 @@ export default function DashboardPage() {
       if (found?.url) url = found.url;
       // No employer page found: never open the board, whose Apply starts a sign-up (Himalayas, 4dayweek, Jobicy).
       // Indeed and LinkedIn stay yours to open by hand.
-      else if (!/indeed\.|linkedin\.com/i.test(url)) {
-        setNotice({
-          tone: 'info',
-          text: `${company}'s own page for this role was not found, and RADAR does not sign up on job boards. Open it yourself if you want it.`,
-        });
-        return;
-      }
+      else if (!/indeed\.|linkedin\.com/i.test(url))
+        return stop(
+          `${company}'s own page for this role was not found, and RADAR does not sign up on job boards. Open it yourself if you want it.`,
+        );
     }
     // The same posting already applied to (another lane, an alert that linked it differently): never open it twice.
     const key = postingKey(url);
@@ -997,19 +1007,15 @@ export default function DashboardPage() {
         a.id !== id && ((key && postingKeys(a.job).includes(key)) || jobKey(a.job.company.name, a.job.title) === role),
     );
     if (twin) {
-      setNotice({
-        tone: 'info',
-        text: `Already applied to this role (${twin.job.company.name} · ${twin.job.title}). Removed it from your list.`,
-      });
       void setStatus([id], 'dismissed');
-      return;
+      return stop(
+        `Already applied to this role (${twin.job.company.name} · ${twin.job.title}). Removed it from your list.`,
+      );
     }
     // ponytail: counts every application to the company, not the last 90 days (the list carries no applied date).
     const limit = companyCheck(company, applied.filter((a) => a.job.company.name === company).length);
-    if (limit) {
-      setNotice({ tone: 'info', text: `Not opened: ${limit}. Press ↯ HACK again within 20 s to open it anyway.` });
-      return;
-    }
+    if (limit) return stop(`Not opened: ${limit}. Press ↯ HACK again within 20 s to open it anyway.`);
+    if (!/^https:\/\//i.test(url || '')) return stop('Not opened: this job has no https link to its form.');
     const wait = /^https:\/\/([^/]+\.)?indeed\.[a-z.]+\//i.test(url) ? indeedTurn() : 0;
     if (wait) {
       setNotice({
@@ -1020,6 +1026,7 @@ export default function DashboardPage() {
     }
     setNotice({ tone: 'info', text: `${company}'s form is opening in a new tab · your details fill in a second…` });
     void oneClickApply(api, { matchId: id, url, company });
+    return true;
   };
 
   // OVERCLOCK's one click: tailor the resume for this job when it has none yet, then HACK it. The prepared form picks
@@ -1060,8 +1067,10 @@ export default function DashboardPage() {
           (host) =>
             host && setNotice({ tone: 'info', text: `This job applies on ${host}. RADAR opens it there from now on.` }),
         );
-      if (e.type === 'launched' && !e.ok)
+      if (e.type === 'launched' && !e.ok) {
         setNotice({ tone: 'alert', text: 'The extension could not open the form: ' + e.error });
+        setHackNotes((all) => ({ ...all, [e.matchId!]: 'No tab opened: ' + e.error }));
+      }
       if (e.type === 'gone') {
         // An expired posting leaves Discovery for good, so nobody spends another click on it.
         setNotice({ tone: 'alert', text: 'That posting has expired: RADAR closed its tab and removed it.' });
@@ -1860,6 +1869,7 @@ export default function DashboardPage() {
                           onInfiltrate={(id) => startRun([id])}
                           onOpen={setBriefingId}
                           onHack={extension ? hackNow : undefined}
+                          hackNote={hackNotes[m.id]}
                         />
                       ))}
                     </AnimatePresence>
@@ -1972,6 +1982,7 @@ export default function DashboardPage() {
                           onReview={setPreview}
                           onOpen={setBriefingId}
                           onHack={extension ? (id) => void tailorAndHack(id) : undefined}
+                          hackNote={hackNotes[m.id]}
                         />
                       ))}
                     </AnimatePresence>

@@ -16,6 +16,7 @@ export function OverclockCard({
   onReview,
   onOpen,
   onHack,
+  hackNote,
 }: {
   match: MatchedJob;
   tailored: TailoredSummary | undefined;
@@ -26,6 +27,8 @@ export function OverclockCard({
   onOpen?: (id: string) => void;
   /** ↯ TAILOR + HACK: tailors first when needed, then applies with that resume (extension installed only). */
   onHack?: (matchId: string) => void;
+  /** Why ↯ HACK opened no tab for this job, shown under the button. */
+  hackNote?: string;
 }) {
   const { job } = match;
   const open = onOpen ? () => onOpen(match.id) : undefined;
@@ -113,6 +116,11 @@ export function OverclockCard({
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-phosphor group-hover/run:bg-black" />
               {tailored ? '↯ HACK' : '↯ TAILOR + HACK'}
             </button>
+          )}
+          {hackNote && (
+            <p role="alert" className="font-mono text-[10px] leading-snug text-hud-red">
+              {hackNote}
+            </p>
           )}
           {busy ? (
             <div className="flex items-center justify-center gap-2 border border-hud-amber/40 py-2.5 font-mono text-[10px] font-bold tracking-[0.2em] text-hud-amber">

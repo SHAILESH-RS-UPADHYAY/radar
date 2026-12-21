@@ -18,6 +18,7 @@ export function VaultCard({
   onInfiltrate,
   onOpen,
   onHack,
+  hackNote,
 }: {
   match: MatchedJob;
   statedExp?: string | null;
@@ -28,6 +29,8 @@ export function VaultCard({
   onOpen?: (id: string) => void;
   /** ↯ HACK (with the RADAR extension): one click, the form opens filled; you press Submit. */
   onHack?: (id: string) => void;
+  /** Why ↯ HACK opened no tab for this job, shown under the button. */
+  hackNote?: string;
 }) {
   const { job } = match;
   const open = onOpen ? () => onOpen(match.id) : undefined;
@@ -103,6 +106,11 @@ export function VaultCard({
                 ↯ HACK
               </span>
             </button>
+          )}
+          {hackNote && (
+            <p role="alert" className="font-mono text-[10px] leading-snug text-hud-red">
+              {hackNote}
+            </p>
           )}
           {/* Without the extension the real posting comes first: you can check the job exists before anything else. */}
           {!onHack && (

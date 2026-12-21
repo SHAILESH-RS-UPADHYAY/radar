@@ -636,6 +636,16 @@ const handlers = {
       question: String(msg.question).slice(0, 600),
       answer: String(msg.answer).slice(0, 2000),
     };
+    // Into this tab's own answers too: after a reload of the page the form is filled from them, and a taught answer
+    // that lived only on the server came back empty (City on CERN, 2026-12-21).
+    if (entry.packet) {
+      const same = (f) => f.label.trim().toLowerCase() === taught.question.trim().toLowerCase();
+      const field = { name: 'taught:' + taught.question.slice(0, 60), label: taught.question, type: 'text' };
+      const fields = entry.packet.fields.some(same)
+        ? entry.packet.fields.map((f) => (same(f) ? { ...f, value: taught.answer } : f))
+        : [...entry.packet.fields, { ...field, value: taught.answer }];
+      await write(sender.tab.id, { ...entry, packet: { ...entry.packet, fields } });
+    }
     try {
       await toRadar(sender.tab.id, entry, taught);
     } catch {

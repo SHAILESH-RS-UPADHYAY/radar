@@ -747,3 +747,43 @@ test('SmartRecruiters Experience and Education: missing entries are added in the
   await expect.poll(() => job.evaluate(() => location.pathname)).toMatch(/\/screening$/);
   expect((await sr()).saved).toHaveLength(4);
 });
+
+test('an expired SmartRecruiters posting is reported, though its words sit in a web component and come late', async () => {
+  const radar = await visit(RADAR_DASHBOARD);
+  await listen(radar);
+  const job = await visit(SR_FORM);
+  const id = await fillPage(job);
+  await tell(radar, { type: 'launch', matchId: 'm1', tailoredId: null, url: SR_FORM, tabId: id });
+  await tell(radar, { type: 'arm', matchId: 'm1', packet: { radar: 1, job: 'Nielsen', fields: [], asked: [] } });
+  await expect(job.locator('.hud')).toContainText('no form here yet', { timeout: 20_000 });
+  await job.evaluate(() => {
+    document.body.innerHTML = '';
+    const title = document.body.appendChild(document.createElement('spl-typography-title'));
+    title.attachShadow({ mode: 'open' }).innerHTML = '<h3><slot></slot></h3>';
+    title.textContent = 'Sorry, this job has expired';
+  });
+  await expect.poll(async () => (await said(radar, 'gone')).length, { timeout: 20_000 }).toBe(1);
+  await expect(job.locator('.hud')).toContainText('POSTING GONE');
+});
+
+test('an answer taught in the panel is filled again after the page reloads', async () => {
+  const url = JOB + 'taught';
+  const form = `<form>${NAME}<label for="c">City</label><input id="c" required>
+    <input type="file" id="resume"><button>Submit application</button></form>`;
+  await ctx.route(url, (r) => r.fulfill({ contentType: 'text/html', body: form }));
+  const radar = await visit(RADAR_DASHBOARD);
+  await listen(radar);
+  const job = await visit(url);
+  const id = await fillPage(job);
+  await tell(radar, { type: 'launch', matchId: 'm1', tailoredId: null, url, tabId: id });
+  const fields = [{ type: 'text', required: true, ...ME }];
+  await tell(radar, { type: 'arm', matchId: 'm1', packet: { radar: 1, job: 'Acme', fields, asked: ['Name', 'City'] } });
+  const box = job.locator('.list > div', { hasText: 'City' }).locator('input');
+  await box.pressSequentially('Chandigarh, India');
+  await box.press('Enter');
+  await expect(job.locator('#c')).toHaveValue('Chandigarh, India');
+  await expect.poll(async () => (await said(radar, 'learn')).length).toBe(1);
+  await job.reload();
+  await expect(job.locator('#c')).toHaveValue('Chandigarh, India', { timeout: 20_000 });
+  await expect(job.locator('#name')).toHaveValue('Shailesh Upadhyay');
+});

@@ -492,11 +492,15 @@
     deepAll(document, 'input[type=password]').some(visible) && visibleFields(document).length <= 6;
 
   /** The posting is gone: an error page, or the ATS sent the link back to its board with ?error=true. */
-  function postingGone() {
+  function postingGone(onPage) {
     if (/[?&]error=true\b/.test(location.search)) return true;
+    // SmartRecruiters writes "Sorry, this job has expired" in a web component: the heading sits in a shadow root and
+    // its words are slotted in, so a plain search of the page never read it and the tab kept WAITING (Nielsen).
     const heads = [
-      document.title,
-      ...[...document.querySelectorAll('h1, h2, h3, [role=alert]')].slice(0, 8).map((h) => h.textContent),
+      ...(onPage ? [] : [document.title]),
+      ...deepAll(document, 'h1, h2, h3, [role=alert]')
+        .slice(0, 12)
+        .map((h) => optionText(h)),
     ];
     return heads.some((t) =>
       /page not found|^\s*404\b|(job|position|posting|vacancy) (is |has )?(not found|no longer|closed|expired|been (filled|closed|removed))|(this|the) job has expired|no longer (available|accepting|listed|open)|doesn.t exist|couldn.t find this|sorry, this job/i.test(
@@ -3338,14 +3342,15 @@
     await sleep(400);
     // Gone only when a rendered page still says so 3 s later: Weekday's blank app shell was read as gone and its tab
     // closed in 5 s with nothing filled (2026-12-19).
-    const rendered = () => (document.body?.innerText || '').trim().length > 150;
-    if (postingGone() && rendered() && (await sleep(3000), postingGone() && rendered())) {
+    // A heading on the page itself that says so counts as rendered, however short the page is.
+    const rendered = () => (document.body?.innerText || '').trim().length > 150 || postingGone(true);
+    const reportGone = () => {
       hud.state('POSTING GONE', '#FF5555');
       hud.log('ERR', 'this posting no longer exists: the employer took it down', 'err');
       hud.log('SYS', 'reported to RADAR: it leaves your lists, and this tab closes', 'dim');
       ask({ type: 'gone' });
-      return;
-    }
+    };
+    if (postingGone() && rendered() && (await sleep(3000), postingGone() && rendered())) return reportGone();
     if (WORKDAY) await enterWorkday(entry.packet, hud);
     // A sign-in page, however late it draws: the wait below watches for it too.
     let toldWall = false;
@@ -3398,8 +3403,12 @@
       );
     }
     const watchWall = AUTO ? null : setInterval(() => accountWall() && tellWall(), 1000);
-    const appeared = await formAppears(entry.packet, inFrame, AUTO ? 90 : WORKDAY ? 1800 : 600);
+    // An app that draws its "expired" page after loading (SmartRecruiters): seen while waiting for the form.
+    let goneLate = false;
+    const stop = () => inFrame() || (goneLate = postingGone(true));
+    const appeared = await formAppears(entry.packet, stop, AUTO ? 90 : WORKDAY ? 1800 : 600);
     clearInterval(watchWall);
+    if (goneLate) return reportGone();
     if (!appeared) {
       if (fromFrame) return;
       if (AUTO) return park(hud, ['the form did not appear']);
