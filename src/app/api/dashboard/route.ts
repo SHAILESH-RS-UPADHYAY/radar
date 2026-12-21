@@ -15,7 +15,7 @@ import { appliedTo, MAIL_JOB_URL, type Applied } from '@/lib/apply/applied';
 import { PER_COMPANY, isOpenApplication } from '@/types';
 import { serverError } from '@/lib/api';
 import { abroadOffer, type AbroadOffer } from '@/lib/geo/sponsorship';
-import { abroadPlace, ageDays, bucket, HIDDEN_BY, type HiddenBy } from '@/lib/discovery/filters';
+import { abroadPlace, ageDays, bucket, citizensOnly, HIDDEN_BY, type HiddenBy } from '@/lib/discovery/filters';
 
 export const dynamic = 'force-dynamic';
 
@@ -206,6 +206,7 @@ export async function GET(req: NextRequest) {
   const hidden = Object.fromEntries(HIDDEN_BY.map((k) => [k, 0])) as Record<HiddenBy, number>;
   const offers = new Map<string, AbroadOffer | null>();
   const maybe = new Map<string, string>();
+  const barred = new Set<string>();
   const rules = {
     years,
     yearsSet: !!me && (me.is_fresher || me.experience_years != null),
@@ -213,6 +214,7 @@ export async function GET(req: NextRequest) {
     now: Date.now(),
     repeats,
     offers,
+    barred,
   };
   /** Kept in the main feed or MAYBE; a hidden match is counted under the filter that hid it. */
   const fresh = (m: any) => {
@@ -245,7 +247,11 @@ export async function GET(req: NextRequest) {
   await mapLimit(chunks, 4, async (ids) => {
     const { data, error: jdError } = await supabase.from('jobs').select('id, description, location').in('id', ids);
     if (jdError) console.error('[DASHBOARD] reading JDs of jobs abroad failed:', jdError.message);
-    for (const j of data || []) offers.set(j.id, abroadOffer(`${j.location || ''}\n${j.description || ''}`));
+    for (const j of data || []) {
+      offers.set(j.id, abroadOffer(`${j.location || ''}\n${j.description || ''}`));
+      // ponytail: read with the JDs of jobs abroad only; a remote job with no country named is not checked.
+      if (citizensOnly(j.description || '')) barred.add(j.id);
+    }
   });
   const shown = [...candidates.values()].filter(fresh);
 

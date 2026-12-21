@@ -213,6 +213,7 @@ const HIDDEN_LABELS: Record<string, string> = {
   notAJobPage: 'Not a job page',
   sales: 'Sales track',
   abroad: 'Abroad (Vault)',
+  citizensOnly: 'US citizens or clearance only',
 };
 
 function EmptyState({

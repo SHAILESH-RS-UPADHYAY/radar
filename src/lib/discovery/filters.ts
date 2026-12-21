@@ -24,6 +24,7 @@ export const HIDDEN_BY = [
   'notAJobPage',
   'sales',
   'abroad',
+  'citizensOnly',
 ] as const;
 export type HiddenBy = (typeof HIDDEN_BY)[number];
 export type Bucket = { to: 'main'; offer: AbroadOffer | null } | { to: 'maybe'; reason: string } | { to: HiddenBy };
@@ -66,6 +67,16 @@ export function notAJobPage(applyUrl: string): boolean {
   }
 }
 
+/**
+ * A posting only a US citizen or someone with a US security clearance can take (Spear AI, 2026-12-21): "must be a
+ * U.S. citizen", "US citizenship required", "active Secret clearance", "TS/SCI". Not the equal-opportunity line that
+ * lists citizenship, and not "no clearance required". Pure.
+ */
+export const citizensOnly = (jd: string) =>
+  /\bmust be (a |an )?(u\.?s\.?|united states|american) citizen|\b(u\.?s\.?|united states|american) citizens? only\b|\b(u\.?s\.?|united states|american) citizenship\b[^.\n]{0,40}\b(required|requirement|needed|mandatory)\b|\b(require[sd]?|requiring)\b[^.\n]{0,30}\b(u\.?s\.?|united states) citizenship\b|\b(top secret|ts\/sci)\b|\b(active|current|existing|dod|government|u\.?s\.?) secret (security )?clearance\b|\bsecret (security )?clearance\b[^.\n]{0,40}\b(required|requirement|needed|must)\b|(?<!\bno )\bsecurity clearance (is )?(required|needed)\b|\b(obtain|hold|maintain)(ing)? (a |an )?(active )?(u\.?s\.? )?(government )?(secret |security )+clearance\b/i.test(
+    jd,
+  );
+
 export interface Rules {
   /** Years of experience (0 for a fresher, 99 when unknown). */
   years: number;
@@ -77,6 +88,8 @@ export interface Rules {
   repeats: (m: any) => boolean;
   /** What the JD of a job abroad offers (read only for jobs abroad). */
   offers: Map<string, AbroadOffer | null>;
+  /** Jobs whose JD asks for US citizenship or a clearance (read only for jobs abroad). */
+  barred?: Set<string>;
 }
 
 /** Where one match goes. Applications are always kept; what you saved yourself is never hidden by a product rule. */
@@ -92,6 +105,7 @@ export function bucket(m: any, r: Rules): Bucket {
     if (belowPayFloor({ job: j } as any)) return { to: 'belowPayFloor' };
     if (notAJobPage(j.apply_url)) return { to: 'notAJobPage' };
     if (SALES.test(j.title)) return { to: 'sales' };
+    if (r.barred?.has(j.id)) return { to: 'citizensOnly' };
   }
   const offer = r.offers.get(j.id) ?? null;
   if (yours || offer) return { to: 'main', offer };

@@ -116,4 +116,19 @@ Each line is what went wrong, its root cause, and the fix.
 - Test: "a bot check and a no-AI note are never drafted". `npm run check`: 601 passed. Playwright: 31 passed.
 - Still open: a bot check worded in a way the pattern does not know still reaches the AI. New wordings get added as
   they turn up.
+- Commit: `9a0ad52`
+
+### Phase 5 · jobs only a US citizen or cleared person can take · 2026-12-21
+
+- Root cause: no filter read the JD for a citizenship or clearance requirement, so Spear AI sat in the GHOST list.
+- Fix: the dashboard already reads the JD of every job abroad to look for a visa or relocation offer. The same read
+  now checks for "must be a U.S. citizen", "US citizenship required", "Secret clearance", "Top Secret", "TS/SCI" and
+  "security clearance required". Such a job is hidden from Discovery, GHOST and MAYBE and counted in HIDDEN BY FILTERS
+  as "US citizens or clearance only". A job I saved myself stays. The equal-opportunity line that lists citizenship
+  and "no clearance required" do not count.
+- Skills and MCP: `systematic-debugging`. No extension change: the list is built by the server.
+- Test: "jobs only a US citizen or a cleared person can take" in `src/lib/discovery/filters.test.ts`.
+  `npm run check`: 603 passed. Playwright: 31 passed.
+- Still open: only jobs abroad have their JD read, so a remote job that names no country is not checked. ZERO-DAY
+  picks its jobs elsewhere and was not changed.
 - Commit: written in by the next commit.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { abroadPlace, bucket, MAYBE_NOTE, type Rules } from './filters';
+import { abroadPlace, bucket, citizensOnly, MAYBE_NOTE, type Rules } from './filters';
 
 const NOW = Date.parse('2026-12-20T00:00:00Z');
 const rules = (over: Partial<Rules> = {}): Rules => ({
@@ -110,5 +110,37 @@ describe('abroadPlace', () => {
   it('reads remote locations with slashes and parentheses', () => {
     expect(abroadPlace('Remote / Canada', 'remote')).toEqual({ remote: true, place: 'Canada' });
     expect(abroadPlace('Remote (India)', 'remote')).toBeNull();
+  });
+});
+
+describe('jobs only a US citizen or a cleared person can take (Spear AI, 2026-12-21)', () => {
+  it('reads the requirement in the JD, and not the lines that only mention the words', () => {
+    for (const jd of [
+      'Applicants must be a U.S. citizen.',
+      'US citizenship is required for this role.',
+      'This position requires US citizenship due to government contracts.',
+      'Must hold an active Secret clearance.',
+      'Active TS/SCI with polygraph.',
+      'Ability to obtain a Top Secret clearance.',
+      'Security clearance required.',
+      'US citizens only.',
+    ])
+      expect(citizensOnly(jd), jd).toBe(true);
+    for (const jd of [
+      'We hire without regard to race, religion, national origin, citizenship or veteran status.',
+      'No security clearance required.',
+      'You will keep customer secrets safe and manage secret rotation in Vault.',
+      'Work authorization in the US is needed; we sponsor visas.',
+    ])
+      expect(citizensOnly(jd), jd).toBe(false);
+  });
+  it('hides such a job from Discovery, GHOST and MAYBE, but keeps one you saved yourself', () => {
+    const us = { location: 'Arlington, VA, United States' };
+    const barred = new Set(['j1']);
+    expect(to(match(us), rules({ barred }))).toBe('citizensOnly');
+    // Even when its JD offers a visa line somewhere.
+    expect(to(match(us), rules({ barred, offers: new Map([['j1', 'visa']]) }))).toBe('citizensOnly');
+    expect(to(match(us, { status: 'saved' }), rules({ barred }))).toBe('main');
+    expect(to(match(us), rules())).toBe('maybe');
   });
 });
