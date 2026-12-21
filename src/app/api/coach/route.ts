@@ -7,6 +7,7 @@ import { TailorError } from '@/lib/ai/tailor';
 import { COACH_KINDS, CoachError, JOBLESS, runCoach, type CoachKind, type MockLine } from '@/lib/autopilot/coach';
 import { guard } from '@/lib/guard';
 import { z } from 'zod';
+import { withAccount } from '@/lib/ai/route';
 
 export const maxDuration = 300;
 export const dynamic = 'force-dynamic';
@@ -15,7 +16,7 @@ const fail = (error: string, status: number) => NextResponse.json({ error }, { s
 
 // POST { kind, matchId?, history?, offer?, force? } — one COACH answer: interview prep, a mock interview turn, a follow-up,
 // the referral kit, pay negotiation, the upskill plan or the LinkedIn rewrite.
-export async function POST(req: NextRequest) {
+async function handlePost(req: NextRequest) {
   const { userId } = await auth();
   if (!userId) return fail('Unauthorized', 401);
   const body = await bodyOf(req, { kind: z.string().max(40), matchId: z.string().max(64) });
@@ -42,4 +43,11 @@ export async function POST(req: NextRequest) {
     if (err instanceof CoachError || err instanceof TailorError) return fail(err.message, err.status);
     return serverError('COACH', err);
   }
+}
+
+// Each AI call inside runs on this account's own key (byo_keys flag; route.ts).
+export async function POST(req: NextRequest) {
+  const { userId } = await auth();
+  if (!userId) return handlePost(req);
+  return withAccount(createServerClient(), userId, () => handlePost(req));
 }

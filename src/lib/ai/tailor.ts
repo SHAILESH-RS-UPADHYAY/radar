@@ -18,6 +18,9 @@ import { matchInput, profileSkills, type ScoringJob, type ScoringProfile } from 
 import { extractSkills } from '@/lib/scraper/utils';
 import { guardPosting } from '@/lib/vault/posting-guard';
 import { numbered, resumeToText } from '@/lib/resume/master';
+import { currentAccount, keyFor, preferClaude, switchToPaidGemini } from './route';
+import { takeUsage } from '@/lib/usage';
+import { createServerClient } from '@/lib/supabase/client';
 
 export { resumeToText };
 
@@ -52,7 +55,8 @@ export function aiProviders(): AiProvider[] {
   const preferred = readEnv('AI_PROVIDER')?.toLowerCase() as AiProvider | undefined;
   const order =
     preferred && PROVIDERS.includes(preferred) ? [preferred, ...PROVIDERS.filter((p) => p !== preferred)] : PROVIDERS;
-  return order.filter((p) => readEnv(KEY[p]));
+  const usable = order.filter((p) => keyFor(p));
+  return preferClaude() ? ['anthropic', ...usable.filter((p) => p !== 'anthropic')] : usable;
 }
 
 /** The provider and model that will write the next tailoring, for the UI; null when no key is set. */
@@ -254,7 +258,7 @@ async function chatJson(
   const data = (await post(
     provider,
     CHAT_URL[provider],
-    { authorization: 'Bearer ' + readEnv(KEY[provider]) },
+    { authorization: 'Bearer ' + keyFor(provider) },
     {
       model: MODEL[provider](),
       messages: [
@@ -283,7 +287,7 @@ async function geminiText(
   const data = (await post(
     'gemini',
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-    { 'x-goog-api-key': readEnv('GEMINI_API_KEY')! },
+    { 'x-goog-api-key': keyFor('gemini')! },
     {
       systemInstruction: { parts: [{ text: system }] },
       contents: [{ role: 'user', parts: [{ text: user }] }],
@@ -319,11 +323,13 @@ async function replyFrom(provider: AiProvider, system: string, user: string, dea
         resting.set(model, Date.now() + REST_MS);
       }
     }
+    // The admin's free Gemini quota is spent: the paid key gets one more pass over the models.
+    if (last?.status === 429 && switchToPaidGemini()) return replyFrom(provider, system, user, deadline, cancel);
     throw last ?? new TailorError('Gemini is busy. Try again shortly.', 502);
   }
   if (provider === 'grok' || provider === 'groq')
     return { text: await chatJson(provider, system, user, left(), cancel), model: provider + ':' + MODEL[provider]() };
-  const client = new Anthropic({ apiKey: readEnv('ANTHROPIC_API_KEY')! });
+  const client = new Anthropic({ apiKey: keyFor('anthropic')! });
   const response = await client.messages
     .create(
       {
@@ -417,9 +423,13 @@ export async function completeJson(
   const providers = aiProviders();
   if (!providers.length)
     throw new TailorError(
-      'AI is not configured. Set GROQ_API_KEY, GEMINI_API_KEY, ANTHROPIC_API_KEY or XAI_API_KEY on the server.',
+      currentAccount() && !currentAccount()!.admin
+        ? 'Add your Gemini key in Settings > AI keys to use AI.'
+        : 'AI is not configured. Set GROQ_API_KEY, GEMINI_API_KEY, ANTHROPIC_API_KEY or XAI_API_KEY on the server.',
       503,
     );
+  const who = currentAccount();
+  if (who) void takeUsage(createServerClient(), who.userId, 'ai_call').catch(() => {});
   for (let round = 0; ; round++) {
     // A provider that just rate limited goes last (sort is stable, so the order otherwise holds).
     const benched = (p: AiProvider) => Number((resting.get(p) ?? 0) > Date.now());

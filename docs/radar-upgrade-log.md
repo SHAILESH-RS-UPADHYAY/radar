@@ -250,4 +250,26 @@ and deploy result are written in by the commit after it.
 - Left for phase 8: the extension shows the plan and fills left (the server already refuses at the limit).
 - Env: `RADAR_ADMIN_EMAIL` (also limits the owner-only answers to that account). Flag: `plans`.
 - Tests: 676 pass (cross-account 30, plans 4), SQL test for 038. Build compiles.
+- Commit: `54fb428`. CI and deploy: success.
+
+## Phase 7 · Your own AI keys and AI routing · 2026-12-21
+
+- Goal: every account pays for its own AI; only the owner uses the server's keys.
+- Built (flag `byo_keys`, migration 039):
+  - Settings > AI keys (CONFIG://14): Gemini (needed on the free plan) and Anthropic (optional). A key is checked with
+    one free call (listing the provider's models), sealed with AES-256-GCM under `RADAR_KEY_ENC_KEY` (the
+    `GMAIL_TOKEN_KEY` code in `src/lib/crypto.ts`), shown by its last 4 characters only, and can be deleted.
+  - Router (`src/lib/ai/route.ts`): the AI routes run inside `withAccount`, so every call in them uses that
+    account's key; without one the reply is "Add your Gemini key in Settings > AI keys". The admin uses the server's
+    keys: free Gemini, then `GEMINI_PAID_API_KEY` once free answers 429, and Claude first for OVERCLOCK tailoring.
+    Each call made for an account is counted in the meter (`ai_call`). With the flag off nothing changes.
+  - Migration 039 (not applied): `user_ai_keys` (user, provider, sealed key, last 4). RLS on with no policy and
+    privileges revoked: only the service role reads it. Rollback drops the table and every saved key.
+- Tests: routing (server keys outside an account and with the flag off, an account's own key only, the admin's
+  paid fallback and Claude first), the keys route (checked once, stored sealed, never returned or logged even
+  when refused, delete pinned to the caller), SQL test (a client key cannot read even its own sealed key).
+  682 pass.
+- Left: the scheduled ZERO-DAY runs (cron) still use the server's keys. Today only the owner runs them; they move
+  into `withAccount` when other accounts get ZERO-DAY.
+- Env: `RADAR_KEY_ENC_KEY`, `GEMINI_PAID_API_KEY`. Flag: `byo_keys`.
 - Commit and deploy: written in by the next commit.

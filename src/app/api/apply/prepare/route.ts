@@ -16,6 +16,7 @@ import { Resume, resumeToText, type TailorOutput } from '@/lib/ai/tailor';
 import { historyOf } from '@/lib/apply/history';
 import { serverError } from '@/lib/api';
 import { guard } from '@/lib/guard';
+import { withAccount } from '@/lib/ai/route';
 
 // Drafting plus HUMANIZE's validate → fix rounds on a slow model can take a few minutes.
 export const maxDuration = 300;
@@ -43,7 +44,7 @@ const Body = z.object({
 // the rest with the AI in your voice, then HUMANIZE it (validate → fix until nothing reads AI-written). Nothing is
 // sent to the employer: INFILTRATE shows the answers and the extension (or the RADAR FILL bookmark) fills the form in your
 // own browser; you press submit.
-export async function POST(req: NextRequest) {
+async function handlePost(req: NextRequest) {
   const startedAt = Date.now();
   const { userId } = await auth();
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -237,4 +238,11 @@ export async function POST(req: NextRequest) {
           }
         : null,
   });
+}
+
+// Each AI call inside runs on this account's own key (byo_keys flag; route.ts).
+export async function POST(req: NextRequest) {
+  const { userId } = await auth();
+  if (!userId) return handlePost(req);
+  return withAccount(createServerClient(), userId, () => handlePost(req));
 }

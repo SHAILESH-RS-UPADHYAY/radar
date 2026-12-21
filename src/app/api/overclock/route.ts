@@ -8,6 +8,7 @@ import { overclockMatch, OverclockError } from '@/lib/autopilot/overclock';
 import { guard } from '@/lib/guard';
 import { z } from 'zod';
 import { bodyOf } from '@/lib/api';
+import { withAccount } from '@/lib/ai/route';
 
 // One tailoring call can take a minute or more on a long resume.
 export const maxDuration = 300;
@@ -31,7 +32,7 @@ export async function GET() {
 }
 
 // POST { matchId, force? } — tailor the resume for that match's job (cached per job unless force).
-export async function POST(req: NextRequest) {
+async function handlePost(req: NextRequest) {
   const { userId } = await auth();
   if (!userId) return fail('Unauthorized', 401);
   const body = await bodyOf(req, { matchId: z.string().max(64), force: z.boolean() });
@@ -49,4 +50,11 @@ export async function POST(req: NextRequest) {
     console.error('[OVERCLOCK]', err);
     return fail(err instanceof Error ? err.message : String(err), 500);
   }
+}
+
+// Each AI call inside runs on this account's own key (byo_keys flag; route.ts).
+export async function POST(req: NextRequest) {
+  const { userId } = await auth();
+  if (!userId) return handlePost(req);
+  return withAccount(createServerClient(), userId, () => handlePost(req), 'tailor');
 }
