@@ -138,3 +138,12 @@ Each line is what went wrong, its root cause, and the fix.
 - Extension 1.55.0 to 1.56.0. Reload it at `chrome://extensions` once no form is answering.
 - Phase 1b, the live check of batch 06 in the owner's Chrome, is not done: remote debugging was never switched on
   during this run, so SmartRecruiters (CERN), Horizon Industries, Palantir London and Spear Data were not opened.
+
+### Still open after batch 07 · noted 2026-12-21
+
+- The live check (phase 1b) is the only part of batch 07 not done. The owner does it later from his own setup:
+  HACK one SmartRecruiters job, then Horizon Industries, Palantir London and Spear Data, and read the red line on the
+  card.
+- No tool attaches to a running Chrome on this machine. Tests run in Playwright's own Chromium, on saved pages and
+  fixtures only.
+- Batch 08 work is logged in `docs/radar-upgrade-log.md`. Phases that change the extension add a pointer here.
