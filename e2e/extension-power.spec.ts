@@ -634,6 +634,28 @@ test('twelve HACK tabs each show their panel, also after the page re-renders', a
 
 const SR_FORM = 'https://jobs.smartrecruiters.com/oneclick-ui/company/CERN/publication/60f3dd10';
 /** HACK on SmartRecruiters' one-click form (the copy in ./smartrecruiters.ts), with these extras in the packet. */
+test('a panel left in its corner stays there when the window is resized or its tab is shown again', async () => {
+  const { job } = await hack(`${NAME}<input type="file" id="resume">`, [ME]);
+  const gaps = () =>
+    job.evaluate(() => {
+      const r = document.querySelector('[data-radar-hud]')?.getBoundingClientRect();
+      return (
+        r && { right: Math.round(innerWidth - r.right), bottom: Math.round(innerHeight - r.bottom), fits: r.top >= 0 }
+      );
+    });
+  const corner = { right: 16, bottom: 16, fits: true };
+  await expect.poll(gaps, { timeout: 15_000 }).toEqual(corner);
+  await job.setViewportSize({ width: 1100, height: 430 });
+  await job.waitForTimeout(300);
+  expect(await gaps()).toEqual(corner);
+  await job.evaluate(() => {
+    document.dispatchEvent(new Event('visibilitychange'));
+    window.dispatchEvent(new Event('pageshow'));
+  });
+  await job.waitForTimeout(300);
+  expect(await gaps()).toEqual(corner);
+});
+
 const hackSr = async (opts: { history?: boolean; parsed?: boolean }, packet: object = {}) => {
   const radar = await visit(RADAR_DASHBOARD);
   await listen(radar);

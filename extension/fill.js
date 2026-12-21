@@ -1927,18 +1927,22 @@
     }
     ensure();
     observe();
+    // Dragged, or still in its corner? Its inline style opens with all:initial, so style.left reads "initial" on a
+    // panel nobody moved: taking that for a dragged spot sent it to the top left, with no height limit, on every
+    // resize and every time its tab was shown.
+    const dragged = () => parseFloat(host.style.left) >= 0;
     // A tab opened behind others is laid out when you first look at it: the panel is checked again then.
     const shown = () => {
       if (document.hidden) return;
       ensure();
-      if (host.style.left) place(parseFloat(host.style.left), parseFloat(host.style.top));
+      if (dragged()) place(parseFloat(host.style.left), parseFloat(host.style.top));
     };
     document.addEventListener('visibilitychange', shown);
     addEventListener('pageshow', shown);
     // Never over the form's own Next or Submit (SmartRecruiters keeps Next at the bottom right, under the panel's
     // corner): a panel you have not dragged moves up above that button, or to its left when there is no room above.
     const keepClear = () => {
-      if (OFF || host.style.left || document.hidden) return;
+      if (OFF || dragged() || document.hidden) return;
       // Looked up once a second at most: a scroll asks on every frame.
       if (Date.now() - pressAt > 1000) [press, pressAt] = [submitButton(), Date.now()];
       const b = press && press.isConnected ? press : null;
@@ -2183,7 +2187,7 @@
       // no storage on this page: the default corner
     }
     // A dragged panel stays reachable when the window shrinks (snapped to half the screen, a smaller laptop).
-    addEventListener('resize', () => host.style.left && place(parseFloat(host.style.left), parseFloat(host.style.top)));
+    addEventListener('resize', () => dragged() && place(parseFloat(host.style.left), parseFloat(host.style.top)));
     $('header').addEventListener('pointerdown', (e) => {
       if (e.target.closest('button')) return;
       const r = host.getBoundingClientRect();
