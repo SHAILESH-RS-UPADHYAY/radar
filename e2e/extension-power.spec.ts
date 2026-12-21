@@ -570,3 +570,63 @@ test('education dates are asked as education, and a month and a year go into the
   await expect(job.locator('#em')).toHaveValue('May');
   await expect(job.locator('#j')).toHaveValue('');
 });
+
+test('twelve HACK tabs each show their panel, also after the page re-renders', async () => {
+  test.setTimeout(180_000);
+  await ctx.route(/\/f\d+$/, (r) =>
+    r.fulfill({
+      contentType: 'text/html',
+      body: `<main><form>${NAME}<input type="file" id="resume"><button>Submit application</button></form></main>`,
+    }),
+  );
+  // The panel was dragged on this site before: every tab puts it back there.
+  const seed = await visit(JOB + 'seed');
+  await seed.evaluate(() => localStorage.setItem('radar-hud-pos', JSON.stringify({ x: 700, y: 300 })));
+  const radar = await visit(RADAR_DASHBOARD);
+  await listen(radar);
+  const fields = [{ type: 'text', required: true, ...ME }];
+  // A tab the extension opens loads before Playwright can route it (no network here), so each is loaded once more.
+  for (let i = 1; i <= 12; i++) {
+    const opened = ctx.waitForEvent('page');
+    await tell(radar, {
+      type: 'launch',
+      matchId: 'm' + i,
+      tailoredId: null,
+      url: JOB + 'f' + i,
+      packet: { radar: 1, job: 'Job ' + i, fields, asked: [] },
+    });
+    await (await opened).goto(JOB + 'f' + i);
+  }
+  const forms = ctx.pages().filter((p) => /\/f\d+$/.test(p.url()));
+  const shown = (p: Page) =>
+    p.evaluate(() => {
+      const host = document.querySelector('[data-radar-hud]');
+      if (!host) return 'none';
+      const r = host.shadowRoot!.querySelector('.hud')!.getBoundingClientRect();
+      if (!r.width || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || r.left < 0 || r.top < 0)
+        return 'off screen ' + JSON.stringify([r.left, r.top, innerWidth, innerHeight]);
+      return document.elementFromPoint(r.left + r.width / 2, r.top + 10) === host ? 'ok' : 'covered';
+    });
+  for (const p of forms) {
+    await p.bringToFront();
+    await expect.poll(() => shown(p), { timeout: 30_000 }).toBe('ok');
+  }
+  // A framework that renders the whole page again (SmartRecruiters' Angular, Greenhouse's Remix).
+  for (const p of forms.slice(0, 3)) {
+    await p.bringToFront();
+    await p.evaluate(() =>
+      document.documentElement.replaceChildren(document.createElement('head'), document.createElement('body')),
+    );
+    await expect.poll(() => shown(p), { timeout: 5_000 }).toBe('ok');
+    // Hidden by the page, covered by its own modal dialog, or a second panel left by a dead copy.
+    await p.evaluate(() => {
+      const host = document.querySelector<HTMLElement>('[data-radar-hud]')!;
+      host.style.display = 'none';
+      host.hidden = true;
+      const dialog = document.body.appendChild(document.createElement('div'));
+      dialog.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#fff';
+    });
+    await expect.poll(() => shown(p), { timeout: 5_000 }).toBe('ok');
+    expect(await p.locator('[data-radar-hud]').count()).toBe(1);
+  }
+});

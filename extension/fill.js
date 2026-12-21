@@ -1484,9 +1484,26 @@
   const POS_KEY = 'radar-hud-pos';
 
   function mountHud(job) {
+    // One panel per page: a host left behind by a copy that died without cleaning up goes first.
+    for (const old of document.querySelectorAll('[data-radar-hud]')) old.remove();
     const host = document.createElement('div');
-    host.style.cssText = 'all:initial;position:fixed;z-index:2147483647;right:16px;bottom:16px;';
+    // !important: a page rule that hides stray children of <html> cannot hide the panel.
+    const PINNED = {
+      position: 'fixed',
+      'z-index': '2147483647',
+      display: 'block',
+      visibility: 'visible',
+      opacity: '1',
+    };
+    host.style.cssText = 'all:initial;right:16px;bottom:16px;';
+    const pin = () => {
+      for (const [k, v] of Object.entries(PINNED))
+        if (host.style.getPropertyValue(k) !== v || host.style.getPropertyPriority(k) !== 'important')
+          host.style.setProperty(k, v, 'important');
+    };
+    pin();
     host.setAttribute('data-radar-hud', '');
+    host.setAttribute('popover', 'manual');
     const root = host.attachShadow({ mode: 'open' });
     root.innerHTML = `<style>
       :host{all:initial}[hidden]{display:none!important}
@@ -1683,9 +1700,42 @@
           <span class="nest" aria-hidden="true"></span><button data-act="close" hidden></button></div></div>
         <div class="note">Once every field is filled, a 60 s fuse sends it. Hold it any time to review.</div></div></div></div>
     </section>`;
-    document.documentElement.appendChild(host);
-    // Apps that hydrate the whole document (Greenhouse is a Remix app) drop nodes they did not render: put it back.
-    const keep = setInterval(() => host.isConnected || document.documentElement.appendChild(host), 400);
+    // The panel is put back the moment the page takes it away, not on a timer (a hidden tab runs timers once a
+    // minute): apps that render the whole document again drop nodes they did not make (Greenhouse's Remix,
+    // SmartRecruiters' Angular), a page script or rule can hide it, and a page's own dialog can open over it. It sits
+    // in the browser's top layer, so no z-index, transform or overlay of the page puts it out of sight.
+    const watch = new MutationObserver(() => ensure());
+    const observe = () => {
+      watch.disconnect();
+      watch.observe(document, { childList: true });
+      watch.observe(document.documentElement, { childList: true });
+      watch.observe(host, { attributes: true, attributeFilter: ['style', 'hidden', 'popover', 'class'] });
+    };
+    function ensure() {
+      if (OFF) return;
+      if (host.parentNode !== document.documentElement) {
+        document.documentElement.appendChild(host);
+        observe(); // <html> itself may be a new node
+      }
+      if (host.hidden) host.hidden = false;
+      if (host.getAttribute('popover') !== 'manual') host.setAttribute('popover', 'manual');
+      pin();
+      try {
+        if (!host.matches(':popover-open')) host.showPopover();
+      } catch {
+        // a browser without the top layer: the z-index above still holds
+      }
+    }
+    ensure();
+    observe();
+    // A tab opened behind others is laid out when you first look at it: the panel is checked again then.
+    const shown = () => {
+      if (document.hidden) return;
+      ensure();
+      if (host.style.left) place(parseFloat(host.style.left), parseFloat(host.style.top));
+    };
+    document.addEventListener('visibilitychange', shown);
+    addEventListener('pageshow', shown);
     const $ = (s) => root.querySelector(s);
     // Version, and a health dot: green when this script, the RADAR server and your sign-in all answer.
     $('.ver').textContent = 'v' + chrome.runtime.getManifest().version;
@@ -1863,7 +1913,9 @@
     // Switched off: a burning fuse goes out (it never sends), and the panel leaves for good.
     offHooks.push(() => {
       if (stopFuse) stopFuse();
-      clearInterval(keep);
+      watch.disconnect();
+      document.removeEventListener('visibilitychange', shown);
+      removeEventListener('pageshow', shown);
       clearInterval(hex);
       // The panel powers down like an old monitor: a glitch, a collapse to one bright line, then a dot that fades.
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) return host.remove();
@@ -1884,8 +1936,10 @@
     // Drag by the header; the spot is remembered for this site and kept on screen.
     const place = (left, top) => {
       const r = hud.getBoundingClientRect();
-      const x = Math.min(Math.max(8, left), innerWidth - r.width - 8);
-      const y = Math.min(Math.max(8, top), innerHeight - 48);
+      // Never past the left or top edge: a window with no size yet (a tab behind others, a minimised window) put the
+      // panel at a negative offset, off screen, and nothing brought it back.
+      const x = Math.max(8, Math.min(left, innerWidth - r.width - 8));
+      const y = Math.max(8, Math.min(top, innerHeight - 48));
       Object.assign(host.style, { left: x + 'px', top: y + 'px', right: 'auto', bottom: 'auto' });
       host.style.setProperty('--top', y + 'px'); // its height fits the room below, so SUBMIT stays on screen
       return { x, y };
@@ -2901,7 +2955,11 @@
     });
 
     let entry = await ask({ type: 'packet' });
-    if (!entry) return; // the worker only injects into tabs RADAR opened; stay silent if that entry is gone
+    // No reply (a worker that was asleep or restarting while a batch of tabs opened): asked once more. Still none:
+    // this copy lets go of the page, so the next injection mounts a panel. It used to keep the page, with no panel,
+    // until a reload.
+    if (!entry) entry = (await sleep(1500), await ask({ type: 'packet' }));
+    if (!entry) return void (window.__radarFill = false);
     hud = mountHud(entry.packet ? entry.packet.job : 'RADAR');
     // ✕ (any time) or CLOSE RADAR ON THIS TAB (after logging): RADAR lets go of this tab and fills nothing more in it.
     hud.on('close', async () => {
