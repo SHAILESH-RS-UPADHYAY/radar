@@ -14,7 +14,7 @@ interface Usage {
 const METERS: [string, string][] = [
   ['fill', 'FORM FILLS TODAY'],
   ['ai', 'AI CALLS TODAY'],
-  ['scout', 'SCOUT RUNS TODAY'],
+  ['scout', 'RECON RUNS TODAY'],
 ];
 
 /** CONFIG://00 — your plan, what is left today, and the button that asks for Overclock. */

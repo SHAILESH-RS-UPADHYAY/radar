@@ -530,4 +530,44 @@ Migrations 035 to 044 are applied on the live database (owner, 2026-12-22); this
     (here 9.4 s, Supabase retrying a closed port), then exit 0. A run longer than pm2's 10 s `kill_timeout` is
     killed; every write in a run is an upsert, so the next run repeats it.
 - Gates: `npm run check` 721 tests pass, lint 0 errors (2 old warnings), build OK, Playwright extension e2e 32 pass.
+- Commit: `f6d3366`. CI (now on Node 24, the worker check passing) and deploy: success. On the server the check ran
+  with the real `.env.production` (`radar-scout: ok`, `dry run ok`); `/api/health` gives `"version":"f6d3366"`,
+  `"scout":null` (the worker has not run yet).
 - Not done: the worker was not started on the server (owner's step, in the batch's server steps).
+
+## Phase 1 · Scout is Recon wherever people see it · 2026-12-22
+
+- Renamed:
+  - Page `/scout` to `/recon` (`src/app/(dashboard)/recon/page.tsx`, moved with `git mv`). Heading "Recon inbox",
+    panels `RECON://INBOX` and `RECON://SEARCHES`, "Recon is not switched on for this account", "Nothing waiting.
+    Recon adds jobs here on each run.", "Saved. Recon runs it on its next pass." The key help line (Y yes, N no, L
+    later, J and K to move) never named it.
+  - Redirect in `next.config.ts`: `/scout/:path*` to `/recon`, permanent (308). One rule covers `/scout` and every
+    path under it (`*` is zero or more segments, Next 16.5.1 docs and Context7); the query is kept; matching is
+    case-insensitive. Next runs config redirects before the proxy, so an old link moves before the sign-in check,
+    and `/recon` replaces `/scout(.*)` in the proxy's protected list.
+  - Plan card: "RECON RUNS TODAY". The card has no saved-search meter (its numbers are per day, searches are
+    counted in total), so "Recon searches" is in the message when that limit is hit: "Your plan keeps N Recon
+    searches. Remove one or ask for Overclock."
+  - /admin/users: the flag chip reads "Recon" with `scout` in small text; the "Today" line says `recon` for the
+    scout counter. The name map is `FLAG_LABEL` in `src/lib/flags.ts`.
+  - C2 · OPS digest: "Recon found N new jobs for your saved searches...". Privacy (RECON) and Terms ("Recon runs").
+  - Onboarding, the extension, `public/` and `e2e/` never named Scout (grep).
+- Left as `scout` on purpose:
+  - Tables `saved_searches`, `scout_items` and their columns, migration `042_scout.sql`.
+  - Flag key `scout` (`RADAR_FLAGS`, `user_profiles.flags`, the /admin/users PATCH body); plan limit and usage key
+    `scout` (`src/lib/plans.ts`, `usage_daily`).
+  - `/api/scout/inbox` and `/api/scout/searches`: only the page calls them, nobody opens them.
+  - `src/lib/scout/`, `scripts/scout.ts`, pm2 app `radar-scout`, `ecosystem.config.js`, `deploy.yml`,
+    `RADAR_SCOUT_EVERY_H`, the `scout` field of `/api/health`, the `[SCOUT]` log prefix, ops event kind
+    `scout_digest` and its `scout:` id, the `scout_worker` heartbeat row in `source_state`, and code comments there.
+  - "Scouting the team" in `src/lib/ui/status-words.ts`: a loading line with the plain verb, not the feature.
+  - `src/proxy.test.ts` posts to `/api/scout/inbox`, the API path that stays.
+  - Docs and `.env.example`: Phase 3.
+- Checked on a local production build: `/scout`, `/Scout`, `/scout/anything/deeper` give 308 to `/recon`,
+  `/scout?from=mail&x=1` to `/recon?from=mail&x=1`, `/scout/` goes to `/scout` then `/recon`, `/scouting` stays 404,
+  `/recon` signed out goes to sign-in. Playwright (its own Chromium) on the page with mocked APIs at 360 and 1366
+  px: "Recon inbox", both RECON panels, no "Scout" in the HTML, no sideways scroll.
+- Tests: `src/lib/recon-name.test.ts` (page at /recon and none at /scout; the redirect entry; no `.tsx` under `src`
+  shows "Scout" or "SCOUT", seen failing on a probe file), digest text in `scout.test.ts`. 724 pass, lint 0 errors,
+  build OK, extension e2e 32 pass.

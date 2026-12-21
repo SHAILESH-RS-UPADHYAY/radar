@@ -143,7 +143,7 @@ export async function runScout(supabase: SupabaseClient, now = Date.now()) {
           source: 'radar',
           kind: 'scout_digest',
           summary:
-            `Scout found ${fresh.length} new job${fresh.length > 1 ? 's' : ''} for your saved searches: ` +
+            `Recon found ${fresh.length} new job${fresh.length > 1 ? 's' : ''} for your saved searches: ` +
             top.map((c) => `${c.jobs.title} at ${c.jobs.employer || c.jobs.companies?.name}`).join('; ') +
             (fresh.length > top.length ? '; more in the Inbox.' : '.'),
           external_id: 'scout:' + new Date(now).toISOString().slice(0, 16),

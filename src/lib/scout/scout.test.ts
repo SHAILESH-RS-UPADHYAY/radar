@@ -84,6 +84,7 @@ describe('a scout run', () => {
     const digests = log.filter((q) => q.table === 'ops_events');
     expect(digests).toHaveLength(1);
     expect(JSON.stringify(digests[0].calls)).toContain('scout:2026-12-21T10:00');
+    expect(JSON.stringify(digests[0].calls)).toContain('Recon found 1 new job for your saved searches');
   });
 
   it('does nothing without the flag, and skips quietly before the migration', async () => {

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { HudPanel } from '@/components/hud/Hud';
+import { FLAG_LABEL, type Flag } from '@/lib/flags';
 import { useApi } from '@/lib/hooks/use-api';
 
 interface User {
@@ -15,6 +16,8 @@ interface User {
   today: Record<string, number>;
 }
 const PLANS = ['free', 'overclock', 'admin'];
+// Product name where it differs from the key: the scout flag and usage show as Recon, the key stays beside it.
+const named = (key: string) => FLAG_LABEL[key as Flag];
 const chip =
   'border px-2 py-1 font-mono text-[10px] font-bold tracking-[0.15em] transition-colors disabled:cursor-not-allowed disabled:opacity-40';
 
@@ -102,7 +105,8 @@ export default function AdminUsers() {
                       onClick={() => change(u.id, { flags: on ? u.flags.filter((x) => x !== f) : [...u.flags, f] })}
                       className={chip + (on ? ' border-hud-cyan text-hud-cyan' : ' border-phosphor/20 text-dim')}
                     >
-                      {f}
+                      {named(f) ?? f}
+                      {named(f) && <span className="ml-1 text-[8px] font-normal opacity-60">{f}</span>}
                     </button>
                   );
                 })}
@@ -110,7 +114,7 @@ export default function AdminUsers() {
               <p className="mt-2 text-[11px] text-white/50">
                 Today:{' '}
                 {Object.entries(u.today)
-                  .map(([a, n]) => `${a} ${n}`)
+                  .map(([a, n]) => `${named(a)?.toLowerCase() ?? a} ${n}`)
                   .join(' · ') || 'nothing yet'}
               </p>
             </li>

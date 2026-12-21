@@ -126,7 +126,7 @@ export default function PrivacyPage() {
                 'GMAIL DRAFTS',
                 'Only if you press CONNECT DRAFTS: RADAR may write reply drafts in your Gmail and tentative events in your Google Calendar. It never sends mail and never invites anyone.',
               ],
-              ['SCOUT', 'Your saved searches and your Yes, No or Later on what they find are stored for your account.'],
+              ['RECON', 'Your saved searches and your Yes, No or Later on what they find are stored for your account.'],
               [
                 'AUDIT LOG',
                 'Changes to plans, features, AI keys and remembered answers are logged with who made them and when, without the keys themselves.',

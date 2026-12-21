@@ -1,7 +1,8 @@
 'use client';
 
-// SCOUT://INBOX (flag scout): what your saved searches found. Y = yes (tailors and readies it for HACK),
-// N = no, L = later, J / K = move. One card at a time on a phone, the whole list on a wide screen.
+// RECON://INBOX (internal name scout: the flag, the tables and /api/scout keep it): what your saved searches found.
+// Y = yes (tailors and readies it for HACK), N = no, L = later, J / K = move. One card at a time on a phone, the
+// whole list on a wide screen.
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { HudPanel } from '@/components/hud/Hud';
@@ -34,7 +35,7 @@ const WARN: Record<string, string> = {
   repost: 'REPOST: same role came back',
 };
 
-export default function ScoutInbox() {
+export default function ReconInbox() {
   const api = useApi();
   const [items, setItems] = useState<Item[] | null>(null);
   const [searches, setSearches] = useState<Search[]>([]);
@@ -118,7 +119,7 @@ export default function ScoutInbox() {
     const out = r ? await r.json().catch(() => ({})) : {};
     if (!r?.ok) return setNote(out.error || 'Could not save the search.');
     setForm({ name: '', terms: '', places: '', min: form.min });
-    setNote('Saved. Scout runs it on its next pass.');
+    setNote('Saved. Recon runs it on its next pass.');
     await load();
   };
   const remove = async (id: string) => {
@@ -129,7 +130,7 @@ export default function ScoutInbox() {
   if (off)
     return (
       <main className="mx-auto max-w-3xl px-4 py-10 font-mono text-sm text-dim">
-        Scout is not switched on for this account.{' '}
+        Recon is not switched on for this account.{' '}
         <Link href="/dashboard" className="text-phosphor underline">
           Back to the dashboard
         </Link>
@@ -143,7 +144,7 @@ export default function ScoutInbox() {
       <Link href="/dashboard" className="font-mono text-[11px] tracking-[0.2em] text-phosphor/70 hover:text-phosphor">
         ← DASHBOARD
       </Link>
-      <h1 className="text-2xl font-bold text-white">Scout inbox</h1>
+      <h1 className="text-2xl font-bold text-white">Recon inbox</h1>
       <p className="-mt-3 text-sm text-dim">
         Jobs your saved searches found since the last run. Y yes, N no, L later, J and K to move.
       </p>
@@ -153,11 +154,11 @@ export default function ScoutInbox() {
         </p>
       )}
 
-      <HudPanel label="SCOUT://INBOX" status={`${items?.length ?? 0} WAITING`}>
+      <HudPanel label="RECON://INBOX" status={`${items?.length ?? 0} WAITING`}>
         {!items ? (
           <p className="font-mono text-xs text-dim">Loading…</p>
         ) : !items.length ? (
-          <p className="font-mono text-xs text-dim">Nothing waiting. Scout adds jobs here on each run.</p>
+          <p className="font-mono text-xs text-dim">Nothing waiting. Recon adds jobs here on each run.</p>
         ) : (
           <ul className="space-y-3">
             {items.map((item, i) => {
@@ -220,7 +221,7 @@ export default function ScoutInbox() {
         )}
       </HudPanel>
 
-      <HudPanel label="SCOUT://SEARCHES" status={`${searches.length} SAVED`}>
+      <HudPanel label="RECON://SEARCHES" status={`${searches.length} SAVED`}>
         <ul className="mb-4 space-y-2">
           {searches.map((s) => (
             <li key={s.id} className="flex items-start justify-between gap-3 border border-phosphor/15 px-3 py-2">

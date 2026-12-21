@@ -50,6 +50,8 @@ const nextConfig: NextConfig = {
         destination: 'https://radar-jobs.tech/:path*',
         permanent: true,
       },
+      // Scout is called Recon now: old links and bookmarks to /scout (or anything under it) open /recon, query kept.
+      { source: '/scout/:path*', destination: '/recon', permanent: true },
     ];
   },
 };

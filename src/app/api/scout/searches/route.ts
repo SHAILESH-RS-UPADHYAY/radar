@@ -56,7 +56,7 @@ export async function POST(req: NextRequest) {
       .eq('user_id', g.userId!);
     if ((count || 0) >= max)
       return NextResponse.json(
-        { error: `Your plan keeps ${max} saved searches. Remove one or ask for Overclock.` },
+        { error: `Your plan keeps ${max} Recon searches. Remove one or ask for Overclock.` },
         { status: 403 },
       );
   }

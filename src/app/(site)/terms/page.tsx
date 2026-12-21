@@ -105,7 +105,7 @@ export default function TermsPage() {
         <DocSection id="plans" index="07" kicker="PLANS_DRAFT" title="Plans and limits (draft, owner to review)">
           <p className="font-mono text-[11px] tracking-[0.2em] text-hud-amber">DRAFT · NOT YET REVIEWED BY THE OWNER</p>
           <p>
-            Accounts have daily limits on form fills, AI calls and Scout runs. Overclock raises them and is granted by
+            Accounts have daily limits on form fills, AI calls and Recon runs. Overclock raises them and is granted by
             the owner on request; nothing is charged. RADAR fills forms and drafts mail, and you submit and send them
             yourself.
           </p>
