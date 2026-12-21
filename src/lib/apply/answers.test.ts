@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { aiTrap, dropUnsupportedFigures, keepUnits, PERSONAL, rangeOption, taughtFor } from './answers';
 import { noteStyle } from './note';
-import { learnKey } from '@/lib/validate';
+import { cleanKit, learnKey } from '@/lib/validate';
 
 describe('taughtFor', () => {
   const q =
@@ -25,6 +25,8 @@ import {
   isNonCompete,
   kitFacts,
   noticeOf,
+  wrongKind,
+  yoursAlone,
   pastAnswers,
   sanePay,
   START_QUESTION,
@@ -567,11 +569,41 @@ describe('salary setup stays as you taught it (batch 02b)', () => {
     expect(sanePay('15', 'number')).toBe('15');
     expect(sanePay('USD 40k a year; open to discussion', 'text')).toBe('USD 40k a year; open to discussion');
   });
-  it('your own salary answers are used as you taught them, and a typed salary never changes the kit', () => {
+  it('your own salary answers are used as you taught them, and an expected salary never changes the kit', () => {
     const c = person({ learned: { [learnKey('Target compensation')]: '40000' } });
     expect(ask('Target compensation', c)).toBe('40000');
     expect(kitFacts('What is your expected salary?', '25 LPA')).toEqual({});
-    expect(kitFacts('What is your current CTC?', '4.5')).toEqual({});
+  });
+  it('current CTC has one home, the kit: a yearly figure you type sets it, and an older one is dropped', () => {
+    // What you type or fix on a form is your pay from then on.
+    expect(kitFacts('What is your current CTC?', '3.84')).toEqual({ current_ctc: '3.84' });
+    expect(kitFacts('Current annual cost to company (CTC)', '3.84 LPA (INR 3,84,000 a year)')).toEqual({
+      current_ctc: '3.84',
+    });
+    // A month's in-hand figure, and dollars typed on a form abroad, are other questions.
+    expect(kitFacts('Current in-hand salary per month', '32000')).toEqual({});
+    expect(kitFacts('Current salary (USD)', '4600')).toEqual({});
+    expect(kitFacts('Current salary', 'USD 120000')).toEqual({});
+    // SPAN got 4.5 from an answer taught on an older form: with 3.84 in the kit it is gone wherever the kit is read.
+    const kit = cleanKit({
+      current_ctc: '3.84',
+      learned: {
+        'current ctc': '4.5',
+        'what is your current annual ctc in lpa': '4.5 LPA',
+        'last drawn salary': 'INR 4,00,000',
+        'ctc currently drawing': '4.5',
+        'current ctc lpa': '3.84',
+        'current in hand salary per month': '32000',
+        'expected ctc': '15',
+      },
+    });
+    expect(kit.learned).toEqual({
+      'current ctc lpa': '3.84',
+      'current in hand salary per month': '32000',
+      'expected ctc': '15',
+    });
+    expect(ask('Current CTC', person({ currentCtc: '3.84', learned: { 'current ctc': '4.5' } }))).toMatch(/^3\.84/);
+    expect(ask('CTC currently drawing (LPA)', person({ currentCtc: '3.84' }), 'number')).toBe('3.84');
   });
 });
 
@@ -580,9 +612,15 @@ describe('salary picker (batch 02b)', () => {
   const pay = (job: Record<string, unknown>, label = 'Expected salary', type = 'text', c = me) =>
     fillFromProfile({ name: 'q', label, type, required: false } as never, c, '', job as never);
   const usd = { USD: 1, EUR: 0.92, INR: 84 };
-  it('India: near the top of the JD range, never below 10 LPA', () => {
+  it('India: the middle of the JD range, never below 10 LPA', () => {
     expect(pay({ location: 'Bengaluru, India', description: 'CTC 10-15 LPA' })?.value).toBe(
+      '12.5 LPA (INR 12,50,000 a year)',
+    );
+    expect(pay({ location: 'Bengaluru, India', description: 'CTC 12-18 LPA' })?.value).toBe(
       '15 LPA (INR 15,00,000 a year)',
+    );
+    expect(pay({ location: 'Bengaluru, India', description: 'CTC 8-11 LPA' })?.value).toBe(
+      '10 LPA (INR 10,00,000 a year)',
     );
     expect(pay({ location: 'Pune, India', description: 'We pay well.' })?.value).toBe('10 LPA (INR 10,00,000 a year)');
     expect(pay({ location: 'Noida, India', description: 'Salary 6 - 8 LPA' })?.value).toBe(
@@ -594,7 +632,7 @@ describe('salary picker (batch 02b)', () => {
       '15 LPA (INR 15,00,000 a year)',
     );
   });
-  it('abroad: your USD 40k with no package, the JD package (never below 15k), the top of a higher range', () => {
+  it('abroad: your USD 40k with no package, the JD package (never below 15k), the middle of a higher range', () => {
     expect(pay({ location: 'Austin, United States', description: 'Build agents.', rates: usd })?.value).toBe(
       'USD 40k a year; open to discussion',
     );
@@ -602,15 +640,15 @@ describe('salary picker (batch 02b)', () => {
       'USD 15k a year; open to discussion',
     );
     expect(pay({ location: 'New York, USA', description: 'Range $60,000 - $80,000.', rates: usd })?.value).toBe(
-      'USD 80k a year; open to discussion',
+      'USD 70k a year; open to discussion',
     );
   });
   it("the form's format: a number box, a monthly question, a currency list", () => {
     expect(pay({ location: 'Pune, India', description: 'CTC 10-15 LPA' }, 'Expected CTC (LPA)', 'number')?.value).toBe(
-      '15',
+      '12.5',
     );
     expect(pay({ location: 'Pune, India', description: 'CTC 10-15 LPA' }, 'Expected monthly salary')?.value).toBe(
-      'INR 1,25,000 a month',
+      'INR 1,04,000 a month',
     );
     expect(
       fillFromProfile(
@@ -631,7 +669,7 @@ describe('salary picker (batch 02b)', () => {
   });
   it('says why in the note, and a salary you set for one company answers only its forms', () => {
     expect(pay({ location: 'Pune, India', description: 'CTC 10-15 LPA' })?.note).toBe(
-      'salary: India job, JD range 10–15 LPA → 15 LPA',
+      'salary: India job, JD range 10–15 LPA → 12.5 LPA',
     );
     const c = person({ currency: '', learned: { [companyPayKey('Acme')]: '18 LPA' } });
     expect(pay({ location: 'Pune, India', company: 'Acme' }, 'Expected CTC', 'text', c)?.value).toBe(
@@ -919,5 +957,74 @@ describe('a note to the hiring team', () => {
     );
     expect(new Set(styles.map((s) => s.opening)).size).toBeGreaterThan(2);
     expect(new Set(styles.map((s) => s.lower)).size).toBe(2);
+  });
+});
+
+describe('batch 07: wrong values (2026-12-21)', () => {
+  const ctx = {
+    job: { title: 'Engineer', company: 'Acme', location: 'Remote', description: '' },
+    resumeText: 'Built RADAR and AgentHub. Uses open-source LLMs.',
+    tailoredText: null,
+    deadline: Date.now() + 120_000,
+    draft: true,
+  };
+  const says = (answers: Record<string, string>) => ({
+    ...ctx,
+    complete: async () => ({
+      text: JSON.stringify({ answers: Object.entries(answers).map(([name, value]) => ({ name, value })) }),
+      model: 'test',
+    }),
+  });
+  const q = (name: string, label: string, options?: string[]) =>
+    ({ name, label, type: options ? 'select' : 'text', required: true, ...(options ? { options } : {}) }) as never;
+
+  it('"How did you hear about us?" is a careers page or a job board, never a person (Ibotta)', async () => {
+    const hear = 'How did you hear about this opportunity?';
+    const list = ['LinkedIn', 'Indeed', 'I know someone at the company', 'Other job board', 'Event'];
+    expect(ask(hear, person(), 'select', list)).toBe('Other job board');
+    expect(ask(hear, person(), 'select', [...list, 'Ibotta Careers Page'])).toBe('Ibotta Careers Page');
+    expect(ask('Please tell us how you heard about Ibotta', person(), 'select', ['Job board', 'Referral'])).toBe(
+      'Job board',
+    );
+    // A list with nothing true in it: the AI's referral is thrown out and the question stays yours.
+    const only = ['LinkedIn', 'I know someone at the company', 'Recruiter'];
+    const r = await answerForm([q('h', hear, only)], person(), says({ h: 'I know someone at the company' }) as never);
+    expect(r.fields.map((f) => [f.by, f.value])).toEqual([['you', '']]);
+    // A referral taught on one form is not carried to the next.
+    const taught = person({ learned: { [learnKey(hear)]: 'Employee referral' } });
+    expect(ask(hear, taught)).toBe('Company careers page');
+  });
+
+  it('a question asking for words never gets Yes, No or your name (Empirical)', async () => {
+    const name = 'Name one resource you read every week to keep up with security';
+    expect(ask(name, person())).toBeUndefined(); // "Name …" is not the name box
+    expect(ask('Name', person())).toBe('Asha Rao');
+    expect(ask('Full name (as on your ID)', person())).toBe('Asha Rao');
+    expect(wrongKind({ label: name }, 'Yes')).toBe(true);
+    expect(wrongKind({ label: name }, 'Asha Rao', 'Asha Rao')).toBe(true);
+    expect(wrongKind({ label: name }, 'The tl;dr sec newsletter')).toBe(false);
+    expect(wrongKind({ label: 'Are you open to travel?' }, 'Yes')).toBe(false);
+    expect(wrongKind({ label: 'Which shift suits you?', options: ['Yes', 'No'] }, 'Yes')).toBe(false);
+    const r = await answerForm([q('n', name)], person(), says({ n: 'Yes' }) as never);
+    expect(r.fields.map((f) => [f.by, f.value])).toEqual([['you', '']]);
+  });
+
+  it('open source is answered from your materials only; with nothing there, both questions stay yours (LiveKit)', async () => {
+    const form = [q('o', 'Do you contribute to open source?', ['Yes', 'No']), q('w', 'Which ones?')];
+    expect([...yoursAlone(form, ctx.resumeText).keys()]).toEqual([0, 1]);
+    const r = await answerForm(form, person(), says({ o: 'Yes', w: 'RADAR' }) as never);
+    expect(r.fields.map((f) => [f.by, f.value])).toEqual([
+      ['you', ''],
+      ['you', ''],
+    ]);
+    // Materials that name a contribution: the AI may answer both from them.
+    const mine = 'Contributed two merged pull requests to the open-source LangChain project.';
+    expect(yoursAlone(form, mine).size).toBe(0);
+    const r2 = await answerForm(form, person(), { ...says({ o: 'Yes', w: 'LangChain' }), resumeText: mine } as never);
+    expect(r2.fields.map((f) => f.value)).toEqual(['Yes', 'LangChain']);
+    // Your own answer from an earlier form is used as it is.
+    const taught = person({ learned: { [learnKey('Do you contribute to open source?')]: 'No' } });
+    const r3 = await answerForm(form, taught, says({}) as never);
+    expect(r3.fields[0].value).toBe('No');
   });
 });

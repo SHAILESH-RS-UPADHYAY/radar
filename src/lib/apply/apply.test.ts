@@ -454,12 +454,12 @@ describe('abroadPay', () => {
       'PLN 12k a month; open to discussion',
     );
   });
-  it('answers a job abroad in its currency, near the top of the posted range, and India in lakhs', () => {
+  it('answers a job abroad in its currency, at the middle of the posted range, and India in lakhs', () => {
     expect(
       abroadPay({ location: 'San Francisco', salary: { min: 120000, max: 160000, currency: 'USD' } }, 'text'),
-    ).toMatch(/^USD 160k a year/);
-    expect(abroadPay({ location: 'London', description: 'Pay: £60,000 - £80,000' }, 'text')).toMatch(/^GBP 80k a year/);
-    expect(abroadPay({ location: 'Remote (US)', description: 'Range $90k to $110k' }, 'number')).toBe('110000');
+    ).toMatch(/^USD 140k a year/);
+    expect(abroadPay({ location: 'London', description: 'Pay: £60,000 - £80,000' }, 'text')).toMatch(/^GBP 70k a year/);
+    expect(abroadPay({ location: 'Remote (US)', description: 'Range $90k to $110k' }, 'number')).toBe('100000');
     expect(
       abroadPay({ location: 'Heidelberg', description: 'We build LLMs.' }, 'text', {
         expectedEur: '35000',
@@ -474,10 +474,10 @@ describe('abroadPay', () => {
     expect(abroadPay({ location: 'Madrid, Spain', description: 'neural nets' }, 'text', own)).toBe(
       'EUR 35k a year; open to discussion',
     );
-    // A posted range above your figure: near its top (owner, 2026-12-19).
-    expect(abroadPay({ location: 'Remote (US)', description: 'Range $90k to $110k' }, 'number', own)).toBe('110000');
+    // A posted range above your figure: its middle (owner, 2026-12-21).
+    expect(abroadPay({ location: 'Remote (US)', description: 'Range $90k to $110k' }, 'number', own)).toBe('100000');
     expect(abroadPay({ location: 'London', description: 'Pay: £60,000 - £80,000' }, 'text', own)).toMatch(
-      /^GBP 80k a year/,
+      /^GBP 70k a year/,
     );
     expect(abroadPay({ location: 'Bengaluru' }, 'text', own)).toBeNull();
   });
@@ -664,9 +664,21 @@ describe('FAR_AWAY', () => {
 });
 
 describe('abroadPay with a rate', () => {
-  it('the top of the posted range beats your own figure (owner, 2026-12-19)', () => {
+  it('the middle of the posted range beats your own figure (owner, 2026-12-21)', () => {
     const job = { location: 'London', description: 'Pay: £60,000 - £85,000', rates: { GBP: 0.8 } as never };
-    expect(abroadPay(job, 'text', { expectedUsd: '40000' })).toMatch(/^GBP 85k a year/);
+    expect(abroadPay(job, 'text', { expectedUsd: '40000' })).toMatch(/^GBP 73k a year/);
+  });
+  it('a US job at a European company is asked in dollars, and a perk is not the package (n8n, 2026-12-21)', () => {
+    const job = {
+      location: 'Remote (US)',
+      description: 'n8n is based in Berlin. We give you a €1,000 learning budget each year. We raised $60,000k.',
+      rates: { USD: 1, EUR: 0.93 } as never,
+    };
+    expect(abroadPay(job, 'text', { expectedUsd: '40000', expectedEur: '35000' })).toBe(
+      'USD 40k a year; open to discussion',
+    );
+    // A figure the words beside it call pay is still the package.
+    expect(abroadPay({ location: 'Remote, Portugal', description: 'Pay: $12K a year.' }, 'text')).toMatch(/^USD 15k/);
   });
 });
 

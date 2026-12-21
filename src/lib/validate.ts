@@ -85,6 +85,33 @@ export const learnKey = (question: string) =>
 // 200 until 2026-12-08: the owner had hit it, so every new answer pushed out an old one.
 const MAX_LEARNED = 1000;
 
+/**
+ * The pay you get now, however it is asked: "current CTC", "present salary", "last drawn CTC", "CCTC", "current annual
+ * cost to company", "CTC currently drawing". Tested on a lowercased label or a learn key.
+ */
+export const CURRENT_PAY =
+  /\b(current(ly)?|present|existing|last drawn) ((annual|yearly|monthly|fixed|base|total|gross|net|in|hand|take|home|drawn|drawing|overall|cash) ){0,3}(ctc|salary|compensation|pay|package|remuneration|cost to company)|\bcctc\b|\b(ctc|salary) (you are )?(currently )?(drawing|drawn)\b/;
+/** A yearly pay figure in lakhs: "3.84", "3.84 LPA (INR 3,84,000 a year)", "INR 4,50,000" → 4.5. 0 for anything else. */
+export function yearlyLakhs(text: string): number {
+  const m =
+    /^\s*(?:inr|rs\.?|₹)?\s*(\d[\d,]*(?:\.\d+)?)\s*(?:lpa|lakhs?|lacs?|l)?\s*(?:p\.?a\.?|per annum|(?:a|per) year|annually)?\s*(?:\(.*\))?\s*$/i.exec(
+      text || '',
+    );
+  const n = m ? Number(m[1].replace(/,/g, '')) : 0;
+  return n >= 100_000 ? n / 100_000 : n > 0 && n < 200 ? n : 0;
+}
+/**
+ * A yearly current-pay figure another form was taught that is not the kit's own ("4.5" beside a kit that says 3.84).
+ * Your current pay has one home, the kit's field, so such an answer is dropped wherever a kit is read or saved
+ * (owner, 2026-12-21). A month's in-hand figure is another question and stays.
+ */
+export const stalePay = (question: string, answer: string, kitNow: string) => {
+  const [mine, theirs] = [yearlyLakhs(kitNow), yearlyLakhs(answer)];
+  return (
+    !!mine && !!theirs && theirs !== mine && CURRENT_PAY.test(question) && !/month|in hand|take home/.test(question)
+  );
+};
+
 /** An Application Kit from the browser (or the database) → every field present, trimmed and capped. */
 // The extension panel's own text (learned by mistake before 1.9.2; browser autofill put it in forms on 8 Dec 2026).
 const PANEL_TEXT = /^\s*(radar( remembers)?|type here: fills the form, radar remembers)\s*$/i;
@@ -120,6 +147,7 @@ export function cleanKit(input: unknown): ApplicationKit {
         (e): e is [string, string] =>
           typeof e[1] === 'string' && !!e[1].trim() && !!learnKey(e[0]) && !PANEL_TEXT.test(e[1]),
       )
+      .filter(([q, a]) => !stalePay(learnKey(q), a, kit.current_ctc))
       .slice(-MAX_LEARNED)
       .map(([q, a]) => [learnKey(q), a.trim().slice(0, 2000)]);
     if (learned.length) kit.learned = Object.fromEntries(learned);

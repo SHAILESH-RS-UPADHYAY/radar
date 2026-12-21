@@ -64,4 +64,41 @@ open, and the commit. A commit cannot hold its own hash, so each entry's hash is
   the field". `npm run check`: 595 passed. Playwright: 28 passed.
 - Still open: when an answer is accepted its row leaves the list and the rows under it move up. A tool that clicks by
   old screen coordinates can still land on the next question, so such a tool has to read the box's name first.
+- Commit: `2e736ab`
+
+### Phase 3 · wrong values in fields · 2026-12-21
+
+Each line is what went wrong, its root cause, and the fix.
+
+- Current CTC 4.5 (SPAN). The kit says 3.84, and answers taught on older forms still said 4.5. A label the current-pay
+  pattern did not know ("cost to company", "CTC currently drawing") fell through to the taught answer. Now the kit's
+  field is the only source: the pattern knows more wordings, a yearly figure I type or fix on a form becomes the kit's
+  current CTC, and a taught yearly figure that differs from the kit is dropped every time a kit is read or saved. No
+  script touched the live database. The 4.5 entries leave it the next time the kit is saved.
+- Number boxes (ProArch, "151,500,000"). A box that adds commas reads a value set over an old one as typed after it.
+  A number box is now emptied first and then given the plain figure once.
+- Expected salary. The rule was the top of the JD range. Now it is the middle, in India never under 10 LPA (10 to 15
+  gives 12.5), and the saved 15 LPA only when the JD has no range. Abroad also takes the middle.
+- EUR 14k for a US job (n8n). Two causes: a "€" anywhere in the posting set the currency, and a single small figure
+  ("€1,000 learning budget") was read as the package and then raised to the 15k floor in euros. The job's country now
+  sets the currency, and one figure counts as pay only with a pay word beside it and no perk or funding word.
+- LinkedIn ending in "/ia" (Conduct). Not reproduced, so the cause on that page is not proven. What is proven: once
+  RADAR filled a box it never looked at it again, so anything the page did to it afterwards stayed. A link the page
+  changes after the fill is now put back as saved, once per box, and the panel logs it.
+- "Yes" in an open text box and "I accept" in a dropdown (Empirical, Cloudflare). One cause: the consent step tried
+  seven consent words on any required question holding a word like "understand" or "confirm", whatever its kind. It
+  now runs only on a control with choices and picks only a choice that control offers.
+- My name in "Name one resource" (Empirical). The name rule matched any label starting with "Name". It now matches
+  "Name", "Full name" and "Name (...)" only. The AI's answer is also checked: a bare Yes or No, or my name, for a
+  question that asks for words is thrown out and the question stays under NEEDS YOU.
+- "I know someone at the company" (Ibotta). The list had no careers page option, so the AI chose. Now a job board
+  option is picked ("Other job board" first), and an answer that claims a referral is thrown out.
+- Open source "Yes" with "Which ones?" empty (LiveKit). The AI answered without anything in my materials. Now both
+  questions stay under NEEDS YOU unless the resume or portfolio names a contribution. An answer I taught is still used.
+- Skills and MCP: `systematic-debugging`, `playwright-chrome-extension-testing`, `humanizer`.
+- Tests: three new extension tests, each failing on 1.55.0 with the reported value ("121,500,000", "Yes", ".../ia"),
+  and unit tests for pay, current CTC, the name rule, the source question and open source. `npm run check`: 600
+  passed. Playwright: 31 passed.
+- Still open: SPAN's and Conduct's real pages were not opened, so their exact labels are unconfirmed. Settings should
+  show current CTC 3.84; if that box is empty the old taught figure is still used until 3.84 is typed once.
 - Commit: written in by the next commit.

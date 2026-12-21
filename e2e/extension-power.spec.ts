@@ -122,13 +122,15 @@ interface Answer {
   ai?: true;
 }
 /** Open a page holding this form and have RADAR fill it with these answers, as HACK does. */
-const hack = async (form: string, answers: Answer[], packet: object = {}) => {
+const hack = async (form: string, answers: Answer[], packet: object = {}, setup?: () => void) => {
   const radar = await visit(RADAR_DASHBOARD);
   await listen(radar);
   const job = await visit(JOB + 'form');
   await job.evaluate((html) => {
     document.body.innerHTML = `<form>${html}<button>Submit application</button></form>`;
   }, form);
+  // The page's own behaviour (a box that formats, a field it rewrites), in place before RADAR arrives.
+  if (setup) await job.evaluate(setup);
   const id = await fillPage(job);
   await tell(radar, { type: 'launch', matchId: 'm1', tailoredId: null, url: JOB + 'form', tabId: id });
   const fields = answers.map((a) => ({ type: 'text', required: true, ...a }));
@@ -890,4 +892,71 @@ test('an answer RADAR filled that you correct in the form is learned when you le
   await job.locator('#name').focus();
   await job.waitForTimeout(500);
   expect(await learned()).toHaveLength(1);
+});
+
+test('a number box is emptied before the figure goes in, so a box that adds commas takes it once', async () => {
+  const { job } = await hack(
+    `${NAME}<label for="ctc">Expected CTC (INR)</label><input id="ctc" inputmode="numeric" value="12" required>
+     <input type="file" id="resume">`,
+    [ME, { name: 'ctc', label: 'Expected CTC (INR)', value: 'INR 15,00,000 a year' }],
+    {},
+    () => {
+      // Like a box that formats at the caret: a value set over an old one is read as typed after it (ProArch).
+      const el = document.querySelector<HTMLInputElement>('#ctc')!;
+      let last = '12';
+      el.addEventListener('input', () => {
+        const raw = el.value.replace(/\D/g, '');
+        last = raw && last && !raw.startsWith(last) ? last + raw : raw;
+        el.value = last.replace(/\B(?=(\d{3})+$)/g, ',');
+      });
+    },
+  );
+  await expect(job.locator('#name')).toHaveValue('Shailesh Upadhyay', { timeout: 15_000 });
+  await expect(job.locator('#ctc')).toHaveValue('1,500,000');
+});
+
+test('consent words go only into a control that offers them, never into a text box or another dropdown', async () => {
+  const { job } = await hack(
+    `${NAME}
+     <label for="res">Name one resource you use to understand new attacks</label><input id="res" required>
+     <label for="ds">Please confirm which distributed system you have run in production</label>
+     <select id="ds" required><option value="">Select</option><option>Kafka</option><option>Cassandra</option></select>
+     <label for="ack">I agree to the terms of this application</label>
+     <select id="ack" required><option value="">Select</option><option>Yes</option><option>No</option></select>
+     <input type="file" id="resume">`,
+    [ME],
+    {
+      asked: [
+        'Name one resource you use to understand new attacks',
+        'Please confirm which distributed system you have run in production',
+        'I agree to the terms of this application',
+      ],
+    },
+  );
+  // A dropdown that offers "Yes" to an acknowledgement is still answered, as before.
+  await expect(job.locator('#ack')).toHaveValue('Yes', { timeout: 20_000 });
+  await job.waitForTimeout(2500);
+  await expect(job.locator('#res')).toHaveValue('');
+  await expect(job.locator('#ds')).toHaveValue('');
+});
+
+test('a link RADAR filled that the page then alters is put back exactly as saved', async () => {
+  const url = 'https://www.linkedin.com/in/shailesh-upadhyay';
+  const { job } = await hack(
+    `${NAME}<label for="li">LinkedIn URL</label><input id="li" type="url" required><input type="file" id="resume">`,
+    [ME, { name: 'li', label: 'LinkedIn URL', value: url }],
+    {},
+    () => {
+      // The page rewrites the box a moment after it is filled, as a resume parser does (Conduct: ".../ia").
+      const el = document.querySelector<HTMLInputElement>('#li')!;
+      el.addEventListener('change', () => {
+        if (document.body.dataset.altered || !/upadhyay$/.test(el.value)) return;
+        document.body.dataset.altered = '1';
+        setTimeout(() => (el.value += '/ia'), 300);
+      });
+    },
+  );
+  await expect(job.locator('body')).toHaveAttribute('data-altered', '1', { timeout: 15_000 });
+  await job.waitForTimeout(500);
+  await expect(job.locator('#li')).toHaveValue(url, { timeout: 15_000 });
 });

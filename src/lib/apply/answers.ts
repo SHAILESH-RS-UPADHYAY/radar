@@ -11,7 +11,7 @@ import { z } from 'zod';
 import { completeJson, unfence } from '@/lib/ai/tailor';
 import type { FormField } from './form';
 import type { ApplicationKit } from '@/types';
-import { JOB_SPECIFIC, learnKey } from '@/lib/validate';
+import { CURRENT_PAY, JOB_SPECIFIC, learnKey, yearlyLakhs } from '@/lib/validate';
 import { checkAnswer } from './check';
 import { isHiringNote, NOTE_SYSTEM, noteProblems, noteStyle } from './note';
 import { aiTells, humanize, STOCK_PHRASES, type HumanizeReport } from './humanize';
@@ -254,9 +254,6 @@ export const START_QUESTION =
   /notice period|how much notice|notice (do|would) you (need|have|require)|earliest\b.*\b(start|join|availab)|start(ing)? date|date of joining|joining (date|time)|when (can|could|would|will) you (start|join|begin)|how (soon|quickly|early)\b.*\b(start|join|begin)|(able|available|availability|ready) to (start|join|begin)|can you (start|join)\b|time to join|start working|disponibilidad (de|para) (incorporaci[oó]n|incorporarte|empezar|comenzar|iniciar)|fecha (de|para) (incorporaci[oó]n|inicio)|cu[aá]ndo (puedes|podr[ií]as) (empezar|comenzar|incorporarte)|preaviso/;
 /** A notice period that means now: "Immediately", "0", "0 days", "ASAP", "Immediate (no notice period)". */
 const IMMEDIATE = /^(0+( days?)?|immediate(ly)?\b.*|asap|right away|available now|now|no notice( period)?)$/i;
-/** The pay you get now, however it is asked: "current CTC", "present salary", "last drawn CTC", "CCTC". */
-const CURRENT_PAY =
-  /\b(current|present|last drawn) ((annual|yearly|monthly|fixed|base|total|gross|net|in|hand|take|home) ){0,3}(ctc|salary|compensation|pay|package)|\bcctc\b/;
 /** "Current CTC (In Lakhs - INR)", "Expected CTC (LPA)": the box wants the bare figure. */
 const IN_LAKHS = /\b(lakhs?|lacs?|lpa)\b/i;
 /** Shift and working-hours questions ("rotational shifts", "overlap 4 hours with PST"), never one about past shifts. */
@@ -338,6 +335,12 @@ export function earliestOption(options: string[]): string {
   return [...options].filter((o) => days(o) < Infinity).sort((a, b) => days(a) - days(b))[0] || '';
 }
 
+/** "How did you hear about us?", however it is worded. Tested on a lowercased label. */
+const SOURCE_Q =
+  /\b(how|where) (did|have) you (first )?(hear|heard|find out|find|learn (about|of)|come across|come to know|discover)\b|\bhow you (first )?(heard|found out|learned) (about|of)\b|^(referral |application )?source\b|\bsource of (your )?(application|referral)\b/;
+/** An answer saying a person sent you. Never true: every RADAR job comes from the company's own board. */
+const CLAIMS_REFERRAL =
+  /\brefer|\bknow (someone|somebody|a )|\bfriend|\bemployee\b|\bcolleague|\bword of mouth\b|\brecruiter\b|\bmy network\b|\bpersonal (contact|connection)/i;
 /** "How did you hear about us?" taught as "Company website" on a form whose list says "Careers Page" (or only Other). */
 const sourceOption = (options: string[], w: string): string => {
   if (!/\b(career|website|job board|online|internet|other|elsewhere|search)\b/.test(w)) return '';
@@ -348,6 +351,10 @@ const sourceOption = (options: string[], w: string): string => {
     options.find((o) =>
       /\b(our|company|corporate) (website|careers?)\b|\bcareer'?s? (page|site|website)\b/.test(t(o)),
     ) ||
+    // No careers page in the list: a job board, "Other job board" first (owner, 2026-12-21). Never a named board
+    // (LinkedIn, Indeed) and never a person: Ibotta got "I know someone at the company".
+    options.find((o) => /^other job (board|site)s?\b/.test(t(o))) ||
+    options.find((o) => /^(online )?job (board|site|portal)s?\b/.test(t(o))) ||
     options.find((o) => /^(other|elsewhere)\b/.test(t(o))) ||
     // StackOne's list had LinkedIn, an AI assistant, job boards and "None of the above": the AI picked LinkedIn
     // (2026-12-10). The company's own board is none of those.
@@ -391,6 +398,30 @@ export interface JobSalary {
 /** Countries paid in euros, by name as job locations write them. */
 const EURO_PLACE =
   /\b(germany|deutschland|france|spain|españa|italy|netherlands|ireland|portugal|belgium|austria|finland|greece|luxembourg|estonia|latvia|lithuania|slovakia|slovenia|croatia|malta|cyprus|berlin|munich|paris|madrid|barcelona|amsterdam|dublin|lisbon|milan|vienna|bulgaria|sofia|plovdiv|heidelberg|hamburg|frankfurt|cologne|köln|stuttgart|düsseldorf|dusseldorf|leipzig|dresden|nuremberg|karlsruhe|rotterdam|utrecht|eindhoven|the hague|lyon|toulouse|marseille|nice|rome|turin|torino|bologna|valencia|seville|bilbao|porto|brussels|antwerp|ghent|helsinki|athens|tallinn|riga|vilnius|ljubljana|bratislava|zagreb|graz|salzburg|cork|galway)\b/i;
+/** A place in the United States: "Remote (US)", "New York, NY", "San Francisco". Case matters for "US" and states. */
+const US_PLACE =
+  /\bUnited States\b|\bUSA?\b|\bU\.S\.|\bAmerica\b|\b(New York|San Francisco|Bay Area|Seattle|Austin|Boston|Chicago|Los Angeles|Denver|Atlanta|Miami|Washington)\b|,\s*(CA|NY|TX|WA|MA|IL|CO|GA|FL|VA|NC|PA|NJ|OH|OR|AZ|UT|MN|MI|MD|DC)\b/;
+/**
+ * One money figure in a posting that is the pay itself ("$12K a year", "salary: €45,000"): 5,000 or more, with a pay
+ * word beside it and no word of a perk, a bonus or the money the company raised. Pure.
+ */
+function payFigure(description: string): RegExpExecArray | null {
+  const figure = /([$€£])\s?(\d{1,3})(?:,\d{3}|k)(?![\d,])/gi;
+  for (let m = figure.exec(description); m; m = figure.exec(description)) {
+    const around = description.slice(Math.max(0, m.index - 60), m.index + m[0].length + 60);
+    if (
+      Number(m[2]) >= 5 &&
+      /\b(salary|compensation|base|pay|package|ote)\b|\b(a|per|each) (year|annum)\b|\/\s?(yr|year)\b|\bannual(ly)?\b|\bp\.a\.?/i.test(
+        around,
+      ) &&
+      !/\b(budget|bonus|allowance|credits?|grant|reimburs\w*|raised|funding|series [a-e]|valuation|revenue|arr|customers?|users|equipment|learning|wellness|home office|referral)\b/i.test(
+        around,
+      )
+    )
+      return m;
+  }
+  return null;
+}
 const money = (n: number) => (n >= 10_000 ? Math.round(n / 1000) + 'k' : n.toLocaleString('en-US'));
 /** "What pay do you expect?", in English or Spanish. */
 const EXPECTED_PAY =
@@ -432,8 +463,9 @@ function postedLpa(job: { salary?: JobSalary; description?: string }): [number, 
 }
 
 /**
- * Expected pay for a job in India (the owner's rules, 2026-12-19): never below 10 LPA, near the top of the range the JD
- * shows, and with no range your saved figure (or 10 LPA). Monthly questions get it converted. Pure.
+ * Expected pay for a job in India (the owner's rules): never below 10 LPA, the middle of the range the JD shows
+ * (2026-12-21; its top until then), and with no range your saved figure (or 10 LPA). Monthly questions get it
+ * converted. Pure.
  */
 export function inrPick(
   job: { salary?: JobSalary; description?: string },
@@ -444,11 +476,12 @@ export function inrPick(
   const own = Number((/\d+(\.\d+)?/.exec(saved) || [])[0]) || 0;
   const range = postedLpa(job);
   // "Up to 20 LPA" is a ceiling, not an offer: a little under it (19), never under 10 (owner, 2026-12-19). A range
-  // gets its top, which is always above its minimum.
+  // gets its middle: 10–15 is 12.5, 12–18 is 15.
   const capOnly = !!range && range[0] === range[1];
-  const n = Math.max(range ? (capOnly ? Math.round(range[1] * 0.93) : range[1]) : own < 200 ? own : 0, 10);
+  const asked = range ? (capOnly ? Math.round(range[1] * 0.93) : Math.round((range[0] + range[1]) * 5) / 10) : 0;
+  const n = Math.max(range ? asked : own < 200 ? own : 0, 10);
   let why = range
-    ? `India job, JD range ${range[0] === range[1] ? 'up to ' + range[1] : range[0] + '–' + range[1]} LPA → ${n} LPA${range[1] < 10 ? ' (your 10 LPA floor)' : ''}`
+    ? `India job, JD range ${range[0] === range[1] ? 'up to ' + range[1] : range[0] + '–' + range[1]} LPA → ${n} LPA${asked < 10 ? ' (your 10 LPA floor)' : ''}`
     : `India job, no range in the JD → ${n} LPA${own >= 10 && own < 200 ? ' (your saved figure)' : ' (your 10 LPA floor)'}`;
   if (MONTHLY.test(label)) {
     const m = Math.round((n * 100_000) / 12 / 1000) * 1000;
@@ -498,17 +531,25 @@ export function abroadPick(
   let cur = (s?.currency || '').toUpperCase() || null;
   if (!lo && !hi && job.description) {
     const m = /([$€£])\s?(\d{2,3})(?:,\d{3}|k)\s*(?:-|–|to)\s*[$€£]?\s?(\d{2,3})(?:,\d{3}|k)/i.exec(job.description);
-    // One figure ("$12K a year") is the package too.
-    const one = m ? null : /([$€£])\s?(\d{1,3})(?:,\d{3}|k)(?![\d,])/i.exec(job.description);
+    // One figure ("$12K a year") is the package too, when the words around it say pay. A perk is not: n8n's
+    // "€1,000 learning budget" was read as the package and came out as "EUR 14k a year" (2026-12-21).
+    const one = m ? null : payFigure(job.description);
     if (m) [lo, hi] = [Number(m[2]) * 1000, Number(m[3]) * 1000];
     else if (one) lo = hi = Number(one[2]) * 1000;
     const sign = (m || one)?.[1];
     if (sign) cur = sign === '€' ? 'EUR' : sign === '£' ? 'GBP' : 'USD';
   }
+  // The job's country decides the currency. A "€" somewhere in the posting decides only when the place names no
+  // country: n8n is a Berlin company, and its US job was answered in euros (2026-12-21).
   cur ||=
-    /€|\bEUR\b/.test(job.description || '') || EURO_PLACE.test(job.location || '')
+    currencyIn(job.location) ||
+    (EURO_PLACE.test(job.location || '')
       ? 'EUR'
-      : currencyIn(job.location) || 'USD';
+      : US_PLACE.test(job.location || '')
+        ? 'USD'
+        : /€|\bEUR\b/.test(job.description || '')
+          ? 'EUR'
+          : 'USD');
   // The form's own currency wins ("Pesos Mexicanos"); a posted range in another currency no longer fits.
   const asked = currencyIn(label);
   if (asked && asked !== cur) [cur, lo, hi] = [asked, null, null];
@@ -535,14 +576,16 @@ export function abroadPick(
   const open = es ? ', negociable' : '; open to discussion';
   const say = (n: number) => (type === 'number' ? String(at(n)) : `${cur} ${money(at(n))} ${per}${open}`);
   const shown = (n: number) => `${cur} ${money(at(n))}${monthly ? ' a month (asked monthly)' : ' a year'}`;
-  // The owner's rules (2026-12-19): the package the JD shows, near the top of its range, never below USD 15k; with no
-  // package shown, your own figure (USD 40k, your euro one for euro jobs).
+  // The owner's rules: the package the JD shows, the middle of its range (2026-12-21; its top until then), never
+  // below USD 15k; with no package shown, your own figure (USD 40k, your euro one for euro jobs).
   const floor = cur === 'USD' || !rate ? 15_000 : Math.round(15_000 * rate);
   const top = hi || lo;
   if (top) {
-    const n = Math.max(top, floor);
-    const jd = lo && hi && lo !== hi ? `JD range ${money(lo)}–${money(hi)}` : `JD package ${money(top)}`;
-    return { value: say(n), cur, why: `job abroad, ${jd} → ${shown(n)}${n > top ? ' (your 15k floor)' : ''}` };
+    const ranged = !!lo && !!hi && lo !== hi;
+    const asked = ranged ? Math.round((lo! + hi!) / 2000) * 1000 : top;
+    const n = Math.max(asked, floor);
+    const jd = ranged ? `JD range ${money(lo!)}–${money(hi!)}` : `JD package ${money(top)}`;
+    return { value: say(n), cur, why: `job abroad, ${jd} → ${shown(n)}${n > asked ? ' (your 15k floor)' : ''}` };
   }
   if (mine > 0) return { value: say(mine), cur, why: `job abroad, no pay in the JD → your ${shown(mine)}` };
   if (type === 'number') return null;
@@ -859,16 +902,14 @@ export function fillFromProfile(
   // So does the pay you get now: one form's old "4.5" never beats your kit's figure.
   const kitNow = taught && CURRENT_PAY.test(label) && c.currentCtc && !/in[- ]?hand|take[- ]?home/.test(label);
   // Every RADAR job comes from the company's own board: a taught "LinkedIn job post" went to StackOne (2026-12-10).
-  const sourceQ =
-    field.type !== 'url' &&
-    /\b(how|where) did you (first )?(hear|find out|find|learn (about|of)|come across|come to know)\b/.test(label);
+  const sourceQ = field.type !== 'url' && SOURCE_Q.test(label);
   if (
     taught &&
     !bareCountry &&
     !inrForAbroad &&
     !kitPay &&
     !kitNow &&
-    !(sourceQ && /linkedin|referr|friend/i.test(taught))
+    !(sourceQ && (/linkedin/i.test(taught) || CLAIMS_REFERRAL.test(taught)))
   ) {
     const value = field.options?.length ? pickOption(field.options, taught) : taught;
     if (value) return { value, note: 'you taught RADAR this answer' };
@@ -877,10 +918,7 @@ export function fillFromProfile(
   // company's own job board, so the careers page is the true answer however the question is worded.
   // Not "How did you learn it and what was the result?", a video question (Secfix, 2026-12-10), and never in a link
   // box: "Company careers page" went into its Loom URL.
-  if (
-    field.type !== 'url' &&
-    /\b(how|where) did you (first )?(hear|find out|find|learn (about|of)|come across|come to know)\b/.test(label)
-  ) {
+  if (sourceQ) {
     const value = field.options?.length ? sourceOption(field.options, 'career page') : 'Company careers page';
     if (value) return { value, note: 'found on the company careers page' };
   }
@@ -949,7 +987,10 @@ export function fillFromProfile(
   }
   if (/\bskill ?set\b|^(key |technical |primary )?skills\b/.test(label) && !field.options?.length && c.skills.length)
     return text(c.skills.slice(0, 12).join(', '));
-  if (field.name === 'name' || /^(full )?name\b/.test(field.label.toLowerCase())) return text(c.fullName);
+  // "Name", "Full name", "Name (as on your ID)". Never a question that starts with the word: "Name one resource you
+  // read every week" got "Shailesh Upadhyay" (Empirical, 2026-12-19).
+  if (field.name === 'name' || /^(your )?(full )?name\b\s*(\([^)]*\))?[\s*:]*$/.test(field.label.toLowerCase()))
+    return text(c.fullName);
   // "Referred by someone? Their email" asks about another person: never your own contact details.
   const someoneElse = /\brefer|recruiter|manager|reference|emergency\b/.test(label);
   if (!someoneElse && field.type !== 'textarea') {
@@ -1185,11 +1226,21 @@ const lowercase = (value: string) =>
 /**
  * An answer you teach RADAR that is one of your standing facts goes to that fact in the Application Kit too, so every
  * later wording of the question gets it, the way sponsorship always has: notice, shifts, remote work and AI processing.
- * Never pay: a salary you type is for that company only (owner, 2026-12-19). Pure.
+ * The pay you expect is never one: a salary you type is for that company only (owner, 2026-12-19). The pay you get
+ * now is: the yearly figure you type or fix on a form becomes the kit's current CTC, and what older forms were taught
+ * is dropped by cleanKit (owner, 2026-12-21). Pure.
  */
 export function kitFacts(question: string, answer: string): Partial<ApplicationKit> {
   const q = learnKey(question);
   const a = answer.trim();
+  // In rupees or lakhs only: "USD 4,600" typed on a form abroad is not your CTC.
+  const now =
+    CURRENT_PAY.test(q) &&
+    !/month|in hand|take home/.test(q) &&
+    !/[$€£]|\b(usd|eur|gbp|dollars?|euros?)\b/i.test(question + a)
+      ? yearlyLakhs(a)
+      : 0;
+  if (now) return { current_ctc: String(now) };
   const said = /^(yes|yeah|yep|sure|ok(ay)?|i (do|am|can|will|consent|agree))\b/i.test(a)
     ? 'yes'
     : /^(no|nope|i (do not|don'?t|am not|can'?t|cannot|will not|won'?t))\b/i.test(a)
@@ -1631,6 +1682,47 @@ export interface AnswerContext {
 }
 
 /** A "describe / walk us through / tell us" question needs sentences: a few words are a non-answer. */
+/** A question that asks for words: "Name one resource…", "Describe…", "Which tools…". Tested on a trimmed label. */
+const OPEN_Q =
+  /^(name|list|describe|tell|explain|what|which|why|how|where|who|whom|share|give|provide|walk|briefly|in (a few|your own) words)\b/i;
+/**
+ * An answer that cannot be right for its question, so it is left for you: a bare "Yes" or "No", or your own name, to
+ * a question asking for words (Empirical's "Name one resource" got "Yes", then "Shailesh Upadhyay", 2026-12-19), and a
+ * referral claimed for "How did you hear about us?" (Ibotta, "I know someone at the company"). Pure.
+ */
+export const wrongKind = (f: Pick<FormField, 'label' | 'options'>, value: string, fullName = '') => {
+  const label = f.label.trim();
+  const v = value.trim().toLowerCase();
+  if (SOURCE_Q.test(label.toLowerCase()) && CLAIMS_REFERRAL.test(value)) return true;
+  if (f.options?.length || !OPEN_Q.test(label)) return false;
+  return (
+    /^(yes|no)[.!]?$/.test(v) ||
+    (!!fullName && v === fullName.trim().toLowerCase() && !/\byour (full |legal )?name\b/i.test(label))
+  );
+};
+/**
+ * "Do you contribute to open source?" is answered from your materials only. When they name no contribution, the
+ * question and the "Which ones?" under it are both yours: LiveKit got "Yes" with the list left empty (2026-12-21).
+ */
+const OPEN_SOURCE_Q =
+  /\bopen[- ]?source\b[^?]{0,60}\b(contribut|maintain|project|work|involve)|\b(contribut|maintain)\w*[^?]{0,60}\bopen[- ]?source\b/i;
+const namesOpenSource = (materials: string) =>
+  /\b(contribut\w*|maintain\w*|merged|pull requests?)\b[^.\n]{0,80}\bopen[- ]?source\b|\bopen[- ]?source\b[^.\n]{0,80}\b(contribut\w*|maintain\w*|merged|pull requests?)\b/i.test(
+    materials,
+  );
+const WHICH_ONES =
+  /^(if (so|yes)\b|which( ones?| projects?| repos?)?\b|please (list|name|specify|share|link)\b|links?\b)/i;
+/** The questions only you can answer on this form, with why. Pure. */
+export function yoursAlone(fields: Pick<FormField, 'label'>[], materials: string): Map<number, string> {
+  const out = new Map<number, string>();
+  fields.forEach((f, i) => {
+    const label = f.label.trim();
+    if (OPEN_SOURCE_Q.test(label) && !namesOpenSource(materials))
+      out.set(i, 'your profile names no open source work: your answer');
+    else if (out.has(i - 1) && WHICH_ONES.test(label)) out.set(i, 'goes with the question above: your answer');
+  });
+  return out;
+}
 export const tooThin = (f: Pick<FormField, 'type' | 'label'>, value: string) =>
   (f.type === 'textarea' ||
     /^(describe|tell us|walk us|explain|why|how|what (makes|excites|interests))/i.test(f.label.trim())) &&
@@ -1658,7 +1750,9 @@ export async function answerForm(
   coverLetter: string | null;
 }> {
   const ai = ctx.complete ?? completeJson;
-  const filled: FilledField[] = fields.map((f) => {
+  const yours = yoursAlone(fields, [ctx.resumeText, ctx.sources || ''].join('\n'));
+  const filled: FilledField[] = fields.map((f, i) => {
+    if (yours.has(i) && !taughtFor(c.learned, f.label)) return { ...f, value: '', by: 'you', note: yours.get(i) };
     if (c.story && isHiringNote(f)) return { ...f, value: '', by: 'you' };
     const solved = aiTrap(f.label) ? null : checkAnswer(f.label);
     if (solved !== null) {
@@ -1710,6 +1804,7 @@ export async function answerForm(
   const ask = filled.filter(
     (f) =>
       f.by === 'you' &&
+      !(yours.has(filled.indexOf(f)) && !taughtFor(c.learned, f.label)) &&
       (!YOUR_CALL.test(f.label) || isNonCompete(f.label) || isPayQ(f.label)) &&
       !TAKE_HOME.test(f.label) &&
       checkAnswer(f.label) === null &&
@@ -1843,6 +1938,7 @@ export async function answerForm(
         value = value.filter((v) => /^(english|hindi)\b/i.test(v.trim()));
       // A written question answered with a bare name ("RADAR") is no answer: leave it for you, never send it.
       if (typeof value === 'string' && tooThin(f, value)) value = '';
+      if (typeof value === 'string' && value && wrongKind(f, value, c.fullName)) value = '';
       if (Array.isArray(value) ? value.length : value) Object.assign(f, { value, by: 'ai' as const });
     }
 

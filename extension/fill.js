@@ -622,6 +622,7 @@
   // the site restored.
   const radarWrote = new WeakSet();
   const wroteValue = new WeakMap();
+  const linkPutBack = new WeakSet();
   function setValue(el, value) {
     radarWrote.add(el);
     wroteValue.set(el, String(value));
@@ -841,6 +842,21 @@
     return false;
   }
 
+  /** What a search dropdown offers, read by opening it as a person would. Nothing is typed into it. */
+  async function comboChoices(input) {
+    input.focus({ preventScroll: true });
+    clickLike(input);
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', keyCode: 40, bubbles: true }));
+    let options = [];
+    for (let i = 0; i < 8 && !options.length; i++) {
+      await sleep(100);
+      options = comboOptions(input);
+    }
+    const texts = options.map((o) => optionText(o).trim()).filter(Boolean);
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }));
+    return texts;
+  }
+
   /** A dropdown that is a button and a pop-up list (Workday): open it, then read or pick. */
   async function openListbox(button) {
     clickLike(button);
@@ -912,6 +928,9 @@
           t(o),
         ),
       ) ||
+      // No careers page in the list: a job board, "Other job board" first. Never a named board, never a person.
+      options.find((o) => /^other job (board|site)s?\b/.test(t(o))) ||
+      options.find((o) => /^(online )?job (board|site|portal)s?\b/.test(t(o))) ||
       options.find((o) => /^(other|elsewhere)\b/.test(t(o))) ||
       null
     );
@@ -1149,6 +1168,13 @@
         (q.el.maxLength === 10 || /10.?digit/i.test(`${q.label} ${q.el.placeholder || ''}`))
       )
         text = text.replace(/\D/g, '').slice(-10);
+      // A number box is emptied first, then given the plain figure once. A box that puts in commas as you type reads a
+      // value set over an old one as typed after it: ProArch's held "15", got "1,500,000" and showed "151,500,000"
+      // (2026-12-19).
+      if (numeric && q.el.value) {
+        setValue(q.el, '');
+        await sleep(60);
+      }
       await typeInto(q.el, text);
       // A box that puts the code in front by itself: "+91" and "+9198…" make "+91 9198…".
       const typed = q.el.value.replace(/\D/g, '');
@@ -1255,6 +1281,23 @@
     if (q.kind === 'textarea' && values.length === 1 && /^(\+?[\d\s()-]{7,}|\S+@\S+\.\S+)$/.test(values[0].trim()))
       return { status: 'missing', q };
     return { status: (await answer(q, values, field.submit)) ? 'filled' : 'missing', q };
+  }
+
+  /**
+   * A link RADAR filled that the page then changed, and you did not (Conduct's LinkedIn box ended in "/ia",
+   * 2026-12-19): it goes back exactly as saved, once per box.
+   */
+  function putLinksBack(hud) {
+    for (const q of questions()) {
+      const wrote = wroteValue.get(q.el) || '';
+      if (q.kind !== 'text' || !radarWrote.has(q.el) || userTyped.has(q.el) || linkPutBack.has(q.el)) continue;
+      if (!/^https?:\/\/\S+$/i.test(wrote) || !q.el.value || q.el.value === wrote) continue;
+      linkPutBack.add(q.el);
+      const was = q.el.value;
+      setValue(q.el, wrote);
+      if (hud)
+        hud.log('OK', `the page changed "${q.label.slice(0, 40)}" to …${was.slice(-16)}: put back as saved`, 'ok');
+    }
   }
 
   /** Standard fields the packet names differently (first + last vs full name): filled by their meaning. */
@@ -3045,6 +3088,7 @@
     const startedAt = Date.now();
     for (const until = Date.now() + 30 * 60_000; Date.now() < until;) {
       await sleep(1200);
+      putLinksBack(hud);
       const entry = await ask({ type: 'packet' });
       if (!entry) continue; // no reply this tick (a busy or restarting worker): a released tab stops through OFF
       if (entry.done) return;
@@ -3119,8 +3163,10 @@
             hud.log('OK', 'consent ticked: ' + q.label.slice(0, 70), 'ok');
           } else if (
             // The same acknowledgement asked as a dropdown or Yes/No buttons (CoreView, 2026-12-09): its yes.
-            q.kind !== 'checkbox' &&
-            q.kind !== 'textarea' &&
+            // Only a control with choices, and only a choice it offers. This used to type seven consent words into
+            // any required question that held a word like "understand" or "confirm": a text box got "Yes" (Empirical's
+            // "Name one resource") and a dropdown about distributed systems kept "I accept" (Cloudflare, 2026-12-21).
+            ['select', 'radio', 'buttons', 'listbox', 'combo'].includes(q.kind) &&
             q.required &&
             !answered(q) &&
             CONSENTISH.test(consentText(q)) &&
@@ -3128,11 +3174,16 @@
             radarPreflight.consentClass(consentText(q)) !== 'arbitration' &&
             !FALSE_FACT.test(q.label + ' ' + blockText(q.el))
           ) {
-            for (const yes of ['Yes', 'I acknowledge', 'I agree', 'Acknowledge', 'Agree', 'I consent', 'I accept'])
-              if (await answer(q, [yes])) {
-                hud.log('OK', 'consent answered: ' + q.label.slice(0, 70), 'ok');
-                break;
-              }
+            const offered =
+              q.kind === 'listbox'
+                ? await listboxOptions(q.el)
+                : q.kind === 'combo'
+                  ? await comboChoices(q.el)
+                  : q.options || [];
+            const yes = offered.find((o) =>
+              /^\W*(yes|i acknowledge|i agree|acknowledge|agree|i consent|i accept)\W*$/i.test(o),
+            );
+            if (yes && (await answer(q, [yes]))) hud.log('OK', 'consent answered: ' + q.label.slice(0, 70), 'ok');
           }
         if (entryFormOpen()) {
           const msg = 'fuse waits: an experience or education entry is open in the form';
