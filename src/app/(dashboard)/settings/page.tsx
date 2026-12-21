@@ -24,6 +24,7 @@ import { ExtensionAnswers } from '@/components/settings/ExtensionAnswers';
 import { JsearchSource } from '@/components/settings/JsearchSource';
 import { AiKeys } from '@/components/settings/AiKeys';
 import { PlanCard } from '@/components/settings/PlanCard';
+import { MyAnswers } from '@/components/settings/MyAnswers';
 import { ScanConsole, type ScanDone } from '@/components/dashboard/ScanConsole';
 import { isAnywhere, tidyPlaces } from '@/lib/geo/city-companies';
 
@@ -1098,6 +1099,7 @@ export default function SettingsPage() {
               <PlanCard onNotice={setNotice} />
               <JsearchSource onNotice={setNotice} />
               <AiKeys onNotice={setNotice} />
+              <MyAnswers onNotice={setNotice} />
 
               <Link
                 href="/onboarding"

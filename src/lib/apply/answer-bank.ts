@@ -1,0 +1,142 @@
+// The answer bank (flag answer_memory, migration 041): what you answered under NEEDS YOU, kept per account and found
+// again by meaning. At 0.90 similarity or more the answer fills the field ("from memory"); from 0.78 it is offered
+// for a one-tap confirm; below that the question is yours as before. Never used for your own boxes (consents,
+// declarations, YOUR_CALL), never for pay, and only into the same kind of field with the same choices.
+import { createHash } from 'node:crypto';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { embedText } from '@/lib/ai/embeddings';
+import { toVectorLiteral } from '@/lib/ai/embeddings';
+import { isSchemaMissing } from '@/lib/supabase/errors';
+import { flagOn } from '@/lib/flags';
+import { learnKey } from '@/lib/validate';
+import { isPayQ, YOUR_CALL } from './answers';
+import type { FormField } from './form';
+
+export const FILL_AT = 0.9;
+export const CONFIRM_AT = 0.78;
+
+/** Choices identify a question as much as its words: "Yes/No" and "Yes/No/Maybe" are different questions. */
+export const optionsHash = (options?: string[]) =>
+  options?.length
+    ? createHash('sha1')
+        .update(
+          options
+            .map((o) => o.trim().toLowerCase())
+            .sort()
+            .join('\u0001'),
+        )
+        .digest('hex')
+        .slice(0, 16)
+    : '';
+
+/** A text box takes text; a select or multiselect takes one of its own choices. Pure. */
+export function fitsField(field: Pick<FormField, 'type' | 'options'>, answer: string): boolean {
+  const a = answer.trim();
+  if (!a) return false;
+  if (field.options?.length) return field.options.some((o) => o.trim().toLowerCase() === a.toLowerCase());
+  // A bare Yes/No never goes into a box that asks for words.
+  return !(field.type === 'textarea' && /^(yes|no|y|n)$/i.test(a));
+}
+
+/** Whether a question may be remembered or answered from memory at all. Pure. */
+export const mayRemember = (label: string) => !!learnKey(label) && !YOUR_CALL.test(label) && !isPayQ(label);
+
+/** Keep one answer you gave. Quietly does nothing with the flag off or before migration 041. */
+export async function rememberAnswer(
+  supabase: SupabaseClient,
+  userId: string,
+  a: {
+    field: Pick<FormField, 'label' | 'type' | 'options'>;
+    answer: string;
+    site?: string | null;
+    jobId?: string | null;
+    source?: 'needs_you' | 'learned' | 'import';
+  },
+): Promise<boolean> {
+  if (!flagOn('answer_memory') || !mayRemember(a.field.label) || !fitsField(a.field, a.answer)) return false;
+  const embedding = await embedText(a.field.label).catch(() => null);
+  const { error } = await supabase.from('answer_bank').upsert(
+    {
+      user_id: userId,
+      question: a.field.label.slice(0, 2000),
+      question_norm: learnKey(a.field.label),
+      embedding: embedding ? toVectorLiteral(embedding) : null,
+      field_type: a.field.type,
+      options_hash: optionsHash(a.field.options),
+      answer: a.answer.trim().slice(0, 5000),
+      site: a.site ?? null,
+      job_id: a.jobId ?? null,
+      source: a.source ?? 'needs_you',
+    },
+    { onConflict: 'user_id,question_norm,field_type,options_hash' },
+  );
+  if (error && !isSchemaMissing(error)) console.error('[MEMORY] not kept:', error.message);
+  return !error;
+}
+
+export type Recall = { answer: string; similarity: number; mode: 'fill' | 'confirm'; id: string };
+
+/** The best remembered answer for one empty field, or null. */
+export async function recallAnswer(
+  supabase: SupabaseClient,
+  userId: string,
+  field: Pick<FormField, 'label' | 'type' | 'options'>,
+): Promise<Recall | null> {
+  if (!flagOn('answer_memory') || !mayRemember(field.label)) return null;
+  const q = await embedText(field.label).catch(() => null);
+  if (!q) return null;
+  const { data, error } = await supabase.rpc('recall_answers', {
+    uid: userId,
+    q: toVectorLiteral(q),
+    ftype: field.type,
+    ohash: optionsHash(field.options),
+    k: 1,
+  });
+  if (error) {
+    if (!isSchemaMissing(error)) console.error('[MEMORY] recall failed:', error.message);
+    return null;
+  }
+  const best = (data as { id: string; answer: string; similarity: number }[] | null)?.[0];
+  if (!best || best.similarity < CONFIRM_AT || !fitsField(field, best.answer)) return null;
+  return {
+    id: best.id,
+    answer: best.answer,
+    similarity: best.similarity,
+    mode: best.similarity >= FILL_AT ? 'fill' : 'confirm',
+  };
+}
+
+/** Count a use of a remembered answer. */
+export async function usedAnswer(supabase: SupabaseClient, id: string, userId: string) {
+  const { data } = await supabase
+    .from('answer_bank')
+    .select('times_used')
+    .eq('id', id)
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (data)
+    await supabase
+      .from('answer_bank')
+      .update({ times_used: (data.times_used || 0) + 1, last_used_at: new Date().toISOString() })
+      .eq('id', id)
+      .eq('user_id', userId);
+}
+
+/**
+ * Copy the Application Kit's learned answers into the bank, once per account (they stay in the kit too). Kit answers
+ * have no field type: they are kept as text answers. Pay answers ("pay at <company>") are left out.
+ */
+export async function importLearned(supabase: SupabaseClient, userId: string, learned: Record<string, string>) {
+  if (!flagOn('answer_memory')) return 0;
+  const { count, error } = await supabase
+    .from('answer_bank')
+    .select('id', { count: 'exact', head: true })
+    .eq('user_id', userId)
+    .eq('source', 'import');
+  if (error || count) return 0;
+  let n = 0;
+  for (const [question, answer] of Object.entries(learned).slice(0, 300))
+    if (await rememberAnswer(supabase, userId, { field: { label: question, type: 'text' }, answer, source: 'import' }))
+      n++;
+  return n;
+}

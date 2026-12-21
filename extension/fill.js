@@ -73,6 +73,8 @@
   // Cut off by a reload or update and nothing took over yet: say so in a bar, a click reloads the page (RADAR keeps the
   // tab's answers and fills it again).
   let orphanBar = null;
+  // Answers RADAR remembers from another form, close but not sure (0.78 to 0.90): NEEDS YOU offers each for one tap.
+  const suggestions = new Map();
   function orphaned() {
     if (orphanBar || window !== window.top || !document.body) return;
     orphanBar = document.createElement('button');
@@ -1515,6 +1517,8 @@
     pass.pdf = attach(packet.resume || (await keptResume()));
     if (pass.pdf === 'attached' && /(^|\.)workable\.com$/.test(location.hostname)) await sleep(4000);
     for (const field of packet.fields) {
+      if (field.suggest && ![].concat(field.value).filter(Boolean).length)
+        suggestions.set(norm(field.label), field.suggest);
       const { status, q } = await fillField(field);
       if (q) used.add(q.el);
       if (status === 'filled' || status === 'kept') pass[status]++;
@@ -2382,7 +2386,22 @@
               commit();
               setTimeout(() => pendingNeeds && api.needs(pendingNeeds), 0);
             });
-            item.append(...(tick ? [jump] : [jump, box]));
+            // A remembered answer to confirm: one tap puts it in the box, fills the form and keeps it.
+            const hint = !tick && suggestions.get(norm(label));
+            if (hint) {
+              const use = document.createElement('button');
+              use.type = 'button';
+              use.className = 'jump';
+              use.textContent = '✓ use from memory: ' + hint.slice(0, 120);
+              use.title = 'Your answer on an earlier form to a question worded like this one';
+              use.addEventListener('click', () => {
+                input.value = hint;
+                if (mirror && !radarPreflight.isPanelText(hint)) mirror(el, hint);
+                commit();
+                suggestions.delete(norm(label));
+              });
+              item.append(jump, use, box);
+            } else item.append(...(tick ? [jump] : [jump, box]));
             return item;
           }),
         );

@@ -17,6 +17,7 @@ import { historyOf } from '@/lib/apply/history';
 import { serverError } from '@/lib/api';
 import { guard } from '@/lib/guard';
 import { withAccount } from '@/lib/ai/route';
+import { recallAnswer, usedAnswer } from '@/lib/apply/answer-bank';
 
 // Drafting plus HUMANIZE's validate → fix rounds on a slow model can take a few minutes.
 export const maxDuration = 300;
@@ -180,6 +181,17 @@ async function handlePost(req: NextRequest) {
     deadline: startedAt + 240_000,
     draft: body.draft,
   });
+
+  // NEEDS YOU, from memory (answer_memory flag): an empty field you answered before on another form, by meaning.
+  // 0.90 and up fills it; 0.78 to 0.90 is offered for a one-tap confirm and the field stays yours.
+  for (const f of result.fields.filter((x) => x.by === 'you' && !x.value && x.type !== 'file').slice(0, 15)) {
+    const hit = await recallAnswer(supabase, userId, f);
+    if (!hit) continue;
+    if (hit.mode === 'fill') {
+      Object.assign(f, { value: hit.answer, by: 'profile', note: 'from memory' });
+      void usedAnswer(supabase, hit.id, userId);
+    } else Object.assign(f, { suggest: hit.answer, note: 'from memory: confirm it' });
+  }
 
   // A fact found in your own pages or resume is kept for the next form. An answer you already taught is never replaced.
   const found = foundFacts(

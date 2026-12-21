@@ -150,3 +150,4 @@ Each line is what went wrong, its root cause, and the fix.
 - Batch 08 phase 1: new icons from `public/brand/radar-mark.svg`, extension 1.56.1. See `docs/radar-upgrade-log.md`.
 
 - 2026-12-21 · 1.57.0 · the popup shows your plan and the form fills left today (batch 08 phase 8, see docs/radar-upgrade-log.md).
+- 2026-12-21 · 1.58.0 · NEEDS YOU offers a remembered answer for one tap (batch 08 phase 9, see docs/radar-upgrade-log.md).

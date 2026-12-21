@@ -6,6 +6,7 @@ import { serverError, bodyOf } from '@/lib/api';
 import { isHiringNote } from '@/lib/apply/note';
 import { companyPayKey, FOLLOW_UP, isExpectedPay, kitFacts } from '@/lib/apply/answers';
 import { z } from 'zod';
+import { rememberAnswer } from '@/lib/apply/answer-bank';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,6 +19,8 @@ export async function POST(req: NextRequest) {
     question: z.string().max(2000),
     answer: z.string().max(5000),
     matchId: z.string().max(64),
+    type: z.enum(['text', 'email', 'tel', 'url', 'textarea', 'select', 'multiselect']),
+    options: z.array(z.string().max(500)).max(200),
   });
   const question = typeof body?.question === 'string' ? body.question : '';
   const answer = typeof body?.answer === 'string' ? body.answer.trim() : '';
@@ -60,5 +63,12 @@ export async function POST(req: NextRequest) {
   });
   const { error: e } = await supabase.from('user_profiles').update({ application_kit: next }).eq('id', userId);
   if (e) return serverError('API /settings/learn', e);
+  // Also into the answer bank (answer_memory flag), found again by meaning on later forms. Pay never goes there.
+  if (key === learnKey(question))
+    await rememberAnswer(supabase, userId, {
+      field: { label: question, type: body?.type || 'text', options: body?.options },
+      answer,
+      jobId: null,
+    }).catch(() => false);
   return NextResponse.json({ learned: Object.keys(next.learned || {}).length });
 }

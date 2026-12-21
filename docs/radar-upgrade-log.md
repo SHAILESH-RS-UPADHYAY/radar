@@ -295,4 +295,31 @@ and deploy result are written in by the commit after it.
 - Tests: 688 pass (accounts page admin only, plan change, request pinned to the caller, OVERCLOCK held on free,
   per-account features), SQL test for 040. Playwright extension e2e: 31 pass.
 - Flags: `plans` (and any flag per account from /admin/users).
+- Commit: `8985e1d`. CI and deploy: success.
+
+## Phase 9 · NEEDS YOU memory · 2026-12-21
+
+- Goal: a question you answered once is answered on the next form too, even when it is worded differently.
+- Before: taught answers lived in the Application Kit and were matched by their words (exact key, then a word
+  overlap). They stay as they are; the bank adds matching by meaning on top.
+- Built (flag `answer_memory`, migration 041):
+  - `answer_bank` per account: question, normalized question, Gemini vector (768), field type, a hash of the
+    choices, answer, site, job, times used, last used, source. `recall_answers()` returns the closest answers of
+    one account for the same field type and the same choices (service role only).
+  - Matching (`src/lib/apply/answer-bank.ts`): 0.90 or more fills the field, marked "from memory"; 0.78 to 0.90
+    is offered under NEEDS YOU as "✓ use from memory: …" (one tap fills the form and keeps it); below, the question
+    is yours as before. Never pay or CTC, never your own boxes (consents, declarations), never a bare Yes/No into a
+    text box, and a select only takes one of its own choices.
+  - Kept from: every NEEDS YOU answer the extension teaches (`/api/settings/learn`, which also accepts the field's
+    type and choices). Pay keeps its per-company kit rule and never enters the bank.
+  - Settings > CONFIG://15 · MY ANSWERS: search and FORGET. The first open copies the kit's learned answers in once
+    (pay left out); they stay in the kit too.
+  - Extension 1.58.0: the one-tap "use from memory" button under NEEDS YOU.
+- Migration 041 (not applied): `answer_bank`, its index, own-row read policy, `recall_answers()`. Rollback drops the
+  bank; the kit's learned answers are untouched. Tested on the throwaway Postgres (another account's answers and
+  another field type are never returned).
+- Tests: 695 pass (thresholds, pay and declarations refused, field fit, the caller's own answers only, flag off
+  does nothing, import once without pay), SQL test for 041. Playwright extension e2e: 31 pass.
+- Left: answers taught before this phase have no field type and are kept as text answers.
+- Flag: `answer_memory`.
 - Commit and deploy: written in by the next commit.

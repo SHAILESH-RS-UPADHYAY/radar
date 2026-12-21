@@ -1,6 +1,14 @@
 // Features that ship switched off. A push to main goes live, so a new feature stays hidden until its migration is
 // applied and its name is in RADAR_FLAGS on the server ("jsearch,scout", or "all").
-export const FLAGS = ['jsearch', 'ai_feeds', 'more_sources', 'board_import', 'plans', 'byo_keys'] as const;
+export const FLAGS = [
+  'jsearch',
+  'ai_feeds',
+  'more_sources',
+  'board_import',
+  'plans',
+  'byo_keys',
+  'answer_memory',
+] as const;
 export type Flag = (typeof FLAGS)[number];
 
 export function flagOn(flag: Flag): boolean {
