@@ -15,6 +15,11 @@ Draft from batch 08, phase 12. Nothing here is published to any store.
 Once RADAR is installed, it is in the share sheet. Share a job link from any app (LinkedIn, Gmail, a browser) to
 RADAR: `/share` finds your match for that link and opens its Assist view. A job RADAR has not scored yet says so.
 
+## Recon on a phone
+
+Recon (internal name: scout) is in the dashboard's section row on a phone, as RECON with its count of new jobs, and in
+the installed app's shortcuts. `/recon` shows one job at a time with YES, NO and LATER buttons.
+
 ## Assist (no extension needed)
 
 `/assist/<match id>` lists RADAR's answers for that job's application form, each with COPY, and OPEN THE FORM.

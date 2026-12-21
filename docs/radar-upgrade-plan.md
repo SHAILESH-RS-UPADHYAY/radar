@@ -14,7 +14,7 @@ use, and to close what is still open. The log of what was built is `docs/radar-u
 7. Bring your own AI key, and AI routing.
 8. Overclock as the pro plan, with an admin page. No payments.
 9. NEEDS YOU memory: an answer bank per user.
-10. Scout: saved searches, a worker, an inbox with Yes / No / Later, tailoring with a fact check.
+10. Recon (internal name: scout): saved searches, a worker, an inbox with Yes / No / Later, tailoring with a fact check.
 11. Gmail reply drafts and Calendar events, behind a flag.
 12. Phone: PWA, share target, Assist view, the extension on Edge and Firefox.
 13. Hardening and release.
@@ -93,7 +93,7 @@ These come first inside the phase that needs them and are reused after.
 | 7   | Own AI keys, AI router, usage per call                            | `src/lib/ai/`, settings, migration 038                                  | `byok`                             | crypto, redaction and router tests                    |
 | 8   | Overclock plan, plan card, admin page, extension shows plan       | settings, `/admin`, extension panel                                     | `plans`                            | unit and extension tests                              |
 | 9   | Answer bank, My answers, reuse on fill                            | `src/lib/apply/`, settings, extension, migration 039                    | `answer_bank`                      | matching and privacy tests                            |
-| 10  | Scout: searches, worker, inbox, tailor with fact check            | `scripts/scout.ts`, `src/lib/scout/`, dashboard, migration 040          | `scout`                            | fake-clock worker tests, scoring and fact check tests |
+| 10  | Recon (scout): searches, worker, inbox, tailor with fact check    | `scripts/scout.ts`, `src/lib/scout/`, dashboard, migration 040          | `scout`                            | fake-clock worker tests, scoring and fact check tests |
 | 11  | Gmail drafts, Calendar events                                     | `src/lib/integrations/`, settings                                       | `gmail_drafts`                     | mocked Google API tests                               |
 | 12  | PWA, share target, Assist view, Edge and Firefox builds           | `public/`, `src/app/`, `extension/`, build script                       | `assist`, `share`                  | Playwright phone emulation, `web-ext lint`            |
 | 13  | Headers, CSRF, audit log, health, draft legal pages, release      | `next.config.ts`, `src/proxy.ts`, migration 041                         | none                               | security review, full run                             |
@@ -139,4 +139,5 @@ Nothing above needs a key, a sign-up, sudo or money. JSearch needs `JSEARCH_API_
   what was left out.
 - Serwist on Next 16 with Turbopack is unproven here. If it does not build, the existing service worker stays and the
   log says so.
-- Dossier is AGPL. Scout is written from the feature list in the brief, without reading Dossier's code.
+- Dossier is AGPL. Recon (called Scout until batch 09) is written from the feature list in the brief, without reading
+  Dossier's code.

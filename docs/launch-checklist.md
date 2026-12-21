@@ -9,7 +9,7 @@ Draft, owner to review. Tick each box on the server or in the browser; nothing h
       `NOTIFY pgrst, 'reload schema';` is already inside the file.
 - [ ] `curl -s https://radar-jobs.tech/api/health` shows `"ok": true` and the commit you expect in `"version"`.
 - [ ] Response headers on any page include `strict-transport-security`, `content-security-policy:
-    frame-ancestors 'none'…`, `x-content-type-options: nosniff` (`curl -sI https://radar-jobs.tech`).
+frame-ancestors 'none'…`, `x-content-type-options: nosniff` (`curl -sI https://radar-jobs.tech`).
 
 ## Env vars (`.env.production` on the server, then `pm2 restart radar --update-env`)
 
@@ -27,8 +27,9 @@ For each: switch it on, reload the page it touches, check it, watch `pm2 logs ra
 - [ ] `ai_feeds`, `more_sources`, `board_import`, `jsearch` → /admin/sources shows rows per provider after a run.
 - [ ] `byo_keys` → Settings > AI keys saves a key and shows its last 4 only.
 - [ ] `answer_memory` → Settings > My answers lists your kit's answers once.
-- [ ] `scout` → /scout saves a search; `pm2 start ecosystem.config.js --only radar-scout && pm2 save`; after its
-      first run `/api/health` shows `scout.lastRunAt`.
+- [ ] `scout` → Recon (internal name: scout): the dashboard shows ◎ RECON, /recon saves a search (old /scout links
+      redirect there); `pm2 start ecosystem.config.js --only radar-scout && pm2 save`; after its first run
+      `/api/health` shows `scout.lastRunAt`.
 - [ ] `mail_drafts` → only after the Google scopes below; CONNECT DRAFTS, then an interview mail leaves a draft.
 
 ## Google (only for mail_drafts)

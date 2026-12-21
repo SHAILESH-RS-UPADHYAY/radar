@@ -179,6 +179,11 @@ A read-only Gmail link classifies recruiter replies (rejection, assessment, inte
 through **C2 · OPS**. Only the verdict is stored, and the token is sealed with AES-256-GCM.
 → `src/lib/integrations/gmail.ts` · `src/lib/crypto.ts`
 
+Recon (internal name: scout) runs your saved searches by itself every few hours and puts what they find in an inbox at
+`/recon`, linked from the dashboard with a count of new jobs. Y says yes (the resume and cover letter are tailored and
+the job is readied for HACK), N no, L later. It sits behind the `scout` flag. → `src/lib/scout/scout.ts` ·
+`scripts/scout.ts` (pm2 app `radar-scout`)
+
 ---
 
 ## `▌SYSTEM://09` — SCHEDULE · the loop that never sleeps

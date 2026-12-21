@@ -597,3 +597,26 @@ Migrations 035 to 044 are applied on the live database (owner, 2026-12-22); this
   - Flag off: no Recon link at 360, 768 or 1366 px, five cells.
 - Tests: `scout.test.ts` adds three (hidden when off without counting; counts only your new items; hidden before the
   migration, link without a count on other errors). 727 pass, lint 0 errors, build OK, extension e2e 32 pass.
+- Commit: `808621a`. CI and deploy: success; `/api/health` gives `"version":"808621a"`.
+
+## Phase 3 · extension, docs and links · 2026-12-22
+
+- Extension: no text in `extension/` ever said Scout (grep of the panel, popup and messages), so nothing changed
+  there and the version stays 1.60.0.
+- Links: the PWA manifest gets a "Recon" shortcut to `/recon` (beside Dashboard, Zero-Day and Preferences); with the
+  flag off the page says Recon is not switched on. `/share` and `/assist` never linked to Scout; they stay as they are.
+- Docs say Recon, with "Recon (internal name: scout)": README (a paragraph under TRACK), `docs/launch-checklist.md`
+  (the `scout` flag line, with the dashboard link and the /scout redirect), `docs/radar-upgrade-plan.md` (phase 10
+  and the Dossier note), `docs/mobile-install.md` (Recon on a phone), `.env.example` (the flag list and
+  `RADAR_SCOUT_EVERY_H`). Batch 08's entries in this log keep the name they had then.
+- Tests: 727 pass, lint 0 errors, build OK, extension e2e 32 pass.
+- Commit and deploy: recorded in TRACKER.md and the batch report (a commit cannot hold its own hash).
+
+## Server steps (batch 09)
+
+1. After this batch's deploy: `pm2 start ecosystem.config.js --only radar-scout && pm2 save`.
+2. Check it: `pm2 logs radar-scout --lines 30 --nostream` shows `[SCOUT] started, runs every 6 h` and, after the
+   first run, `[SCOUT] <time> accounts N, new jobs N`; `curl -s https://radar-jobs.tech/api/health` shows
+   `"scout":{"lastRunAt":"...","stale":false}`.
+3. Later deploys restart it by themselves. If the pm2 entry's script or interpreter ever changes:
+   `pm2 delete radar-scout && pm2 start ecosystem.config.js --only radar-scout && pm2 save`.
