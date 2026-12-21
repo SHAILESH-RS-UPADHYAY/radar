@@ -17,6 +17,9 @@ export interface PageQuestion {
 }
 
 export interface ExtensionEvent {
+  /** learn: the field's kind and choices, for the answer bank. */
+  fieldType?: string;
+  options?: string[];
   type:
     | 'pong'
     | 'launched'

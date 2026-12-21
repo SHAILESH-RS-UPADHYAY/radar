@@ -18,9 +18,10 @@ export async function POST(req: NextRequest) {
   const body = await bodyOf(req, {
     question: z.string().max(2000),
     answer: z.string().max(5000),
-    matchId: z.string().max(64),
-    type: z.enum(['text', 'email', 'tel', 'url', 'textarea', 'select', 'multiselect']),
-    options: z.array(z.string().max(500)).max(200),
+    // A tab started without a match sends null; an odd shape is dropped, never the answer with it.
+    matchId: z.string().max(64).nullish(),
+    type: z.enum(['text', 'email', 'tel', 'url', 'textarea', 'select', 'multiselect']).optional().catch(undefined),
+    options: z.array(z.string().max(500)).max(200).optional().catch(undefined),
   });
   const question = typeof body?.question === 'string' ? body.question : '';
   const answer = typeof body?.answer === 'string' ? body.answer.trim() : '';

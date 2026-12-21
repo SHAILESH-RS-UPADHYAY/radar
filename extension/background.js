@@ -635,6 +635,11 @@ const handlers = {
       tailoredId: entry.tailoredId,
       question: String(msg.question).slice(0, 600),
       answer: String(msg.answer).slice(0, 2000),
+      // The field's kind and choices, for the answer bank (only a kind it knows, at most 200 short choices).
+      ...(['text', 'email', 'tel', 'url', 'textarea', 'select', 'multiselect'].includes(msg.fieldType)
+        ? { fieldType: msg.fieldType }
+        : {}),
+      ...(Array.isArray(msg.options) ? { options: msg.options.slice(0, 200).map((o) => String(o).slice(0, 500)) } : {}),
     };
     // Into this tab's own answers too: after a reload of the page the form is filled from them, and a taught answer
     // that lived only on the server came back empty (City on CERN, 2026-12-21).

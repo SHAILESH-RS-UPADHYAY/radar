@@ -2,6 +2,7 @@
 // API routes check auth themselves so they can answer 401 instead of redirecting.
 import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server';
 import { NextResponse, userAgent } from 'next/server';
+import { SITE_URL } from '@/lib/site';
 
 const isProtectedRoute = createRouteMatcher([
   '/dashboard(.*)',
@@ -14,8 +15,28 @@ const isProtectedRoute = createRouteMatcher([
   '/assist(.*)',
 ]);
 
+/**
+ * CSRF: a POST, PUT, PATCH or DELETE to /api sent by another website's page (or a sandboxed one: Origin null). The
+ * extension (chrome-extension://, moz-extension://), webhooks and cron calls send none or their own scheme.
+ */
+export function crossSiteWrite(req: Request): boolean {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return false;
+  const url = new URL(req.url);
+  if (!url.pathname.startsWith('/api/')) return false;
+  const origin = req.headers.get('origin');
+  if (!origin || /^(chrome|moz|safari-web)-extension:/.test(origin)) return false;
+  // Behind nginx the Host header can be the upstream's address: the site's own address always counts as RADAR.
+  const ours = [url.host, req.headers.get('host'), req.headers.get('x-forwarded-host'), new URL(SITE_URL).host];
+  try {
+    return !ours.includes(new URL(origin).host);
+  } catch {
+    return true;
+  }
+}
+
 export default clerkMiddleware(
   async (auth, req) => {
+    if (crossSiteWrite(req)) return NextResponse.json({ error: 'Cross-site request refused' }, { status: 403 });
     if (isProtectedRoute(req)) {
       await auth.protect();
     }

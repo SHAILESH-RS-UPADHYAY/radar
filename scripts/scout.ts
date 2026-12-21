@@ -12,7 +12,14 @@ for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, () => (stop = 
 async function once() {
   const started = Date.now();
   try {
-    const r = await runScout(createServerClient());
+    const supabase = createServerClient();
+    const r = await runScout(supabase);
+    // Heartbeat for /api/health: when the worker last finished a run.
+    await supabase.from('source_state').upsert({
+      source: 'scout_worker',
+      synced_at: new Date().toISOString(),
+      notes: { users: r.users, found: r.found },
+    });
     console.log(
       `[SCOUT] ${new Date().toISOString()} accounts ${r.users}, new jobs ${r.found} (${Date.now() - started} ms)`,
     );

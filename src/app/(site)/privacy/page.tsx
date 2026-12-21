@@ -16,6 +16,7 @@ const TOC = [
   { id: 'retention', label: 'RETENTION' },
   { id: 'security', label: 'SECURITY' },
   { id: 'choices', label: 'YOUR_CONTROLS' },
+  { id: 'draft', label: 'NEW_FEATURES_DRAFT' },
 ];
 
 export default function PrivacyPage() {
@@ -105,6 +106,33 @@ export default function PrivacyPage() {
             )}
           </p>
           <p className="font-mono text-[11px] tracking-[0.2em] text-dim">LAST UPDATED {UPDATED.toUpperCase()}</p>
+        </DocSection>
+
+        <DocSection id="draft" index="07" kicker="NEW_FEATURES_DRAFT" title="Newer features (draft, owner to review)">
+          <p className="font-mono text-[11px] tracking-[0.2em] text-hud-amber">
+            DRAFT · NOT YET REVIEWED BY THE OWNER · THESE FEATURES ARE OFF UNTIL SWITCHED ON
+          </p>
+          <Points
+            items={[
+              [
+                'YOUR AI KEYS',
+                'A Gemini or Anthropic key you add is checked once with the provider, stored encrypted, and shown back only as its last 4 characters. Delete it in Settings at any time.',
+              ],
+              [
+                'REMEMBERED ANSWERS',
+                'Answers you type under NEEDS YOU are kept for your account with a vector of the question, so a later form can reuse them. Pay and your own declarations are never kept. Settings > My answers lists them and forgets any one.',
+              ],
+              [
+                'GMAIL DRAFTS',
+                'Only if you press CONNECT DRAFTS: RADAR may write reply drafts in your Gmail and tentative events in your Google Calendar. It never sends mail and never invites anyone.',
+              ],
+              ['SCOUT', 'Your saved searches and your Yes, No or Later on what they find are stored for your account.'],
+              [
+                'AUDIT LOG',
+                'Changes to plans, features, AI keys and remembered answers are logged with who made them and when, without the keys themselves.',
+              ],
+            ]}
+          />
         </DocSection>
       </DocLayout>
     </>

@@ -17,7 +17,7 @@ import { findsCompanyId } from '@/lib/apply/adopt';
 import { appliedTo, COMMON_FIRST, MAIL_JOB_URL, roleCore, words } from '@/lib/apply/applied';
 import type { Stage } from '@/types';
 import { draftForInterview } from './mail-drafts';
-import { flagOn } from '@/lib/flags';
+import { flagFor } from '@/lib/user-flags';
 
 const SCOPES = ['https://www.googleapis.com/auth/gmail.readonly', 'openid', 'email'];
 const GMAIL = 'https://gmail.googleapis.com/gmail/v1/users/me';
@@ -703,7 +703,7 @@ export async function syncGmail(supabase: SupabaseClient, userId: string): Promi
 
     const result = { ...EMPTY, scanned: ids.length };
     // The write scopes (migration 043), read apart so a database without the column still syncs.
-    const { data: grant } = flagOn('mail_drafts')
+    const { data: grant } = (await flagFor(supabase, userId, 'mail_drafts'))
       ? await supabase.from('gmail_links').select('scopes').eq('user_id', userId).maybeSingle()
       : { data: null };
     // Oldest first, so "received" opens an application before its later rejection moves it.

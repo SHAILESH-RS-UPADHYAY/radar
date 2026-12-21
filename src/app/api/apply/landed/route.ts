@@ -6,6 +6,7 @@ import { isUuid } from '@/lib/validate';
 import { atsFromUrl } from '@/lib/apply/form';
 import { BOARD_PROVIDERS } from '@/types';
 import { serverError } from '@/lib/api';
+import { companyKey } from '@/lib/scraper/utils';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,25 +35,38 @@ export async function POST(req: NextRequest) {
   const supabase = createServerClient();
   const { data: match, error } = await supabase
     .from('match_scores')
-    .select('job_id, jobs!inner(companies!inner(ats_provider))')
+    .select('job_id, jobs!inner(employer, resolved_url, companies!inner(ats_provider, name))')
     .eq('user_id', userId)
     .eq('id', parsed.data.matchId)
     .maybeSingle();
   if (error) return serverError('API /apply/landed', error);
   if (!match) return NextResponse.json({ error: 'Match not found' }, { status: 404 });
+  type Co = { ats_provider: string; name: string };
   const job = (Array.isArray(match.jobs) ? match.jobs[0] : match.jobs) as {
-    companies: { ats_provider: string } | { ats_provider: string }[];
+    employer: string | null;
+    resolved_url: string | null;
+    companies: Co | Co[];
   };
-  const provider = (Array.isArray(job.companies) ? job.companies[0] : job.companies).ats_provider;
+  const company = Array.isArray(job.companies) ? job.companies[0] : job.companies;
+  const provider = company.ats_provider;
   if (!(BOARD_PROVIDERS as readonly string[]).includes(provider))
     return NextResponse.json({ error: 'Only job-board postings lead elsewhere' }, { status: 400 });
 
   // jobs is shared by every account: only a link to a real ATS board is kept for everyone. Any other page is used
   // for this tab and not saved, so one account can never send the others to a page of its choosing.
-  const ats = atsFromUrl(url.href)?.provider ?? null;
-  if (ats) {
+  // Kept only when no link is saved yet and the board is the employer's own (its slug names the employer): any
+  // other board, even a real Greenhouse one, could be someone else's form collecting everyone's details.
+  const ref = atsFromUrl(url.href);
+  const ats = ref?.provider ?? null;
+  const ownBoard = (name: string | null | undefined) => {
+    const a = companyKey((ref?.identifier ?? '').split('/')[0]);
+    const b = companyKey(name || '');
+    return a.length >= 3 && b.length >= 3 && (a.includes(b) || b.includes(a));
+  };
+  const keep = !!ats && !job.resolved_url && (ownBoard(job.employer) || ownBoard(company.name));
+  if (keep) {
     const { error: saveError } = await supabase.from('jobs').update({ resolved_url: url.href }).eq('id', match.job_id);
     if (saveError) return serverError('API /apply/landed', saveError);
   }
-  return NextResponse.json({ resolvedUrl: url.href, ats, host: url.hostname, saved: !!ats });
+  return NextResponse.json({ resolvedUrl: url.href, ats, host: url.hostname, saved: keep });
 }

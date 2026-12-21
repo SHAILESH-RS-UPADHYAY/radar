@@ -21,7 +21,7 @@ export async function PATCH(req: NextRequest) {
     ids: z.array(z.string().max(64)).max(500),
     status: z.string().max(40),
     resumeVersionId: z.string().max(64).nullable(),
-    sourceUrl: z.string().max(2000),
+    sourceUrl: z.string(), // cut to 500 below: a long success-page URL never costs the "applied" mark
   });
   const ids = Array.isArray(body?.ids) ? body.ids.filter(isUuid).slice(0, 500) : [];
   const status = body?.status as Status;

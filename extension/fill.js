@@ -1563,6 +1563,21 @@
 
   /** Ask RADAR about the open questions it has not seen; fill its answers. Returns how many were filled. */
   /** The question as RADAR should read it: a bare "Start date month" says whose date it is. */
+  /** The kind of field and its choices, so RADAR's answer bank reuses an answer only in the same kind of field. */
+  const shapeOf = (q) => {
+    if (!q) return {};
+    if (q.kind === 'textarea') return { fieldType: 'textarea' };
+    if (q.kind === 'select' && q.el.options)
+      return {
+        fieldType: q.el.multiple ? 'multiselect' : 'select',
+        options: [...q.el.options]
+          .filter((o) => o.value !== '')
+          .map((o) => o.text.trim())
+          .slice(0, 200),
+      };
+    if (q.kind === 'text' && ['email', 'tel', 'url'].includes(q.el.type)) return { fieldType: q.el.type };
+    return q.kind === 'text' ? { fieldType: 'text' } : {};
+  };
   const askedAs = (q) => {
     const all = questions();
     const at = all.findIndex((x) => x.el === q.el);
@@ -2608,7 +2623,7 @@
       if (value === fixLearned.get(el) || value === (wroteValue.get(el) || '').trim()) return;
       fixLearned.set(el, value);
       leftForYou.delete(q.label); // learned now: not once more when the form is sent
-      ask({ type: 'learn', question: askedAs(q), answer: value }).then(
+      ask({ type: 'learn', question: askedAs(q), answer: value, ...shapeOf(q) }).then(
         (saved) => hud && saved && saved.ok && hud.log('OK', `learned your fix for "${q.label.slice(0, 48)}"`, 'ok'),
       );
     };
@@ -2620,7 +2635,7 @@
     for (const q of questions()) {
       if (!leftForYou.has(q.label) || !answered(q) || q.el.type === 'password' || SECRET.test(q.label)) continue;
       const value = String(answerText(q) || '').trim();
-      if (value && value.length <= 2000) ask({ type: 'learn', question: q.label, answer: value });
+      if (value && value.length <= 2000) ask({ type: 'learn', question: q.label, answer: value, ...shapeOf(q) });
       leftForYou.delete(q.label);
     }
   }
@@ -3371,7 +3386,7 @@
       if (q && (q.kind === 'text' || q.kind === 'textarea')) setValue(q.el, value);
       else if (q && !answered(q)) await exclusive(() => answer(q, [value]));
       else if (!q) await ask({ type: 'teach-frames', question, value }); // it lives in an embedded form
-      const saved = await ask({ type: 'learn', question: q ? askedAs(q) : question, answer: value });
+      const saved = await ask({ type: 'learn', question: q ? askedAs(q) : question, answer: value, ...shapeOf(q) });
       const about = `"${question.slice(0, 48)}"`;
       if (!saved || !saved.ok) hud.log('YOU', `${about} is in the form, but RADAR could not save it`, 'you');
       else if (saved.later) hud.log('OK', `${about} is kept: RADAR learns it when you next open RADAR`, 'ok');

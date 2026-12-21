@@ -400,4 +400,72 @@ and deploy result are written in by the commit after it.
   at 390 x 780 and checks it spans the width at the bottom within 60% of the height.
 - Tests: 715 pass. Playwright extension e2e: 32 pass (one new).
 - Left: Firefox keeps a temporary add-on only until it restarts; a signed build needs an add-ons account.
-- Commit and deploy: written in by the next commit.
+- Commit: `5e8458e`. CI and deploy: success.
+
+## Phase 13 · Hardening · 2026-12-21
+
+- Goal: review the whole batch, fix what matters, and add the production basics.
+- Review: one fresh agent went over `git diff 850694d^..HEAD` for security and for bugs (the /security-review and
+  /code-review passes). Nine findings, all fixed:
+  1. Medium, `apply/landed`: any real ATS board an account reported was saved on the shared job, so one account
+     could send every other account's HACK to its own form. Now saved only when no link is saved yet and the
+     board's slug names the job's employer.
+  2. Medium, admin plan from an unverified email: the Clerk webhook stored `email_addresses[0]`. It now stores only
+     the verified primary address.
+  3. Low, Scout's Yes tailored on the free plan past OVERCLOCK's 403: same check added (the Yes is kept).
+  4. Medium, per-account flags shown but not used: the answer bank and the Gmail draft step read `RADAR_FLAGS`
+     only. Both use `flagFor` now.
+  5. Medium, the answer bank kept every answer as a text field: the extension now sends the field's kind (text,
+     email, tel, url, textarea, select, multiselect) and a select's choices with each taught answer.
+  6. Low, strict bodies: `matchId: null` lost a taught answer, a long success-page URL lost the applied mark. Both
+     accepted now (an odd field type or choice list is dropped, never the answer).
+  7. Low, a failed Google call left a "Reply drafted" event and was never retried: the marker is removed on failure.
+  8. Low, with `RADAR_ADMIN_EMAIL` unset every account counted as the owner (owner's links and rules): on the live
+     site, unset now means nobody. Set it first (server steps).
+  9. Low, meters charged before checks: OVERCLOCK checks the plan before taking an AI unit; prepare takes a fill
+     only after the match is found to be yours.
+- Built:
+  - Headers on every response (`next.config.ts`): HSTS (2 years, subdomains), CSP `frame-ancestors 'none';
+object-src 'none'; base-uri 'self'`, X-Frame-Options DENY, nosniff, Referrer-Policy, Permissions-Policy; no
+    X-Powered-By. No script-src yet: Clerk and Next's inline scripts need nonces first.
+  - CSRF (`src/proxy.ts` `crossSiteWrite`): a POST, PUT, PATCH or DELETE to /api whose Origin is another site, or
+    `null`, gets 403. RADAR's own address (also as `SITE_URL`, for nginx's Host), the extension and server calls
+    with no Origin pass.
+  - Audit log (migration 044, `src/lib/audit.ts`): plan changes and per-account features from /admin/users, AI key
+    save and delete, Overclock requests, forgotten answers. Never blocks the change; secrets are redacted.
+  - Structured logs (`src/lib/log.ts`): one JSON line, keys named like secrets replaced, API keys, bearer tokens and
+    emails taken out of text. `serverError` uses it.
+  - Error pages already show only Next's digest, never a message; unchanged.
+  - `/api/health`: `version` (the commit the build came from) and `scout` (the worker's last run from its
+    heartbeat in `source_state`, stale after two missed runs).
+  - Privacy and Terms: new sections marked "draft, owner to review" for AI keys, remembered answers, Gmail drafts,
+    Scout, the audit log, plans and limits.
+  - `docs/launch-checklist.md`.
+  - Extension 1.60.0.
+- Checked on a local production build: all six headers present, `/api/health` gives the version, a POST from
+  another origin answers 403.
+- Tests: 721 pass (CSRF origins incl. nginx Host, log redaction, audit never throws or stores a key, the owner
+  rule), SQL migrations 035 to 044 applied, rolled back and applied again. Playwright extension e2e: 32 pass.
+- Commit and deploy: see `git log`; the deploy run is checked with `gh run watch`.
+
+## Server steps (batch 08)
+
+Nothing below has been done on the server. In this order:
+
+1. Back up the database.
+2. Apply migrations, each in the SQL editor, in order (each file ends with its own `-- ROLLBACK` block; roll back in
+   reverse order): `035_closed_matches_in_one_statement.sql`, `036_sources_and_usage.sql`,
+   `037_more_sources_and_health.sql`, `038_plans_and_rls.sql`, `039_user_ai_keys.sql`,
+   `040_plan_requests_and_user_flags.sql`, `041_answer_bank.sql`, `042_scout.sql`, `043_mail_drafts.sql`,
+   `044_audit_log.sql`.
+3. `.env.production`: set `RADAR_ADMIN_EMAIL` (needed now: without it nobody gets the owner's answers on the live
+   site) and `RADAR_KEY_ENC_KEY` (32+ random characters). Optional: `JSEARCH_API_KEY`, `RADAR_JSEARCH_DAILY`,
+   `RADAR_JSEARCH_USER_DAILY`, `GEMINI_PAID_API_KEY`, `RADAR_IMPORT_PER_RUN`, `RADAR_IMPORT_SHARE`,
+   `RADAR_SCOUT_EVERY_H`, `RADAR_TIME_ZONE`. Remove `PINECONE_API_KEY`, `PINECONE_INDEX_NAME`. Then
+   `pm2 restart radar --update-env`.
+4. Scout worker: `pm2 start ecosystem.config.js --only radar-scout && pm2 save`.
+5. Google Cloud (only for `mail_drafts`): add `gmail.compose` and `calendar.events` to the OAuth consent screen's
+   data access, and enable the Calendar API.
+6. Flags in `RADAR_FLAGS`, one at a time (or per account from /admin/users): `plans`, `ai_feeds`, `more_sources`,
+   `board_import`, `jsearch`, `byo_keys`, `answer_memory`, `scout`, `mail_drafts`.
+7. Reload the extension (1.60.0) once no form is answering.

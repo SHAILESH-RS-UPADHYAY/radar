@@ -3,13 +3,14 @@
 
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { log } from '@/lib/log';
 
 export const SERVER_ERROR = 'Something went wrong on our side. Try again in a minute.';
 
 /** Log a failure inside RADAR with where it happened; answer 500 without its internals. */
 export function serverError(where: string, err: unknown): NextResponse {
   const detail = err instanceof Error ? err.message : ((err as { message?: unknown } | null)?.message ?? err);
-  console.error(`[${where}]`, detail);
+  log('error', where, String(detail));
   return NextResponse.json({ error: SERVER_ERROR }, { status: 500 });
 }
 

@@ -1069,7 +1069,7 @@ export default function DashboardPage() {
         void answerPageQuestions(api, { matchId: e.matchId, id: e.id, fields: e.fields, company });
       }
       if (e.type === 'learn' && e.question && e.answer) {
-        void rememberAnswer(api, e.question, e.answer, e.matchId);
+        void rememberAnswer(api, e.question, e.answer, e.matchId, { type: e.fieldType, options: e.options });
         setNotice({ tone: 'ok', text: `RADAR learned your answer to "${e.question.slice(0, 60)}".` });
       }
       // A job board's link led to the employer: from now on HACK opens (and reads ahead) that page directly.

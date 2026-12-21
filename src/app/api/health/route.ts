@@ -48,13 +48,34 @@ export async function GET() {
       .maybeSingle();
     lastRunAt = data?.finished_at ?? null;
   }
+  // The Scout worker (pm2 app radar-scout) writes a heartbeat after each run; null until it has run once.
+  let scout: { lastRunAt: string | null; stale: boolean } | null = null;
+  if (database.ok) {
+    const { data } = await createServerClient()
+      .from('source_state')
+      .select('synced_at')
+      .eq('source', 'scout_worker')
+      .maybeSingle();
+    const every = Math.max(1, Number(process.env.RADAR_SCOUT_EVERY_H || 6)) * 3600_000;
+    if (data?.synced_at)
+      scout = { lastRunAt: data.synced_at, stale: Date.now() - Date.parse(data.synced_at) > 2 * every };
+  }
   const pipeline = {
     cronSecretSet: !!env.cronSecret(),
     lastRunAt,
     stale: !lastRunAt || Date.now() - Date.parse(lastRunAt) > STALE_MS,
   };
   return NextResponse.json(
-    { ok, database, vectors, pipeline, missingEnv, checkedAt: new Date().toISOString() },
+    {
+      ok,
+      version: process.env.RADAR_VERSION || 'dev',
+      database,
+      vectors,
+      pipeline,
+      scout,
+      missingEnv,
+      checkedAt: new Date().toISOString(),
+    },
     { status: ok ? 200 : 503, headers: { 'cache-control': 'no-store' } },
   );
 }

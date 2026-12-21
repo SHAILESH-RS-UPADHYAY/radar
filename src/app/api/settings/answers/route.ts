@@ -8,6 +8,7 @@ import { flagFor } from '@/lib/user-flags';
 import { serverError } from '@/lib/api';
 import { cleanKit, isUuid } from '@/lib/validate';
 import { importLearned } from '@/lib/apply/answer-bank';
+import { audit } from '@/lib/audit';
 
 export const dynamic = 'force-dynamic';
 
@@ -41,5 +42,6 @@ export async function DELETE(req: NextRequest) {
   if (!isUuid(id)) return NextResponse.json({ error: 'Expected ?id=' }, { status: 400 });
   const { error } = await createServerClient().from('answer_bank').delete().eq('id', id!).eq('user_id', userId);
   if (error) return serverError('API /answers', error);
+  await audit(createServerClient(), userId, 'answer.forget', id);
   return NextResponse.json({ ok: true });
 }

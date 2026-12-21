@@ -7,7 +7,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { embedText } from '@/lib/ai/embeddings';
 import { toVectorLiteral } from '@/lib/ai/embeddings';
 import { isSchemaMissing } from '@/lib/supabase/errors';
-import { flagOn } from '@/lib/flags';
+import { flagFor } from '@/lib/user-flags';
 import { learnKey } from '@/lib/validate';
 import { isPayQ, YOUR_CALL } from './answers';
 import type { FormField } from './form';
@@ -53,7 +53,9 @@ export async function rememberAnswer(
     source?: 'needs_you' | 'learned' | 'import';
   },
 ): Promise<boolean> {
-  if (!flagOn('answer_memory') || !mayRemember(a.field.label) || !fitsField(a.field, a.answer)) return false;
+  if (!mayRemember(a.field.label) || !fitsField(a.field, a.answer)) return false;
+  // The server-wide flag, or this account's own from /admin/users. importLearned has checked it already.
+  if (a.source !== 'import' && !(await flagFor(supabase, userId, 'answer_memory'))) return false;
   const embedding = await embedText(a.field.label).catch(() => null);
   const { error } = await supabase.from('answer_bank').upsert(
     {
@@ -82,7 +84,7 @@ export async function recallAnswer(
   userId: string,
   field: Pick<FormField, 'label' | 'type' | 'options'>,
 ): Promise<Recall | null> {
-  if (!flagOn('answer_memory') || !mayRemember(field.label)) return null;
+  if (!mayRemember(field.label) || !(await flagFor(supabase, userId, 'answer_memory'))) return null;
   const q = await embedText(field.label).catch(() => null);
   if (!q) return null;
   const { data, error } = await supabase.rpc('recall_answers', {
@@ -127,7 +129,7 @@ export async function usedAnswer(supabase: SupabaseClient, id: string, userId: s
  * have no field type: they are kept as text answers. Pay answers ("pay at <company>") are left out.
  */
 export async function importLearned(supabase: SupabaseClient, userId: string, learned: Record<string, string>) {
-  if (!flagOn('answer_memory')) return 0;
+  if (!(await flagFor(supabase, userId, 'answer_memory'))) return 0;
   const { count, error } = await supabase
     .from('answer_bank')
     .select('id', { count: 'exact', head: true })

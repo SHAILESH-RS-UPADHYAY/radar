@@ -16,6 +16,7 @@ const TOC = [
   { id: 'content', label: 'YOUR_CONTENT' },
   { id: 'warranty', label: 'NO_GUARANTEES' },
   { id: 'changes', label: 'CHANGES' },
+  { id: 'plans', label: 'PLANS_DRAFT' },
 ];
 
 export default function TermsPage() {
@@ -99,6 +100,15 @@ export default function TermsPage() {
             )}
           </p>
           <p className="font-mono text-[11px] tracking-[0.2em] text-dim">LAST UPDATED {UPDATED.toUpperCase()}</p>
+        </DocSection>
+
+        <DocSection id="plans" index="07" kicker="PLANS_DRAFT" title="Plans and limits (draft, owner to review)">
+          <p className="font-mono text-[11px] tracking-[0.2em] text-hud-amber">DRAFT · NOT YET REVIEWED BY THE OWNER</p>
+          <p>
+            Accounts have daily limits on form fills, AI calls and Scout runs. Overclock raises them and is granted by
+            the owner on request; nothing is charged. RADAR fills forms and drafts mail, and you submit and send them
+            yourself.
+          </p>
         </DocSection>
       </DocLayout>
     </>

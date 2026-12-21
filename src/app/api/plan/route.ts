@@ -5,6 +5,7 @@ import { createServerClient } from '@/lib/supabase/client';
 import { isSchemaMissing } from '@/lib/supabase/errors';
 import { flagOn } from '@/lib/flags';
 import { serverError } from '@/lib/api';
+import { audit } from '@/lib/audit';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,5 +21,6 @@ export async function POST() {
     return isSchemaMissing(error)
       ? NextResponse.json({ error: 'Not available yet' }, { status: 503 })
       : serverError('API /plan', error);
+  await audit(createServerClient(), userId, 'plan.request', userId);
   return NextResponse.json({ ok: true });
 }

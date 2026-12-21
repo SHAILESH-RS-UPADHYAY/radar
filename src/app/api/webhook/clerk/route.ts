@@ -19,13 +19,17 @@ export async function POST(req: NextRequest) {
   const supabase = createServerClient();
 
   if (evt.type === 'user.created' || evt.type === 'user.updated') {
-    const { id, email_addresses, first_name, last_name, phone_numbers } = evt.data;
+    const { id, email_addresses, first_name, last_name, phone_numbers, primary_email_address_id } = evt.data;
+    // Only the verified primary address: the admin plan is granted by this email (RADAR_ADMIN_EMAIL).
+    const primary = email_addresses?.find(
+      (e) => e.id === primary_email_address_id && e.verification?.status === 'verified',
+    );
     // Identity only. Preferences belong to onboarding, and a late retry must never reset them;
     // a brand-new row takes the table defaults for everything else.
     const { error } = await supabase.from('user_profiles').upsert(
       {
         id,
-        email: email_addresses?.[0]?.email_address || null,
+        email: primary?.email_address || null,
         phone: phone_numbers?.[0]?.phone_number || null,
         full_name: [first_name, last_name].filter(Boolean).join(' ') || null,
       },

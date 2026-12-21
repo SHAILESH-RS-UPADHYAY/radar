@@ -10,6 +10,7 @@ import { readBody, serverError } from '@/lib/api';
 import { FLAGS } from '@/lib/flags';
 import { PLANS } from '@/lib/plans';
 import { usageDay } from '@/lib/usage';
+import { audit } from '@/lib/audit';
 
 export const dynamic = 'force-dynamic';
 
@@ -60,5 +61,7 @@ export async function PATCH(req: Request) {
   if (!Object.keys(update).length) return NextResponse.json({ error: 'Nothing to change' }, { status: 400 });
   const { error } = await createServerClient().from('user_profiles').update(update).eq('id', data.userId);
   if (error) return serverError('API /admin/users', error);
+  const { userId: actor } = await auth();
+  await audit(createServerClient(), actor || 'admin', 'admin.user_update', data.userId, update);
   return NextResponse.json({ ok: true });
 }

@@ -52,8 +52,6 @@ async function handlePost(req: NextRequest) {
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: 'Expected { matchId, draft?, fields? }' }, { status: 400 });
   const body = parsed.data;
-  const limited = await guard(userId, 'fill', 30);
-  if (limited) return limited;
 
   const supabase = createServerClient();
   const [{ data: match, error }, profile, { data: resume }, user] = await Promise.all([
@@ -71,6 +69,9 @@ async function handlePost(req: NextRequest) {
   ]);
   if (error) return serverError('API /apply/prepare', error);
   if (!match || !profile) return NextResponse.json({ error: 'Match not found' }, { status: 404 });
+  // A fill is counted once the match is known to be yours: a bad id costs nothing.
+  const limited = await guard(userId, 'fill', 30);
+  if (limited) return limited;
   const job = (Array.isArray(match.jobs) ? match.jobs[0] : match.jobs) as any;
   const company = Array.isArray(job.companies) ? job.companies[0] : job.companies;
   // A page you added yourself ("Your finds") has no location, so "authorised to work in the country you are applying

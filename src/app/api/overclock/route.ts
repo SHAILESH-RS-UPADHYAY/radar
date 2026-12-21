@@ -39,11 +39,12 @@ async function handlePost(req: NextRequest) {
   if (!userId) return fail('Unauthorized', 401);
   const body = await bodyOf(req, { matchId: z.string().max(64), force: z.boolean() });
   if (!body || !isUuid(body.matchId)) return fail('Expected { matchId }', 400);
-  const limited = await guard(userId, 'ai');
-  if (limited) return limited;
   // OVERCLOCK tailoring is on the Overclock plan (plans flag); the free plan gets the score and form answers.
+  // Checked before the meter, so a refused try costs nothing.
   if (flagOn('plans') && (await planOf(createServerClient(), userId)) === 'free')
     return fail('OVERCLOCK tailoring is on the Overclock plan. Ask for it in Settings.', 403);
+  const limited = await guard(userId, 'ai');
+  if (limited) return limited;
 
   try {
     const { view, movedToVault } = await overclockMatch(createServerClient(), userId, body.matchId, {

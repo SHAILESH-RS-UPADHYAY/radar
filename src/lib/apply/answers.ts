@@ -1162,8 +1162,13 @@ const OWNER_RULES = `
  * The owner's account: the email in RADAR_ADMIN_EMAIL. Unset (one person runs RADAR), the candidate is the owner.
  * Facts about the owner's own work (their repo link, their employers) are used for this account only.
  */
-export const isOwner = (c: Pick<Candidate, 'email'>, admin = process.env.RADAR_ADMIN_EMAIL) =>
-  !admin || (c.email || '').trim().toLowerCase() === admin.trim().toLowerCase();
+// Without RADAR_ADMIN_EMAIL, only a local or test run counts everyone as the owner: on the live site with more than
+// one account, the owner's links and rules went to everybody.
+export const isOwner = (
+  c: Pick<Candidate, 'email'>,
+  admin = process.env.RADAR_ADMIN_EMAIL,
+  live = process.env.NODE_ENV === 'production',
+) => (!admin ? !live : (c.email || '').trim().toLowerCase() === admin.trim().toLowerCase());
 
 const SYSTEM = `You fill in one job application for the candidate, in the candidate's own voice.
 

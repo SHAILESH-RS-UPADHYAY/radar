@@ -9,6 +9,7 @@ import { readBody, serverError } from '@/lib/api';
 import { checkKey, KEY_PROVIDERS, keysReady, last4, sealKey } from '@/lib/ai/keys';
 import { rateLimited } from '@/lib/guard';
 import { flagFor } from '@/lib/user-flags';
+import { audit } from '@/lib/audit';
 
 export const dynamic = 'force-dynamic';
 
@@ -53,6 +54,7 @@ export async function PUT(req: NextRequest) {
     .from('user_ai_keys')
     .upsert({ user_id: userId, provider: data.provider, key_enc: sealKey(data.key), last4: last4(data.key) });
   if (error) return serverError('API /ai-keys', { message: error.message });
+  await audit(createServerClient(), userId, 'ai_key.save', userId, { provider: data.provider });
   return NextResponse.json({ ok: true, provider: data.provider, last4: last4(data.key) });
 }
 
@@ -68,5 +70,6 @@ export async function DELETE(req: NextRequest) {
     .eq('user_id', userId)
     .eq('provider', provider!);
   if (error) return serverError('API /ai-keys', error);
+  await audit(createServerClient(), userId, 'ai_key.delete', userId, { provider });
   return NextResponse.json({ ok: true });
 }

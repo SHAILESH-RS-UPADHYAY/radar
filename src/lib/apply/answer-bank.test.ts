@@ -78,7 +78,7 @@ describe('the answer bank', () => {
     expect(await rememberAnswer(db(), 'ua', { field: { label: 'Notice period', type: 'text' }, answer: 'x' })).toBe(
       false,
     );
-    expect(log).toHaveLength(0);
+    expect(log.filter((q) => q.table === 'answer_bank')).toHaveLength(0);
   });
 
   it('copies the kit’s learned answers in once, leaving pay out', async () => {

@@ -12,6 +12,8 @@ import { isUuid } from '@/lib/validate';
 import { withAccount } from '@/lib/ai/route';
 import { overclockMatch } from '@/lib/autopilot/overclock';
 import { guard } from '@/lib/guard';
+import { flagOn } from '@/lib/flags';
+import { planOf } from '@/lib/plans';
 
 export const maxDuration = 300;
 export const dynamic = 'force-dynamic';
@@ -54,6 +56,14 @@ export async function PATCH(req: NextRequest) {
   if (!item) return NextResponse.json({ error: 'Not found' }, { status: 404 });
   if (body.status !== 'yes') return NextResponse.json({ ok: true });
 
+  // Same rule as OVERCLOCK: tailoring is on the Overclock plan. The Yes is kept; the job waits in Discovery.
+  if (flagOn('plans') && (await planOf(supabase, userId)) === 'free')
+    return NextResponse.json({
+      ok: true,
+      ready: false,
+      matchId: item.match_id,
+      error: 'tailoring is on the Overclock plan, ask for it in Settings',
+    });
   const limited = await guard(userId, 'ai', 6);
   if (limited) return limited;
   try {

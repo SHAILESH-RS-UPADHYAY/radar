@@ -139,14 +139,23 @@ export async function draftForInterview(
       .select('id');
     return !error && !!data?.length;
   };
+  // The marker goes in first so two syncs at once never make two drafts; a Google failure takes it out again, so
+  // the next sync tries that mail once more and the timeline never claims a draft that is not there.
+  const undo = async (key: string, e: unknown) => {
+    console.error('[MAIL DRAFTS]', userId, (e as Error).message);
+    await supabase.from('ops_events').delete().eq('user_id', userId).eq('external_id', key);
+    return false;
+  };
   const out = { draft: false, hold: false };
   try {
     const { data: p } = await supabase.from('user_profiles').select('full_name').eq('id', userId).maybeSingle();
     if (
       await once('draft:' + msg.id, 'reply_draft', `Reply drafted in Gmail (not sent): ${mail.subject.slice(0, 140)}`)
     ) {
-      await createDraft(token, msg, p?.full_name || '');
-      out.draft = true;
+      out.draft = await createDraft(token, msg, p?.full_name || '').then(
+        () => true,
+        (e) => undo('draft:' + msg.id, e),
+      );
     }
     const at = meetingTime(`${mail.subject}\n${mail.body}`, now);
     if (
@@ -157,14 +166,16 @@ export async function draftForInterview(
         `Tentative hold on your calendar for ${at.replace('T', ' ').slice(0, 16)}`,
       ))
     ) {
-      await createHold(
+      out.hold = await createHold(
         token,
         at,
         `Interview${mail.company ? ' · ' + mail.company : ''} (tentative)`,
         `Read from the mail "${mail.subject}". Check the time and time zone in the mail before you rely on it.`,
         process.env.RADAR_TIME_ZONE || 'Asia/Kolkata',
+      ).then(
+        () => true,
+        (e) => undo('hold:' + msg.id, e),
       );
-      out.hold = true;
     }
   } catch (e) {
     if (!isSchemaMissing(e as { code?: string })) console.error('[MAIL DRAFTS]', userId, (e as Error).message);
