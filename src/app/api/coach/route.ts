@@ -2,9 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { createServerClient } from '@/lib/supabase/client';
 import { isUuid } from '@/lib/validate';
-import { serverError } from '@/lib/api';
+import { serverError, bodyOf } from '@/lib/api';
 import { TailorError } from '@/lib/ai/tailor';
 import { COACH_KINDS, CoachError, JOBLESS, runCoach, type CoachKind, type MockLine } from '@/lib/autopilot/coach';
+import { guard } from '@/lib/guard';
+import { z } from 'zod';
 
 export const maxDuration = 300;
 export const dynamic = 'force-dynamic';
@@ -16,10 +18,12 @@ const fail = (error: string, status: number) => NextResponse.json({ error }, { s
 export async function POST(req: NextRequest) {
   const { userId } = await auth();
   if (!userId) return fail('Unauthorized', 401);
-  const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  const body = await bodyOf(req, { kind: z.string().max(40), matchId: z.string().max(64) });
   const kind = body?.kind as CoachKind;
   if (!COACH_KINDS.includes(kind)) return fail('Expected { kind }', 400);
   if (!JOBLESS.includes(kind) && !isUuid(body?.matchId)) return fail('Expected { matchId }', 400);
+  const limited = await guard(userId, 'ai');
+  if (limited) return limited;
   // A transcript is user text going into a prompt: bounded in length and turns.
   const history: MockLine[] = (Array.isArray(body?.history) ? body.history : [])
     .slice(-12)

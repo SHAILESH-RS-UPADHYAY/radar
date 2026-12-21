@@ -3,7 +3,8 @@ import { auth } from '@clerk/nextjs/server';
 import { createServerClient } from '@/lib/supabase/client';
 import { isSchemaMissing } from '@/lib/supabase/errors';
 import { MAX_TARGETS, siteDomain } from '@/lib/discovery/targets';
-import { serverError } from '@/lib/api';
+import { serverError, bodyOf } from '@/lib/api';
+import { z } from 'zod';
 
 export const dynamic = 'force-dynamic';
 
@@ -57,7 +58,9 @@ export async function POST(req: Request) {
   const { userId } = await auth();
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const body = (await req.json().catch(() => null)) as { targets?: unknown } | null;
+  const body = await bodyOf(req, {
+    targets: z.array(z.object({ name: z.unknown(), website: z.unknown() }).passthrough()).max(1000),
+  });
   if (!Array.isArray(body?.targets) || !body.targets.length)
     return NextResponse.json({ error: 'Send { targets: [{ name, website }] }.' }, { status: 400 });
   if (body.targets.length > MAX_TARGETS)

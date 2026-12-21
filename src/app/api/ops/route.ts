@@ -4,7 +4,8 @@ import { createServerClient } from '@/lib/supabase/client';
 import { isSchemaMissing } from '@/lib/supabase/errors';
 import { isUuid } from '@/lib/validate';
 import { STAGES, type Stage } from '@/types';
-import { serverError } from '@/lib/api';
+import { serverError, bodyOf } from '@/lib/api';
+import { z } from 'zod';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,7 +16,7 @@ export async function PATCH(req: NextRequest) {
   const { userId } = await auth();
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const body = (await req.json().catch(() => null)) as { id?: unknown; stage?: unknown; notes?: unknown } | null;
+  const body = await bodyOf(req, { id: z.string().max(64), stage: z.string().max(40), notes: z.string().max(20000) });
   if (!body || !isUuid(body.id))
     return NextResponse.json({ error: 'Expected { id, stage?, notes? }' }, { status: 400 });
 

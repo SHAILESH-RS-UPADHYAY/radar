@@ -15,6 +15,7 @@ import { renderLetterPdf } from '@/lib/resume/pdf';
 import { Resume, resumeToText, type TailorOutput } from '@/lib/ai/tailor';
 import { historyOf } from '@/lib/apply/history';
 import { serverError } from '@/lib/api';
+import { guard } from '@/lib/guard';
 
 // Drafting plus HUMANIZE's validate → fix rounds on a slow model can take a few minutes.
 export const maxDuration = 300;
@@ -49,6 +50,8 @@ export async function POST(req: NextRequest) {
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: 'Expected { matchId, draft?, fields? }' }, { status: 400 });
   const body = parsed.data;
+  const limited = await guard(userId, 'fill', 30);
+  if (limited) return limited;
 
   const supabase = createServerClient();
   const [{ data: match, error }, profile, { data: resume }, user] = await Promise.all([

@@ -3,7 +3,8 @@ import { auth } from '@clerk/nextjs/server';
 import { createServerClient } from '@/lib/supabase/client';
 import { isUuid } from '@/lib/validate';
 import { setMatchStatus } from '@/lib/vault/vault';
-import { serverError } from '@/lib/api';
+import { serverError, bodyOf } from '@/lib/api';
+import { z } from 'zod';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,11 +18,11 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const { userId } = await auth();
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const { id } = await params;
-  const body = (await req.json().catch(() => null)) as {
-    status?: unknown;
-    reason?: unknown;
-    confirmation?: unknown;
-  } | null;
+  const body = await bodyOf(req, {
+    status: z.string().max(40),
+    reason: z.string().max(2000),
+    confirmation: z.record(z.string(), z.unknown()),
+  });
   const status = body?.status as Status;
   if (!isUuid(id) || !STATUSES.includes(status)) {
     return NextResponse.json({ error: 'Expected { status }' }, { status: 400 });

@@ -5,7 +5,8 @@ import { MIGRATION_HINT, parkedToday, todaysQueue } from '@/lib/autopilot/autopi
 import { setMatchStatus } from '@/lib/vault/vault';
 import { tokenUser } from '@/lib/shani-token';
 import { isUuid } from '@/lib/validate';
-import { serverError } from '@/lib/api';
+import { serverError, bodyOf } from '@/lib/api';
+import { z } from 'zod';
 
 // Shani's door into RADAR: one person's data, through a personal token (src/lib/shani-token.ts), never the
 // service-role key on the laptop. Reads, plus moving matches the same way the Vault does. No applying from here.
@@ -92,7 +93,7 @@ const MOVES = ['new', 'saved', 'dismissed'] as const;
 export async function PATCH(req: NextRequest) {
   const userId = tokenUser(req.headers.get('authorization'));
   if (!userId) return fail('Unauthorized', 401);
-  const body = (await req.json().catch(() => null)) as { ids?: unknown; status?: unknown } | null;
+  const body = await bodyOf(req, { ids: z.array(z.string().max(64)).max(50), status: z.string().max(40) });
   const ids = Array.isArray(body?.ids) ? body.ids.filter(isUuid).slice(0, 50) : [];
   const status = body?.status as (typeof MOVES)[number];
   if (!ids.length || !MOVES.includes(status))

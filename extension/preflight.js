@@ -80,7 +80,7 @@
 
   // ---- Small pure helpers fill.js uses, kept here so the repo's tests run them ----
 
-  /** A phone number without its country code, for a box whose code is picked apart: "+91 97922 63924" → "9792263924". */
+  /** A phone number without its country code, for a box whose code is picked apart: "+91 98765 43210" → "9876543210". */
   function localPhone(phone) {
     const s = String(phone || '').trim();
     const digits = s.replace(/\D/g, '');

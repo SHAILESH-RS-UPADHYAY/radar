@@ -2,9 +2,10 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { createServerClient } from '@/lib/supabase/client';
 import { cleanKit, JOB_SPECIFIC, learnKey } from '@/lib/validate';
-import { serverError } from '@/lib/api';
+import { serverError, bodyOf } from '@/lib/api';
 import { isHiringNote } from '@/lib/apply/note';
 import { companyPayKey, FOLLOW_UP, isExpectedPay, kitFacts } from '@/lib/apply/answers';
+import { z } from 'zod';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,11 +14,11 @@ export const dynamic = 'force-dynamic';
 export async function POST(req: NextRequest) {
   const { userId } = await auth();
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  const body = (await req.json().catch(() => null)) as {
-    question?: unknown;
-    answer?: unknown;
-    matchId?: unknown;
-  } | null;
+  const body = await bodyOf(req, {
+    question: z.string().max(2000),
+    answer: z.string().max(5000),
+    matchId: z.string().max(64),
+  });
   const question = typeof body?.question === 'string' ? body.question : '';
   const answer = typeof body?.answer === 'string' ? body.answer.trim() : '';
   if (!learnKey(question) || !answer)

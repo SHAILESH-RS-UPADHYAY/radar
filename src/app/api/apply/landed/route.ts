@@ -47,7 +47,12 @@ export async function POST(req: NextRequest) {
   if (!(BOARD_PROVIDERS as readonly string[]).includes(provider))
     return NextResponse.json({ error: 'Only job-board postings lead elsewhere' }, { status: 400 });
 
-  const { error: saveError } = await supabase.from('jobs').update({ resolved_url: url.href }).eq('id', match.job_id);
-  if (saveError) return serverError('API /apply/landed', saveError);
-  return NextResponse.json({ resolvedUrl: url.href, ats: atsFromUrl(url.href)?.provider ?? null, host: url.hostname });
+  // jobs is shared by every account: only a link to a real ATS board is kept for everyone. Any other page is used
+  // for this tab and not saved, so one account can never send the others to a page of its choosing.
+  const ats = atsFromUrl(url.href)?.provider ?? null;
+  if (ats) {
+    const { error: saveError } = await supabase.from('jobs').update({ resolved_url: url.href }).eq('id', match.job_id);
+    if (saveError) return serverError('API /apply/landed', saveError);
+  }
+  return NextResponse.json({ resolvedUrl: url.href, ats, host: url.hostname, saved: !!ats });
 }

@@ -2,11 +2,8 @@
 import { currentUser } from '@clerk/nextjs/server';
 import { verifiedPrimaryEmail } from '@/lib/auth/legacy-claim';
 
-/** Whether this email is the admin's. Pure. */
-export function isAdminEmail(email: string | null | undefined, admin = process.env.RADAR_ADMIN_EMAIL) {
-  const want = (admin || '').trim().toLowerCase();
-  return !!want && !!email && email.trim().toLowerCase() === want;
-}
+export { isAdminEmail } from './admin-email';
+import { isAdminEmail } from './admin-email';
 
 /** Whether the signed-in user is the admin (their primary email, verified by Clerk). */
 export async function isAdmin(): Promise<boolean> {

@@ -5,6 +5,9 @@ import { isSchemaMissing } from '@/lib/supabase/errors';
 import { isUuid } from '@/lib/validate';
 import { aiEngine, TailorError } from '@/lib/ai/tailor';
 import { overclockMatch, OverclockError } from '@/lib/autopilot/overclock';
+import { guard } from '@/lib/guard';
+import { z } from 'zod';
+import { bodyOf } from '@/lib/api';
 
 // One tailoring call can take a minute or more on a long resume.
 export const maxDuration = 300;
@@ -31,8 +34,10 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   const { userId } = await auth();
   if (!userId) return fail('Unauthorized', 401);
-  const body = (await req.json().catch(() => null)) as { matchId?: unknown; force?: unknown } | null;
+  const body = await bodyOf(req, { matchId: z.string().max(64), force: z.boolean() });
   if (!body || !isUuid(body.matchId)) return fail('Expected { matchId }', 400);
+  const limited = await guard(userId, 'ai');
+  if (limited) return limited;
 
   try {
     const { view, movedToVault } = await overclockMatch(createServerClient(), userId, body.matchId, {

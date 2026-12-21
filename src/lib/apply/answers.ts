@@ -1087,6 +1087,7 @@ export function fillFromProfile(
   // "Paste a link to something you built that ran in production…": the owner wants RADAR and its extension named,
   // with the public repo (2026-12-10).
   if (
+    isOwner(c) &&
     /\blink\b[^?]{0,40}\b(you|you've|you have) (built|shipped|made|created)\b|\bsomething you (built|shipped|made)\b[^?]{0,60}\b(link|url|repo|demo)\b/i.test(
       field.label,
     )
@@ -1151,17 +1152,27 @@ const Answers = z.object({
   answers: z.array(z.object({ name: z.string(), value: z.union([z.string(), z.array(z.string())]) })),
 });
 
+/** Rules about the owner's own employers and projects: sent only when the candidate is the owner (isOwner). */
+const OWNER_RULES = `
+- Never name IOTA, FAR Labs or Dizzaract anywhere, even when the resume mentions them: use WebVory, RADAR, Vettly and the other projects instead.
+- Never call a project "local" or "on-device" unless the resume says so: EVES transcribes through Deepgram's cloud API.
+- AgentHub's database is SQLite, never PostgreSQL; only the RAG assistant uses pgvector.`;
+
+/**
+ * The owner's account: the email in RADAR_ADMIN_EMAIL. Unset (one person runs RADAR), the candidate is the owner.
+ * Facts about the owner's own work (their repo link, their employers) are used for this account only.
+ */
+export const isOwner = (c: Pick<Candidate, 'email'>, admin = process.env.RADAR_ADMIN_EMAIL) =>
+  !admin || (c.email || '').trim().toLowerCase() === admin.trim().toLowerCase();
+
 const SYSTEM = `You fill in one job application for the candidate, in the candidate's own voice.
 
 Rules:
 - A headline, summary or bio names only tools and languages the materials name: never copy the job's stack into it (Ottimate got "Python and Angular" for someone who has never used Angular).
-- Never name IOTA, FAR Labs or Dizzaract anywhere, even when the resume mentions them: use WebVory, RADAR, Vettly and the other projects instead.
 - Read everything given first: the job, the resume (and the one tailored for this job), the profile, the Application Kit, the projects and the candidate's own words. Answer from all of it.
 - Write in first person as a sharp engineer typing their own application: plain words, contractions where natural, short and longer sentences mixed, specific systems and real numbers from the materials. One concrete detail beats three adjectives. No summary line at the end.
 - No jokes, metaphors, comparisons or wordplay (Mistral got "twice as fast as the time it takes to blink twice", Indegene "a deep, personal resentment toward anything without connection pooling", 2026-12-19). Plain facts only.
 - Never claim to have led, headed or owned a team or a project's development unless the materials say so: "led the development" went to Mistral with nothing behind it. Never describe a feature (confidence scores, permission-scoped RAG) the materials do not name.
-- Never call a project "local" or "on-device" unless the resume says so: EVES transcribes through Deepgram's cloud API.
-- AgentHub's database is SQLite, never PostgreSQL; only the RAG assistant uses pgvector.
 - A technical or knowledge question (explain a concept, compare tools, which techniques, methods or parameters, how would you design, debug or scale something) is answered like a strong engineer in an interview: correct, specific and complete. Name the main methods, say in a sentence what each does and when to use it, then tie one or two of them to something the candidate built, with its number when the materials give one. General engineering knowledge is allowed here; claims about the candidate still come only from the materials. Never return "" for a technical question. 150 to 250 words in two or three short paragraphs separated by a blank line.
 - Answer exactly the question asked, from your side. Never open by addressing or describing the company ("You are building…", "Your mission…", "<Company> builds…"): the first sentence is about the candidate. End on a fact or a plain statement, never on a lesson ("which taught me…", "teaching me…").
 - Use only facts from the materials given: the resume, the projects, the Application Kit and the candidate's own words. Never invent employers, titles, dates, numbers, schools, visas or links.
@@ -1929,7 +1940,7 @@ export async function answerForm(
   try {
     // Busy models are retried until a minute before the deadline, which leaves the humanize loop a round.
     const { text, model } = ask.length
-      ? await ai(SYSTEM, user, { deadline: ctx.deadline - 60_000 })
+      ? await ai(isOwner(c) ? SYSTEM + OWNER_RULES : SYSTEM, user, { deadline: ctx.deadline - 60_000 })
       : { text: '{"answers":[]}', model: null };
     const parsed = Answers.safeParse(JSON.parse(unfence(text)));
     if (!parsed.success)

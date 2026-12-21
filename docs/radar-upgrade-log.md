@@ -217,4 +217,37 @@ and deploy result are written in by the commit after it.
 - Tests: alert links and a Naukri card, board import (flag off, only new boards, stops at the end, share of reads),
   admin access and route, Keka and Darwinbox fixtures, SQL test for 037.
 - Left: check the five alert readers against real mails once the owner forwards one of each.
+- Commit: `d0839b4`. CI and deploy: success.
+
+## Phase 6 · Multi-user foundation · 2026-12-21
+
+- Goal: many accounts on one RADAR, none able to see or change another's data, with plans and limits.
+- Found and fixed:
+  - `POST /api/apply/landed` let any account write any https link into the shared `jobs.resolved_url`, which every
+    other account's HACK then opened. Now a link is saved for everyone only when it is a real ATS board link; any
+    other page is used for that tab only.
+  - The form-answer code gave every account the owner's own facts: the RADAR repo link for "link to something you
+    built", and prompt rules naming the owner's employers and projects. Both now apply only to the owner (the
+    account whose email is `RADAR_ADMIN_EMAIL`; unset, one person runs RADAR and nothing changes). The owner's
+    phone number in an extension comment was replaced with a made-up one.
+- Built:
+  - `src/test/cross-account.test.ts`: calls every API route as account A with account B's ids and checks that each
+    query on a table holding one account's data is pinned to A, and that every row written carries A (30 routes).
+    Skipped on purpose: cron and scrape (CRON_SECRET), Clerk's webhook, health, and Shani (its own token). On its
+    first run it flagged the alert-owner read, which reads account ids only and is now allowed.
+  - Plans (flag `plans`, migration 038): free, overclock and admin, with daily limits in `src/lib/plans.ts` (fills,
+    AI calls, HACK tabs per batch, saved searches, Scout runs). `canUse` takes a unit from the meter
+    (`usage_daily`) or refuses. Admin is the verified owner email. `GET /api/usage` gives the plan and what is
+    left. Form fills (`/api/apply/prepare`) and the AI routes (`/api/coach`, `/api/overclock`) go through `guard`:
+    a per-minute rate limit, then `canUse`, answering 429 with a plain reason. A meter error never blocks work.
+  - zod: every JSON body is shape-checked before a route reads it (`bodyOf` where the route checks each field
+    itself, `readBody` where the schema is the whole check).
+  - Migration 038 (not applied): `user_profiles.plan` (free by default); own-row read policies on
+    tailored_resumes, ops_events, apply_queue and coach_notes; the 001 client-side write policies on user_profiles
+    removed, so a client key can never set its own plan. gmail_links keeps no policy at all. Tested with rollback.
+- Decisions: flags stay in env (`RADAR_FLAGS`), not a table: one server, one switch, no migration before a flag
+  works. The rate limiter is in memory (one process); it moves to the database if RADAR runs more than one.
+- Left for phase 8: the extension shows the plan and fills left (the server already refuses at the limit).
+- Env: `RADAR_ADMIN_EMAIL` (also limits the owner-only answers to that account). Flag: `plans`.
+- Tests: 676 pass (cross-account 30, plans 4), SQL test for 038. Build compiles.
 - Commit and deploy: written in by the next commit.

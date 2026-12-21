@@ -2,6 +2,8 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { createServerClient } from '@/lib/supabase/client';
 import { cleanAutopilot, MIGRATION_HINT, parkedToday, todaysQueue } from '@/lib/autopilot/autopilot';
+import { z } from 'zod';
+import { bodyOf } from '@/lib/api';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -44,7 +46,7 @@ export async function POST(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   const { userId } = await auth();
   if (!userId) return fail('Unauthorized', 401);
-  const body = (await req.json().catch(() => null)) as { settings?: unknown } | null;
+  const body = await bodyOf(req, { settings: z.record(z.string(), z.unknown()) });
   if (!body?.settings || typeof body.settings !== 'object') return fail('Expected { settings }', 400);
   const supabase = createServerClient();
   const { data, error } = await supabase.from('user_profiles').select('autopilot').eq('id', userId).maybeSingle();

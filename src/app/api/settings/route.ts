@@ -7,7 +7,7 @@ import { normalizeSkill } from '@/lib/scraper/utils';
 import { loadSettingsProfile } from '@/lib/resume/profile';
 import { isSchemaMissing } from '@/lib/supabase/errors';
 import { cleanKit, cleanPortfolio, MAX_DREAM_COMPANIES } from '@/lib/validate';
-import { serverError } from '@/lib/api';
+import { serverError, bodyOf } from '@/lib/api';
 import { tidyPlaces } from '@/lib/geo/city-companies';
 import { syncVault } from '@/lib/pipeline/match';
 
@@ -62,7 +62,7 @@ export async function PATCH(req: Request) {
   const { userId } = await auth();
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const body = (await req.json().catch(() => ({}))) as SettingsPatch;
+  const body = ((await bodyOf(req, {})) ?? {}) as SettingsPatch;
   const update: Record<string, unknown> = {};
   if (typeof body.full_name === 'string') update.full_name = body.full_name.trim().slice(0, 120) || null;
   if (typeof body.location === 'string')
