@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { checkUrl, classifyPosting, needsLinkCheck } from './verify';
+import { describe, expect, it, vi } from 'vitest';
+import { called, fakeDb, methods } from '@/lib/supabase/fake';
+import { checkUrl, classifyPosting, needsLinkCheck, retireClosedMatches, reviveReopenedMatches } from './verify';
 
 const page = (title: string, body: string) => `<html><head><title>${title}</title></head><body>${body}</body></html>`;
 
@@ -60,5 +61,49 @@ describe('classifyPosting', () => {
     // A board that led to LinkedIn or Naukri: still never opened.
     const walled = { apply_url: 'https://www.adzuna.in/details/2', resolved_url: 'https://www.naukri.com/job/1' };
     expect(checkUrl(walled, 'adzuna')).toBeNull();
+  });
+});
+
+describe('retireClosedMatches and reviveReopenedMatches', () => {
+  it('do the work in one database statement, for one account or for all', async () => {
+    const { db, log } = fakeDb((q) => ({ data: q.rpc === 'retire_closed_matches' ? 12 : 3 }));
+    expect(await retireClosedMatches(db, 'u1')).toBe(12);
+    expect(await reviveReopenedMatches(db)).toBe(3);
+    expect(log.map((q) => [q.rpc, q.calls[0][1]])).toEqual([
+      ['retire_closed_matches', { uid: 'u1' }],
+      ['revive_reopened_matches', { uid: null }],
+    ]);
+  });
+
+  it('read and update the rows from here while migration 035 is not applied', async () => {
+    const missing = { code: 'PGRST202', message: 'Could not find the function in the schema cache' };
+    const { db, log } = fakeDb((q) => {
+      if (q.rpc) return { error: missing };
+      if (methods(q).includes('select'))
+        return {
+          data: [
+            { id: 'a', status: 'new', retired_from: 'new' },
+            { id: 'b', status: 'saved', retired_from: 'saved' },
+          ],
+        };
+    });
+    expect(await retireClosedMatches(db, 'u1')).toBe(2);
+    const updates = log.filter((q) => methods(q).includes('update'));
+    expect(updates.map((q) => (q.calls[0][1] as { retired_from: string }).retired_from)).toEqual(['new', 'saved']);
+    expect(called(updates[0], 'in', 'id', ['a'])).toBe(true);
+    // Applied matches are never read: only new and saved ones can be retired.
+    const read = log.find((q) => methods(q).includes('select'))!;
+    expect(called(read, 'in', 'status', ['new', 'saved'])).toBe(true);
+    expect(called(read, 'eq', 'user_id', 'u1')).toBe(true);
+    expect(await reviveReopenedMatches(db)).toBe(2);
+  });
+
+  it('change nothing when the database refuses for another reason', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { db, log } = fakeDb(() => ({ error: { code: '57014', message: 'canceling statement due to timeout' } }));
+    expect(await retireClosedMatches(db)).toBe(0);
+    expect(await reviveReopenedMatches(db)).toBe(0);
+    expect(log.every((q) => q.rpc)).toBe(true);
+    warn.mockRestore();
   });
 });

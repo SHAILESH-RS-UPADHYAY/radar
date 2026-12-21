@@ -136,6 +136,14 @@ const CHUNK = 100;
  * Runs on every cycle and scan.
  */
 export async function retireClosedMatches(supabase: SupabaseClient, userId?: string): Promise<number> {
+  // One statement in the database (migration 035). Reading the rows from here walked every new and saved match of
+  // every account and ran into the statement timeout; that path is kept for a database without 035.
+  const fast = await supabase.rpc('retire_closed_matches', { uid: userId ?? null });
+  if (!fast.error) return Number(fast.data) || 0;
+  if (!isSchemaMissing(fast.error)) {
+    console.warn('[VERIFY] closed-match cleanup skipped:', fast.error.message);
+    return 0;
+  }
   let query = supabase
     .from('match_scores')
     .select('id, status, jobs!inner(is_active, companies!inner(name))')
@@ -168,6 +176,12 @@ export async function retireClosedMatches(supabase: SupabaseClient, userId?: str
 
 /** Matches RADAR hid whose posting is open again go back where they were (Discovery or the Vault). */
 export async function reviveReopenedMatches(supabase: SupabaseClient, userId?: string): Promise<number> {
+  const fast = await supabase.rpc('revive_reopened_matches', { uid: userId ?? null });
+  if (!fast.error) return Number(fast.data) || 0;
+  if (!isSchemaMissing(fast.error)) {
+    console.warn('[VERIFY] reopened-match restore skipped:', fast.error.message);
+    return 0;
+  }
   let query = supabase
     .from('match_scores')
     .select('id, retired_from, jobs!inner(is_active)')
@@ -230,11 +244,8 @@ export async function gateForVault(
   return new Set(jobIds.filter((id) => !gone.has(id)));
 }
 
-/**
- * Every cycle: re-check the open postings people can see, Vault first, then Discovery by score, until the
- * deadline. Each is checked at most once per VERIFY_TTL_MS; closed ones leave the lists via retireClosedMatches.
- */
-export async function reverifyOpenMatches(supabase: SupabaseClient, deadline: number) {
+/** Open postings people can see, Vault first, then Discovery by score. */
+export async function openMatchesToCheck(supabase: SupabaseClient): Promise<JobRef[]> {
   const rows = async (status: 'saved' | 'new', limit: number) => {
     const { data, error } = await supabase
       .from('match_scores')
@@ -246,9 +257,17 @@ export async function reverifyOpenMatches(supabase: SupabaseClient, deadline: nu
     if (error) throw new Error('Reading open matches failed: ' + error.message);
     return (data || []).map((r) => (Array.isArray(r.jobs) ? r.jobs[0] : r.jobs) as unknown as JobRef);
   };
+  return [...(await rows('saved', 1000)), ...(await rows('new', 2000))];
+}
+
+/**
+ * Every cycle: re-check the open postings people can see, Vault first, then Discovery by score, until the
+ * deadline. Each is checked at most once per VERIFY_TTL_MS; closed ones leave the lists via retireClosedMatches.
+ */
+export async function reverifyOpenMatches(supabase: SupabaseClient, deadline: number) {
   const now = Date.now();
   const seen = new Set<string>();
-  const queue = [...(await rows('saved', 1000)), ...(await rows('new', 2000))].filter(
+  const queue = (await openMatchesToCheck(supabase)).filter(
     (j) => !seen.has(j.id) && seen.add(j.id) && needsLinkCheck(j, providerOf(j)) && isStale(j, now),
   );
   const { live, closed } = await checkAll(supabase, queue.slice(0, 600), deadline);

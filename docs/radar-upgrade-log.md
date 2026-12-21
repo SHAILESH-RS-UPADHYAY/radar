@@ -57,4 +57,49 @@ and deploy result are written in by the commit after it.
   It is one line in `bucket()` if the owner wants MAYBE back.
 - Migrations: none. Env vars: `PINECONE_API_KEY` and `PINECONE_INDEX_NAME` can be removed from the server. Flags: none.
 - Extension: 1.56.1 (icons only).
+- Commit: `24116d7`. CI and deploy ran as one run for the first time: success.
+
+## Phase 2 · performance and closed jobs · 2026-12-21
+
+- Goal: find why VERIFY runs into statement timeouts and why the dashboard is slow, fix the cause, and finish the
+  closed-jobs path, with no cap on what the owner sees.
+- How it was measured: a throwaway Postgres in Docker with every migration applied and 120,000 jobs, 200,000 matches
+  and three accounts (`scripts/perf/seed.sql`), behind a local PostgREST so the app's own query helpers send the
+  exact SQL they send live. Plans and buffer counts came from `auto_explain`. No live plan was read.
+- Root causes, with proof:
+  - `retireClosedMatches` read every new and saved match of every account (108,782 rows) and looked up each job:
+    224,521 buffers to find 600 rows, and at most 1,000 per run. This is the "[VERIFY] closed-match cleanup skipped"
+    timeout, and it grows with every account. Now one statement, `retire_closed_matches`: 5,645 buffers, no cap.
+  - `reviveReopenedMatches` walked every retired match the same way: 65,612 buffers for the first 1,000. Now
+    `revive_reopened_matches`, which reads the open jobs once and hashes them: 6,917 buffers.
+  - The Vault and the applications were read in OFFSET pages ordered by id. Page n read and joined the pages before
+    it again: 157,000 buffers for 4,652 Vault jobs. Now each page starts after the last id read, about 7,600 buffers
+    a page with the new index.
+  - Discovery pages were already fine (5,000 to 8,000 buffers for 500 rows, the index of migration 028).
+- Built:
+  - `supabase/migrations/035_closed_matches_in_one_statement.sql`: the two functions, the index
+    `(user_id, status, id)` and an index for jobs with an end date. Rollback block included. Not applied anywhere.
+  - `src/lib/pipeline/verify.ts` calls the functions and falls back to the old reads while 035 is not applied.
+  - `src/lib/discovery/reads.ts`: the dashboard's reads moved out of the route so they can be tested and timed.
+  - `closeExpired` in `src/lib/pipeline/scrape.ts`: an open job whose `expires_at` has passed is closed. No source
+    filled that column before; JSearch does from phase 3.
+  - `scripts/test-migrations.sh` (now a CI step), `supabase/tests/035_closed_matches.sql`, `scripts/perf/`.
+  - `supabase/migrations/004_target_roles.sql`: `current_role` is a reserved word in Postgres, so the file failed on
+    a fresh database. It is quoted now, which changes nothing where the column exists.
+- Closed-jobs path, checked end to end: a feed that stops listing a job, a page that says closed, a month unseen and
+  now a passed end date all set `is_active = false`. Its matches leave Discovery, the Vault and GHOST and come back
+  if it reopens. Applied matches are never touched. The delete of migration 026 stays behind `RADAR_PRUNE_CLOSED`
+  (unset = off) and the database test proves it keeps any job someone applied to or saved.
+- No limit was added anywhere. The old cleanup's cap of 1,000 rows a run is gone.
+- Files: the migration, `verify.ts`, `scrape.ts`, `reads.ts`, the dashboard route, `src/lib/supabase/fake.ts` (a
+  recording stand-in for the Supabase client in tests), tests, `docs/database.md`, `ci.yml`.
+- Skills and MCP: `supabase-postgres-best-practices`, `systematic-debugging`. Docker images `pgvector/pgvector:pg15`
+  and `postgrest/postgrest:v12.2.3`, local only.
+- Tests: `reads.test.ts` (4), `verify.test.ts` (+3), `scrape.test.ts` (+1), the SQL test (13 assertions).
+  `npm run check`: 611 pass. Build: compiles. Playwright: 31 pass. Migration test: 35 applied, 035 rolled back and
+  applied again.
+- Decisions: functions over a trigger on `jobs.is_active`, because a sweep four times a day at 5,645 buffers is cheap
+  and a trigger would add writes to every bulk close. The ceiling is noted in the migration.
+- Migrations: 035, to be applied by the owner. Env vars: none. Flags: `RADAR_PRUNE_CLOSED` (already existed).
+- Left: the live server's own plans were not read; the numbers above are from the local copy.
 - Commit and deploy: written in by the next commit.

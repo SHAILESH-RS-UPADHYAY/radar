@@ -16,6 +16,8 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run test
+      # Every migration, each rollback block and supabase/tests/*.sql, on a throwaway Postgres in Docker.
+      - run: bash scripts/test-migrations.sh
       - run: npx playwright install --with-deps --no-shell chromium
       - run: npm run test:extension
       - run: npm run build

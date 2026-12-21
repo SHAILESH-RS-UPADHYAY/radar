@@ -73,7 +73,7 @@ Tables with a user key: `user_profiles` (id), `user_dream_companies`, `match_sco
 These come first inside the phase that needs them and are reused after.
 
 - Flags: `src/lib/flags.ts`. A flag is on when the env list `RADAR_FLAGS` names it, or when a row in `user_flags`
-  turns it on for that user. A missing table means env only. Phase 2 adds the file; phase 6 adds the table.
+  turns it on for that user. A missing table means env only. Phase 3 adds the file; phase 6 adds the table.
 - Missing tables: one helper that recognises Postgres `42P01` and PostgREST `PGRST205`.
 - Migration test: `scripts/test-migrations.sh` starts a Postgres container, creates the Supabase roles, applies 001 to
   the newest file, runs each new rollback block, and applies again.
@@ -81,22 +81,22 @@ These come first inside the phase that needs them and are reused after.
 
 ## Phases
 
-| #   | Ships                                                             | Touches                                                                 | Flag              | Checked by                                            |
-| --- | ----------------------------------------------------------------- | ----------------------------------------------------------------------- | ----------------- | ----------------------------------------------------- |
-| 0   | This plan, baseline, single-user map                              | `docs/`                                                                 | none              | baseline runs                                         |
-| 1   | Typo, links, Pinecone removal, deploy after CI, logo, scope check | settings UI, `.env.example`, workflows, `public/`, discovery filters    | none              | unit tests, workflow lint by reading                  |
-| 2   | Query fixes, indexes, closed-jobs prune finished                  | dashboard and vault routes, `src/lib/pipeline/verify.ts`, migration 035 | `prune_closed`    | query helper tests, EXPLAIN on Docker Postgres        |
-| 3   | JSearch adapter with budget and settings                          | `src/lib/scraper/`, settings route and UI, migration 036                | `jsearch`         | mocked API tests                                      |
-| 4   | AI company list, feeds, tag, boost, chip                          | `data/ai-companies.json`, scraper, matcher, dashboard                   | `ai_feeds`        | fixture tests                                         |
-| 5   | India ATS adapters, seed list, alert parsers, health page         | `src/lib/scraper/`, `src/lib/integrations/`, admin page                 | `more_sources`    | fixture tests                                         |
-| 6   | RLS, plans, usage meter, flags table, rate limit, zod             | every route, `src/lib/`, migration 037                                  | `plans`           | cross-user test, RLS test on Docker Postgres          |
-| 7   | Own AI keys, AI router, usage per call                            | `src/lib/ai/`, settings, migration 038                                  | `byok`            | crypto, redaction and router tests                    |
-| 8   | Overclock plan, plan card, admin page, extension shows plan       | settings, `/admin`, extension panel                                     | `plans`           | unit and extension tests                              |
-| 9   | Answer bank, My answers, reuse on fill                            | `src/lib/apply/`, settings, extension, migration 039                    | `answer_bank`     | matching and privacy tests                            |
-| 10  | Scout: searches, worker, inbox, tailor with fact check            | `scripts/scout.ts`, `src/lib/scout/`, dashboard, migration 040          | `scout`           | fake-clock worker tests, scoring and fact check tests |
-| 11  | Gmail drafts, Calendar events                                     | `src/lib/integrations/`, settings                                       | `gmail_drafts`    | mocked Google API tests                               |
-| 12  | PWA, share target, Assist view, Edge and Firefox builds           | `public/`, `src/app/`, `extension/`, build script                       | `assist`, `share` | Playwright phone emulation, `web-ext lint`            |
-| 13  | Headers, CSRF, audit log, health, draft legal pages, release      | `next.config.ts`, `src/proxy.ts`, migration 041                         | none              | security review, full run                             |
+| #   | Ships                                                             | Touches                                                                 | Flag                               | Checked by                                            |
+| --- | ----------------------------------------------------------------- | ----------------------------------------------------------------------- | ---------------------------------- | ----------------------------------------------------- |
+| 0   | This plan, baseline, single-user map                              | `docs/`                                                                 | none                               | baseline runs                                         |
+| 1   | Typo, links, Pinecone removal, deploy after CI, logo, scope check | settings UI, `.env.example`, workflows, `public/`, discovery filters    | none                               | unit tests, workflow lint by reading                  |
+| 2   | Query fixes, indexes, closed-jobs prune finished                  | dashboard and vault routes, `src/lib/pipeline/verify.ts`, migration 035 | `RADAR_PRUNE_CLOSED` (env, exists) | query helper tests, EXPLAIN on Docker Postgres        |
+| 3   | JSearch adapter with budget and settings                          | `src/lib/scraper/`, settings route and UI, migration 036                | `jsearch`                          | mocked API tests                                      |
+| 4   | AI company list, feeds, tag, boost, chip                          | `data/ai-companies.json`, scraper, matcher, dashboard                   | `ai_feeds`                         | fixture tests                                         |
+| 5   | India ATS adapters, seed list, alert parsers, health page         | `src/lib/scraper/`, `src/lib/integrations/`, admin page                 | `more_sources`                     | fixture tests                                         |
+| 6   | RLS, plans, usage meter, flags table, rate limit, zod             | every route, `src/lib/`, migration 037                                  | `plans`                            | cross-user test, RLS test on Docker Postgres          |
+| 7   | Own AI keys, AI router, usage per call                            | `src/lib/ai/`, settings, migration 038                                  | `byok`                             | crypto, redaction and router tests                    |
+| 8   | Overclock plan, plan card, admin page, extension shows plan       | settings, `/admin`, extension panel                                     | `plans`                            | unit and extension tests                              |
+| 9   | Answer bank, My answers, reuse on fill                            | `src/lib/apply/`, settings, extension, migration 039                    | `answer_bank`                      | matching and privacy tests                            |
+| 10  | Scout: searches, worker, inbox, tailor with fact check            | `scripts/scout.ts`, `src/lib/scout/`, dashboard, migration 040          | `scout`                            | fake-clock worker tests, scoring and fact check tests |
+| 11  | Gmail drafts, Calendar events                                     | `src/lib/integrations/`, settings                                       | `gmail_drafts`                     | mocked Google API tests                               |
+| 12  | PWA, share target, Assist view, Edge and Firefox builds           | `public/`, `src/app/`, `extension/`, build script                       | `assist`, `share`                  | Playwright phone emulation, `web-ext lint`            |
+| 13  | Headers, CSRF, audit log, health, draft legal pages, release      | `next.config.ts`, `src/proxy.ts`, migration 041                         | none                               | security review, full run                             |
 
 Order follows the brief. Phase 6 comes before 7 to 10 because they all need plans, flags and the usage meter.
 

@@ -92,6 +92,18 @@ async function closeLongGone(supabase: SupabaseClient, now = Date.now()): Promis
   return data?.length ?? 0;
 }
 
+/** A job with an end date (expires_at, where the source gives one) is closed once that date has passed. */
+export async function closeExpired(supabase: SupabaseClient, now = Date.now()): Promise<number> {
+  const { data, error } = await supabase
+    .from('jobs')
+    .update({ is_active: false })
+    .eq('is_active', true)
+    .lt('expires_at', new Date(now).toISOString())
+    .select('id');
+  if (error) throw new Error(error.message);
+  return data?.length ?? 0;
+}
+
 const PRUNE_BATCH = 300;
 const PRUNE_BUDGET_MS = 30_000;
 /** A finished sweep rests this long: a closed job waits a week before it can go, so about once a day is plenty. */
@@ -504,6 +516,8 @@ export async function runScrape(
       (e) => (console.error('[SCRAPE] long-gone close failed:', e), 0),
     );
     if (closed) console.log('[SCRAPE] closed', closed, 'jobs no source has listed for a month');
+    const expired = await closeExpired(supabase).catch((e) => (console.error('[SCRAPE] expiry close failed:', e), 0));
+    if (expired) console.log('[SCRAPE] closed', expired, 'jobs past their end date');
   }
 
   // 1,000 rows a request (PostgREST's cap): with 1,052 companies one unpaged read left the last 52 out.
