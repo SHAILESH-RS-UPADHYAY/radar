@@ -9,6 +9,7 @@ const isProtectedRoute = createRouteMatcher([
   '/settings(.*)',
   '/zero-day(.*)',
   '/admin(.*)',
+  '/scout(.*)',
 ]);
 
 export default clerkMiddleware(

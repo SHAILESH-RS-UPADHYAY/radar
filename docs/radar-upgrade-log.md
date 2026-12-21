@@ -322,4 +322,31 @@ and deploy result are written in by the commit after it.
   does nothing, import once without pay), SQL test for 041. Playwright extension e2e: 31 pass.
 - Left: answers taught before this phase have no field type and are kept as text answers.
 - Flag: `answer_memory`.
+- Commit: `d7cbde3`. CI and deploy: success.
+
+## Phase 10 · Scout · 2026-12-21
+
+- Goal: saved searches that run on their own, and an Inbox to say Yes, No or Later to what they find. Ideas taken
+  from Dossier's description only (saved searches, inbox, coverage); none of its code, which is AGPL.
+- Built (flag `scout`, migration 042):
+  - `saved_searches` (title words, places, lowest match score) and `scout_items` (the Inbox: coverage, flags, your
+    decision). How many searches you keep follows your plan's `saved_search` limit; each run takes one `scout` use.
+  - `src/lib/scout/scout.ts` `runScout(supabase, now)`: for each account with the flag, new and saved matches
+    since the search's last run that fit it. Coverage = share of the job's listed skills your resume has. Flags:
+    ghost (posted over 30 days ago and still listed), repost (the same title at the same company under another job
+    id in your last 60 days of matches). Jobs you applied to are never added. One digest per account per run, in
+    C2 · OPS (`scout_digest`). The clock is a parameter, so tests run on a fixed date.
+  - `scripts/scout.ts`: the worker loop (every `RADAR_SCOUT_EVERY_H` hours, default 6; `--once` for one run);
+    `ecosystem.config.js` has its pm2 entry `radar-scout`. Nothing was started on the server.
+  - `/scout`: the Inbox (Y, N, L, J, K keys; buttons on a phone) and the saved searches form. Yes runs OVERCLOCK on
+    the job (resume and cover letter, with its CV fact check), which puts it in the Vault, and says "Ready to
+    apply" so you open it there and press ↯ HACK. Nothing is sent from Scout.
+  - `/api/scout/searches` (GET, POST, DELETE) and `/api/scout/inbox` (GET, PATCH), all scoped to your own rows.
+- Migration 042 (not applied): the two tables with own-row read policies. Rollback drops both; matches and
+  applications are untouched.
+- Checked: the Inbox at 360 and 1366 px with mocked data, no sideways scroll.
+- Tests: 703 pass (search fit, coverage, ghost by the clock, repost, one digest per run, applied jobs left out,
+  flag off, before the migration), SQL test for 042. Playwright extension e2e: 31 pass.
+- Left: no link to /scout in the dashboard header yet (open it by URL, or from the digest in C2 · OPS).
+- Env: `RADAR_SCOUT_EVERY_H`. Flag: `scout`.
 - Commit and deploy: written in by the next commit.
