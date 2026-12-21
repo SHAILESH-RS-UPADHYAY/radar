@@ -36,7 +36,9 @@ const DATE =
 
 /** Every month in a line of dates, in order: "Jun 2026 - Present" → ["2026-06"]. A bare year gives no month: "". */
 export function monthsIn(dates: string): string[] {
-  return [...dates.matchAll(DATE)].map(([, name, number, year]) => {
+  // The kit keeps a month as "2022-08".
+  const text = dates.replace(/\b((?:19|20)\d{2})-(\d{2})\b/g, '$2/$1');
+  return [...text.matchAll(DATE)].map(([, name, number, year]) => {
     const month = name ? MONTHS.indexOf(name.toLowerCase()) + 1 : Number(number || 0);
     return month >= 1 && month <= 12 ? `${year}-${String(month).padStart(2, '0')}` : '';
   });

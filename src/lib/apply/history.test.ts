@@ -59,6 +59,7 @@ describe('historyOf', () => {
 it('monthsIn reads names and numbers, and leaves a bare year without a month', () => {
   expect(monthsIn('January 2026 to 05/2026')).toEqual(['2026-01', '2026-05']);
   expect(monthsIn('2022 - 2026')).toEqual(['', '']);
+  expect(monthsIn('2022-08')).toEqual(['2022-08']);
 });
 
 it('degreeParts keeps a degree it cannot split', () => {
