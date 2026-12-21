@@ -610,7 +610,7 @@ Migrations 035 to 044 are applied on the live database (owner, 2026-12-22); this
   and the Dossier note), `docs/mobile-install.md` (Recon on a phone), `.env.example` (the flag list and
   `RADAR_SCOUT_EVERY_H`). Batch 08's entries in this log keep the name they had then.
 - Tests: 727 pass, lint 0 errors, build OK, extension e2e 32 pass.
-- Commit and deploy: recorded in TRACKER.md and the batch report (a commit cannot hold its own hash).
+- Commit: `a5eed6c`; deploy result in the review entry below.
 
 ## Server steps (batch 09)
 
@@ -618,5 +618,18 @@ Migrations 035 to 044 are applied on the live database (owner, 2026-12-22); this
 2. Check it: `pm2 logs radar-scout --lines 30 --nostream` shows `[SCOUT] started, runs every 6 h` and, after the
    first run, `[SCOUT] <time> accounts N, new jobs N`; `curl -s https://radar-jobs.tech/api/health` shows
    `"scout":{"lastRunAt":"...","stale":false}`.
-3. Later deploys restart it by themselves. If the pm2 entry's script or interpreter ever changes:
-   `pm2 delete radar-scout && pm2 start ecosystem.config.js --only radar-scout && pm2 save`.
+3. Later deploys start it again from `ecosystem.config.js` by themselves (see the review below).
+
+## Review · /code-review on b8ff2f1..a5eed6c · 2026-12-22
+
+- Phase 3 commit: `a5eed6c`, CI and deploy: success.
+- Two findings, both in the deploy's worker restart, both fixed:
+  1. A rollback to a commit from before this batch would have restarted `radar-scout` with `--import tsx` on a
+     tree where `npm ci` had removed tsx, and pm2 would retry it ten times and give up without a word. Now the
+     restart runs `scripts/check-workers.mjs` on the commit it just built first; a commit that fails it (or has no
+     such script) gets the worker stopped, with a warning in the run.
+  2. `pm2 restart` keeps the script and interpreter from the first start, so a changed `ecosystem.config.js` would be
+     checked but never run. The deploy now deletes the app, starts it from the file with `--only radar-scout` and
+     runs `pm2 save`, so the entry that was checked is the one that runs.
+- Checked in the `node:24-slim` container with pm2 7.1.4: never started, left alone; running, started again from
+  the file and `online`; tsx removed (the rollback case), `stopped` with the warning.
