@@ -21,6 +21,7 @@ import { LookPicker } from '@/components/looks/LookPicker';
 import { ResumeAuditView } from '@/components/settings/ResumeAuditView';
 import { ApplicationKitSection } from '@/components/settings/ApplicationKitSection';
 import { ExtensionAnswers } from '@/components/settings/ExtensionAnswers';
+import { JsearchSource } from '@/components/settings/JsearchSource';
 import { ScanConsole, type ScanDone } from '@/components/dashboard/ScanConsole';
 import { isAnywhere, tidyPlaces } from '@/lib/geo/city-companies';
 
@@ -1092,6 +1093,7 @@ export default function SettingsPage() {
 
               <GmailLink onNotice={setNotice} />
               <TargetImport onNotice={setNotice} />
+              <JsearchSource onNotice={setNotice} />
 
               <Link
                 href="/onboarding"

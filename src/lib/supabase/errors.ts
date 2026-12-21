@@ -3,8 +3,9 @@
 
 type DbError = { code?: string; message?: string } | null | undefined;
 
-// 42703 / 42P01: Postgres undefined column / table. PGRST204 / PGRST205: PostgREST schema-cache misses.
-const MISSING = new Set(['42703', '42P01', 'PGRST204', 'PGRST205']);
+// 42703 / 42P01 / 42883: Postgres undefined column / table / function. PGRST202 / 204 / 205: PostgREST does not
+// know the function, column or table.
+const MISSING = new Set(['42703', '42P01', '42883', 'PGRST202', 'PGRST204', 'PGRST205']);
 
 export function isSchemaMissing(error: DbError): boolean {
   if (!error) return false;

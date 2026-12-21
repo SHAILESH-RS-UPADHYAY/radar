@@ -2,6 +2,7 @@
 // message, because a database or provider error names tables, columns and constraints.
 
 import { NextResponse } from 'next/server';
+import type { z } from 'zod';
 
 export const SERVER_ERROR = 'Something went wrong on our side. Try again in a minute.';
 
@@ -10,4 +11,24 @@ export function serverError(where: string, err: unknown): NextResponse {
   const detail = err instanceof Error ? err.message : ((err as { message?: unknown } | null)?.message ?? err);
   console.error(`[${where}]`, detail);
   return NextResponse.json({ error: SERVER_ERROR }, { status: 500 });
+}
+
+/**
+ * The request body, checked against a schema. A body that is not JSON or does not fit answers 400 with the first
+ * thing wrong, so a route never works on a shape it did not expect.
+ */
+export async function readBody<S extends z.ZodType>(
+  req: Request,
+  schema: S,
+): Promise<{ data: z.infer<S>; bad?: undefined } | { data?: undefined; bad: NextResponse }> {
+  const parsed = schema.safeParse(await req.json().catch(() => undefined));
+  if (parsed.success) return { data: parsed.data };
+  const issue = parsed.error.issues[0];
+  const where = issue?.path.join('.');
+  return {
+    bad: NextResponse.json(
+      { error: (where ? where + ': ' : '') + (issue?.message || 'Invalid request') },
+      { status: 400 },
+    ),
+  };
 }

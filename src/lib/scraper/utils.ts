@@ -22,6 +22,8 @@ export interface ScrapedJob {
   posted_at: string | null;
   /** Real employer when the source is a job board (HN, Remotive, ...). Null for company ATS boards. */
   employer: string | null;
+  /** When the posting ends, where the source says so. A job past it is closed (closeExpired). */
+  expires_at?: string | null;
 }
 
 const USER_AGENT = 'Mozilla/5.0 (compatible; RADAR-JobBot/1.0; personal job search)';

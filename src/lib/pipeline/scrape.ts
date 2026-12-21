@@ -92,13 +92,17 @@ async function closeLongGone(supabase: SupabaseClient, now = Date.now()): Promis
   return data?.length ?? 0;
 }
 
-/** A job with an end date (expires_at, where the source gives one) is closed once that date has passed. */
+/**
+ * A job with an end date (expires_at, where the source gives one) is closed once that date has passed. closed_at is
+ * set too, so a board that keeps listing the dead posting does not open it again on the next read (staysClosed).
+ */
 export async function closeExpired(supabase: SupabaseClient, now = Date.now()): Promise<number> {
+  const at = new Date(now).toISOString();
   const { data, error } = await supabase
     .from('jobs')
-    .update({ is_active: false })
+    .update({ is_active: false, closed_at: at })
     .eq('is_active', true)
-    .lt('expires_at', new Date(now).toISOString())
+    .lt('expires_at', at)
     .select('id');
   if (error) throw new Error(error.message);
   return data?.length ?? 0;
@@ -314,6 +318,7 @@ async function scrapeOne(
           department: j.department,
           employer: j.employer,
           posted_at: j.posted_at,
+          ...(j.expires_at ? { expires_at: j.expires_at } : {}),
           is_active: !dead,
           closed_at: dead ? known.get(j.external_id)!.closedAt : null,
           scraped_at: runStartedAt,

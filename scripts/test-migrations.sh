@@ -11,7 +11,11 @@ docker rm -f "$NAME" >/dev/null 2>&1 || true
 docker run -d --name "$NAME" -e POSTGRES_PASSWORD=test "$IMAGE" >/dev/null
 [ "${KEEP:-}" = 1 ] || trap 'docker rm -f "$NAME" >/dev/null' EXIT
 # TCP, not the socket: the image's first-start server listens on the socket only and is then restarted.
-until docker exec "$NAME" pg_isready -h 127.0.0.1 -U postgres -q; do sleep 1; done
+for try in $(seq 1 90); do
+  docker exec "$NAME" pg_isready -h 127.0.0.1 -U postgres -q && break
+  [ "$try" = 90 ] && { echo "Postgres did not start"; docker logs "$NAME" 2>&1 | tail -5; exit 1; }
+  sleep 1
+done
 
 sql() { docker exec -i "$NAME" psql -U postgres -v ON_ERROR_STOP=1 -q "$@"; }
 # pg_cron and pg_net exist only on Supabase, and nothing in the schema uses them.

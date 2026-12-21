@@ -45,7 +45,7 @@ describe('closeExpired', () => {
     const { db, log } = fakeDb(() => ({ data: [{ id: 'j1' }, { id: 'j2' }] }));
     expect(await closeExpired(db, Date.parse('2026-12-21T10:00:00Z'))).toBe(2);
     expect(log[0].table).toBe('jobs');
-    expect(called(log[0], 'update', { is_active: false })).toBe(true);
+    expect(called(log[0], 'update', { is_active: false, closed_at: '2026-12-21T10:00:00.000Z' })).toBe(true);
     expect(called(log[0], 'eq', 'is_active', true)).toBe(true);
     expect(called(log[0], 'lt', 'expires_at', '2026-12-21T10:00:00.000Z')).toBe(true);
   });

@@ -21,6 +21,8 @@ import { createServerClient } from '@/lib/supabase/client';
 import { splitList } from '@/lib/resume/profile';
 import { cityAliases } from '@/lib/geo/city-companies';
 import { scrapeAlertEmails } from './alert-email';
+import { flagOn } from '@/lib/flags';
+import { runJsearch, searchWith } from './jsearch';
 import {
   decodeEntities,
   fetchJson,
@@ -637,10 +639,21 @@ async function scrapeHasjob(): Promise<ScrapedJob[]> {
 
 // ---------- JSearch (RapidAPI: aggregated Indeed, Glassdoor & LinkedIn) ----------
 async function scrapeJSearch(): Promise<ScrapedJob[]> {
-  const key = process.env.RAPIDAPI_KEY?.trim() || process.env.JSEARCH_API_KEY?.trim();
+  const key = process.env.JSEARCH_API_KEY?.trim() || process.env.RAPIDAPI_KEY?.trim();
   if (!key) {
-    console.info('[SCRAPE] JSearch skipped: set RAPIDAPI_KEY or JSEARCH_API_KEY to enable it.');
+    console.info('[SCRAPE] JSearch skipped: set JSEARCH_API_KEY (or RAPIDAPI_KEY) to enable it.');
     return [];
+  }
+  // With the jsearch flag on, each account's own terms run inside the daily budget (src/lib/scraper/jsearch.ts).
+  // Off, or before migration 036, the fixed city searches below run as they always have.
+  if (flagOn('jsearch')) {
+    const run = await runJsearch(createServerClient(), searchWith(key));
+    if (run.stopped !== 'not set up') {
+      console.info(
+        `[SCRAPE] JSearch: ${run.requests} requests for ${run.accounts} accounts, ${run.jobs.length} jobs (${run.stopped})`,
+      );
+      return run.jobs;
+    }
   }
   const cities = await preferenceCities().catch(() => []);
   const targetCities = cities.length ? cities.slice(0, 4) : ['Mohali', 'Chandigarh', 'Gurgaon', 'Bangalore'];

@@ -102,4 +102,51 @@ and deploy result are written in by the commit after it.
   and a trigger would add writes to every bulk close. The ceiling is noted in the migration.
 - Migrations: 035, to be applied by the owner. Env vars: none. Flags: `RADAR_PRUNE_CLOSED` (already existed).
 - Left: the live server's own plans were not read; the numbers above are from the local copy.
+- Commit: `cf215a1`. CI (now with the migration test) and deploy: success.
+
+## Phase 3 · JSearch as a full source · 2026-12-21
+
+- Goal: JSearch driven by each account's own search terms, inside a daily request budget, with a Settings section.
+- What was there: `scrapeJSearch` ran 8 fixed searches a day (2 terms in 4 cities, the owner's cities when nobody had
+  any), retried a failed request twice, and counted nothing.
+- Built, behind the flag `jsearch` (off by default):
+  - `src/lib/scraper/jsearch.ts`. Each account that switched it on has terms (the 15 from the brief by default),
+    places (India, Remote, Worldwide) and a posting age. The searches are term by place; each day carries on where
+    the day before stopped. Accounts take turns, one request each. A unit is taken from the meter before every
+    request, so the run ends cleanly when an account or the day's total is spent. No retry: a retry would spend a
+    second unit.
+  - Each job keeps the employer's ATS link when the posting lists one, then the employer's own page; an aggregator
+    link is the last choice. A posting found twice (same id, same link, or same employer and title) is kept once,
+    and the pipeline's existing rule still drops a board copy of a job the company's own feed has.
+  - Monthly pay is stored per year with its period. A posting's end date goes to `jobs.expires_at`, which
+    `closeExpired` (phase 2) acts on.
+  - `supabase/migrations/036_sources_and_usage.sql`: `user_sources` (per account and source), `usage_daily` and
+    `take_usage` (takes from the account's share and from everyone's total together, or takes nothing), with row
+    level security and `radar_uid()`. `src/lib/usage.ts` wraps it; phase 6 builds plan limits on the same meter.
+  - `GET` and `PUT /api/sources/jsearch`, body checked with zod through the new `readBody` helper.
+  - Settings: CONFIG://13 · JSEARCH (on or off, terms, places, posted within, today's use). It is not drawn at all
+    while the flag is off or 036 is not applied. Checked in Playwright's Chromium at 360, 768 and 1366 px.
+  - `src/lib/flags.ts`: a feature is on when `RADAR_FLAGS` names it.
+- With the flag off, or before 036, JSearch runs exactly as before.
+- Review of phases 1 and 2 (a separate agent read the diff), fixed here:
+  - `deploy.yml`: a run for the commit the server is already on was skipped, so a deploy that died half way could
+    never be re-run. Only a commit strictly behind the server is skipped now.
+  - `deploy.yml`: with the group on the deploy job, an older commit whose CI finished later could cancel the newest
+    waiting deploy. The group is back on the whole workflow.
+  - `deploy.yml`: a manual run from another branch would have deployed that branch. Only `main` deploys.
+  - `closeExpired` sets `closed_at`, so a board that keeps listing the dead posting does not reopen it.
+  - CI has a 20 minute limit, and the migration test gives up after 90 seconds if Postgres does not start.
+  - `isSchemaMissing` knows a missing function by its code (`PGRST202`, `42883`), not only by its message.
+- Files: `jsearch.ts`, `boards.ts`, `usage.ts`, `flags.ts`, `api.ts`, the route, `JsearchSource.tsx`, the settings
+  page, migration 036 and its SQL test, `.env.example`, workflows.
+- Skills and MCP: Context7 (`/websites/openwebninja_api_jsearch`) for the API's parameters and answer shape.
+- Tests: `jsearch.test.ts` (13, the API is mocked): settings, searches, rotation, link choice, mapping, budget
+  sharing, dedupe, missing tables, the key only in the header and never in an error. SQL test for 036 (caps and row
+  level security). `npm run check`: 624 pass. Build: compiles. Playwright: 31 pass. Migration test: 36 applied.
+- Decisions: one meter table for every counted action over a JSearch-only counter, because phases 6 to 8 need the
+  same thing. Settings in their own table over a new column on `user_profiles`, so the profile read cannot break.
+- Migrations: 036 (owner applies). Env vars: `RADAR_FLAGS`, `RADAR_JSEARCH_USER_DAILY`, `RADAR_JSEARCH_DAILY`;
+  `JSEARCH_API_KEY` was already read. Flag: `jsearch`.
+- Left: the API was never called from here (no key on this machine, by design). The first live run is the real test
+  of the answer shape. A place abroad is searched by the words of the query only, without a country code.
 - Commit and deploy: written in by the next commit.
