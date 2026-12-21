@@ -101,4 +101,19 @@ Each line is what went wrong, its root cause, and the fix.
   passed. Playwright: 31 passed.
 - Still open: SPAN's and Conduct's real pages were not opened, so their exact labels are unconfirmed. Settings should
   show current CTC 3.84; if that box is empty the old taught figure is still used until 3.84 is typed once.
+- Commit: `85b1743`
+
+### Phase 4 · bot checks and no-AI notes · 2026-12-21
+
+- Already there from batch 04: a form or JD that says "do not use AI", "avoid AI-generated responses" or "without the
+  help of AI" gets my facts and choices only, and its written answers stay under NEEDS YOU. Kept.
+- Root cause of what still got drafted: nothing looked for a bot check, so Empirical's tortoise question went to the
+  AI like any other question, and the short form "No AI please" was not in the no-AI pattern.
+- Fix: a question (or its help text) that speaks of bot-driven or automated applications, or asks me to prove I am
+  human, is never sent to the AI. It stays under NEEDS YOU with the note "a bot check: your own answer". "No AI
+  please" now counts as a no-AI note. A plain sum or letter count is still worked out by the existing check solver.
+- Skills and MCP: `systematic-debugging`. No extension change in this phase: the server decides what is drafted.
+- Test: "a bot check and a no-AI note are never drafted". `npm run check`: 601 passed. Playwright: 31 passed.
+- Still open: a bot check worded in a way the pattern does not know still reaches the AI. New wordings get added as
+  they turn up.
 - Commit: written in by the next commit.

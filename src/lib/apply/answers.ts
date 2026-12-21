@@ -1400,6 +1400,8 @@ export function noAiRule(text: string): string {
           ai,
       ) ||
       (about && has('\\b(avoid|refrain from|without) (\\w+ ){0,4}' + ai)) ||
+      // "No AI please." (2026-12-21)
+      (about && has('\\bno ' + ai)) ||
       (about &&
         has(ai + '[- ](generated|written|assisted)') &&
         has("\\b(avoid|no|not|without|reject\\w*|disqualif\\w*|discard\\w*|don['’]?t|spot|detect)\\b"))
@@ -1712,12 +1714,25 @@ const namesOpenSource = (materials: string) =>
   );
 const WHICH_ONES =
   /^(if (so|yes)\b|which( ones?| projects?| repos?)?\b|please (list|name|specify|share|link)\b|links?\b)/i;
+/**
+ * A question put there to catch bots: "Due to an increase in bot-driven applications, …" (Empirical's tortoise
+ * question, 2026-12-19), "to prove you are human", "to filter out automated applications". RADAR never drafts it.
+ */
+export const botCheck = (text: string) =>
+  /\bbot[- ](driven|generated|written)\b|\b(automated|bot|spam|mass|ai[- ]generated) (job )?applications?\b|\bprove (that )?you('re| are) (a )?(human|real|not a (ro)?bot)\b|\b(filter|weed|screen)(ing)? out (the )?(bots|automated|ai)\b|\bare you (a )?(human|robot|bot)\b|\bnot (a )?(ro)?bot\b/i.test(
+    text,
+  );
 /** The questions only you can answer on this form, with why. Pure. */
-export function yoursAlone(fields: Pick<FormField, 'label'>[], materials: string): Map<number, string> {
+export function yoursAlone(
+  fields: (Pick<FormField, 'label'> & Partial<Pick<FormField, 'help'>>)[],
+  materials: string,
+): Map<number, string> {
   const out = new Map<number, string>();
   fields.forEach((f, i) => {
     const label = f.label.trim();
-    if (OPEN_SOURCE_Q.test(label) && !namesOpenSource(materials))
+    // A small sum or letter count is worked out by checkAnswer; any other bot check is yours.
+    if (botCheck(`${label} ${f.help || ''}`) && !checkAnswer(label)) out.set(i, 'a bot check: your own answer');
+    else if (OPEN_SOURCE_Q.test(label) && !namesOpenSource(materials))
       out.set(i, 'your profile names no open source work: your answer');
     else if (out.has(i - 1) && WHICH_ONES.test(label)) out.set(i, 'goes with the question above: your answer');
   });

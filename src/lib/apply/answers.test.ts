@@ -25,6 +25,8 @@ import {
   isNonCompete,
   kitFacts,
   noticeOf,
+  botCheck,
+  noAiRule,
   wrongKind,
   yoursAlone,
   pastAnswers,
@@ -1026,5 +1028,35 @@ describe('batch 07: wrong values (2026-12-21)', () => {
     const taught = person({ learned: { [learnKey('Do you contribute to open source?')]: 'No' } });
     const r3 = await answerForm(form, taught, says({}) as never);
     expect(r3.fields[0].value).toBe('No');
+  });
+
+  it('a bot check and a no-AI note are never drafted: they stay under NEEDS YOU (Empirical, LiveKit)', async () => {
+    const tortoise =
+      'Due to an increase in bot-driven applications, please tell us: what does a tortoise carry on its back?';
+    expect(botCheck(tortoise)).toBe(true);
+    expect(botCheck('To prove you are human, type the word pineapple')).toBe(true);
+    expect(botCheck('This helps us filter out automated applications')).toBe(true);
+    expect(botCheck('Have you built a Slack bot or an automated pipeline?')).toBe(false);
+    const r = await answerForm(
+      [q('t', tortoise), q('e', 'Email')],
+      person(),
+      says({ t: 'A shell', e: 'x@example.com' }) as never,
+    );
+    expect(r.fields.map((f) => [f.by, f.value])).toEqual([
+      ['you', ''],
+      ['profile', 'asha@example.com'],
+    ]);
+    expect(r.fields[0].note).toBe('a bot check: your own answer');
+    // No-AI notes, in a question or in the JD.
+    for (const note of [
+      "Please don't use AI to answer these questions",
+      'Please avoid AI-generated responses',
+      'No AI please. We read every answer.',
+    ])
+      expect(noAiRule(note)).not.toBe('');
+    expect(noAiRule('You will build AI agents and avoid AI-generated hallucinations in production')).toBe('');
+    const jd = { ...ctx.job, description: 'About the role. Please avoid AI-generated responses in your application.' };
+    const w = await answerForm([q('w', 'Why LiveKit?')], person(), { ...says({ w: 'Because.' }), job: jd } as never);
+    expect(w.fields.map((f) => [f.by, f.value])).toEqual([['you', '']]);
   });
 });
