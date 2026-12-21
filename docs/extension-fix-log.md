@@ -38,4 +38,30 @@ open, and the commit. A commit cannot hold its own hash, so each entry's hash is
   1.55.0 (the panel ends 748 px from the right edge) and passes now. `npm run check`: 595 passed. Playwright: 26 passed.
 - Still open: the live check of batch 06 in the owner's Chrome (phase 1b) waits for remote debugging to be switched on
   at `chrome://inspect/#remote-debugging`.
+- Commit: `9083a87`
+
+### Phase 2 · NEEDS YOU and learning · 2026-12-21
+
+- Seen: with several questions open the list showed about one row, and scrolling it could leave one question's label
+  over the box of the question before it. That is how the scripting answer was saved as the containers answer on
+  Bridgeway.
+- Root cause: the log kept up to 200 px while the question list shrank to what was left, the label and its box were
+  two loose rows with nothing tying them together, and a box did not say which question it belonged to.
+- Fix: with questions open the log drops to three lines and the list takes the room, so all open questions show at
+  once. Each question is one block with a yellow bar down its side. Long labels wrap to three lines. When the list has
+  to scroll (a short window), a label stays over its own box until both are out of view. Each box also carries the
+  question in its `aria-label`, so a tool that types for me reads "Answer to: <question>".
+- Save on change and blur: already in 1.55.0 and covered by "a NEEDS YOU answer is saved on change and on leaving the
+  box, not only on Enter". Kept as it is.
+- Fixing a filled field in the form: only questions RADAR had left empty were learned, and only when the form was
+  sent. Now a field RADAR filled and I then change (text, written answer, picker, dropdown) is learned when I leave it,
+  under the same label, and the panel logs `learned your fix for "<label>"`. Passwords and ID numbers are never
+  learned. A field I only look at teaches nothing.
+- Skills and MCP: `content-script-developer` (label and box as one unit, no host page styles),
+  `playwright-chrome-extension-testing`, `systematic-debugging`.
+- Tests: "NEEDS YOU shows every open question, and a box is never on screen without its own label" (five questions,
+  a 900 px window and a 430 px one) and "an answer RADAR filled that you correct in the form is learned when you leave
+  the field". `npm run check`: 595 passed. Playwright: 28 passed.
+- Still open: when an answer is accepted its row leaves the list and the rows under it move up. A tool that clicks by
+  old screen coordinates can still land on the next question, so such a tool has to read the box's name first.
 - Commit: written in by the next commit.

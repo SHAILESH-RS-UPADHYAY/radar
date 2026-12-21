@@ -621,8 +621,10 @@
   // Every box RADAR wrote in on this page: a written answer that is not here, and that you did not type, is a draft
   // the site restored.
   const radarWrote = new WeakSet();
+  const wroteValue = new WeakMap();
   function setValue(el, value) {
     radarWrote.add(el);
+    wroteValue.set(el, String(value));
     let proto = el;
     let desc;
     while ((proto = Object.getPrototypeOf(proto)) && !(desc = Object.getOwnPropertyDescriptor(proto, 'value')));
@@ -1787,15 +1789,22 @@
       .fold>div,.body,.needs{display:flex;flex-direction:column;min-height:0}
       .fold>div{overflow:hidden}
       .body{padding:8px 10px 10px;position:relative}.log{min-height:60px;max-height:200px;overflow:auto;scrollbar-width:thin}
-      .list{overflow:auto;scrollbar-width:thin}
+      /* With questions open the log gives its room to them, so every open question shows at once. It used to keep
+         200 px while the list shrank to a single row. */
+      .asking .log{min-height:22px;max-height:66px}
+      .list{overflow:auto;scrollbar-width:thin;min-height:58px}
+      .list>div{border-left:2px solid rgba(250,204,21,.45);padding:1px 0 1px 8px;margin:0 0 7px}
       .line{white-space:pre-wrap;word-break:break-word;animation:in .25s ease}.tag{color:#6b8f73}
       .ok{color:#00FF41}.ai{color:#22D3EE}.you{color:#FACC15}.err{color:#FF5555}.dim{color:#6b8f73}
       .needs{margin-top:8px;border-top:1px dashed rgba(250,204,21,.35);padding-top:6px}
       .needs b{display:block;font-weight:600;font-size:10px;letter-spacing:.22em;color:#FACC15;margin-bottom:3px}
-      .jump{all:unset;display:block;width:100%;box-sizing:border-box;cursor:pointer;color:#f5f0c8;padding:2px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .jump{all:unset;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;width:100%;box-sizing:border-box;cursor:pointer;color:#f5f0c8;padding:2px 0;overflow:hidden;word-break:break-word;
+        /* When the list has to scroll, a question's label stays over its own box until both have left: a box is
+           never in view under the label of the question above it (Bridgeway, 2026-12-19). */
+        position:sticky;top:0;z-index:1;background:#020703}
       .jump:hover{color:#FACC15}
       .answer input:focus{border-color:#FACC15;box-shadow:0 0 12px rgba(250,204,21,.35)}
-      .answer{display:flex;gap:6px;margin:4px 0 6px;animation:in .2s ease}
+      .answer{display:flex;gap:6px;margin:4px 0 2px;animation:in .2s ease}
       .answer input{all:unset;flex:1;min-width:0;border:1px solid rgba(250,204,21,.5);padding:4px 6px;color:#fff8d6;background:rgba(250,204,21,.05)}
       .answer button{all:unset;cursor:pointer;background:#FACC15;color:#000;font-weight:700;padding:0 8px;font-size:10px;letter-spacing:.12em}
       .row{display:flex;gap:6px;margin-top:10px}
@@ -2269,6 +2278,7 @@
         if (root.activeElement && root.activeElement.closest('.list')) return (pendingNeeds = list);
         pendingNeeds = null;
         $('.needs').hidden = !list.length;
+        hud.classList.toggle('asking', !!list.length);
         $('.list').replaceChildren(
           ...list.map(({ label, el }) => {
             const item = document.createElement('div');
@@ -2277,7 +2287,7 @@
             // A box to tick (a consent, a declaration) is yours to tick in the form: no answer box (DataArt, 2026-12-19).
             const tick = !!el && el.type === 'checkbox';
             jump.textContent = (tick ? '☐ yours to tick: ' : '⤷ ') + label;
-            jump.title = 'Go to this question in the form';
+            jump.title = label + ' · click to go to this question in the form';
             if (el)
               jump.addEventListener('click', () => {
                 el.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'center' });
@@ -2288,6 +2298,9 @@
             box.innerHTML =
               '<input autocomplete="off" spellcheck="false" aria-autocomplete="none" data-lpignore="true" data-1p-ignore data-form-type="other" placeholder="type here: fills the form, RADAR remembers"><button type="submit">↵</button>';
             const input = box.querySelector('input');
+            // The box says which question it answers, for a screen reader and for a tool that types for you: a box read
+            // as a bare "textbox" took the answer meant for the question under it (Bridgeway, 2026-12-19).
+            input.setAttribute('aria-label', 'Answer to: ' + label);
             // Chrome keys its saved entries on a field's name and does not always honour autocomplete="off": a fresh
             // name per box leaves it nothing to offer.
             input.name = 'radar-teach-' + Math.random().toString(36).slice(2, 10);
@@ -2510,6 +2523,30 @@
       return (q.els.find((b) => b.getAttribute('aria-pressed') === 'true') || {}).textContent || '';
     return q.el.value;
   }
+  // A RADAR-filled answer you correct in the form itself (current CTC, a city, a written answer) is learned when you
+  // leave the field, like one typed under NEEDS YOU. Only questions RADAR had left empty were learned, and only when
+  // the form was sent, so a corrected figure came back wrong on the next form.
+  const fixLearned = new WeakMap();
+  function learnFixes(hud) {
+    const onLeave = (e) => {
+      const el = e.composedPath()[0] || e.target;
+      if (!e.isTrusted || !el || !radarWrote.has(el) || !userTyped.has(el)) return;
+      const q = questionOf(el);
+      if (!q || !q.label || !['text', 'textarea', 'combo', 'select'].includes(q.kind) || !answered(q)) return;
+      if (el.type === 'password' || SECRET.test(q.label)) return;
+      const value = String(answerText(q) || '').trim();
+      if (!value || value.length > 2000 || radarPreflight.isPanelText(value)) return;
+      if (value === fixLearned.get(el) || value === (wroteValue.get(el) || '').trim()) return;
+      fixLearned.set(el, value);
+      leftForYou.delete(q.label); // learned now: not once more when the form is sent
+      ask({ type: 'learn', question: askedAs(q), answer: value }).then(
+        (saved) => hud && saved && saved.ok && hud.log('OK', `learned your fix for "${q.label.slice(0, 48)}"`, 'ok'),
+      );
+    };
+    document.addEventListener('change', onLeave, true);
+    document.addEventListener('focusout', onLeave, true);
+  }
+
   function learnYours() {
     for (const q of questions()) {
       if (!leftForYou.has(q.label) || !answered(q) || q.el.type === 'password' || SECRET.test(q.label)) continue;
@@ -3193,6 +3230,7 @@
     let entry = await ask({ type: 'packet' });
     if (!entry || entry.done) return;
     AUTO = entry.auto;
+    learnFixes(null);
     entry = await waitForAnswers(entry, null);
     if (entry && entry.packet && (await formAppears(entry.packet, () => false, AUTO ? 90 : 600)))
       await session(entry.packet, entry.version, null);
@@ -3250,6 +3288,7 @@
     };
     document.addEventListener('input', refreshNeeds, true);
     document.addEventListener('change', refreshNeeds, true);
+    learnFixes(hud);
     hud.onTeach(async (question, value, el) => {
       const q = questionFor(question, el);
       if (q && (q.kind === 'text' || q.kind === 'textarea')) setValue(q.el, value);

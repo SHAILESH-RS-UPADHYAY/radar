@@ -809,3 +809,85 @@ test('an answer taught in the panel is filled again after the page reloads', asy
   await expect(job.locator('#c')).toHaveValue('Chandigarh, India', { timeout: 20_000 });
   await expect(job.locator('#name')).toHaveValue('Shailesh Upadhyay');
 });
+
+test('NEEDS YOU shows every open question, and a box is never on screen without its own label', async () => {
+  const ask = (id: string, text: string) => `<label for="${id}">${text}</label><input id="${id}" required>`;
+  const questions = [
+    'Describe a time you chose containers over virtual machines, and what you would do differently today',
+    'Describe your experience with scripting languages such as Python or Bash in production systems',
+    'Which monitoring stack have you run?',
+    'Favourite shell?',
+    'Favourite editor?',
+  ];
+  const { job } = await hack(
+    `${NAME}${questions.map((q, i) => ask('q' + i, q)).join('')}<input type="file" id="resume">`,
+    [ME],
+    { asked: questions },
+  );
+  await expect(job.locator('.list > div')).toHaveCount(5, { timeout: 20_000 });
+  // Each box names its question, so a tool that types for you cannot take one for another.
+  await expect(job.locator('.list input').nth(1)).toHaveAttribute('aria-label', 'Answer to: ' + questions[1]);
+  // On a roomy screen all five show at once.
+  // A box counts when you can click it; its label must then be whole, inside the list.
+  const whole = () =>
+    job.evaluate(() => {
+      const root = document.querySelector('[data-radar-hud]')!.shadowRoot!;
+      const list = root.querySelector('.list')!.getBoundingClientRect();
+      const seen = (el: Element) => {
+        const r = el.getBoundingClientRect();
+        const y = (r.top + r.bottom) / 2;
+        return y > list.top && y < list.bottom && root.elementFromPoint((r.left + r.right) / 2, y) === el;
+      };
+      const inside = (el: Element) => {
+        const r = el.getBoundingClientRect();
+        return r.top >= list.top - 1 && r.bottom <= list.bottom + 1;
+      };
+      const items = [...root.querySelectorAll('.list > div')];
+      return {
+        boxes: items.filter((i) => seen(i.querySelector('input')!)).length,
+        orphans: items.filter((i) => seen(i.querySelector('input')!) && !inside(i.querySelector('.jump')!)).length,
+      };
+    });
+  await job.setViewportSize({ width: 1280, height: 900 });
+  await expect.poll(whole).toEqual({ boxes: 5, orphans: 0 });
+  // On a short one the list scrolls, and wherever it stops, a box in view has its label in view.
+  await job.setViewportSize({ width: 1280, height: 430 });
+  // The panel still fits the window, with its SUBMIT in reach, and the list is what scrolls.
+  await expect
+    .poll(() =>
+      job.evaluate(() => {
+        const root = document.querySelector('[data-radar-hud]')!.shadowRoot!;
+        const list = root.querySelector('.list')!;
+        const go = root.querySelector('[data-act="submit"]')!.getBoundingClientRect();
+        return go.bottom <= innerHeight && go.top >= 0 && list.scrollHeight > list.clientHeight;
+      }),
+    )
+    .toBe(true);
+  for (const top of [0, 37, 70, 95, 130, 160, 400]) {
+    await job.locator('.list').evaluate((el, y) => el.scrollTo({ top: y, behavior: 'instant' }), top);
+    await job.waitForTimeout(150);
+    const seen = await whole();
+    expect(seen.boxes).toBeGreaterThan(0);
+    expect(seen.orphans).toBe(0);
+  }
+});
+
+test('an answer RADAR filled that you correct in the form is learned when you leave the field', async () => {
+  const { radar, job } = await hack(
+    `${NAME}<label for="ctc">Current CTC (LPA)</label><input id="ctc" required>
+     <label for="city">City</label><input id="city" required><input type="file" id="resume">`,
+    [ME, { name: 'ctc', label: 'Current CTC (LPA)', value: '4.5' }, { name: 'city', label: 'City', value: 'Kharar' }],
+  );
+  await expect(job.locator('#ctc')).toHaveValue('4.5', { timeout: 15_000 });
+  const learned = async () => (await said(radar, 'learn')).map(({ question, answer }) => [question, answer]);
+  // Looking at a field, or leaving it as RADAR filled it, teaches nothing.
+  await job.locator('#city').focus();
+  await job.locator('#ctc').focus();
+  await job.locator('#ctc').fill('3.84');
+  await job.locator('#city').focus();
+  await expect.poll(learned).toEqual([['Current CTC (LPA)', '3.84']]);
+  await expect(job.locator('.hud')).toContainText('learned your fix for "Current CTC (LPA)"');
+  await job.locator('#name').focus();
+  await job.waitForTimeout(500);
+  expect(await learned()).toHaveLength(1);
+});
