@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeDb, type Recorded } from '@/lib/supabase/fake';
-import { coverage, fits, GHOST_DAYS, runScout, warnings, type Candidate } from './scout';
+import { coverage, fits, GHOST_DAYS, reconBadge, runScout, warnings, type Candidate } from './scout';
 
 const NOW = Date.parse('2026-12-21T10:00:00Z');
 const DAY = 86_400_000;
@@ -97,5 +97,37 @@ describe('a scout run', () => {
   it('leaves out a job seen before the last run', async () => {
     const { go } = run({ rows: [cand('m1', { created_at: new Date(NOW - 9 * DAY).toISOString() })] });
     expect((await go()).found).toBe(0);
+  });
+});
+
+describe('the dashboard Recon link', () => {
+  const badge = (opts: { flagged?: boolean; count?: number; error?: { code: string; message: string } }) => {
+    const { db, log } = fakeDb((q: Recorded) => {
+      if (q.table === 'user_profiles') return { data: { flags: opts.flagged ? ['scout'] : [] } };
+      if (q.table === 'scout_items') return opts.error ? { error: opts.error } : { count: opts.count ?? 0 };
+    });
+    return { get: () => reconBadge(db, 'ua'), log };
+  };
+
+  it('is hidden when Recon is off for the account, without counting', async () => {
+    vi.stubEnv('RADAR_FLAGS', '');
+    const { get, log } = badge({ count: 4 });
+    expect(await get()).toBeNull();
+    expect(log.some((q) => q.table === 'scout_items')).toBe(false);
+  });
+
+  it('counts only your new items when it is on', async () => {
+    vi.stubEnv('RADAR_FLAGS', '');
+    const { get, log } = badge({ flagged: true, count: 3 });
+    expect(await get()).toEqual({ waiting: 3 });
+    const q = log.find((r) => r.table === 'scout_items')!;
+    expect(q.calls).toContainEqual(['eq', 'user_id', 'ua']);
+    expect(q.calls).toContainEqual(['eq', 'status', 'new']);
+  });
+
+  it('hides before the migration and keeps the link without a count on other errors', async () => {
+    vi.stubEnv('RADAR_FLAGS', 'scout');
+    expect(await badge({ error: { code: 'PGRST205', message: 'Could not find the table' } }).get()).toBeNull();
+    expect(await badge({ error: { code: '57014', message: 'timeout' } }).get()).toEqual({ waiting: null });
   });
 });

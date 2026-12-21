@@ -382,6 +382,7 @@ export default function DashboardPage() {
   // C2 · OPS: which stage's pill is open (APPLIED by default: the biggest pile).
   const [opsLane, setOpsLane] = useState<OpsLane>('applied');
   const [opsReady, setOpsReady] = useState(true);
+  const [recon, setRecon] = useState<{ waiting: number | null } | null>(null);
   const [tailoredByJob, setTailoredByJob] = useState<Record<string, TailoredSummary>>({});
   const [overclockReady, setOverclockReady] = useState(true);
   const [engine, setEngine] = useState<{ name: string; model: string } | null | undefined>(undefined);
@@ -527,6 +528,7 @@ export default function DashboardPage() {
       }
       setVaultSettings(data.settings || null);
       setOpsReady(data.opsReady !== false);
+      setRecon(data.recon ?? null);
       setPipeline({ at, stale: !at || Date.now() - Date.parse(at) > STALE_MS });
       loadedAt.current = Date.now();
     } catch (err) {
@@ -1259,6 +1261,22 @@ export default function DashboardPage() {
             >
               ◈ ZERO-DAY
             </Link>
+            {/* Recon (flag scout) only when it is on for you; phones get it in the section row below. */}
+            {recon && (
+              <Link
+                href="/recon"
+                title="RECON: jobs your saved searches found, waiting for your yes or no"
+                aria-label={recon.waiting ? `Recon, ${recon.waiting} new` : 'Recon'}
+                className="hidden items-center gap-2 border border-phosphor/20 px-3 py-2 font-mono text-[11px] tracking-[0.2em] whitespace-nowrap text-dim transition-colors hover:border-phosphor/60 hover:text-phosphor md:inline-flex"
+              >
+                ◎ RECON
+                {!!recon.waiting && (
+                  <span className="bg-phosphor px-1.5 text-[10px] font-bold tracking-normal text-black tabular-nums">
+                    {recon.waiting}
+                  </span>
+                )}
+              </Link>
+            )}
             {/* The word goes where the row is tight: phones, and beside the tabs until 2xl. */}
             <Link
               data-tour="prefs"
@@ -1276,10 +1294,12 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {/* Five sections in one row: the name over its count, so every tab is the same height on a phone. */}
+        {/* Five sections (six with Recon below md) in one row: the name over its count, so every tab is the same height on a phone. */}
         <nav
           data-tour="tabs"
-          className="grid grid-cols-5 border-t border-phosphor/10 xl:hidden"
+          className={
+            'grid border-t border-phosphor/10 xl:hidden ' + (recon ? 'grid-cols-6 md:grid-cols-5' : 'grid-cols-5')
+          }
           aria-label="Dashboard sections"
         >
           {TABS.map((t) => (
@@ -1288,7 +1308,8 @@ export default function DashboardPage() {
               onClick={() => openTab(t.key)}
               aria-current={primaryTab === t.key ? 'page' : undefined}
               className={
-                'flex flex-col items-center gap-0.5 py-2 font-mono text-[10px] leading-tight font-bold tracking-[0.12em] ' +
+                'flex flex-col items-center gap-0.5 py-2 font-mono text-[10px] leading-tight font-bold ' +
+                (recon ? 'tracking-[0.02em] md:tracking-[0.12em] ' : 'tracking-[0.12em] ') +
                 (primaryTab === t.key ? 'bg-phosphor text-black' : 'text-dim')
               }
             >
@@ -1296,6 +1317,18 @@ export default function DashboardPage() {
               <span className="font-normal tabular-nums opacity-70">{t.count ?? 'UP'}</span>
             </button>
           ))}
+          {recon && (
+            <Link
+              href="/recon"
+              aria-label={recon.waiting ? `Recon, ${recon.waiting} new` : 'Recon'}
+              className="flex flex-col items-center gap-0.5 py-2 font-mono text-[10px] leading-tight font-bold tracking-[0.02em] text-dim md:hidden"
+            >
+              RECON
+              <span className={'font-normal tabular-nums ' + (recon.waiting ? 'text-phosphor' : 'opacity-70')}>
+                {recon.waiting ?? '—'}
+              </span>
+            </Link>
+          )}
         </nav>
       </header>
 

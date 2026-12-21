@@ -571,3 +571,29 @@ Migrations 035 to 044 are applied on the live database (owner, 2026-12-22); this
 - Tests: `src/lib/recon-name.test.ts` (page at /recon and none at /scout; the redirect entry; no `.tsx` under `src`
   shows "Scout" or "SCOUT", seen failing on a probe file), digest text in `scout.test.ts`. 724 pass, lint 0 errors,
   build OK, extension e2e 32 pass.
+- Commit: `d6bb9de`. CI and deploy: success. Live: `/scout` and `/scout/x?a=1` answer 308 to `/recon` and
+  `/recon?a=1`; `/api/health` gives `"version":"d6bb9de"`.
+
+## Phase 2 · Recon on the dashboard · 2026-12-22
+
+- Built:
+  - `reconBadge(supabase, userId)` in `src/lib/scout/scout.ts`: null when the `scout` flag is off for the account
+    (env or per account, through `flagFor`) or migration 042 is missing; otherwise `{ waiting }`, the count of your
+    `scout_items` with status `new` (a head-only count, no rows read), or `waiting: null` when the count fails, so a
+    passing database error keeps the link and drops only the number.
+  - `/api/dashboard` returns `recon` with the first page only (LOAD MORE pages skip it). It starts after the match
+    reads and runs beside the ops events, and a failure there gives null, never a broken dashboard.
+  - Dashboard header: `◎ RECON` beside `◈ ZERO-DAY` from 768 px up, with the new-jobs count in a filled badge when
+    it is above 0 (aria-label "Recon, N new").
+  - Phones (below 768 px): a sixth cell in the section row, RECON over its count, the same shape as the other five;
+    the count is lit when above 0. Letter spacing in that row drops from 0.12em to 0.02em only while the sixth cell
+    is there, because DISCOVER no longer fit a 60 px cell.
+  - Flag off: neither link renders, and the row stays five cells as before.
+- Decisions: the count is new items only (Later ones already had a look). The link goes to /recon directly;
+  Recon is a page of its own, so it is a link like ZERO-DAY, not a tab.
+- Checked with Playwright (own Chromium) on a local production build, dashboard fed by mocked APIs:
+  - Flag on: 320 and 360 px, six cells (DISCOVER, VAULT, BOOST, OPS, LEVEL UP, RECON 12), nothing clipped, no
+    sideways scroll; 768 and 1366 px, "◎ RECON 3" in the header and no sixth cell.
+  - Flag off: no Recon link at 360, 768 or 1366 px, five cells.
+- Tests: `scout.test.ts` adds three (hidden when off without counting; counts only your new items; hidden before the
+  migration, link without a count on other errors). 727 pass, lint 0 errors, build OK, extension e2e 32 pass.

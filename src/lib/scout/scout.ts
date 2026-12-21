@@ -76,6 +76,19 @@ export function warnings(c: Candidate, seen: Map<string, Set<string>>, now: numb
   return out;
 }
 
+/** The dashboard's Recon link: null hides it (flag off for this account, or migration 042 missing); `waiting` is how
+ * many new jobs wait in the inbox, null when the count failed. */
+export async function reconBadge(supabase: SupabaseClient, userId: string): Promise<{ waiting: number | null } | null> {
+  if (!(await flagFor(supabase, userId, 'scout'))) return null;
+  const { count, error } = await supabase
+    .from('scout_items')
+    .select('id', { count: 'exact', head: true })
+    .eq('user_id', userId)
+    .eq('status', 'new');
+  if (isSchemaMissing(error)) return null;
+  return { waiting: error ? null : (count ?? 0) };
+}
+
 /** One Scout run over every saved search. `now` is injectable so tests can move the clock. */
 export async function runScout(supabase: SupabaseClient, now = Date.now()) {
   const { data: searches, error } = await supabase.from('saved_searches').select('*').order('user_id').limit(5000);

@@ -18,6 +18,7 @@ import { serverError } from '@/lib/api';
 import { abroadOffer, type AbroadOffer } from '@/lib/geo/sponsorship';
 import { abroadPlace, ageDays, bucket, citizensOnly, HIDDEN_BY, type HiddenBy } from '@/lib/discovery/filters';
 import { flagOn } from '@/lib/flags';
+import { reconBadge } from '@/lib/scout/scout';
 import { isAiCompany, isAiRole } from '@/lib/scraper/ai-companies';
 
 export const dynamic = 'force-dynamic';
@@ -280,6 +281,8 @@ export async function GET(req: NextRequest) {
 
   const tooSenior = hidden.tooSenior;
   if (after) return NextResponse.json({ matches: formatted, more, tooSenior, alreadyApplied: repeated.size, hidden });
+  // The Recon link and its count of new jobs; never allowed to break the dashboard.
+  const recon = reconBadge(supabase, userId).catch(() => null);
 
   // Recruiter replies and RADAR events per application, newest first (five each). The table arrives with migration 006.
   const applied = formatted.filter((m) => m.status === 'applied');
@@ -350,6 +353,8 @@ export async function GET(req: NextRequest) {
     years: me?.is_fresher ? 0 : (me?.experience_years ?? null),
     opsReady,
     versionsReady,
+    /** Recon (flag scout): null hides the link. */
+    recon: await recon,
     settings: settings || { vault_min_score: 80, auto_vault: true, last_matched_at: null, location: null },
   });
 }
