@@ -375,6 +375,71 @@ export async function scrapeBambooHR(subdomain: string): Promise<ScrapedJob[]> {
   });
 }
 
+// ---------- Keka (identifier "sub" or "sub/portal") ----------
+// robots.txt allows /careers only; the list carries the whole description, so one request a board.
+export async function scrapeKeka(identifier: string): Promise<ScrapedJob[]> {
+  const [sub, portal = 'default'] = identifier.split('/');
+  const site = `https://${sub}.keka.com/careers`;
+  const list = await fetchJson<any[]>(`${site}/api/jobs/${portal}/active`);
+  return (list || [])
+    .filter((j) => j?.id && isRelevantTitle(j.title || ''))
+    .slice(0, MAX_PER_COMPANY)
+    .map((j) =>
+      finalizeJob({
+        external_id: String(j.id),
+        title: j.title,
+        description: htmlToText(j.description || j.excerpt || ''),
+        location: (j.jobLocations || []).map((l: any) => [l.city, l.countryName].filter(Boolean).join(', ')).join('; '),
+        apply_url: `${site}/${portal === 'default' ? '' : portal + '/'}jobdetails/${j.id}`,
+        department: j.departmentName || null,
+        salary_min: null,
+        salary_max: null,
+        salary_currency: null,
+        posted_at: toIso(j.publishedOn),
+        employer: null,
+      }),
+    );
+}
+
+// ---------- Darwinbox (identifier: the full host, e.g. acme.darwinbox.in) ----------
+// Its careers app reads a public JSON API; the site has no robots.txt.
+export async function scrapeDarwinbox(host: string): Promise<ScrapedJob[]> {
+  const api = `https://${host}/ms/candidateapi/job/alljobs`;
+  const all: any[] = [];
+  for (let page = 1; page <= 20; page++) {
+    const data = await fetchJson<any>(api, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ page, limit: 50 }),
+    });
+    all.push(...(data?.data || []));
+    if (!data?.data?.length || all.length >= Number(data.job_counts || 0)) break;
+  }
+  return all
+    .filter((j) => j?.id && isRelevantTitle(j.title || ''))
+    .slice(0, MAX_PER_COMPANY)
+    .map((j) =>
+      finalizeJob({
+        external_id: String(j.id),
+        title: j.title,
+        description: htmlToText(decodeEntities(j.jd_summary || '')),
+        location: (j.officelocations_area || [j.locations])
+          .filter(Boolean)
+          .map((l: string) => l.replace(/\s+/g, ' ').trim())
+          .join('; '),
+        apply_url: `https://${host}/ms/candidatev2/main/careers/jobDetails/${j.id}`,
+        department: j.department_name || null,
+        work_type: Number(j.is_remote) ? 'remote' : null,
+        experience_required: j.experience || undefined,
+        salary_min: null,
+        salary_max: null,
+        salary_currency: null,
+        posted_at: j.posted_on ? new Date(Number(j.posted_on) * 1000).toISOString() : toIso(j.created_on),
+        employer: null,
+      }),
+    );
+}
+
 // ---------- Breezy HR ----------
 async function scrapeBreezy(subdomain: string): Promise<ScrapedJob[]> {
   const data = await fetchJson<any[]>('https://' + subdomain + '.breezy.hr/json');
@@ -636,6 +701,12 @@ export async function scrapeCompany(provider: string | null, identifier: string 
       break;
     case 'bamboohr':
       jobs = await scrapeBambooHR(identifier!);
+      break;
+    case 'keka':
+      jobs = await scrapeKeka(identifier!);
+      break;
+    case 'darwinbox':
+      jobs = await scrapeDarwinbox(identifier!);
       break;
     case 'micro1':
       jobs = await scrapeMicro1();

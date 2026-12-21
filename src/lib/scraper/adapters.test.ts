@@ -209,3 +209,24 @@ describe('an AI company board (ai_feeds)', () => {
     ]);
   });
 });
+
+// Recorded 2026-12-21 from pennanttech.keka.com and dbx.darwinbox.in (trimmed), read with RADAR's own robot.
+describe('India ATS boards (more_sources)', () => {
+  it('reads a Keka board from its careers API', async () => {
+    const fixture = (await import('./__fixtures__/keka.json')).default;
+    const fetch = mockFetch({ 'pennanttech.keka.com/careers/api/jobs/default/active': fixture });
+    const jobs = await scrapeCompany('keka', 'pennanttech');
+    expect(String(fetch.mock.calls[0][0])).toBe('https://pennanttech.keka.com/careers/api/jobs/default/active');
+    expect(jobs.length).toBeGreaterThan(0);
+    expect(jobs[0].apply_url).toMatch(/^https:\/\/pennanttech\.keka\.com\/careers\/jobdetails\/\d+$/);
+    expect(jobs[0].location).toContain('Hyderabad');
+  });
+
+  it('reads a Darwinbox board page by page', async () => {
+    const fixture = (await import('./__fixtures__/darwinbox.json')).default;
+    mockFetch({ 'dbx.darwinbox.in/ms/candidateapi/job/alljobs': fixture });
+    const jobs = await scrapeCompany('darwinbox', 'dbx.darwinbox.in');
+    for (const j of jobs)
+      expect(j.apply_url).toMatch(/^https:\/\/dbx\.darwinbox\.in\/ms\/candidatev2\/main\/careers\/jobDetails\//);
+  });
+});

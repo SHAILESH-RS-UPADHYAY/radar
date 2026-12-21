@@ -72,6 +72,11 @@ export async function scrapeBoard(provider: string): Promise<ScrapedJob[]> {
     case 'opentrain_email':
     case 'iimjobs_email':
     case 'shine_email':
+    case 'naukri_email':
+    case 'wellfound_email':
+    case 'instahyre_email':
+    case 'trueup_email':
+    case 'startupmap_email':
       return scrapeAlertEmails(provider);
     case 'jsearch':
       return scrapeJSearch();

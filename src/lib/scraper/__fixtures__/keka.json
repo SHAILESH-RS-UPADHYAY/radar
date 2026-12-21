@@ -1,0 +1,93 @@
+[
+  {
+    "id": 147884,
+    "title": "Senior Data Architect (Banking & Financial Services)",
+    "description": "<div><strong style=\"color: rgb(0, 0, 0); background-color: transparent;\">Role Overview</strong></div><div><span style=\"color: rgb(0, 0, 0); background-color: transparent;\">We are looking for an experienced Data Architect with strong expertise in the Banking and Financial Services domain to design, d",
+    "departmentIdentifier": "10a7b23b-d4e3-47fe-aaf5-90597c79239e",
+    "departmentName": "AIML",
+    "excerpt": "Role OverviewWe are looking for an experienced Data Architect with strong expertise in the Banking and Financial Services domain to design, develop and manage enterprise data architectures.The candidate should have hands-on experience in data modelling, database architecture, data migration from mul",
+    "jobLocations": [
+      {
+        "id": 3220,
+        "name": "Corporate Office",
+        "city": "Hyderabad",
+        "state": "TG",
+        "countryCode": "IN",
+        "countryName": "India"
+      }
+    ],
+    "jobType": 2,
+    "experience": "7 -12 Years",
+    "jobNumber": "PT0202",
+    "salaryRange": {
+      "currency": "INR",
+      "salaryPeriod": 0,
+      "cultureInfo": "en-IN"
+    },
+    "salaryRangeFormat": "",
+    "publishedOn": "2026-11-25T05:01:14.947Z",
+    "publishedSinceDays": 26,
+    "skillNames": []
+  },
+  {
+    "id": 143320,
+    "title": "Chief Delivery Officer",
+    "description": "<div><strong>Role Overview</strong></div><div>The Chief Delivery Officer owns end-to-end delivery of Pennant’s lending platform implementations: Strategy → Planning → Mobilization → Build &amp; Test → Deploy → Hypercare → Run (governance only). You will revisit and scale the delivery organization an",
+    "departmentIdentifier": "67702a03-56bf-4eb0-a6c0-3de029cb7b5d",
+    "departmentName": "Client Services",
+    "excerpt": "Role OverviewThe Chief Delivery Officer owns end-to-end delivery of Pennant’s lending platform implementations: Strategy → Planning → Mobilization → Build &amp; Test → Deploy → Hypercare → Run (governance only). You will revisit and scale the delivery organization and operating model, protect delive",
+    "jobLocations": [
+      {
+        "id": 3220,
+        "name": "Corporate Office",
+        "city": "Hyderabad",
+        "state": "TG",
+        "countryCode": "IN",
+        "countryName": "India"
+      }
+    ],
+    "jobType": 2,
+    "experience": "20+ years",
+    "jobNumber": "PT0199",
+    "salaryRange": {
+      "currency": "INR",
+      "salaryPeriod": 0,
+      "cultureInfo": "en-IN"
+    },
+    "salaryRangeFormat": "",
+    "publishedOn": "2026-11-17T07:04:28.263Z",
+    "publishedSinceDays": 34,
+    "ogImagePath": "documents/68040a7985314e67b4607f13d2b70838.png",
+    "skillNames": []
+  },
+  {
+    "id": 142405,
+    "title": "Senior Software Engineer (AS400)",
+    "description": "<div><br></div><div><strong style=\"background-color: transparent; color: rgb(0, 0, 0);\">Job Summary:</strong></div><ul style=\"list-style-type: disc; padding-left: 1.5em; margin-top: 0px; margin-bottom: 0px;\"><li style=\"margin-left: 1.5em;\"><span style=\"background-color: transparent; color: rgb(0, 0,",
+    "departmentIdentifier": "8be003f3-20c2-4dd0-b082-8fd79b3e9875",
+    "departmentName": "Engineering",
+    "excerpt": "Job Summary:Own end‑to‑end technical responsibility for AS400 applications, including country‑specific core banking systems.Strong experience in I-Series/ AS400 programming, application development and support.Hands-on expertise in ILERPG, CLLE, DB2/400, SQLExperience in coding, debugging, enhanceme",
+    "jobLocations": [
+      {
+        "id": 3220,
+        "name": "Corporate Office",
+        "city": "Hyderabad",
+        "state": "TG",
+        "countryCode": "IN",
+        "countryName": "India"
+      }
+    ],
+    "jobType": 2,
+    "experience": "4 to 6",
+    "jobNumber": "PT0198",
+    "salaryRange": {
+      "currency": "INR",
+      "salaryPeriod": 0,
+      "cultureInfo": "en-IN"
+    },
+    "salaryRangeFormat": "",
+    "publishedOn": "2026-11-17T07:04:51.957Z",
+    "publishedSinceDays": 34,
+    "skillNames": []
+  }
+]

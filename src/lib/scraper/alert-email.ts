@@ -26,6 +26,7 @@ import {
 import { createServerClient } from '@/lib/supabase/client';
 import { isKnownCity } from '@/lib/geo/city-companies';
 import { decodeEntities, finalizeJob, isRelevantTitle, mapLimit, salaryIn, type ScrapedJob } from './utils';
+import { atsFromUrl } from '@/lib/discovery/ats';
 export { SALARY } from './utils';
 
 export { ALERT_PROVIDERS, type AlertProvider } from '@/types';
@@ -152,7 +153,61 @@ export const ALERT_SOURCES: Record<AlertProvider, AlertSource> = {
         : null;
     },
   },
+  // The five below were written from each site's public job links (2026-12-21), not from a recorded mail: no alert
+  // from them had reached RADAR yet. A mail whose links look different gives no jobs, never wrong ones.
+  naukri_email: {
+    name: 'Naukri',
+    // Naukri's pages are closed to robots, so alerts are how its jobs reach RADAR. Its recruiter mails count too.
+    query: 'from:(naukri.com) -subject:(application OR applied OR viewed OR shortlisted OR otp OR verify OR interview)',
+    // /job-listings-<title>-<company>-<place>-<years>-<id>
+    job(url) {
+      if (!/(^|\.)naukri\.com$/.test(url.hostname)) return null;
+      const m = /^\/job-listings-([a-z0-9-]+?)-(\d{9,14})\/?$/i.exec(url.pathname);
+      return m ? { id: 'naukri:' + m[2], url: `https://www.naukri.com/job-listings-${m[1]}-${m[2]}` } : null;
+    },
+  },
+  wellfound_email: {
+    name: 'Wellfound',
+    query: 'from:(wellfound.com OR angel.co) -subject:(application OR applied OR message OR interview OR verify)',
+    // wellfound.com/jobs/<id>-<title>, and the old angel.co/company/<name>/jobs/<id>-<title>
+    job(url) {
+      if (!/(^|\.)(wellfound\.com|angel\.co)$/.test(url.hostname)) return null;
+      const m = /\/jobs\/(\d{5,})(-[a-z0-9-]*)?\/?$/i.exec(url.pathname);
+      return m ? { id: 'wellfound:' + m[1], url: `https://wellfound.com/jobs/${m[1]}${m[2] || ''}` } : null;
+    },
+  },
+  instahyre_email: {
+    name: 'Instahyre',
+    query:
+      'from:(instahyre.com) -subject:(application OR applied OR viewed OR shortlisted OR otp OR verify OR interview)',
+    // /job-<id>-<title>-at-<company>-<place>/
+    job(url) {
+      if (!/(^|\.)instahyre\.com$/.test(url.hostname)) return null;
+      const m = /^\/job-(\d{4,})-([a-z0-9-]+?)\/?$/i.exec(url.pathname);
+      return m ? { id: 'instahyre:' + m[1], url: `https://www.instahyre.com/job-${m[1]}-${m[2]}/` } : null;
+    },
+  },
+  trueup_email: {
+    name: 'TrueUp',
+    // TrueUp's terms forbid scraping: RADAR reads only the mails it sends you and never opens trueup.io.
+    query: 'from:(trueup.io)',
+    job: (url) => atsPosting(url),
+  },
+  startupmap_email: {
+    name: 'StartupMap',
+    query: 'from:(startupmap.one)',
+    job: (url) => atsPosting(url),
+  },
 };
+
+/** A link straight to an employer's posting on its ATS (what TrueUp and StartupMap mails point to). */
+function atsPosting(url: URL): JobLink | null {
+  if (!atsFromUrl(url.href)) return null;
+  // A posting, not the board itself: the path ends in a numeric id or a UUID.
+  if (!/\/(\d{5,}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i.test(url.pathname)) return null;
+  const clean = url.protocol + '//' + url.hostname.toLowerCase() + url.pathname.replace(/\/$/, '');
+  return { id: 'ats:' + clean.replace(/^https?:\/\//, ''), url: clean };
+}
 
 // ---- Links (pure) ----
 

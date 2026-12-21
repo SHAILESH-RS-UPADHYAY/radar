@@ -6,6 +6,7 @@
 
 import type { AtsProvider } from '@/types';
 import { decodeEntities } from '@/lib/scraper/utils';
+import { flagOn } from '@/lib/flags';
 
 export interface AtsRef {
   provider: AtsProvider;
@@ -72,6 +73,14 @@ export function atsFromUrl(raw: string): AtsRef | null {
   }
   if (host === 'api.rippling.com' && path[4] === 'board') return ref('rippling', path[5]);
   if (host.endsWith('.bamboohr.com') && !RESERVED_SUBDOMAINS.has(sub)) return ref('bamboohr', sub);
+  if (flagOn('more_sources')) {
+    if (host.endsWith('.keka.com') && path[0] === 'careers' && !RESERVED_SUBDOMAINS.has(sub)) {
+      const portal = path[1] && !['jobdetails', 'applyjob', 'api'].includes(path[1].toLowerCase()) ? path[1] : '';
+      return ref('keka', portal ? sub + '/' + portal : sub, false, /^[A-Za-z0-9][A-Za-z0-9._/-]*$/);
+    }
+    if (host.endsWith('.darwinbox.in') && path[0] === 'ms' && !RESERVED_SUBDOMAINS.has(sub))
+      return { provider: 'darwinbox', identifier: host };
+  }
   const workday = host.match(/^([a-z0-9-]+)\.(wd\d+)\.myworkdayjobs\.com$/);
   if (workday) {
     const site = path.find((s) => !/^[a-z]{2}-[A-Z]{2}$/.test(s));
@@ -189,6 +198,12 @@ export function boardUrl({ provider, identifier: id }: AtsRef): string {
       const [tenant, wd, site] = id.split('/');
       return `https://${tenant}.${wd}.myworkdayjobs.com/${site}`;
     }
+    case 'keka': {
+      const [s, portal] = id.split('/');
+      return `https://${s}.keka.com/careers` + (portal ? '/' + portal : '');
+    }
+    case 'darwinbox':
+      return `https://${id}/ms/candidatev2/main/careers/allJobs`;
     case 'rippling':
       return 'https://ats.rippling.com/' + id + '/jobs';
     case 'bamboohr':

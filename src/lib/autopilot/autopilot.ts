@@ -101,6 +101,10 @@ export const NO_FORM = new Set([
   'opentrain_email',
   'iimjobs_email',
   'shine_email',
+  'naukri_email',
+  'wellfound_email',
+  'instahyre_email',
+  'trueup_email',
   'micro1',
   'hackernews',
 ]);

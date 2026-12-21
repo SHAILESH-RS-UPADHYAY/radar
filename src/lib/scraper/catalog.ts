@@ -7,6 +7,8 @@ import { COMPANY_SEEDS, type CompanySeed } from './companies';
 export const SOURCE_NAMES: Record<Exclude<Provider, 'custom'>, string> = {
   greenhouse: 'Greenhouse',
   lever: 'Lever',
+  keka: 'Keka',
+  darwinbox: 'Darwinbox',
   ashby: 'Ashby',
   workable: 'Workable',
   smartrecruiters: 'SmartRecruiters',
@@ -37,6 +39,11 @@ export const SOURCE_NAMES: Record<Exclude<Provider, 'custom'>, string> = {
   opentrain_email: 'OpenTrain AI alerts (Gmail)',
   iimjobs_email: 'iimjobs alerts (Gmail)',
   shine_email: 'Shine alerts (Gmail)',
+  naukri_email: 'Naukri alerts (Gmail)',
+  wellfound_email: 'Wellfound alerts (Gmail)',
+  instahyre_email: 'Instahyre alerts (Gmail)',
+  trueup_email: 'TrueUp alerts (Gmail)',
+  startupmap_email: 'StartupMap alerts (Gmail)',
   jsearch: 'JSearch (Indeed & LinkedIn)',
   googlejobs: 'Google Jobs',
 };

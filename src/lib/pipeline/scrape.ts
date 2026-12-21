@@ -14,6 +14,7 @@ import { ensureCompaniesSeeded } from '@/lib/scraper/seed';
 import { upsertJobVectors } from '@/lib/ai/embeddings';
 import { flagOn } from '@/lib/flags';
 import { isAiCompany } from '@/lib/scraper/ai-companies';
+import { importBoards, importShare, shareReads } from '@/lib/scraper/board-import';
 
 export interface CompanyScrapeResult {
   company: string;
@@ -44,6 +45,8 @@ interface CompanyRow {
   ats_provider: string;
   ats_identifier: string | null;
   last_scraped_at: string | null;
+  /** 'jba' for a board from the public list (board-import.ts). */
+  source?: string | null;
 }
 
 // 8 since 2026-12-07: at 4, a run got through ~300 of 1,572 boards and a quarter went unread each day.
@@ -507,7 +510,7 @@ export async function runScrape(
   // used to mean every source, with the closed-job cleanup, from a button press.
   if (opts.companyIds && !opts.companyIds.length)
     return { totalCompanies: 0, scraped: 0, failed: 0, skippedForTime: 0, totalJobs: 0, embedded: 0, results: [] };
-  await ensureCompaniesSeeded(supabase);
+  const boards = await ensureCompaniesSeeded(supabase);
   let pruned: PruneReport | null | undefined;
   // Housekeeping belongs to the full loop; a targeted run (a few sources, on request) skips it.
   if (!opts.companyIds?.length) {
@@ -525,6 +528,7 @@ export async function runScrape(
     if (closed) console.log('[SCRAPE] closed', closed, 'jobs no source has listed for a month');
     const expired = await closeExpired(supabase).catch((e) => (console.error('[SCRAPE] expiry close failed:', e), 0));
     if (expired) console.log('[SCRAPE] closed', expired, 'jobs past their end date');
+    if (boards) await importBoards(supabase, boards).catch((e) => console.error('[IMPORT]', (e as Error).message));
   }
 
   // 1,000 rows a request (PostgREST's cap): with 1,052 companies one unpaged read left the last 52 out.
@@ -532,7 +536,7 @@ export async function runScrape(
   for (let from = 0; ; from += 1000) {
     let query = supabase
       .from('companies')
-      .select('id, name, ats_provider, ats_identifier, last_scraped_at')
+      .select('id, name, ats_provider, ats_identifier, last_scraped_at, source')
       .eq('is_active', true)
       .not('ats_provider', 'is', null)
       .neq('ats_provider', 'custom')
@@ -556,12 +560,15 @@ export async function runScrape(
         ? 1
         : 0;
   companies.sort((a, b) => rank(b) - rank(a));
+  // Boards from the public list get a fixed share of the reads (board-import.ts), never the whole run.
+  // With the flag off they stay in the table unread.
+  const queue = opts.companyIds?.length ? companies : shareReads(companies, flagOn('board_import') ? importShare() : 0);
 
   const embedBudget = { left: Number(process.env.RADAR_MAX_EMBEDS_PER_RUN || 2000), until: deadline - 25_000 };
   // Read once per run, and only when a job board is scraped in it.
   let keys: Promise<Set<string>> | null = null;
   const atsKeys = () => (keys ??= atsJobKeys(supabase));
-  const results = await mapLimit(companies, CONCURRENCY, async (company) => {
+  const results = await mapLimit(queue, CONCURRENCY, async (company) => {
     // Leave ~25s for the in-flight companies to finish before the function limit.
     if (Date.now() > deadline - 25_000) {
       return {
@@ -578,7 +585,7 @@ export async function runScrape(
   });
 
   return {
-    totalCompanies: companies.length,
+    totalCompanies: queue.length,
     scraped: results.filter((r) => r.status === 'success' || r.status === 'partial').length,
     failed: results.filter((r) => r.status === 'failed').length,
     skippedForTime: results.filter((r) => r.status === 'skipped').length,

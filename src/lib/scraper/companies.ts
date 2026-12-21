@@ -471,3 +471,12 @@ export const COMPANY_SEEDS: CompanySeed[] = [
   c('micro1', 'https://jobs.micro1.ai/', 'micro1', null, 'Startup', 'Remote', 'Global'),
   c('Google Jobs (Indeed & Direct)', 'https://serper.dev/', 'googlejobs', null, 'Board', null, 'India'),
 ];
+
+/** Alert mails whose source names need migration 037: seeded only with the more_sources flag on. */
+export const MORE_ALERT_SEEDS: CompanySeed[] = [
+  c('Naukri Email Alerts', 'https://www.naukri.com/', 'naukri_email', null, 'Board', null),
+  c('Wellfound Email Alerts', 'https://wellfound.com/', 'wellfound_email', null, 'Board', null, 'Global'),
+  c('Instahyre Email Alerts', 'https://www.instahyre.com/', 'instahyre_email', null, 'Board', null),
+  c('TrueUp Email Alerts', 'https://www.trueup.io/', 'trueup_email', null, 'Board', null, 'Global'),
+  c('StartupMap Email Alerts', 'https://startupmap.one/', 'startupmap_email', null, 'Board', null, 'Global'),
+];

@@ -107,6 +107,11 @@ const SHORT_NAMES: Record<string, string> = {
   opentrain_email: 'OpenTrain AI',
   iimjobs_email: 'iimjobs',
   shine_email: 'Shine',
+  naukri_email: 'Naukri',
+  wellfound_email: 'Wellfound',
+  instahyre_email: 'Instahyre',
+  trueup_email: 'TrueUp',
+  startupmap_email: 'StartupMap',
   custom: 'Your finds',
   // The Muse closed its public API in November 2026. Jobs stored from it keep the name.
   themuse: 'The Muse',

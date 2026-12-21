@@ -1,0 +1,216 @@
+{
+  "status": "success",
+  "data": [
+    {
+      "_id": "6b28e553a9c2db22de0abb02",
+      "id": "a6b28e5538bf6a",
+      "parent_company_id": "",
+      "designation": "a66e5e60aa6557",
+      "department_id": "a66b085aa8a1ce",
+      "designation_display_name": "Senior SDR - US Market",
+      "employee_type": "a66cc694e6cec6",
+      "employee_sub_type": "",
+      "experience_from": "4",
+      "experience_to": "7",
+      "experience": "4 - 7 Years",
+      "salary_currency": "",
+      "salary_min": "",
+      "salary_max": "",
+      "salary_range": "",
+      "salary_timeframe": "Annual",
+      "officelocation_arr": ["a66d69fb33cf88", "a66d6a1c2d3310", "a66d6a2032f2a0", "a66d6a21f9668c", "a66d6a25a1e9e8"],
+      "officelocation_show_arr": "Hyderabad, Telangana\r, India (IND_HYD),Bengaluru, Karnataka\r, India (IND_BLR),Pune, Maharashtra\r, India (IND_PUN),Mumbai, Maharashtra\r, India (IND_MUM),Gurgaon, Haryana\r, India (IND_GGN)",
+      "officelocations_area": [
+        "Hyderabad, Telangana\r, India",
+        "Bengaluru, Karnataka\r, India",
+        "Pune, Maharashtra\r, India",
+        "Mumbai, Maharashtra\r, India",
+        "Gurgaon, Haryana\r, India"
+      ],
+      "officelocations_without_area": [
+        "Hyderabad, Telangana\r, India",
+        "Bengaluru, Karnataka\r, India",
+        "Pune, Maharashtra\r, India",
+        "Mumbai, Maharashtra\r, India",
+        "Gurgaon, Haryana\r, India"
+      ],
+      "country": "India",
+      "designation_title": "a66e5dd953ca54",
+      "created_on": "2026-12-21T08:37:39.000Z",
+      "is_remote": 1,
+      "designation_name": "SD_SDR",
+      "department_name": "Marketing",
+      "department_name_only": "Marketing",
+      "emp_type_name": "Full-time",
+      "emp_sub_type_name": "",
+      "functional_area_name": "",
+      "functional_area": "",
+      "job_tags": [],
+      "jd_summary": "A quota-carrying Senior BDR with a strong grasp of US SaaS 🚀 If cold calling energizes you and you enjoy building disciplined outbound motions that turn real conversations into qualified pipeline, this role is built for you.",
+      "legal_entity_ids": [],
+      "internal_job_code": "DBJobID_685",
+      "job_posting": {
+        "careers": {
+          "source": "careers",
+          "from": 1797791400,
+          "to": null
+        },
+        "refer": {
+          "source": "refer",
+          "from": 1797791400,
+          "to": null
+        },
+        "ijp": {
+          "source": "ijp",
+          "from": null,
+          "to": null
+        }
+      },
+      "posted_on": 1797791400,
+      "designation_name_id": "a66e5dc790c878",
+      "capability": [],
+      "officelocation_show_arr_list": [
+        "Hyderabad, Telangana, India ",
+        "Bengaluru, Karnataka, India ",
+        "Pune, Maharashtra, India ",
+        "Mumbai, Maharashtra, India ",
+        "Gurgaon, Haryana, India "
+      ],
+      "locations": "Multiple Locations",
+      "tool_tip_locations": [
+        "Hyderabad, Telangana, India",
+        "Bengaluru, Karnataka, India",
+        "Pune, Maharashtra, India",
+        "Mumbai, Maharashtra, India",
+        "Gurgaon, Haryana, India"
+      ],
+      "designation_title_name": "Senior Sales Development Representative",
+      "title": "Senior SDR - US Market"
+    },
+    {
+      "_id": "6af55549dbebf221cd0ac0a8",
+      "id": "a6af55549983e6",
+      "parent_company_id": "",
+      "designation": "a66d83531c972e",
+      "department_id": "a66ae3d9b27b8a",
+      "designation_display_name": "",
+      "internal_job_code": "DBJobID_662",
+      "employee_type": "a66cc694e6cec6",
+      "employee_sub_type": "",
+      "experience_from": "4",
+      "experience_to": "8",
+      "experience": "4 - 8 Years",
+      "salary_currency": "",
+      "salary_min": "",
+      "salary_max": "",
+      "salary_range": "",
+      "salary_timeframe": "Annual",
+      "officelocation_arr": ["a66d69fb33cf88"],
+      "officelocation_show_arr": "Hyderabad, Telangana\r, India (IND_HYD)",
+      "officelocations_area": ["Hyderabad, Telangana\r, India"],
+      "officelocations_without_area": ["Hyderabad, Telangana\r, India"],
+      "country": "India",
+      "designation_title": "a66d7f6a6608fb",
+      "created_on": "2026-11-12T05:57:29.000Z",
+      "job_posting": {
+        "careers": {
+          "source": "careers",
+          "from": 1797532200,
+          "to": 1798741799
+        },
+        "refer": {
+          "source": "refer",
+          "from": 1797532200,
+          "to": 1798741799
+        },
+        "ijp": {
+          "source": "ijp",
+          "from": null,
+          "to": null
+        }
+      },
+      "is_remote": 0,
+      "designation_name": "PM_PM2SPM",
+      "department_name": "Product and Engineering",
+      "department_name_only": "Product and Engineering",
+      "emp_type_name": "Full-time",
+      "emp_sub_type_name": "",
+      "functional_area_name": "",
+      "functional_area": "",
+      "job_tags": [],
+      "jd_summary": "Darwinbox seeks a Sr. Product Manager to define roadmaps, turn strategy into requirements, and work with Engineering, Marketing and Customer Success. Tier-1 B-School or HR domain background preferred.",
+      "legal_entity_ids": [],
+      "posted_on": 1797532200,
+      "designation_name_id": "a66d6f53587b8f",
+      "capability": [],
+      "officelocation_show_arr_list": ["Hyderabad, Telangana, India "],
+      "locations": "Hyderabad, Telangana\r, India",
+      "tool_tip_locations": ["Hyderabad, Telangana, India"],
+      "designation_title_name": "Senior Product Manager",
+      "title": "Senior Product Manager"
+    },
+    {
+      "_id": "6a81edd472eded5b44049a82",
+      "id": "a6a81edd448765",
+      "parent_company_id": "",
+      "designation": "a675854343045d",
+      "department_id": "a66b085aabb420",
+      "designation_display_name": "Manager - Technical Presales",
+      "internal_job_code": "DBJobID_589",
+      "employee_type": "a66cc694e6cec6",
+      "employee_sub_type": "",
+      "experience_from": "6",
+      "experience_to": "10",
+      "experience": "6 - 10 Years",
+      "salary_currency": "",
+      "salary_min": "",
+      "salary_max": "",
+      "salary_range": "",
+      "salary_timeframe": "Annual",
+      "officelocation_arr": ["a66d69fb33cf88"],
+      "officelocation_show_arr": "Hyderabad, Telangana\r, India (IND_HYD)",
+      "officelocations_area": ["Hyderabad, Telangana\r, India"],
+      "officelocations_without_area": ["Hyderabad, Telangana\r, India"],
+      "country": "India",
+      "designation_title": "a66e5dd9546fc9",
+      "created_on": "2026-08-16T17:05:24.000Z",
+      "job_posting": {
+        "careers": {
+          "source": "careers",
+          "from": 1797532200,
+          "to": 1798741799
+        },
+        "refer": {
+          "source": "refer",
+          "from": 1797532200,
+          "to": 1798741799
+        },
+        "ijp": {
+          "source": "ijp",
+          "from": null,
+          "to": null
+        }
+      },
+      "is_remote": 0,
+      "designation_name": "TPS_MSM",
+      "department_name": "Pre-Sales",
+      "department_name_only": "Pre-Sales",
+      "emp_type_name": "Full-time",
+      "emp_sub_type_name": "",
+      "functional_area_name": "",
+      "functional_area": "",
+      "job_tags": [],
+      "jd_summary": "",
+      "legal_entity_ids": [],
+      "posted_on": 1797532200,
+      "designation_name_id": "a66e5dc7956bb8",
+      "capability": [],
+      "officelocation_show_arr_list": ["Hyderabad, Telangana, India "],
+      "locations": "Hyderabad, Telangana\r, India",
+      "tool_tip_locations": ["Hyderabad, Telangana, India"],
+      "designation_title_name": "Manager - Technical Presales",
+      "title": "Manager - Technical Presales"
+    }
+  ],
+  "job_counts": 3
+}

@@ -3,7 +3,13 @@
 import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server';
 import { NextResponse, userAgent } from 'next/server';
 
-const isProtectedRoute = createRouteMatcher(['/dashboard(.*)', '/onboarding(.*)', '/settings(.*)', '/zero-day(.*)']);
+const isProtectedRoute = createRouteMatcher([
+  '/dashboard(.*)',
+  '/onboarding(.*)',
+  '/settings(.*)',
+  '/zero-day(.*)',
+  '/admin(.*)',
+]);
 
 export default clerkMiddleware(
   async (auth, req) => {

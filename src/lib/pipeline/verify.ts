@@ -72,12 +72,16 @@ const NEVER_OPENED = new Set([
   'googlejobs',
   'indeed_email',
   'linkedin_email',
+  'naukri_email',
+  'wellfound_email',
+  'instahyre_email',
+  'trueup_email',
 ]);
 const LINK_CHECKED = new Set<string>(BOARD_PROVIDERS.filter((p) => !NEVER_OPENED.has(p)));
 
 // Pages RADAR never opens, wherever a link led: sites that forbid automated access, and job boards' own pages.
 const NEVER_OPENED_HOSTS =
-  /(^|\.)(linkedin\.com|indeed\.[a-z.]+|adzuna\.[a-z.]+|jooble\.org|glassdoor\.[a-z.]+|naukri\.com|app\.otta\.com|foundit\.in|monsterindia\.com|shine\.com|timesjobs\.com)$/i;
+  /(^|\.)(linkedin\.com|indeed\.[a-z.]+|adzuna\.[a-z.]+|jooble\.org|glassdoor\.[a-z.]+|naukri\.com|app\.otta\.com|foundit\.in|monsterindia\.com|shine\.com|timesjobs\.com|wellfound\.com|angel\.co|instahyre\.com|trueup\.io|startupmap\.one)$/i;
 
 /** Whether RADAR may open this page to check a posting. Pure. */
 export function mayOpen(url: string): boolean {

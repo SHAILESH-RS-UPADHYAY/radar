@@ -17,7 +17,9 @@ export type AtsProvider =
   | 'eightfold'
   | 'rippling'
   | 'bamboohr'
-  | 'micro1';
+  | 'micro1'
+  | 'keka'
+  | 'darwinbox';
 /** Sources that list many employers each; the real employer is stored on the job. */
 export const BOARD_PROVIDERS = [
   'hackernews',
@@ -37,6 +39,11 @@ export const BOARD_PROVIDERS = [
   'opentrain_email',
   'iimjobs_email',
   'shine_email',
+  'naukri_email',
+  'wellfound_email',
+  'instahyre_email',
+  'trueup_email',
+  'startupmap_email',
   'jsearch',
   'googlejobs',
 ] as const;
@@ -50,6 +57,11 @@ export const ALERT_PROVIDERS = [
   'opentrain_email',
   'iimjobs_email',
   'shine_email',
+  'naukri_email',
+  'wellfound_email',
+  'instahyre_email',
+  'trueup_email',
+  'startupmap_email',
 ] as const satisfies readonly BoardProvider[];
 export type AlertProvider = (typeof ALERT_PROVIDERS)[number];
 

@@ -184,4 +184,37 @@ and deploy result are written in by the commit after it.
 - Migrations: none. Env vars: none. Flag: `ai_feeds`.
 - Left: a tag by employer name can miss a company a board spells differently. No one-click "add this company to the
   list" in the UI; the JSON is edited by hand.
+- Commit: `0bcea7b`. CI and deploy: success.
+
+## Phase 5 · More sources · 2026-12-21
+
+- Goal: Indian career sites, a large public list of company boards, more alert mails, and a health page per source.
+- Built:
+  - Keka and Darwinbox readers (flag `more_sources`, migration 037 for the source names). Keka: the public
+    `/careers/api/jobs/<portal>/active` list, which robots.txt allows under `/careers`. Darwinbox: the public
+    `/ms/candidateapi/job/alljobs` list (the site has no robots.txt). Discovery recognises both hosts only with the
+    flag on. Tested on answers recorded from pennanttech.keka.com and dbx.darwinbox.in.
+  - Left out: Zoho Recruit (robots.txt forbids its JSON API; its pages took 130 s from here) and Freshteam (Freshworks
+    is shutting it down; 8 of 9 tenants tried were already gone).
+  - Alert mails for Naukri, Wellfound, Instahyre, TrueUp and StartupMap (flag `more_sources`), parse only, on the
+    existing read-only Gmail link. Written from each site's public job links, not recorded mails, because no alert
+    from them had reached RADAR yet. TrueUp and StartupMap take only links to the employer's own posting, and
+    trueup.io, wellfound.com, instahyre.com and startupmap.one are added to the hosts RADAR never opens. iimjobs
+    already had a reader.
+  - Public board list (flag `board_import`): 15,862 Ashby, Greenhouse and Lever boards from
+    Riley-Dorrington/job-board-aggregator (MIT, pinned commit `1c00b9b`), added 40 per run (`RADAR_IMPORT_PER_RUN`)
+    with source `jba`. Boards RADAR has had, including retired ones, are never added back. 16 named only by a number
+    or a hash are left out.
+  - Capacity: a run reads about 300 boards and there are 8 runs a day. Imported boards get a quarter of the reads
+    (`RADAR_IMPORT_SHARE`), about 600 a day, so the current 1,572 boards keep most of their pace. With the flag
+    off, imported boards stay in the table and are not read.
+  - `/admin/sources`: boards, reads, failures, jobs found and the last error per source for 7 days (`source_health`
+    in migration 037). Open only to the verified email in `RADAR_ADMIN_EMAIL`; anyone else gets a 404.
+- Migration 037 (not applied): new source names in `companies_ats_provider_check`, and `source_health()` for the
+  service role only. Rollback parks rows on the new sources (custom, inactive) instead of deleting them. Tested on
+  the throwaway Postgres, including rollback and re-apply.
+- Env: `RADAR_IMPORT_PER_RUN`, `RADAR_IMPORT_SHARE`, `RADAR_ADMIN_EMAIL`. Flags: `more_sources`, `board_import`.
+- Tests: alert links and a Naukri card, board import (flag off, only new boards, stops at the end, share of reads),
+  admin access and route, Keka and Darwinbox fixtures, SQL test for 037.
+- Left: check the five alert readers against real mails once the owner forwards one of each.
 - Commit and deploy: written in by the next commit.

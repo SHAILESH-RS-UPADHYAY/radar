@@ -173,3 +173,62 @@ describe('real layouts (2026-10-13)', () => {
     });
   });
 });
+
+// Built from each site's public job links (2026-12-21), not from recorded mails: replace with a real alert once one
+// is forwarded. What is pinned here is the link format, the stable id and the clean URL.
+describe('alert mails added in batch 08', () => {
+  const job = (provider: keyof typeof ALERT_SOURCES, href: string) => ALERT_SOURCES[provider].job(new URL(href));
+
+  it('reads Naukri, Wellfound and Instahyre job links into stable ids, tracking stripped', () => {
+    expect(
+      job(
+        'naukri_email',
+        'https://www.naukri.com/job-listings-software-engineer-capgemini-bengaluru-0-to-5-years-110826930912?src=jobalert&xid=1',
+      ),
+    ).toEqual({
+      id: 'naukri:110826930912',
+      url: 'https://www.naukri.com/job-listings-software-engineer-capgemini-bengaluru-0-to-5-years-110826930912',
+    });
+    expect(job('naukri_email', 'https://www.naukri.com/mnjuser/recommendedjobs')).toBeNull();
+    expect(
+      job('wellfound_email', 'https://wellfound.com/jobs/4809618-senior-software-engineer?utm_source=alert'),
+    ).toEqual({ id: 'wellfound:4809618', url: 'https://wellfound.com/jobs/4809618-senior-software-engineer' });
+    expect(job('wellfound_email', 'https://angel.co/company/acme/jobs/4809618-senior-software-engineer')?.id).toBe(
+      'wellfound:4809618',
+    );
+    expect(job('wellfound_email', 'https://wellfound.com/company/acme')).toBeNull();
+    expect(
+      job('instahyre_email', 'https://www.instahyre.com/job-268035-software-engineer-at-acko-bangalore/?x=1'),
+    ).toEqual({
+      id: 'instahyre:268035',
+      url: 'https://www.instahyre.com/job-268035-software-engineer-at-acko-bangalore/',
+    });
+  });
+
+  it('takes TrueUp and StartupMap jobs only from links to the employer’s own posting', () => {
+    expect(job('trueup_email', 'https://job-boards.greenhouse.io/anthropic/jobs/4020305008?utm=trueup')).toEqual({
+      id: 'ats:job-boards.greenhouse.io/anthropic/jobs/4020305008',
+      url: 'https://job-boards.greenhouse.io/anthropic/jobs/4020305008',
+    });
+    expect(job('startupmap_email', 'https://jobs.ashbyhq.com/sarvam/8f0c2a7e-1b2c-4d3e-9f00-1234567890ab')?.id).toBe(
+      'ats:jobs.ashbyhq.com/sarvam/8f0c2a7e-1b2c-4d3e-9f00-1234567890ab',
+    );
+    expect(job('trueup_email', 'https://job-boards.greenhouse.io/anthropic')).toBeNull();
+    expect(job('trueup_email', 'https://www.trueup.io/job/abc123')).toBeNull();
+    expect(job('startupmap_email', 'https://startupmap.one/startup/pleo_dk')).toBeNull();
+  });
+
+  it('reads a Naukri alert card: title, company, place', () => {
+    const html = `<table><tr><td>
+      <a href="https://www.naukri.com/job-listings-python-developer-acme-mohali-1-to-3-years-151224500123?src=alert">Python Developer</a>
+      <div>Acme Technologies</div><div>Mohali</div><div>1-3 Yrs · ₹6-12 Lacs PA</div>
+      </td></tr></table>`;
+    const [j] = parseAlertEmail('naukri_email', mail(html));
+    expect(j).toMatchObject({
+      external_id: 'naukri:151224500123',
+      title: 'Python Developer',
+      employer: 'Acme Technologies',
+      apply_url: 'https://www.naukri.com/job-listings-python-developer-acme-mohali-1-to-3-years-151224500123',
+    });
+  });
+});

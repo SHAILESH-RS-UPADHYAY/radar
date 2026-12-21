@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { COMPANY_SEEDS } from './companies';
+import { COMPANY_SEEDS, MORE_ALERT_SEEDS } from './companies';
 import { aiSeeds } from './ai-companies';
 import { flagOn } from '@/lib/flags';
 
@@ -7,8 +7,9 @@ import { flagOn } from '@/lib/flags';
  * Keeps the companies table in line with COMPANY_SEEDS: inserts missing companies and
  * updates the ATS fields of existing ones (matched by name), so fixed tokens reach an
  * already-seeded database. Companies added by hand in the DB are left alone.
+ * Returns every board in the table ("provider:slug", lower case), or null when the read failed.
  */
-export async function ensureCompaniesSeeded(supabase: SupabaseClient) {
+export async function ensureCompaniesSeeded(supabase: SupabaseClient): Promise<Set<string> | null> {
   // Paged: a read stops at 1,000 rows, and discovery adds thousands of companies. Missing a seed here
   // would insert it again on every run.
   type Row = {
@@ -28,7 +29,7 @@ export async function ensureCompaniesSeeded(supabase: SupabaseClient) {
       .range(from, from + 999);
     if (error) {
       console.error('[SEED] Read failed:', error.message);
-      return;
+      return null;
     }
     existing.push(...((data || []) as Row[]));
     if (!data || data.length < 1000) break;
@@ -45,7 +46,8 @@ export async function ensureCompaniesSeeded(supabase: SupabaseClient) {
   const extra = flagOn('ai_feeds')
     ? aiSeeds().filter((s) => !taken.has(board(s)) && !named.has(s.name.toLowerCase()))
     : [];
-  const toInsert = [...COMPANY_SEEDS, ...extra].filter((s) => !byName.has(s.name.toLowerCase()));
+  const more = flagOn('more_sources') ? MORE_ALERT_SEEDS : [];
+  const toInsert = [...COMPANY_SEEDS, ...extra, ...more].filter((s) => !byName.has(s.name.toLowerCase()));
 
   // One row at a time: a seed whose provider needs a newer migration is rejected alone instead of
   // taking every other new seed down with it (a batch insert is all-or-nothing).
@@ -88,4 +90,5 @@ export async function ensureCompaniesSeeded(supabase: SupabaseClient) {
       .eq('id', row.id);
     if (updErr) console.error('[SEED] Update failed for', s.name + ':', updErr.message);
   }
+  return new Set([...existing, ...toInsert].map(board));
 }
