@@ -3,7 +3,7 @@
 One entry per phase: what was checked or fixed, the root cause, the skills and MCP servers used, the test, what is still
 open, and the commit. A commit cannot hold its own hash, so each entry's hash is written in by the commit after it.
 
-## Batch 07 (extension 1.55.0)
+## Batch 07 (extension 1.55.0 to 1.56.0)
 
 ### Setup · 2026-12-21
 
@@ -131,4 +131,10 @@ Each line is what went wrong, its root cause, and the fix.
   `npm run check`: 603 passed. Playwright: 31 passed.
 - Still open: only jobs abroad have their JD read, so a remote job that names no country is not checked. ZERO-DAY
   picks its jobs elsewhere and was not changed.
-- Commit: written in by the next commit.
+- Commit: `611c826`
+
+### Version · 2026-12-21
+
+- Extension 1.55.0 to 1.56.0. Reload it at `chrome://extensions` once no form is answering.
+- Phase 1b, the live check of batch 06 in the owner's Chrome, is not done: remote debugging was never switched on
+  during this run, so SmartRecruiters (CERN), Horizon Industries, Palantir London and Spear Data were not opened.
