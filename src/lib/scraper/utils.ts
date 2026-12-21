@@ -504,6 +504,16 @@ const DEFAULT_TITLE_KEYWORDS = [
   'qa',
   'test engineer',
   'sdet',
+  // AI teams' own titles. "Member of Technical Staff" has none of the words above, so OpenAI's and Anthropic's
+  // engineering roles were dropped before they were stored (found 2026-12-21).
+  'member of technical staff',
+  'technical staff',
+  'mts',
+  'researcher',
+  'llm',
+  'agentic',
+  'genai',
+  'forward deployed',
 ];
 
 /** Keywords used where a source needs a search (Workday, Amazon, Jooble). */

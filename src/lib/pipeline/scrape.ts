@@ -12,6 +12,8 @@ import { jobKey, mapLimit } from '@/lib/scraper/utils';
 import { ALERT_PROVIDERS, BOARD_PROVIDERS } from '@/types';
 import { ensureCompaniesSeeded } from '@/lib/scraper/seed';
 import { upsertJobVectors } from '@/lib/ai/embeddings';
+import { flagOn } from '@/lib/flags';
+import { isAiCompany } from '@/lib/scraper/ai-companies';
 
 export interface CompanyScrapeResult {
   company: string;
@@ -545,7 +547,15 @@ export async function runScrape(
   }
   const companies = all.filter((c) => opts.companyIds?.length || dueForScrape(c));
   // Your alert emails first: in a queue of 3,681 sources they waited their turn and went a day unread (2026-12-07).
-  companies.sort((a, b) => Number(ALERTS.has(b.ats_provider)) - Number(ALERTS.has(a.ats_provider)));
+  // Then the AI companies (ai_feeds flag): a run reads about 300 boards, so the rest wait their turn but these never do.
+  const ai = flagOn('ai_feeds');
+  const rank = (c: CompanyRow) =>
+    ALERTS.has(c.ats_provider)
+      ? 2
+      : ai && isAiCompany({ provider: c.ats_provider, identifier: c.ats_identifier, name: c.name })
+        ? 1
+        : 0;
+  companies.sort((a, b) => rank(b) - rank(a));
 
   const embedBudget = { left: Number(process.env.RADAR_MAX_EMBEDS_PER_RUN || 2000), until: deadline - 25_000 };
   // Read once per run, and only when a job board is scraped in it.

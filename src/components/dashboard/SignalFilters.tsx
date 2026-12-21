@@ -453,6 +453,7 @@ const SORTS: { key: VaultSort; label: string }[] = [
   { key: 'score', label: 'MATCH' },
   { key: 'pay', label: 'PAY' },
   { key: 'newest', label: 'NEWEST' },
+  { key: 'ai', label: 'AI' },
 ];
 
 interface Token {
@@ -512,12 +513,15 @@ export function QueryBar({
   shown,
   total,
   onChange,
+  aiSort = false,
 }: {
   filters: SignalFilters;
   scope: string;
   shown: number;
   total: number;
   onChange: (next: SignalFilters) => void;
+  /** Offer AI FIRST: only when some job in the list is tagged (ai_feeds flag). */
+  aiSort?: boolean;
 }) {
   const command = useMemo(() => filterCommand(filters, scope), [filters, scope]);
   const [now] = useState(() => Date.now());
@@ -537,7 +541,7 @@ export function QueryBar({
             <span className="font-bold tabular-nums text-ink">{shown}</span> OF {total}
           </span>
           <div role="group" aria-label="Sort" className="flex border border-phosphor/20">
-            {SORTS.map((s) => (
+            {SORTS.filter((s) => s.key !== 'ai' || aiSort || filters.sort === 'ai').map((s) => (
               <button
                 key={s.key}
                 type="button"

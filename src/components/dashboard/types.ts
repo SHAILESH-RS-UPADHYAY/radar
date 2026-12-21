@@ -21,6 +21,8 @@ export interface MatchedJob {
   notes: string | null;
   /** Why this job abroad is under MAYBE rather than the main feed (no visa or relocation stated). */
   maybe?: string | null;
+  /** At a company on the AI list, or a role only AI teams have (ai_feeds flag). */
+  ai?: boolean;
   /** The tailored resume that went out with this application (migration 006). */
   resume_version_id: string | null;
   /** Newest thing RADAR learned about this application, e.g. a recruiter reply read from Gmail (migration 006). */

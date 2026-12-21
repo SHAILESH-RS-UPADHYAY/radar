@@ -149,4 +149,39 @@ and deploy result are written in by the commit after it.
   `JSEARCH_API_KEY` was already read. Flag: `jsearch`.
 - Left: the API was never called from here (no key on this machine, by design). The first live run is the real test
   of the answer shape. A place abroad is searched by the words of the query only, without a country code.
+- Commit: `6d93d60`. CI and deploy: success.
+
+## Phase 4 · AI company feeds · 2026-12-21
+
+- Goal: a curated list of AI companies, read first, tagged, and easy to find in Discovery.
+- Built, behind the flag `ai_feeds` (off by default):
+  - `data/ai-companies.json`: 76 companies with their ATS board, where most of the team is, and a source per row.
+    `node scripts/ai-companies.mjs` builds it: a candidate is kept only when its board is in RADAR's own seed list
+    (23, read live already) or in the public board lists of `Riley-Dorrington/job-board-aggregator` (MIT, pinned to
+    commit `1c00b9b`). 25 candidates were found in neither and left out (printed by the script). Companies whose
+    board is a plain word (Runway, Warp, Gamma, Writer, Factory) were left out too, since a list of board names
+    cannot tell them from another company. The JSON is meant to be edited by hand.
+  - Seeding adds the boards RADAR does not read yet, and never changes a company already in the table.
+  - Read order: alert mails first, then AI company boards, then the rest. A run gets through about 300 of 1,572
+    boards, so the AI boards are now read on every run instead of waiting their turn.
+  - Tag: a job is tagged when its board is on the list, when a job board names one of these employers, or when its
+    title is one only AI teams use (member of technical staff, founding, research, applied scientist, LLM, agentic,
+    solutions, forward deployed).
+  - Discovery: an AI lane beside DRAGNET, DREAM and MAYBE, and an AI sort (tagged jobs first, score order inside
+    each group) in Discovery and the Vault. Both are drawn only when some job is tagged, so nothing shows with the
+    flag off. Checked in Playwright's Chromium at 360 and 1366 px on the preview page with mocked data.
+- Root cause fixed without a flag: "Member of Technical Staff" has none of the words the title filter keeps, so
+  OpenAI's and Anthropic's engineering roles were dropped before they were stored. The filter now also keeps member of
+  technical staff, MTS, researcher, LLM, agentic, GenAI and forward deployed. A recorded Ashby answer proves it.
+- Decision: the boost is an order in Discovery, not points on the match score. The score decides what enters the
+  Vault at 80 and what GHOST may apply to, and the owner's rule is that only real 80+ matches go there.
+- Files: `data/ai-companies.json`, `scripts/ai-companies.mjs`, `src/lib/scraper/ai-companies.ts`, `seed.ts`,
+  `scrape.ts`, `utils.ts`, the dashboard route and page, `SignalFilters.tsx`, `src/lib/vault/filters.ts`, `flags.ts`.
+- Skills and MCP: `gh` to read the aggregator repo's licence, last commit and data layout.
+- Tests: `ai-companies.test.ts` (7: list shape, tagging by board and name, roles, the AI sort, seeding only with the
+  flag and never a name twice), one recorded-fixture test in `adapters.test.ts`. `npm run check`: 632 pass. Build:
+  compiles. Playwright: 31 pass.
+- Migrations: none. Env vars: none. Flag: `ai_feeds`.
+- Left: a tag by employer name can miss a company a board spells differently. No one-click "add this company to the
+  list" in the UI; the JSON is edited by hand.
 - Commit and deploy: written in by the next commit.

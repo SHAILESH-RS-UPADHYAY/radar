@@ -1,5 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { COMPANY_SEEDS } from './companies';
+import { aiSeeds } from './ai-companies';
+import { flagOn } from '@/lib/flags';
 
 /**
  * Keeps the companies table in line with COMPANY_SEEDS: inserts missing companies and
@@ -35,7 +37,15 @@ export async function ensureCompaniesSeeded(supabase: SupabaseClient) {
   // First row wins, so a later company with a seed's name never shadows the seed.
   const byName = new Map<string, Row>();
   for (const row of existing) if (!byName.has(row.name.toLowerCase())) byName.set(row.name.toLowerCase(), row);
-  const toInsert = COMPANY_SEEDS.filter((s) => !byName.has(s.name.toLowerCase()));
+  // The AI company list (ai_feeds flag) only adds boards: a company already in the table is never changed by it.
+  const board = (r: { ats_provider: string; ats_identifier: string | null }) =>
+    r.ats_provider + ':' + (r.ats_identifier || '').toLowerCase();
+  const taken = new Set([...existing, ...COMPANY_SEEDS].map(board));
+  const named = new Set(COMPANY_SEEDS.map((s) => s.name.toLowerCase()));
+  const extra = flagOn('ai_feeds')
+    ? aiSeeds().filter((s) => !taken.has(board(s)) && !named.has(s.name.toLowerCase()))
+    : [];
+  const toInsert = [...COMPANY_SEEDS, ...extra].filter((s) => !byName.has(s.name.toLowerCase()));
 
   // One row at a time: a seed whose provider needs a newer migration is rejected alone instead of
   // taking every other new seed down with it (a batch insert is all-or-nothing).

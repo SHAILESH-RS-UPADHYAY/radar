@@ -1,0 +1,610 @@
+[
+  {
+    "name": "Abridge",
+    "ats": "ashby",
+    "slug": "abridge",
+    "careers_url": "https://jobs.ashbyhq.com/abridge",
+    "hq": "US",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/ashby_companies.json (MIT)"
+  },
+  {
+    "name": "Adept",
+    "ats": "greenhouse",
+    "slug": "adept",
+    "careers_url": "https://job-boards.greenhouse.io/adept",
+    "hq": "US",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/greenhouse_companies.json (MIT)"
+  },
+  {
+    "name": "Anthropic",
+    "ats": "greenhouse",
+    "slug": "anthropic",
+    "careers_url": "https://job-boards.greenhouse.io/anthropic",
+    "hq": "US",
+    "source": "RADAR seed list (src/lib/scraper/companies.ts), read on every run"
+  },
+  {
+    "name": "Arize AI",
+    "ats": "greenhouse",
+    "slug": "arizeai",
+    "careers_url": "https://job-boards.greenhouse.io/arizeai",
+    "hq": "US",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/greenhouse_companies.json (MIT)"
+  },
+  {
+    "name": "Baseten",
+    "ats": "ashby",
+    "slug": "baseten",
+    "careers_url": "https://jobs.ashbyhq.com/baseten",
+    "hq": "US",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/ashby_companies.json (MIT)"
+  },
+  {
+    "name": "Black Forest Labs",
+    "ats": "greenhouse",
+    "slug": "blackforestlabs",
+    "careers_url": "https://job-boards.greenhouse.io/blackforestlabs",
+    "hq": "Germany",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/greenhouse_companies.json (MIT)"
+  },
+  {
+    "name": "Braintrust",
+    "ats": "ashby",
+    "slug": "braintrust",
+    "careers_url": "https://jobs.ashbyhq.com/braintrust",
+    "hq": "US",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/ashby_companies.json (MIT)"
+  },
+  {
+    "name": "Cartesia",
+    "ats": "ashby",
+    "slug": "cartesia",
+    "careers_url": "https://jobs.ashbyhq.com/cartesia",
+    "hq": "US",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/ashby_companies.json (MIT)"
+  },
+  {
+    "name": "Cerebras",
+    "ats": "greenhouse",
+    "slug": "cerebrassystems",
+    "careers_url": "https://job-boards.greenhouse.io/cerebrassystems",
+    "hq": "US",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/greenhouse_companies.json (MIT)"
+  },
+  {
+    "name": "Character.AI",
+    "ats": "ashby",
+    "slug": "character",
+    "careers_url": "https://jobs.ashbyhq.com/character",
+    "hq": "US",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/ashby_companies.json (MIT)"
+  },
+  {
+    "name": "Clay",
+    "ats": "ashby",
+    "slug": "claylabs",
+    "careers_url": "https://jobs.ashbyhq.com/claylabs",
+    "hq": "US",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/ashby_companies.json (MIT)"
+  },
+  {
+    "name": "Cognition",
+    "ats": "ashby",
+    "slug": "cognition",
+    "careers_url": "https://jobs.ashbyhq.com/cognition",
+    "hq": "US",
+    "source": "RADAR seed list (src/lib/scraper/companies.ts), read on every run"
+  },
+  {
+    "name": "Cohere",
+    "ats": "ashby",
+    "slug": "cohere",
+    "careers_url": "https://jobs.ashbyhq.com/cohere",
+    "hq": "Canada",
+    "source": "RADAR seed list (src/lib/scraper/companies.ts), read on every run"
+  },
+  {
+    "name": "Composio",
+    "ats": "ashby",
+    "slug": "composio",
+    "careers_url": "https://jobs.ashbyhq.com/composio",
+    "hq": "India",
+    "source": "RADAR seed list (src/lib/scraper/companies.ts), read on every run"
+  },
+  {
+    "name": "CoreWeave",
+    "ats": "greenhouse",
+    "slug": "coreweave",
+    "careers_url": "https://job-boards.greenhouse.io/coreweave",
+    "hq": "US",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/greenhouse_companies.json (MIT)"
+  },
+  {
+    "name": "Crusoe",
+    "ats": "ashby",
+    "slug": "crusoe",
+    "careers_url": "https://jobs.ashbyhq.com/crusoe",
+    "hq": "US",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/ashby_companies.json (MIT)"
+  },
+  {
+    "name": "Cursor",
+    "ats": "ashby",
+    "slug": "cursor",
+    "careers_url": "https://jobs.ashbyhq.com/cursor",
+    "hq": "US",
+    "source": "RADAR seed list (src/lib/scraper/companies.ts), read on every run"
+  },
+  {
+    "name": "Dataiku",
+    "ats": "greenhouse",
+    "slug": "dataiku",
+    "careers_url": "https://job-boards.greenhouse.io/dataiku",
+    "hq": "Global",
+    "source": "RADAR seed list (src/lib/scraper/companies.ts), read on every run"
+  },
+  {
+    "name": "Decagon",
+    "ats": "ashby",
+    "slug": "decagon",
+    "careers_url": "https://jobs.ashbyhq.com/decagon",
+    "hq": "US",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/ashby_companies.json (MIT)"
+  },
+  {
+    "name": "Deepgram",
+    "ats": "ashby",
+    "slug": "deepgram",
+    "careers_url": "https://jobs.ashbyhq.com/deepgram",
+    "hq": "US",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/ashby_companies.json (MIT)"
+  },
+  {
+    "name": "DeepL",
+    "ats": "ashby",
+    "slug": "deepl",
+    "careers_url": "https://jobs.ashbyhq.com/deepl",
+    "hq": "Germany",
+    "source": "RADAR seed list (src/lib/scraper/companies.ts), read on every run"
+  },
+  {
+    "name": "Descript",
+    "ats": "greenhouse",
+    "slug": "descript",
+    "careers_url": "https://job-boards.greenhouse.io/descript",
+    "hq": "US",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/greenhouse_companies.json (MIT)"
+  },
+  {
+    "name": "ElevenLabs",
+    "ats": "ashby",
+    "slug": "elevenlabs",
+    "careers_url": "https://jobs.ashbyhq.com/elevenlabs",
+    "hq": "Global",
+    "source": "RADAR seed list (src/lib/scraper/companies.ts), read on every run"
+  },
+  {
+    "name": "Figure AI",
+    "ats": "greenhouse",
+    "slug": "figureai",
+    "careers_url": "https://job-boards.greenhouse.io/figureai",
+    "hq": "US",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/greenhouse_companies.json (MIT)"
+  },
+  {
+    "name": "Fireworks AI",
+    "ats": "greenhouse",
+    "slug": "fireworksai",
+    "careers_url": "https://job-boards.greenhouse.io/fireworksai",
+    "hq": "US",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/greenhouse_companies.json (MIT)"
+  },
+  {
+    "name": "Glean",
+    "ats": "greenhouse",
+    "slug": "gleanwork",
+    "careers_url": "https://job-boards.greenhouse.io/gleanwork",
+    "hq": "US",
+    "source": "RADAR seed list (src/lib/scraper/companies.ts), read on every run"
+  },
+  {
+    "name": "Google DeepMind",
+    "ats": "greenhouse",
+    "slug": "deepmind",
+    "careers_url": "https://job-boards.greenhouse.io/deepmind",
+    "hq": "UK",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/greenhouse_companies.json (MIT)"
+  },
+  {
+    "name": "Granola",
+    "ats": "ashby",
+    "slug": "granola",
+    "careers_url": "https://jobs.ashbyhq.com/granola",
+    "hq": "UK",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/ashby_companies.json (MIT)"
+  },
+  {
+    "name": "Groq",
+    "ats": "greenhouse",
+    "slug": "groq",
+    "careers_url": "https://job-boards.greenhouse.io/groq",
+    "hq": "US",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/greenhouse_companies.json (MIT)"
+  },
+  {
+    "name": "Harvey",
+    "ats": "ashby",
+    "slug": "harvey",
+    "careers_url": "https://jobs.ashbyhq.com/harvey",
+    "hq": "US",
+    "source": "RADAR seed list (src/lib/scraper/companies.ts), read on every run"
+  },
+  {
+    "name": "Ideogram",
+    "ats": "ashby",
+    "slug": "ideogram",
+    "careers_url": "https://jobs.ashbyhq.com/ideogram",
+    "hq": "Canada",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/ashby_companies.json (MIT)"
+  },
+  {
+    "name": "Imbue",
+    "ats": "greenhouse",
+    "slug": "imbue",
+    "careers_url": "https://job-boards.greenhouse.io/imbue",
+    "hq": "US",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/greenhouse_companies.json (MIT)"
+  },
+  {
+    "name": "Inflection AI",
+    "ats": "greenhouse",
+    "slug": "inflectionai",
+    "careers_url": "https://job-boards.greenhouse.io/inflectionai",
+    "hq": "US",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/greenhouse_companies.json (MIT)"
+  },
+  {
+    "name": "Labelbox",
+    "ats": "greenhouse",
+    "slug": "labelbox",
+    "careers_url": "https://job-boards.greenhouse.io/labelbox",
+    "hq": "US",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/greenhouse_companies.json (MIT)"
+  },
+  {
+    "name": "LangChain",
+    "ats": "ashby",
+    "slug": "langchain",
+    "careers_url": "https://jobs.ashbyhq.com/langchain",
+    "hq": "US",
+    "source": "RADAR seed list (src/lib/scraper/companies.ts), read on every run"
+  },
+  {
+    "name": "Liquid AI",
+    "ats": "ashby",
+    "slug": "liquid-ai",
+    "careers_url": "https://jobs.ashbyhq.com/liquid-ai",
+    "hq": "US",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/ashby_companies.json (MIT)"
+  },
+  {
+    "name": "LlamaIndex",
+    "ats": "ashby",
+    "slug": "llamaindex",
+    "careers_url": "https://jobs.ashbyhq.com/llamaindex",
+    "hq": "US",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/ashby_companies.json (MIT)"
+  },
+  {
+    "name": "Lovable",
+    "ats": "ashby",
+    "slug": "lovable",
+    "careers_url": "https://jobs.ashbyhq.com/lovable",
+    "hq": "Sweden",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/ashby_companies.json (MIT)"
+  },
+  {
+    "name": "Mercor",
+    "ats": "ashby",
+    "slug": "mercor",
+    "careers_url": "https://jobs.ashbyhq.com/mercor",
+    "hq": "US",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/ashby_companies.json (MIT)"
+  },
+  {
+    "name": "Mistral AI",
+    "ats": "lever",
+    "slug": "mistral",
+    "careers_url": "https://jobs.lever.co/mistral",
+    "hq": "France",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/lever_companies.json (MIT)"
+  },
+  {
+    "name": "Modal",
+    "ats": "ashby",
+    "slug": "modal",
+    "careers_url": "https://jobs.ashbyhq.com/modal",
+    "hq": "US",
+    "source": "RADAR seed list (src/lib/scraper/companies.ts), read on every run"
+  },
+  {
+    "name": "Moveworks",
+    "ats": "greenhouse",
+    "slug": "moveworks",
+    "careers_url": "https://job-boards.greenhouse.io/moveworks",
+    "hq": "US",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/greenhouse_companies.json (MIT)"
+  },
+  {
+    "name": "Nomic AI",
+    "ats": "ashby",
+    "slug": "nomic",
+    "careers_url": "https://jobs.ashbyhq.com/nomic",
+    "hq": "US",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/ashby_companies.json (MIT)"
+  },
+  {
+    "name": "Observe.AI",
+    "ats": "greenhouse",
+    "slug": "observeai",
+    "careers_url": "https://job-boards.greenhouse.io/observeai",
+    "hq": "India",
+    "source": "RADAR seed list (src/lib/scraper/companies.ts), read on every run"
+  },
+  {
+    "name": "OpenAI",
+    "ats": "ashby",
+    "slug": "openai",
+    "careers_url": "https://jobs.ashbyhq.com/openai",
+    "hq": "US",
+    "source": "RADAR seed list (src/lib/scraper/companies.ts), read on every run"
+  },
+  {
+    "name": "Perplexity",
+    "ats": "ashby",
+    "slug": "perplexity",
+    "careers_url": "https://jobs.ashbyhq.com/perplexity",
+    "hq": "US",
+    "source": "RADAR seed list (src/lib/scraper/companies.ts), read on every run"
+  },
+  {
+    "name": "Photoroom",
+    "ats": "ashby",
+    "slug": "photoroom",
+    "careers_url": "https://jobs.ashbyhq.com/photoroom",
+    "hq": "France",
+    "source": "RADAR seed list (src/lib/scraper/companies.ts), read on every run"
+  },
+  {
+    "name": "Physical Intelligence",
+    "ats": "ashby",
+    "slug": "physicalintelligence",
+    "careers_url": "https://jobs.ashbyhq.com/physicalintelligence",
+    "hq": "US",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/ashby_companies.json (MIT)"
+  },
+  {
+    "name": "Pika",
+    "ats": "ashby",
+    "slug": "pika",
+    "careers_url": "https://jobs.ashbyhq.com/pika",
+    "hq": "US",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/ashby_companies.json (MIT)"
+  },
+  {
+    "name": "Pinecone",
+    "ats": "ashby",
+    "slug": "pinecone",
+    "careers_url": "https://jobs.ashbyhq.com/pinecone",
+    "hq": "US",
+    "source": "RADAR seed list (src/lib/scraper/companies.ts), read on every run"
+  },
+  {
+    "name": "PolyAI",
+    "ats": "greenhouse",
+    "slug": "polyai",
+    "careers_url": "https://job-boards.greenhouse.io/polyai",
+    "hq": "UK",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/greenhouse_companies.json (MIT)"
+  },
+  {
+    "name": "Poolside",
+    "ats": "ashby",
+    "slug": "poolside",
+    "careers_url": "https://jobs.ashbyhq.com/poolside",
+    "hq": "Global",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/ashby_companies.json (MIT)"
+  },
+  {
+    "name": "Reflection AI",
+    "ats": "ashby",
+    "slug": "reflectionai",
+    "careers_url": "https://jobs.ashbyhq.com/reflectionai",
+    "hq": "US",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/ashby_companies.json (MIT)"
+  },
+  {
+    "name": "Replit",
+    "ats": "ashby",
+    "slug": "replit",
+    "careers_url": "https://jobs.ashbyhq.com/replit",
+    "hq": "US",
+    "source": "RADAR seed list (src/lib/scraper/companies.ts), read on every run"
+  },
+  {
+    "name": "Retell AI",
+    "ats": "ashby",
+    "slug": "retell-ai",
+    "careers_url": "https://jobs.ashbyhq.com/retell-ai",
+    "hq": "US",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/ashby_companies.json (MIT)"
+  },
+  {
+    "name": "Rogo",
+    "ats": "ashby",
+    "slug": "rogo",
+    "careers_url": "https://jobs.ashbyhq.com/rogo",
+    "hq": "US",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/ashby_companies.json (MIT)"
+  },
+  {
+    "name": "SambaNova",
+    "ats": "greenhouse",
+    "slug": "sambanovasystems",
+    "careers_url": "https://job-boards.greenhouse.io/sambanovasystems",
+    "hq": "US",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/greenhouse_companies.json (MIT)"
+  },
+  {
+    "name": "Sarvam AI",
+    "ats": "ashby",
+    "slug": "sarvam",
+    "careers_url": "https://jobs.ashbyhq.com/sarvam",
+    "hq": "India",
+    "source": "RADAR seed list (src/lib/scraper/companies.ts), read on every run"
+  },
+  {
+    "name": "Scale AI",
+    "ats": "greenhouse",
+    "slug": "scaleai",
+    "careers_url": "https://job-boards.greenhouse.io/scaleai",
+    "hq": "US",
+    "source": "RADAR seed list (src/lib/scraper/companies.ts), read on every run"
+  },
+  {
+    "name": "Sierra",
+    "ats": "ashby",
+    "slug": "sierra",
+    "careers_url": "https://jobs.ashbyhq.com/sierra",
+    "hq": "US",
+    "source": "RADAR seed list (src/lib/scraper/companies.ts), read on every run"
+  },
+  {
+    "name": "Snorkel AI",
+    "ats": "greenhouse",
+    "slug": "snorkelai",
+    "careers_url": "https://job-boards.greenhouse.io/snorkelai",
+    "hq": "US",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/greenhouse_companies.json (MIT)"
+  },
+  {
+    "name": "Stability AI",
+    "ats": "greenhouse",
+    "slug": "stabilityai",
+    "careers_url": "https://job-boards.greenhouse.io/stabilityai",
+    "hq": "UK",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/greenhouse_companies.json (MIT)"
+  },
+  {
+    "name": "Suno",
+    "ats": "ashby",
+    "slug": "suno",
+    "careers_url": "https://jobs.ashbyhq.com/suno",
+    "hq": "US",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/ashby_companies.json (MIT)"
+  },
+  {
+    "name": "Synthesia",
+    "ats": "ashby",
+    "slug": "synthesia",
+    "careers_url": "https://jobs.ashbyhq.com/synthesia",
+    "hq": "UK",
+    "source": "RADAR seed list (src/lib/scraper/companies.ts), read on every run"
+  },
+  {
+    "name": "Tavus",
+    "ats": "ashby",
+    "slug": "tavus",
+    "careers_url": "https://jobs.ashbyhq.com/tavus",
+    "hq": "US",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/ashby_companies.json (MIT)"
+  },
+  {
+    "name": "Thinking Machines Lab",
+    "ats": "greenhouse",
+    "slug": "thinkingmachines",
+    "careers_url": "https://job-boards.greenhouse.io/thinkingmachines",
+    "hq": "US",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/greenhouse_companies.json (MIT)"
+  },
+  {
+    "name": "Together AI",
+    "ats": "greenhouse",
+    "slug": "togetherai",
+    "careers_url": "https://job-boards.greenhouse.io/togetherai",
+    "hq": "US",
+    "source": "RADAR seed list (src/lib/scraper/companies.ts), read on every run"
+  },
+  {
+    "name": "Unstructured",
+    "ats": "ashby",
+    "slug": "unstructured",
+    "careers_url": "https://jobs.ashbyhq.com/unstructured",
+    "hq": "US",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/ashby_companies.json (MIT)"
+  },
+  {
+    "name": "Vapi",
+    "ats": "ashby",
+    "slug": "vapi",
+    "careers_url": "https://jobs.ashbyhq.com/vapi",
+    "hq": "US",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/ashby_companies.json (MIT)"
+  },
+  {
+    "name": "Wayve",
+    "ats": "greenhouse",
+    "slug": "wayve",
+    "careers_url": "https://job-boards.greenhouse.io/wayve",
+    "hq": "UK",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/greenhouse_companies.json (MIT)"
+  },
+  {
+    "name": "Weaviate",
+    "ats": "ashby",
+    "slug": "weaviate",
+    "careers_url": "https://jobs.ashbyhq.com/weaviate",
+    "hq": "Global",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/ashby_companies.json (MIT)"
+  },
+  {
+    "name": "Weights & Biases",
+    "ats": "lever",
+    "slug": "wandb",
+    "careers_url": "https://jobs.lever.co/wandb",
+    "hq": "US",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/lever_companies.json (MIT)"
+  },
+  {
+    "name": "Windsurf",
+    "ats": "ashby",
+    "slug": "windsurf",
+    "careers_url": "https://jobs.ashbyhq.com/windsurf",
+    "hq": "US",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/ashby_companies.json (MIT)"
+  },
+  {
+    "name": "World Labs",
+    "ats": "ashby",
+    "slug": "worldlabs",
+    "careers_url": "https://jobs.ashbyhq.com/worldlabs",
+    "hq": "US",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/ashby_companies.json (MIT)"
+  },
+  {
+    "name": "xAI",
+    "ats": "greenhouse",
+    "slug": "xai",
+    "careers_url": "https://job-boards.greenhouse.io/xai",
+    "hq": "US",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/greenhouse_companies.json (MIT)"
+  },
+  {
+    "name": "Yellow.ai",
+    "ats": "lever",
+    "slug": "yellowai",
+    "careers_url": "https://jobs.lever.co/yellowai",
+    "hq": "India",
+    "source": "Riley-Dorrington/job-board-aggregator@1c00b9b data/lever_companies.json (MIT)"
+  }
+]

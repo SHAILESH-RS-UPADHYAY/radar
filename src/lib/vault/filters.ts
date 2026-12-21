@@ -12,7 +12,7 @@ import { ALERT_PROVIDERS, BOARD_PROVIDERS, PER_COMPANY } from '@/types';
 
 export type VaultLane = 'all' | 'dream' | 'startup' | 'growth' | 'mnc' | 'board';
 export type PayFilter = 'any' | 'disclosed' | 'lpa5' | 'lpa10' | 'lpa20';
-export type VaultSort = 'score' | 'pay' | 'newest';
+export type VaultSort = 'score' | 'pay' | 'newest' | 'ai';
 /** Minimum years a posting asks for: 0 (fresher) … 5 (5 or more), or 'none' when it never says. */
 export type ExpBucket = '0' | '1' | '2' | '3' | '4' | '5' | 'none';
 /** Where a job reached RADAR. */
@@ -318,6 +318,8 @@ export function applyFilters(
     return out.sort((a, b) => rank(b) - rank(a));
   }
   if (f.sort === 'newest') return out.sort((a, b) => posted(b) - posted(a));
+  // AI companies and AI roles first, each group in the list's own order (sort is stable).
+  if (f.sort === 'ai') return out.sort((a, b) => Number(!!b.ai) - Number(!!a.ai));
   return out;
 }
 
@@ -427,7 +429,7 @@ export function parseFilters(raw: string | null): SignalFilters {
         PAY_OPTIONS.map((p) => p.key),
         'any',
       ),
-      sort: ok(v.sort, ['score', 'pay', 'newest'] as const, 'score'),
+      sort: ok(v.sort, ['score', 'pay', 'newest', 'ai'] as const, 'score'),
     };
   } catch {
     return DEFAULT_FILTERS;

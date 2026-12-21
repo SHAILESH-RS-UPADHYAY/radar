@@ -194,7 +194,7 @@ function ShowMore({
 const byRecent = (a: MatchedJob, b: MatchedJob) => (b.status_changed_at || '').localeCompare(a.status_changed_at || '');
 
 /** Discovery's lane picker: DRAGNET (every lane at once) is the default, so no lane's jobs sit out of sight. */
-type LaneTab = Section | 'all' | 'maybe';
+type LaneTab = Section | 'all' | 'maybe' | 'ai';
 const SECTIONS: { key: LaneTab; label: string; hint: string }[] = [
   { key: 'all', label: 'DRAGNET', hint: 'every lane at once' },
   { key: 'dream', label: 'DREAM', hint: 'your picked companies' },
@@ -202,6 +202,8 @@ const SECTIONS: { key: LaneTab; label: string; hint: string }[] = [
   { key: 'startup', label: 'STARTUPS', hint: 'early-stage teams' },
   // Jobs abroad whose posting says nothing about a visa or relocation (owner, 2026-12-20): kept out of the feed and GHOST.
   { key: 'maybe', label: 'MAYBE', hint: 'abroad, no visa stated' },
+  // AI companies and AI roles (ai_feeds flag). Shown only when some job is tagged.
+  { key: 'ai', label: 'AI', hint: 'AI companies and AI roles' },
 ];
 /** What each Discovery filter held back, in the words the HIDDEN BY FILTERS panel shows. */
 const HIDDEN_LABELS: Record<string, string> = {
@@ -853,7 +855,14 @@ export default function DashboardPage() {
   const archived = applied.filter((m) => CLOSED_STAGES.includes(m.stage || 'applied'));
   const activeOps = applied.filter((m) => !CLOSED_STAGES.includes(m.stage || 'applied'));
   const laneOf = (key: LaneTab) =>
-    key === 'maybe' ? maybeList : key === 'all' ? available : available.filter((m) => m.section === key);
+    key === 'maybe'
+      ? maybeList
+      : key === 'all'
+        ? available
+        : key === 'ai'
+          ? available.filter((m) => m.ai)
+          : available.filter((m) => m.section === key);
+  const hasAi = loaded.some((m) => m.ai);
   const inLane = [...laneOf(activeTab)].sort(byScore);
   const discovery = applyFilters(inLane, discoveryFilters);
   // Companies whose other roles Discovery holds back, most first, and how often you applied to each.
@@ -1355,7 +1364,7 @@ export default function DashboardPage() {
                 <RouteSwitch value={route} onChange={setRoute} counts={piles(discovery)} />
                 <HudPanel label="LANES" status={available.length + ' NEW'} bodyClassName="p-0">
                   <div className="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-1">
-                    {SECTIONS.map((s) => {
+                    {SECTIONS.filter((s) => s.key !== 'ai' || hasAi).map((s) => {
                       const active = activeTab === s.key;
                       return (
                         <button
@@ -1637,6 +1646,7 @@ export default function DashboardPage() {
                       shown={discoveryShown.length}
                       total={inLane.length}
                       onChange={setDiscoveryFilters}
+                      aiSort={hasAi}
                     />
                   )
                 )}
@@ -1834,6 +1844,7 @@ export default function DashboardPage() {
                     shown={savedShown.length}
                     total={saved.length}
                     onChange={setVaultFilters}
+                    aiSort={hasAi}
                   />
                 )}
 

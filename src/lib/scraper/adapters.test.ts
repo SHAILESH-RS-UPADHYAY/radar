@@ -171,3 +171,41 @@ describe('scrapeTeamtailor', () => {
     expect(job.skills).toEqual(expect.arrayContaining(['typescript', 'postgresql']));
   });
 });
+
+describe('an AI company board (ai_feeds)', () => {
+  // A trimmed Ashby answer in the shape the posting API returns, with the titles AI labs use.
+  it('keeps Member of Technical Staff and research roles, and still drops the ones RADAR never lists', async () => {
+    mockFetch({
+      'api.ashbyhq.com/posting-api/job-board/openai': {
+        jobs: [
+          {
+            id: 'a',
+            title: 'Member of Technical Staff, Inference',
+            jobUrl: 'https://jobs.ashbyhq.com/openai/a',
+            location: 'San Francisco',
+            descriptionPlain: 'CUDA, Python',
+          },
+          {
+            id: 'b',
+            title: 'Research Engineer, Post-Training',
+            jobUrl: 'https://jobs.ashbyhq.com/openai/b',
+            location: 'London',
+            descriptionPlain: 'RL',
+          },
+          {
+            id: 'c',
+            title: 'Account Executive, Enterprise',
+            jobUrl: 'https://jobs.ashbyhq.com/openai/c',
+            location: 'Remote',
+            descriptionPlain: 'Sales',
+          },
+        ],
+      },
+    });
+    const jobs = await scrapeCompany('ashby', 'openai');
+    expect(jobs.map((j) => j.title)).toEqual([
+      'Member of Technical Staff, Inference',
+      'Research Engineer, Post-Training',
+    ]);
+  });
+});

@@ -17,8 +17,18 @@ import { PER_COMPANY, isOpenApplication } from '@/types';
 import { serverError } from '@/lib/api';
 import { abroadOffer, type AbroadOffer } from '@/lib/geo/sponsorship';
 import { abroadPlace, ageDays, bucket, citizensOnly, HIDDEN_BY, type HiddenBy } from '@/lib/discovery/filters';
+import { flagOn } from '@/lib/flags';
+import { isAiCompany, isAiRole } from '@/lib/scraper/ai-companies';
 
 export const dynamic = 'force-dynamic';
+
+/** At a company on the AI list (its board, or the employer a job board names), or a role only AI teams have. */
+const aiJob = (j: any) =>
+  isAiCompany({
+    provider: j.companies?.ats_provider,
+    identifier: j.companies?.ats_identifier,
+    name: j.employer || j.companies?.name,
+  }) || isAiRole(j.title || '');
 
 const NO_ATS = { provider: null, identifier: null, externalId: '' };
 
@@ -212,6 +222,7 @@ export async function GET(req: NextRequest) {
       return 'Unknown company';
     }
   };
+  const aiOn = flagOn('ai_feeds');
   const formatted = once.map((m: any) => ({
     id: m.id,
     score: m.score,
@@ -228,6 +239,7 @@ export async function GET(req: NextRequest) {
     applied_at: m.applied_at ?? (m.status === 'applied' ? m.status_changed_at : null),
     notes: m.notes ?? null,
     maybe: maybe.get(m.id) ?? null,
+    ...(aiOn && aiJob(m.jobs) ? { ai: true } : {}),
     resume_version_id: m.resume_version_id ?? null,
     last_event: null as OpsEvent | null,
     events: [] as OpsEvent[],
