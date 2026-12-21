@@ -775,6 +775,18 @@ const handlers = {
   },
 };
 
+// Your plan and the form fills left today (GET /api/usage). The server counts and refuses; this only shows it.
+// null when RADAR has no plans switched on, you are signed out, or the server is not reachable.
+async function planLeft() {
+  try {
+    const res = await fetch(PROD + '/api/usage', { credentials: 'include', signal: AbortSignal.timeout(4000) });
+    const d = res.ok ? await res.json() : null;
+    return d && d.available ? { plan: d.plan, fills: d.left ? d.left.fill : null } : null;
+  } catch {
+    return null;
+  }
+}
+
 // From the toolbar popup.
 const popupHandlers = {
   async state() {
@@ -786,6 +798,7 @@ const popupHandlers = {
       tabs: Object.entries(all).filter(([k, v]) => k.startsWith('tab:') && v && !v.done).length,
       resume: resume ? resume.name : null,
       version: chrome.runtime.getManifest().version,
+      plan: await planLeft(),
     };
   },
   // REVIEW BEFORE SEND: HACK's fuse starts held, so a form leaves only after someone read it and pressed SEND NOW.

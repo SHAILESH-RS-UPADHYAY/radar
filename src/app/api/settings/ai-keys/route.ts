@@ -5,10 +5,10 @@ import { auth } from '@clerk/nextjs/server';
 import { z } from 'zod';
 import { createServerClient } from '@/lib/supabase/client';
 import { isSchemaMissing } from '@/lib/supabase/errors';
-import { flagOn } from '@/lib/flags';
 import { readBody, serverError } from '@/lib/api';
 import { checkKey, KEY_PROVIDERS, keysReady, last4, sealKey } from '@/lib/ai/keys';
 import { rateLimited } from '@/lib/guard';
+import { flagFor } from '@/lib/user-flags';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,7 +17,8 @@ const Put = z.object({ provider: z.enum(KEY_PROVIDERS), key: z.string().trim().m
 async function ready() {
   const { userId } = await auth();
   if (!userId) return { res: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) };
-  if (!flagOn('byo_keys') || !keysReady()) return { res: NextResponse.json({ available: false }) };
+  if (!(await flagFor(createServerClient(), userId, 'byo_keys')) || !keysReady())
+    return { res: NextResponse.json({ available: false }) };
   return { userId };
 }
 

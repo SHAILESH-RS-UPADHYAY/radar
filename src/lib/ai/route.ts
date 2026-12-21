@@ -4,10 +4,10 @@
 // tailoring. With the flag off, every call uses the server's keys as before.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { flagOn } from '@/lib/flags';
 import { readEnv } from '@/lib/env';
 import { planOf } from '@/lib/plans';
 import { loadKeys } from './keys';
+import { flagFor } from '@/lib/user-flags';
 
 export type KeyProvider = 'gemini' | 'anthropic';
 interface Account {
@@ -28,7 +28,7 @@ export async function withAccount<T>(
   work: () => Promise<T>,
   task?: 'tailor',
 ): Promise<T> {
-  if (!flagOn('byo_keys')) return work();
+  if (!(await flagFor(supabase, userId, 'byo_keys'))) return work();
   const [plan, keys] = await Promise.all([planOf(supabase, userId), loadKeys(supabase, userId)]);
   return store.run({ userId, admin: plan === 'admin', keys, task }, work);
 }

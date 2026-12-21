@@ -272,4 +272,27 @@ and deploy result are written in by the commit after it.
 - Left: the scheduled ZERO-DAY runs (cron) still use the server's keys. Today only the owner runs them; they move
   into `withAccount` when other accounts get ZERO-DAY.
 - Env: `RADAR_KEY_ENC_KEY`, `GEMINI_PAID_API_KEY`. Flag: `byo_keys`.
+- Commit: `a7a9658`. CI and deploy: success.
+
+## Phase 8 · Overclock tier (no payments) · 2026-12-21
+
+- Goal: a higher tier without taking money, granted by the owner.
+- Built (flag `plans`, migrations 038 and 040):
+  - Limits: Overclock gets 60 fills and 300 AI calls a day against free's 10 and 30, and more HACK tabs, saved
+    searches and Scout runs (`src/lib/plans.ts`). OVERCLOCK resume tailoring answers 403 on the free plan.
+  - Settings > CONFIG://00 · PLAN: the plan, meters for fills, AI calls and Scout runs today, and REQUEST
+    OVERCLOCK (`POST /api/plan` stamps `plan_requested_at`; nothing is charged).
+  - `/admin/users` (owner only, 404 for anyone else): every account with a pending request first, its plan
+    (FREE / OVERCLOCK / ADMIN, one click), features switched on for that account alone, and today's use.
+  - Per-account features (`user_profiles.flags`): `flagFor` adds them to `RADAR_FLAGS` for that account. Used by
+    JSearch (its settings, and the daily run starts when any account has it) and by your own AI keys.
+  - Extension 1.57.0: the toolbar popup shows "Plan: FREE · fills left today: 7" from `GET /api/usage`. The server
+    counts and refuses at the limit; the popup only shows it, and shows nothing while plans are off.
+- Migration 040 (not applied): `user_profiles.plan_requested_at`, `user_profiles.flags` with a GIN index.
+  Rollback drops both.
+- Checked: the plan card, the AI keys panel and the accounts page in Playwright's Chromium at 360 and 1366 px with
+  mocked data; no sideways scroll except the Settings page's existing 1 px.
+- Tests: 688 pass (accounts page admin only, plan change, request pinned to the caller, OVERCLOCK held on free,
+  per-account features), SQL test for 040. Playwright extension e2e: 31 pass.
+- Flags: `plans` (and any flag per account from /admin/users).
 - Commit and deploy: written in by the next commit.

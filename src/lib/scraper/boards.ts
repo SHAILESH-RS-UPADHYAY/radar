@@ -17,11 +17,11 @@
 //   indeed_email / linkedin_email / wttj_email / opentrain_email / iimjobs_email / shine_email   your own job-alert emails, through the read-only Gmail link
 
 import { createHash } from 'node:crypto';
+import { anyoneHas } from '@/lib/user-flags';
 import { createServerClient } from '@/lib/supabase/client';
 import { splitList } from '@/lib/resume/profile';
 import { cityAliases } from '@/lib/geo/city-companies';
 import { scrapeAlertEmails } from './alert-email';
-import { flagOn } from '@/lib/flags';
 import { runJsearch, searchWith } from './jsearch';
 import {
   decodeEntities,
@@ -651,7 +651,7 @@ async function scrapeJSearch(): Promise<ScrapedJob[]> {
   }
   // With the jsearch flag on, each account's own terms run inside the daily budget (src/lib/scraper/jsearch.ts).
   // Off, or before migration 036, the fixed city searches below run as they always have.
-  if (flagOn('jsearch')) {
+  if (await anyoneHas(createServerClient(), 'jsearch')) {
     const run = await runJsearch(createServerClient(), searchWith(key));
     if (run.stopped !== 'not set up') {
       console.info(

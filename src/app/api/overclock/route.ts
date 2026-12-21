@@ -9,6 +9,8 @@ import { guard } from '@/lib/guard';
 import { z } from 'zod';
 import { bodyOf } from '@/lib/api';
 import { withAccount } from '@/lib/ai/route';
+import { flagOn } from '@/lib/flags';
+import { planOf } from '@/lib/plans';
 
 // One tailoring call can take a minute or more on a long resume.
 export const maxDuration = 300;
@@ -39,6 +41,9 @@ async function handlePost(req: NextRequest) {
   if (!body || !isUuid(body.matchId)) return fail('Expected { matchId }', 400);
   const limited = await guard(userId, 'ai');
   if (limited) return limited;
+  // OVERCLOCK tailoring is on the Overclock plan (plans flag); the free plan gets the score and form answers.
+  if (flagOn('plans') && (await planOf(createServerClient(), userId)) === 'free')
+    return fail('OVERCLOCK tailoring is on the Overclock plan. Ask for it in Settings.', 403);
 
   try {
     const { view, movedToVault } = await overclockMatch(createServerClient(), userId, body.matchId, {

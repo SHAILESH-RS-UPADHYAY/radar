@@ -2,11 +2,11 @@ import { NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { z } from 'zod';
 import { readBody, serverError } from '@/lib/api';
-import { flagOn } from '@/lib/flags';
 import { JSEARCH, jsearchCaps, jsearchSettings, queriesFor, readSettings } from '@/lib/scraper/jsearch';
 import { createServerClient } from '@/lib/supabase/client';
 import { isSchemaMissing } from '@/lib/supabase/errors';
 import { usedToday } from '@/lib/usage';
+import { flagFor } from '@/lib/user-flags';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,7 +17,7 @@ const keySet = () => !!(process.env.JSEARCH_API_KEY?.trim() || process.env.RAPID
 export async function GET() {
   const { userId } = await auth();
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!flagOn('jsearch')) return hidden();
+  if (!(await flagFor(createServerClient(), userId, 'jsearch'))) return hidden();
   try {
     const supabase = createServerClient();
     const { data, error } = await supabase
@@ -48,7 +48,8 @@ const body = z.object({ enabled: z.boolean(), settings: jsearchSettings });
 export async function PUT(req: Request) {
   const { userId } = await auth();
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!flagOn('jsearch')) return NextResponse.json({ error: 'Not available' }, { status: 404 });
+  if (!(await flagFor(createServerClient(), userId, 'jsearch')))
+    return NextResponse.json({ error: 'Not available' }, { status: 404 });
   const { data, bad } = await readBody(req, body);
   if (bad) return bad;
   const { error } = await createServerClient()

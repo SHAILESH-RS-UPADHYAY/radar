@@ -23,6 +23,7 @@ import { ApplicationKitSection } from '@/components/settings/ApplicationKitSecti
 import { ExtensionAnswers } from '@/components/settings/ExtensionAnswers';
 import { JsearchSource } from '@/components/settings/JsearchSource';
 import { AiKeys } from '@/components/settings/AiKeys';
+import { PlanCard } from '@/components/settings/PlanCard';
 import { ScanConsole, type ScanDone } from '@/components/dashboard/ScanConsole';
 import { isAnywhere, tidyPlaces } from '@/lib/geo/city-companies';
 
@@ -1094,6 +1095,7 @@ export default function SettingsPage() {
 
               <GmailLink onNotice={setNotice} />
               <TargetImport onNotice={setNotice} />
+              <PlanCard onNotice={setNotice} />
               <JsearchSource onNotice={setNotice} />
               <AiKeys onNotice={setNotice} />
 

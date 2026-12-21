@@ -22,6 +22,9 @@ function paint(s) {
   const lines = [
     `Form tabs open: ${s.tabs}`,
     s.resume ? `Resume: ${s.resume}` : 'Resume: none here yet. Open RADAR Settings once.',
+    ...(s.plan
+      ? [`Plan: ${s.plan.plan.toUpperCase()} · fills left today: ${s.plan.fills == null ? 'no limit' : s.plan.fills}`]
+      : []),
   ];
   $('status').replaceChildren(
     ...lines.map((text) => Object.assign(document.createElement('div'), { textContent: text, title: text })),
