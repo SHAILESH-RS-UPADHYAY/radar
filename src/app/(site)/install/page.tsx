@@ -187,6 +187,13 @@ export default function InstallPage() {
             >
               ⤓ DOWNLOAD EXTENSION (.ZIP)
             </a>
+            <p className="mt-4 text-xs leading-relaxed text-dim">
+              Edge: the same zip, loaded at edge://extensions. Firefox 142 or later:{' '}
+              <a href="/radar-extension-firefox.zip" download className="text-phosphor underline">
+                the Firefox zip
+              </a>
+              , loaded at about:debugging → This Firefox → Load Temporary Add-on (it stays until Firefox restarts).
+            </p>
           </HudPanel>
           <ul className="mt-8 grid grid-cols-3 border border-phosphor/15 font-mono text-[10px] tracking-[0.2em]">
             {[

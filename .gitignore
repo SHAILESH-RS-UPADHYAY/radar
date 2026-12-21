@@ -47,6 +47,7 @@ TRACKER.md
 
 # built from extension/ by scripts/zip-extension.mjs
 /public/radar-extension.zip
+/public/radar-extension-firefox.zip
 .playwright-mcp/
 
 .vercel

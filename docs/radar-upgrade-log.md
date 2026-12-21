@@ -373,4 +373,31 @@ and deploy result are written in by the commit after it.
   with no guests and no send call, once per mail, nothing without scopes or flag). Playwright extension e2e: 31 pass.
 - Server steps: add the two scopes to the OAuth consent screen in Google Cloud, then turn on `mail_drafts`.
 - Env: `RADAR_TIME_ZONE`. Flag: `mail_drafts`.
+- Commit: `9940f8c`. CI and deploy: success.
+
+## Phase 12 · Phone and other browsers · 2026-12-21
+
+- Goal: RADAR usable from a phone, and the extension in Edge and Firefox. No store, no store account.
+- Found: RADAR was already a PWA (manifest, `public/sw.js` with an offline page, the install button with
+  `beforeinstallprompt`). Serwist was not added: the service worker is 12 lines that keep jobs live and only serve
+  the offline page, and `@serwist/next` would add a build-time dependency for the same thing.
+- Built:
+  - Web Share Target: `share_target` in `src/app/manifest.ts` → `/share`, which takes the first link from what was
+    shared, finds your match whose apply or resolved link starts with it, and opens Assist (or says RADAR has no
+    match yet).
+  - Assist `/assist/<match id>`: the answers `/api/apply/prepare` gives for the job's form (instant fill, no AI
+    draft), each with COPY, the cover letter, OPEN THE FORM, and a bookmarklet that opens Assist for the job page
+    you are on (it sends only the page address; it fills nothing).
+  - Extension 1.59.0: under 480 px the panel is a sheet across the bottom, at most 60% of the screen; it still moves
+    up past Submit and folds. Two log lines built with DOM nodes in place of innerHTML (Mozilla's linter flagged
+    them).
+  - `scripts/zip-extension.mjs` writes `public/radar-extension.zip` (Chrome and Edge) and
+    `public/radar-extension-firefox.zip` (background script in place of the service worker, add-on id
+    `radar@radar-jobs.tech`, Firefox 142+, data-collection declaration). `web-ext@10.10.0 lint` (Mozilla, MPL-2.0,
+    run with npx, not installed): 0 errors, 0 warnings. /install links the Firefox zip.
+  - `docs/mobile-install.md`: install on each platform, share, Assist, the three browsers.
+- Checked: Assist and the Scout inbox at 360 and 1366 px, no sideways scroll; a new Playwright test opens the panel
+  at 390 x 780 and checks it spans the width at the bottom within 60% of the height.
+- Tests: 715 pass. Playwright extension e2e: 32 pass (one new).
+- Left: Firefox keeps a temporary add-on only until it restarts; a signed build needs an add-ons account.
 - Commit and deploy: written in by the next commit.

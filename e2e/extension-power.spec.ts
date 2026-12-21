@@ -658,6 +658,24 @@ test('a panel left in its corner stays there when the window is resized or its t
   expect(await gaps()).toEqual(corner);
 });
 
+test('on a phone-width window the panel is a sheet across the bottom', async () => {
+  const { job } = await hack(`${NAME}<input type="file" id="resume">`, [ME]);
+  await job.setViewportSize({ width: 390, height: 780 });
+  const sheet = () =>
+    job.evaluate(() => {
+      const hud = document.querySelector('[data-radar-hud]')?.shadowRoot?.querySelector('.hud');
+      if (!hud) return null;
+      const r = hud.getBoundingClientRect();
+      return {
+        left: Math.round(r.left),
+        width: Math.round(r.width),
+        low: r.bottom > innerHeight - 40,
+        short: r.height <= innerHeight * 0.6 + 1,
+      };
+    });
+  await expect.poll(sheet, { timeout: 15_000 }).toEqual({ left: 0, width: 390, low: true, short: true });
+});
+
 const hackSr = async (opts: { history?: boolean; parsed?: boolean }, packet: object = {}) => {
   const radar = await visit(RADAR_DASHBOARD);
   await listen(radar);

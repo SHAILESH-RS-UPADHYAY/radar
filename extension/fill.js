@@ -1938,6 +1938,11 @@
         78%{transform:scale(.02,.008);filter:brightness(4);opacity:1}
         100%{transform:scale(0,0);filter:brightness(5);opacity:0}}
       @keyframes flash{0%,30%{opacity:0}55%{opacity:1}100%{opacity:0}}
+      /* A phone-width window: the panel is a sheet across the bottom, at most 60% of the screen high. It still moves up
+         past the page's Submit, and folds to its title bar. */
+      @media (max-width:480px){:host{left:0!important;right:0!important}
+        .hud,.hud.closed{width:100vw;max-width:100vw;max-height:min(60vh,calc(100vh - var(--top,16px) - 16px));
+          border-left:0;border-right:0;border-radius:14px 14px 0 0}}
       @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
     </style>
     <section class="hud" role="status" aria-live="polite">
@@ -2285,7 +2290,8 @@
         Object.assign(lastLine, { key, at: Date.now() });
         const line = document.createElement('div');
         line.className = 'line';
-        line.innerHTML = `<span class="tag">[${tag}]</span> <span class="${tone}"></span>`;
+        line.append(Object.assign(document.createElement('span'), { className: 'tag', textContent: `[${tag}]` }), ' ');
+        line.append(Object.assign(document.createElement('span'), { className: tone }));
         $('.log').appendChild(line);
         $('.log').scrollTop = $('.log').scrollHeight;
         const out = line.lastElementChild;
@@ -2301,7 +2307,8 @@
       live(tag, text, tone = 'ai') {
         const line = document.createElement('div');
         line.className = 'line';
-        line.innerHTML = `<span class="tag">[${tag}]</span> <span></span>`;
+        line.append(Object.assign(document.createElement('span'), { className: 'tag', textContent: `[${tag}]` }), ' ');
+        line.append(document.createElement('span'));
         $('.log').appendChild(line);
         $('.log').scrollTop = $('.log').scrollHeight;
         const set = (t, k = tone) => {
