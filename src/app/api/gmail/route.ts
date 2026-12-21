@@ -7,6 +7,8 @@ import { ALERT_PROVIDERS, alertReadOn, type AlertReadState } from '@/lib/scraper
 import { runScrape } from '@/lib/pipeline/scrape';
 import { matchUser } from '@/lib/pipeline/match';
 import { serverError } from '@/lib/api';
+import { flagFor } from '@/lib/user-flags';
+import { canWrite } from '@/lib/integrations/mail-drafts';
 
 // SYNC NOW reads replies, reads the alert emails and scores what they brought: up to a couple of minutes.
 export const maxDuration = 150;
@@ -59,6 +61,14 @@ async function alertStatus(link: { connected_at: string; last_error: string | nu
 }
 
 // GET — link status for Settings, with what each job-alert source brought. `ready` is false until migration 006.
+// Reply drafts and calendar holds (flag mail_drafts): null when off; `on` once the grant holds the write scopes.
+async function draftsStatus(userId: string) {
+  const supabase = createServerClient();
+  if (!(await flagFor(supabase, userId, 'mail_drafts'))) return null;
+  const { data, error } = await supabase.from('gmail_links').select('scopes').eq('user_id', userId).maybeSingle();
+  return error ? null : { on: canWrite(data?.scopes) };
+}
+
 export async function GET() {
   const { userId } = await auth();
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -77,6 +87,7 @@ export async function GET() {
     ready: !error,
     link: link ?? null,
     alerts: link ? await alertStatus(link) : [],
+    drafts: link ? await draftsStatus(userId) : null,
   });
 }
 

@@ -349,4 +349,28 @@ and deploy result are written in by the commit after it.
   flag off, before the migration), SQL test for 042. Playwright extension e2e: 31 pass.
 - Left: no link to /scout in the dashboard header yet (open it by URL, or from the digest in C2 · OPS).
 - Env: `RADAR_SCOUT_EVERY_H`. Flag: `scout`.
+- Commit: `705ddc6`. CI and deploy: success.
+
+## Phase 11 · Gmail reply drafts and calendar holds · 2026-12-21
+
+- Goal: when an interview mail arrives, a reply is waiting in Gmail Drafts and the time is held on the calendar.
+  Nothing is ever sent.
+- Built (flag `mail_drafts`, migration 043):
+  - Settings > GMAIL_LINK: a REPLY DRAFTS box with CONNECT DRAFTS (`/api/gmail/connect?write=1`), which asks Google
+    for `gmail.compose` and `calendar.events` on top of the read scope. The normal CONNECT GMAIL asks for the same
+    read-only scope as before, so the live consent screen is unchanged until the owner adds the two scopes.
+  - The callback keeps the scopes Google granted (`gmail_links.scopes`).
+  - In the Gmail sync, for each new mail read as an interview: a short plain reply in the mail's thread, saved as a
+    draft (`users/me/drafts`, never `send`), and, when the mail names a date and time, a one-hour tentative event with
+    no guests (`sendUpdates=none`), titled "Interview · company (tentative)" and noting to check the time in the
+    mail. Each mail is handled once (ops_events `draft:<id>` and `hold:<id>`), and both show in C2 · OPS.
+  - `meetingTime()` reads "23 Dec 2026 at 3:30 PM", "December 24, 2026, 15:00", "2026-12-28 11:00",
+    "05/01/2027 10 am" (day first) and dates without a year; a number without am/pm or minutes is not a time.
+- Decisions: the marker is written before Google is called, so a failed call is not retried (no double drafts).
+  The time zone is `RADAR_TIME_ZONE` (default Asia/Kolkata) as mails rarely state one in a parseable way.
+- Migration 043 (not applied): `gmail_links.scopes`. Rollback drops the column; drafts and events already made stay.
+- Tests: 714 pass (time reading, draft headers, write scopes only behind the button, draft plus tentative hold
+  with no guests and no send call, once per mail, nothing without scopes or flag). Playwright extension e2e: 31 pass.
+- Server steps: add the two scopes to the OAuth consent screen in Google Cloud, then turn on `mail_drafts`.
+- Env: `RADAR_TIME_ZONE`. Flag: `mail_drafts`.
 - Commit and deploy: written in by the next commit.

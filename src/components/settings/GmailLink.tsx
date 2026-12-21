@@ -21,6 +21,7 @@ interface GmailStatus {
   configured: boolean;
   ready: boolean;
   link: { email: string; connected_at: string; last_synced_at: string | null; last_error: string | null } | null;
+  drafts?: { on: boolean } | null;
   alerts: AlertSource[];
 }
 
@@ -176,6 +177,26 @@ export function GmailLink({ onNotice }: { onNotice: (n: Notice) => void }) {
               notifications).
             </p>
           </div>
+
+          {status.drafts && (
+            <div className="border border-phosphor/15 px-3 py-3">
+              <p className="font-mono text-[10px] font-bold tracking-[0.28em] text-phosphor/75">
+                REPLY DRAFTS · {status.drafts.on ? 'ON' : 'OFF'}
+              </p>
+              <p className="mt-1 text-[11.5px] leading-relaxed text-dim">
+                For an interview mail, RADAR writes a short reply into your Gmail Drafts and, when the mail names a
+                time, adds a tentative hold to your calendar. It never sends the reply and never invites anyone.
+              </p>
+              {!status.drafts.on && (
+                <a
+                  href="/api/gmail/connect?write=1"
+                  className={button + ' mt-3 inline-block border-phosphor/50 text-phosphor hover:bg-phosphor/10'}
+                >
+                  CONNECT DRAFTS
+                </a>
+              )}
+            </div>
+          )}
 
           <div className="flex flex-wrap gap-2">
             <button

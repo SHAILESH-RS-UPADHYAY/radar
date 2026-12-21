@@ -9,6 +9,7 @@ export const FLAGS = [
   'byo_keys',
   'answer_memory',
   'scout',
+  'mail_drafts',
 ] as const;
 export type Flag = (typeof FLAGS)[number];
 

@@ -16,6 +16,8 @@ import { companyKey, htmlToText } from '@/lib/scraper/utils';
 import { findsCompanyId } from '@/lib/apply/adopt';
 import { appliedTo, COMMON_FIRST, MAIL_JOB_URL, roleCore, words } from '@/lib/apply/applied';
 import type { Stage } from '@/types';
+import { draftForInterview } from './mail-drafts';
+import { flagOn } from '@/lib/flags';
 
 const SCOPES = ['https://www.googleapis.com/auth/gmail.readonly', 'openid', 'email'];
 const GMAIL = 'https://gmail.googleapis.com/gmail/v1/users/me';
@@ -66,12 +68,22 @@ export function gmailConfig(): GmailConfig | null {
   return { clientId, clientSecret, tokenKey, redirectUri: SITE_URL + '/api/gmail/callback' };
 }
 
-export function authUrl(cfg: GmailConfig, state: string): string {
+/**
+ * Asked for only by the explicit CONNECT DRAFTS button (flag mail_drafts): write a Gmail draft (never send) and add a
+ * tentative event to your calendar. Google shows them on the consent screen only after the owner adds them to the
+ * OAuth client (server steps).
+ */
+export const WRITE_SCOPES = [
+  'https://www.googleapis.com/auth/gmail.compose',
+  'https://www.googleapis.com/auth/calendar.events',
+];
+
+export function authUrl(cfg: GmailConfig, state: string, write = false): string {
   const params = new URLSearchParams({
     client_id: cfg.clientId,
     redirect_uri: cfg.redirectUri,
     response_type: 'code',
-    scope: SCOPES.join(' '),
+    scope: [...SCOPES, ...(write ? WRITE_SCOPES : [])].join(' '),
     access_type: 'offline',
     prompt: 'consent',
     include_granted_scopes: 'true',
@@ -93,6 +105,8 @@ async function tokenRequest(body: Record<string, string>) {
     expires_in?: number;
     /** Seconds until Google ends the link itself; absent on a link that lasts. */
     refresh_token_expires_in?: number;
+    /** The scopes this grant holds, space separated. */
+    scope?: string;
     error?: string;
     error_description?: string;
   };
@@ -213,6 +227,7 @@ export interface MessagePart {
 
 export interface GmailMessage {
   id: string;
+  threadId?: string;
   internalDate?: string;
   snippet?: string;
   payload?: MessagePart;
@@ -687,6 +702,10 @@ export async function syncGmail(supabase: SupabaseClient, userId: string): Promi
     const done = new Set((seen || []).map((e) => e.external_id));
 
     const result = { ...EMPTY, scanned: ids.length };
+    // The write scopes (migration 043), read apart so a database without the column still syncs.
+    const { data: grant } = flagOn('mail_drafts')
+      ? await supabase.from('gmail_links').select('scopes').eq('user_id', userId).maybeSingle()
+      : { data: null };
     // Oldest first, so "received" opens an application before its later rejection moves it.
     for (const id of ids.filter((x) => !done.has(x)).reverse()) {
       const msg = await getMessage(accessToken, id);
@@ -741,6 +760,21 @@ export async function syncGmail(supabase: SupabaseClient, userId: string): Promi
         },
         { onConflict: 'user_id,external_id', ignoreDuplicates: true },
       );
+      if (kind === 'interview' && grant)
+        await draftForInterview(
+          supabase,
+          userId,
+          accessToken,
+          msg,
+          {
+            subject,
+            body,
+            company: app.company ?? null,
+            matchId: app.id,
+            at,
+          },
+          grant.scopes,
+        );
     }
     return finish(result);
   } catch (err) {

@@ -65,6 +65,14 @@ export async function GET(req: NextRequest) {
       console.error('[GMAIL] saving link failed:', error.message);
       return back(isSchemaMissing(error) ? 'needs-migration' : 'failed');
     }
+    // Which scopes this grant holds (migration 043): drafts and calendar holds need the write ones.
+    if (tokens.scope) {
+      const { error: e } = await createServerClient()
+        .from('gmail_links')
+        .update({ scopes: tokens.scope.split(' ') })
+        .eq('user_id', userId);
+      if (e && !isSchemaMissing(e)) console.error('[GMAIL] scopes not kept:', e.message);
+    }
     if (tokens.refresh_token_expires_in)
       console.warn('[GMAIL]', userId, 'Google ends this link in', tokens.refresh_token_expires_in, 'seconds');
     return back('connected');
