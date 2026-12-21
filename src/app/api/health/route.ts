@@ -56,7 +56,7 @@ export async function GET() {
       .select('synced_at')
       .eq('source', 'scout_worker')
       .maybeSingle();
-    const every = Math.max(1, Number(process.env.RADAR_SCOUT_EVERY_H || 6)) * 3600_000;
+    const every = Math.max(1, Number(process.env.RADAR_SCOUT_EVERY_H) || 6) * 3600_000;
     if (data?.synced_at)
       scout = { lastRunAt: data.synced_at, stale: Date.now() - Date.parse(data.synced_at) > 2 * every };
   }

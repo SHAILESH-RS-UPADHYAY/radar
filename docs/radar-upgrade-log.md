@@ -1,4 +1,4 @@
-# RADAR upgrade log (batch 08)
+# RADAR upgrade log (batches 08 and 09)
 
 One entry per phase. The plan is `docs/radar-upgrade-plan.md`. A commit cannot hold its own hash, so each entry's hash
 and deploy result are written in by the commit after it.
@@ -469,3 +469,65 @@ Nothing below has been done on the server. In this order:
 6. Flags in `RADAR_FLAGS`, one at a time (or per account from /admin/users): `plans`, `ai_feeds`, `more_sources`,
    `board_import`, `jsearch`, `byo_keys`, `answer_memory`, `scout`, `mail_drafts`.
 7. Reload the extension (1.60.0) once no form is answering.
+
+## Batch 09 · Recon · 2026-12-22
+
+Recon is the product name; scout stays the internal name so live DB, flags and the server worker don't change.
+Kept as `scout`: the tables `saved_searches` and `scout_items` and their columns, migration `042_scout.sql`, the
+`scout` flag in `RADAR_FLAGS` and /admin/users, the plan limit and usage key `scout`, the pm2 app `radar-scout`,
+`scripts/scout.ts`, `RADAR_SCOUT_EVERY_H`, the `scout` field in `/api/health` and the `[SCOUT]` log prefix.
+Migrations 035 to 044 are applied on the live database (owner, 2026-12-22); this batch adds none and edits none.
+
+## Phase 0 · the worker would not start on the server · 2026-12-22
+
+- Bug: `pm2 start ecosystem.config.js --only radar-scout` failed with "Script not found:
+  /home/ubuntu/apps/radar/node_modules/.bin/tsx".
+- Root cause: the pm2 entry ran `node_modules/.bin/tsx`, but `tsx` was never in `package.json`. The worker's own
+  comments said to run it with `npx tsx`, which downloads tsx on the fly, so nothing local showed the gap, and no
+  check started the pm2 entry. The server installs with `npm ci --include=dev` (devDependencies included) on Node
+  24.24.0 with pm2 7.1.4 (read from the deploy log); `npm ci` installs only what the lock file lists, so
+  `.bin/tsx` never existed there.
+- Options tested:
+  - Node's own TypeScript run (c): fails. `@/lib/...` imports end in `ERR_MODULE_NOT_FOUND`. The Node 24 docs
+    (Context7) confirm it: Node ignores tsconfig `paths`, wants a file extension on every import (the repo writes
+    none), and refuses parameter properties without `--experimental-transform-types` (`src/lib/env.ts` has one).
+  - esbuild bundle (b): works, but adds a build step, an output file that can go stale, and esbuild as a direct
+    dependency, for a worker of ten small files.
+  - tsx (a): chosen. Smallest change, runs the same source as git, reads the `@/` paths from tsconfig.json.
+- Fix:
+  - `tsx` 4.23.16 (MIT, privatenumber/tsx, published 2026-12-12; its only dependency is esbuild, already in the
+    tree) added under `dependencies`, not devDependencies: the worker needs it at run time, and the server would
+    break again if the install ever dropped `--include=dev`.
+  - `ecosystem.config.js`: one node process, `interpreter: 'node'` with `--env-file=.env.production --import tsx`,
+    script `scripts/scout.ts`. The old entry started the tsx CLI, which starts a second node process and relays
+    signals to it; now pm2 holds the real worker's pid. The interpreter is set on purpose: left out, pm2 7.1.4 runs
+    a `.ts` file with bun or with Node's type stripping (read in its `lib/Common.js`), and neither reads `@/`.
+    `.env.production` is loaded exactly as before.
+  - `scripts/scout.ts`: pm2's fork container loads the script with `require()` (its `ProcessContainerFork.js`),
+    where top-level `await` is not allowed, so the loop now runs in `main()`. A stop signal now wakes the wait at
+    once (it used to wait up to 5 s). New `--dry-run`: loads every module and the settings, touches no database,
+    exits 0. `RADAR_SCOUT_EVERY_H=abc` used to make the wait NaN and start runs back to back; now it falls back to
+    6 h, and `/api/health` reads it the same way for its stale check.
+  - `scripts/check-workers.mjs`: for every app in `ecosystem.config.js`, the script exists and the same
+    interpreter with the same flags runs it with `--dry-run` and exits 0. CI runs it right after `npm ci`; the
+    deploy runs it after the build and before any restart, so a worker that cannot start rolls the deploy back.
+    Without `.env.production` (CI) it drops only that flag.
+  - `deploy.yml`: after `pm2 restart radar`, `radar-scout` is restarted onto the new code only if
+    `pm2 describe radar-scout` finds it (exit 1 when missing, read in pm2's `lib/API.js`); a server where it was
+    never started is left alone and the deploy stays green. A rollback restarts it onto the old code the same way.
+  - `ci.yml`: Node 20 to 24, the server's version.
+- Checked:
+  - The check fails on the old bug (script not found) and on a broken import; passes otherwise.
+  - In a `node:24-slim` container (Node 24.24.0, pm2 7.1.4, fresh `npm ci`), with a throwaway `.env.production`
+    pointing at a closed port, so no real database:
+    - the check passes with and without `.env.production`;
+    - the deploy's restart step leaves a never-started worker alone;
+    - `pm2 start ecosystem.config.js --only radar-scout` comes up `online` with node args
+      `--env-file=.env.production --import tsx`;
+    - `pm2 restart` and `pm2 stop` end with "exited with code [0] via signal [SIGINT]", and the log shows
+      `[SCOUT] SIGINT: stopping` and `[SCOUT] stopped`.
+  - Signals outside pm2: SIGINT or SIGTERM while waiting, exit 0 in about 110 ms; during a run, the run ends first
+    (here 9.4 s, Supabase retrying a closed port), then exit 0. A run longer than pm2's 10 s `kill_timeout` is
+    killed; every write in a run is an upsert, so the next run repeats it.
+- Gates: `npm run check` 721 tests pass, lint 0 errors (2 old warnings), build OK, Playwright extension e2e 32 pass.
+- Not done: the worker was not started on the server (owner's step, in the batch's server steps).

@@ -60,12 +60,20 @@ jobs:
             build() {
               npm ci --include=dev --no-audit --no-fund && npm run build
             }
+            # The Recon worker (pm2 app radar-scout) is started by hand once. After that every deploy and rollback
+            # restarts it onto the code it just built; a server where it was never started is left alone.
+            restart_scout() {
+              if pm2 describe radar-scout >/dev/null 2>&1; then
+                pm2 restart radar-scout || echo "::warning::radar-scout restart failed: see pm2 logs radar-scout"
+              fi
+            }
             # Always ends red. A rollback whose own build fails still restarts pm2 and says so.
             rollback() {
               echo "::error::$1, rolling back to $PREV"
               git reset --hard "$PREV"
               build || echo "::error::rollback build of $PREV failed too: the server needs a look"
               pm2 restart radar --update-env || echo "::error::pm2 restart after rollback failed"
+              restart_scout
               exit 1
             }
 
@@ -82,8 +90,11 @@ jobs:
             echo "building $(git rev-parse --short HEAD): $(git log -1 --format=%s)"
 
             build || rollback "install or build failed"
+            # Every app in ecosystem.config.js loads and exits 0 with --dry-run, with .env.production, before anything restarts.
+            node scripts/check-workers.mjs || rollback "worker check failed"
 
             pm2 restart radar --update-env || rollback "pm2 restart failed"
+            restart_scout
             sleep 8
             # The first request after a restart can be slow: up to 10 tries, 3 s apart, before calling it broken.
             STATUS=000

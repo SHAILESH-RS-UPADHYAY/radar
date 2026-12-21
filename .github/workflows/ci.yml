@@ -11,9 +11,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          # The server runs Node 24.
+          node-version: '24'
           cache: npm
       - run: npm ci
+      # The pm2 workers in ecosystem.config.js start the way pm2 starts them (scripts/check-workers.mjs).
+      - run: node scripts/check-workers.mjs
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run test
