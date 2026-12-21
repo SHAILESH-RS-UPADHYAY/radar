@@ -687,6 +687,17 @@
     return text;
   };
 
+  /** The suggestions a search-and-pick box shows now. */
+  function comboOptions(input) {
+    const listId = input.getAttribute('aria-controls') || input.getAttribute('aria-owns');
+    // SmartRecruiters' City box keeps its list in the shadow root around the input's own, and each option in two
+    // more: look outward for the list, and inward for its options.
+    let list = null;
+    for (let root = input.getRootNode(); listId && !list && root; root = root.host && root.host.getRootNode())
+      list = root.getElementById ? root.getElementById(listId) : null;
+    return deepAll(list || document, OPTION_SEL).filter(visible);
+  }
+
   async function pickCombo(input, wanted, loose, strict) {
     // A list needs the cursor: it waits until you have stopped typing elsewhere.
     for (let i = 0; i < 40 && userBusy(); i++) await sleep(500);
@@ -695,15 +706,7 @@
     // norm() leaves only [a-z0-9 ], so w needs no escaping.
     const word = new RegExp('(^|[^a-z0-9])' + w + '($|[^a-z0-9])');
     const tokens = w.split(' ').filter((t) => t.length > 2);
-    const optionsNow = () => {
-      const listId = input.getAttribute('aria-controls') || input.getAttribute('aria-owns');
-      // SmartRecruiters' City box keeps its list in the shadow root around the input's own, and each option in two
-      // more: look outward for the list, and inward for its options.
-      let list = null;
-      for (let root = input.getRootNode(); listId && !list && root; root = root.host && root.host.getRootNode())
-        list = root.getElementById ? root.getElementById(listId) : null;
-      return deepAll(list || document, OPTION_SEL).filter(visible);
-    };
+    const optionsNow = () => comboOptions(input);
     // Best option by meaning: exact, then whole word, then most of the answer's words ("Yes, I am authorized" ~ "Yes").
     const best = (options, i) => {
       const t = (o) => norm(optionText(o));
@@ -1287,35 +1290,169 @@
     return n;
   }
 
+  // =====================================================================================================
+  // SmartRecruiters' Experience and Education: whole entries from your resume, typed into the page's own entry form
+  // (Add, the fields, the month picker, Save), one at a time. An entry the page already shows is left as it is, and
+  // nothing is ever deleted.
+  // =====================================================================================================
+
+  const MONTH_NAMES = 'january february march april may june july august september october november december'.split(
+    ' ',
+  );
+  const innerButton = (b) => (b && b.shadowRoot && b.shadowRoot.querySelector('button')) || b;
+  const ENTRY_FORM = 'oc-experience-edit-form, oc-education-edit-form';
+  const entryFormOpen = () => deepAll(document, ENTRY_FORM).some(visible);
+  // One try per entry: a form RADAR could not save is left open for you, never started again.
+  const historyTried = new Set();
+  const historySaid = new Set();
+
+  /** Type into one of the entry form's search boxes and click the first suggestion `wants` accepts. */
+  async function pickSuggestion(input, text, wants) {
+    if (!userBusy()) input.focus({ preventScroll: true });
+    setValue(input, text);
+    for (let i = 0; i < 30; i++) {
+      await sleep(100);
+      const hit = comboOptions(input).find((o) => wants(optionText(o).trim()));
+      if (!hit) continue;
+      hit.scrollIntoView({ block: 'nearest' });
+      clickLike(hit);
+      await sleep(250);
+      return true;
+    }
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true, composed: true }));
+    return false;
+  }
+
+  /** The entry form's month picker ("2026-06"): its year arrows until the year shows, then the month. */
+  async function pickMonth(form, label, yearMonth) {
+    const [year, month] = String(yearMonth).split('-').map(Number);
+    const box = deepAll(form, 'input').find((i) => norm(i.getAttribute('aria-label')) === label && i.type === 'text');
+    if (!box || !year || !month) return false;
+    if (box.value) return true;
+    const root = box.getRootNode();
+    const dialog = () => [...root.querySelectorAll('[role="dialog"]')].find(visible);
+    if (!dialog()) {
+      if (!userBusy()) box.focus({ preventScroll: true });
+      clickLike(box);
+    }
+    for (let i = 0; i < 20 && !dialog(); i++) await sleep(100);
+    const open = dialog();
+    if (!open) return false;
+    const cells = () => [...open.querySelectorAll('[role="gridcell"]')];
+    const shown = () => Number((/(\d{4})\s*$/.exec((cells()[0] || open).getAttribute('aria-label') || '') || [])[1]);
+    for (let i = 0; i < 80 && shown() !== year; i++) {
+      const arrow = open.querySelector(`[aria-label="${shown() > year ? 'Previous' : 'Next'} year"]`);
+      if (!arrow) return false;
+      clickLike(arrow);
+      await sleep(120);
+    }
+    const cell = cells().find((c) =>
+      (c.getAttribute('aria-label') || '').toLowerCase().startsWith(MONTH_NAMES[month - 1]),
+    );
+    if (shown() !== year || !cell) return false;
+    clickLike(cell);
+    await sleep(300);
+    return !!box.value;
+  }
+
+  /** One entry into an open entry form. A box that already holds something keeps it. */
+  async function fillEntry(form, e) {
+    const box = (re) =>
+      deepAll(form, 'input, textarea').find(
+        (i) =>
+          !['checkbox', 'number'].includes(i.type) &&
+          visible(i) &&
+          re.test(norm(hostLabel(i) || i.getAttribute('aria-label'))),
+      );
+    const write = async (re, value, place) => {
+      const el = box(re);
+      if (!el || !value || el.value.trim()) return;
+      const listed = el.getAttribute('role') === 'combobox' || el.getAttribute('aria-autocomplete') === 'list';
+      if (!listed) setValue(el, value);
+      else if (place) {
+        // A place is only ever one from the list ("Mohali, Punjab, India"), in this country unless the list has none.
+        const from = (t) => norm(t).startsWith(norm(value) + ' ');
+        const picked =
+          (await pickSuggestion(el, value, (t) => from(t) && /\bindia$/i.test(t))) ||
+          (await pickSuggestion(el, value, from));
+        if (!picked) setValue(el, '');
+      }
+      // A title, company or school the list does not know stays as typed.
+      else if (!(await pickSuggestion(el, value, (t) => norm(t) === norm(value)))) setValue(el, value);
+      glow(el);
+    };
+    await write(/^(job )?title$/, e.title);
+    await write(/^company/, e.company);
+    await write(/^(institution|school|university)( name)?$/, e.school);
+    await write(/^(major|field of study)/, e.major);
+    await write(/^degree/, e.degree);
+    await write(/location/, e.city, true);
+    await write(/^description/, e.description);
+    await pickMonth(form, 'from', e.from);
+    if (e.current) {
+      const now = deepAll(form, 'input[type="checkbox"]').find((c) =>
+        /current/i.test(deepText(c.getRootNode().host || c.parentElement)),
+      );
+      if (now && !now.checked) now.click();
+    } else await pickMonth(form, 'to', e.to);
+  }
+
+  /** Add the entries the page does not show yet. Safe to repeat: each entry is tried once. */
+  async function fillHistory(packet, hud) {
+    const history = packet && packet.history;
+    if (!history || !document.querySelector('oc-experience, oc-education')) return;
+    const say = (tag, text, tone) => hud && !historySaid.has(text) && historySaid.add(text) && hud.log(tag, text, tone);
+    for (const kind of ['experience', 'education']) {
+      const section = () => document.querySelector('oc-' + kind);
+      const openForm = () => (section() ? deepAll(section(), ENTRY_FORM).find(visible) : null);
+      const button = (root, re) =>
+        innerButton(
+          deepAll(root, 'spl-button, button').find((b) =>
+            re.test((b.getAttribute('aria-label') || b.textContent || '').trim()),
+          ),
+        );
+      for (const e of history[kind] || []) {
+        if (OFF || !section() || !visible(section())) break;
+        const name = e.company || e.school || e.title;
+        const label = [e.title || e.degree, name].filter(Boolean).join(', ');
+        if (!name || historyTried.has(kind + norm(name)) || norm(deepText(section())).includes(norm(name))) continue;
+        let form = openForm();
+        if (form) {
+          // An entry form that is already open (the site's resume reader opens them, and so can you) is this entry
+          // only when it names the same company or school. Any other is yours: RADAR waits for it to close.
+          if (!deepAll(form, 'input').some((i) => norm(i.value).includes(norm(name)))) {
+            say('YOU', `an ${kind} entry is open in the form: save or cancel it and RADAR adds the rest`, 'you');
+            break;
+          }
+        } else {
+          const add = button(section(), /^add\b/i);
+          if (!add || !visible(add)) break;
+          add.click();
+          for (let i = 0; i < 30 && !(form = openForm()); i++) await sleep(100);
+          if (!form) break;
+        }
+        historyTried.add(kind + norm(name));
+        await fillEntry(form, e);
+        const save = button(form, /^save\b/i);
+        if (save) save.click();
+        let saved = false;
+        for (let i = 0; i < 80 && !saved; i++) {
+          await sleep(100);
+          saved = !form.isConnected || !visible(form);
+        }
+        if (saved) say('OK', `${kind} added: ${label}`, 'ok');
+        else say('YOU', `${kind} "${label}" is open in the form but did not save: finish it there`, 'you');
+        if (!saved) break;
+      }
+    }
+  }
+
   /** One pass over the form as it is now. Safe to repeat: it never overwrites an answer. */
   async function fillPass(packet) {
     scope = formRoot();
-    // SmartRecruiters' resume parser opens experience and education entries with wrong dates, missing titles and
-    // broken text, even a name the owner keeps off forms (M3USA, SIXT, AmpleInsight, 2026-12-09). Cancel saves them as
-    // cards, so cancel, then delete every card: the attached resume carries the true history.
-    if (/(^|\.)smartrecruiters\.com$/.test(location.hostname))
-      for (const re of [/^Cancel adding (experience|education) entry/, /^Delete (experience|education)\b/])
-        for (let i = 0; i < 12; i++) {
-          // Only a shown button: a hidden "Cancel adding" stays on the page for good.
-          const b = deepAll(document, 'button, spl-button').find(
-            (x) => re.test(x.getAttribute('aria-label') || '') && visible(x.shadowRoot?.querySelector('button') || x),
-          );
-          if (!b) break;
-          (b.shadowRoot?.querySelector('button') || b).click();
-          await sleep(500);
-          if (re.source.startsWith('^Cancel')) continue;
-          // Its spl-dialog, made by this click, asks "Would you like to delete this entry? No / Yes". Only an
-          // Experience or Education one: the resume's delete dialog says the same words (M3USA lost its resume to it).
-          const yes = deepAll(
-            document,
-            'spl-dialog[title="Experience"] spl-button, spl-dialog[title="Education"] spl-button',
-          )
-            .filter((x) => /^\s*yes\s*$/i.test(x.textContent))
-            .pop();
-          if (!yes) break;
-          (yes.shadowRoot?.querySelector('button') || yes).click();
-          await sleep(500);
-        }
+    // SmartRecruiters' Experience and Education entries are never cancelled or deleted here: what its resume reader
+    // parsed stays, and fillHistory adds the ones that are missing (owner, 2026-12-21). An older rule deleted every
+    // card on each pass, which also removed the entry RADAR itself had just started.
     const used = new Set();
     // Workable brings back what an earlier try at this job wrote in its own questions, so they read as answered and
     // the old text was sent ("m. m." on Multiplica, 2026-12-09): those restored drafts are cleared and asked again.
@@ -2835,6 +2972,7 @@
     readNoAi(packet, hud);
     const first = await exclusive(() => fillPass(packet));
     if (tookTurn) setTimeout(() => ask({ type: 'turn-done' }), 4000);
+    await exclusive(() => fillHistory(packet, hud));
     report(hud, [
       ['OK', `${first.filled} fields filled${first.kept ? ` · ${first.kept} already had your answer` : ''}`, 'ok'],
       ['PDF', ...PDF[first.pdf](packet)],
@@ -2869,6 +3007,8 @@
       captchaNow(); // notes a CAPTCHA while it is still unsolved
       tickAi(packet, hud);
       if (hud) hud.keepClear();
+      // Entries still missing are added as soon as the page can take them (after a form you had open closes).
+      await exclusive(() => fillHistory(packet, hud));
       const seen = stepNow();
       const newStep = seen.sig !== step.sig || seen.done < step.done;
       step = seen;
@@ -2949,6 +3089,11 @@
                 break;
               }
           }
+        if (entryFormOpen()) {
+          const msg = 'fuse waits: an experience or education entry is open in the form';
+          if (msg !== fuseWhy) (fuseWhyLine ||= hud.live('YOU', ''))((fuseWhy = msg), 'you');
+          continue;
+        }
         const blocker = notEligible();
         if (blocker) {
           const msg = 'not eligible, held: ' + blocker.label.slice(0, 90);

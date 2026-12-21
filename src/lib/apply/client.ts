@@ -14,6 +14,7 @@ import {
   type PageQuestion,
 } from '@/lib/integrations/extension';
 import type { FilledField } from './answers';
+import type { History } from './history';
 import type { HumanizeReport } from './humanize';
 import type { SentAnswer } from './sent';
 import { fillPacket, type FillPacket } from './bridge';
@@ -41,6 +42,8 @@ export interface Prepared {
   aiConsent?: boolean;
   /** The form or the JD asks for no AI help: the sentence that says so, else ''. */
   noAi?: string;
+  /** Your jobs and studies from the master resume, for a form that takes them as entries. */
+  history?: History | null;
 }
 
 /**
@@ -213,6 +216,7 @@ export async function packForm(
       ...(typeof d.years === 'number' ? { years: d.years } : {}),
       ...(d.aiConsent ? { aiConsent: true } : {}),
       ...(d.noAi ? { noAi: d.noAi } : {}),
+      ...(d.history ? { history: d.history } : {}),
     },
   );
 }

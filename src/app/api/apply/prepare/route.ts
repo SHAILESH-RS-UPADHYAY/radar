@@ -12,7 +12,8 @@ import { applicationFormUrl, readApplicationForm, type ApplicationForm } from '@
 import { answerForm, isCoverLetter, noAiRule, type Candidate } from '@/lib/apply/answers';
 import { usdRates } from '@/lib/apply/fx';
 import { renderLetterPdf } from '@/lib/resume/pdf';
-import { resumeToText, type TailorOutput } from '@/lib/ai/tailor';
+import { Resume, resumeToText, type TailorOutput } from '@/lib/ai/tailor';
+import { historyOf } from '@/lib/apply/history';
 import { serverError } from '@/lib/api';
 
 // Drafting plus HUMANIZE's validate → fix rounds on a slow model can take a few minutes.
@@ -60,7 +61,7 @@ export async function POST(req: NextRequest) {
       .eq('id', body.matchId)
       .maybeSingle(),
     loadSettingsProfile(supabase, userId),
-    supabase.from('user_profiles').select('resume_text').eq('id', userId).maybeSingle(),
+    supabase.from('user_profiles').select('resume_text, master_resume').eq('id', userId).maybeSingle(),
     currentUser(),
   ]);
   if (error) return serverError('API /apply/prepare', error);
@@ -206,6 +207,11 @@ export async function POST(req: NextRequest) {
     kitReady: !!kit,
     years: candidate.experienceYears ?? null,
     aiConsent: kit.ai_consent === 'yes',
+    // Experience and Education entries for a form that takes them one by one, from the stored master resume.
+    history: historyOf(Resume.safeParse(resume?.master_resume).data ?? null, {
+      start: kit.education_start,
+      end: kit.education_end,
+    }),
     noAi: noAiRule([...form.fields.map((f) => `${f.label}. ${f.help || ''}`), job.description || ''].join('\n')),
     ...result,
     // The form has an upload for the letter: the same text as a PDF, for the extension to attach.

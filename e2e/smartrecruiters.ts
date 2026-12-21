@@ -13,7 +13,7 @@ export interface SrWindow {
   };
 }
 
-export function buildSmartRecruiters(opts: { history?: boolean } = {}) {
+export function buildSmartRecruiters(opts: { history?: boolean; parsed?: boolean } = {}) {
   const state: SrWindow['sr'] = { codeOpens: 0, trashed: 0, saved: [], error: '', add: () => {} };
   (window as unknown as SrWindow).sr = state;
   let ids = 0;
@@ -308,4 +308,7 @@ export function buildSmartRecruiters(opts: { history?: boolean } = {}) {
     footer,
     toast,
   );
+  // An entry the site's own resume reader made before RADAR got to the form.
+  if (opts.parsed)
+    state.add('experience', { Title: 'NLP Engineer', Company: 'IOTA', From: 'Feb 2024', To: 'Apr 2024' });
 }

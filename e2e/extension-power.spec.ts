@@ -634,7 +634,7 @@ test('twelve HACK tabs each show their panel, also after the page re-renders', a
 
 const SR_FORM = 'https://jobs.smartrecruiters.com/oneclick-ui/company/CERN/publication/60f3dd10';
 /** HACK on SmartRecruiters' one-click form (the copy in ./smartrecruiters.ts), with these extras in the packet. */
-const hackSr = async (opts: { history?: boolean }, packet: object = {}) => {
+const hackSr = async (opts: { history?: boolean; parsed?: boolean }, packet: object = {}) => {
   const radar = await visit(RADAR_DASHBOARD);
   await listen(radar);
   const job = await visit(SR_FORM);
@@ -681,4 +681,69 @@ test('SmartRecruiters page 1: the city is picked, India +91 is set once, and Nex
   await job.waitForTimeout(8000);
   await expect(job.locator('spl-checkbox input')).not.toBeChecked();
   await expect.poll(() => panels(job)).toBe(1);
+});
+
+test('SmartRecruiters Experience and Education: missing entries are added in the page form, none is deleted', async () => {
+  test.setTimeout(180_000);
+  const work = (title: string, company: string, city: string, from: string, to: string) => ({
+    ...{ title, company, city, from, to, current: !to },
+    description: `Worked as ${title} at ${company}.`,
+  });
+  const history = {
+    experience: [
+      work('AI Engineer', 'WebVory', 'Mohali', '2026-06', ''),
+      work('AI Full-Stack Developer', 'Devine Child Development Centre', 'Gurugram', '2026-01', '2026-05'),
+      work('NLP Engineer', 'IOTA', '', '2024-02', '2024-04'),
+    ],
+    education: [
+      {
+        ...{ school: 'Chandigarh University', degree: 'B.E.', major: 'Computer Science Engineering (AI/ML)' },
+        ...{ city: 'Mohali', from: '2022-08', to: '2026-05', description: '' },
+      },
+    ],
+  };
+  const { job, sr } = await hackSr({ history: true, parsed: true }, { history });
+  await expect.poll(async () => (await sr()).saved.length, { timeout: 120_000 }).toBe(4);
+  const { saved, trashed } = await sr();
+  // IOTA was already on the page: it is kept, and not added a second time.
+  expect(saved.map((s) => s.values.Company || s.values.Institution)).toEqual([
+    'IOTA',
+    'WebVory',
+    'Devine Child Development Centre',
+    'Chandigarh University',
+  ]);
+  expect(saved[1].values).toEqual({
+    Title: 'AI Engineer',
+    Company: 'WebVory',
+    'Office location': 'Mohali, Punjab, India',
+    Description: 'Worked as AI Engineer at WebVory.',
+    From: 'Jun 2026',
+    To: 'Present',
+  });
+  expect(saved[2].values).toMatchObject({
+    Title: 'AI Full-Stack Developer',
+    'Office location': 'Gurugram, Haryana, India',
+    From: 'Jan 2026',
+    To: 'May 2026',
+  });
+  expect(saved[3].values).toEqual({
+    Institution: 'Chandigarh University',
+    Major: 'Computer Science Engineering (AI/ML)',
+    Degree: 'B.E.',
+    'School location': 'Mohali, Punjab, India',
+    Description: '',
+    From: 'Aug 2022',
+    To: 'May 2026',
+  });
+  expect(trashed).toBe(0);
+  await expect(job.locator('oc-experience-edit-form, oc-education-edit-form')).toHaveCount(0);
+  await expect(job.locator('.hud')).toContainText('education added: B.E., Chandigarh University');
+  // With its entries in, page 1 goes through.
+  await expect(job.locator('spl-phone-field input[type=tel]')).toHaveValue('9792263924', { timeout: 60_000 });
+  await expect(job.locator('spl-autocomplete[label="City"] input')).toHaveValue('Chandigarh, India', {
+    timeout: 60_000,
+  });
+  await job.locator('[data-act="submit"]').click();
+  await expect.poll(() => job.evaluate(() => location.pathname)).toMatch(/\/screening$/);
+  expect((await sr()).saved).toHaveLength(4);
 });

@@ -7,6 +7,7 @@
 // It never presses Submit: you review and send the application yourself.
 
 import type { FilledField } from './answers';
+import type { History } from './history';
 
 export interface FillPacket {
   radar: 1;
@@ -28,6 +29,8 @@ export interface FillPacket {
   aiConsent?: boolean;
   /** The posting's own words asking for no AI help: its written answers are left to you, under NEEDS YOU. */
   noAi?: string;
+  /** Your jobs and studies, for a form that takes them as entries (SmartRecruiters' Experience and Education). */
+  history?: History;
 }
 
 /** The packet for one form: only fields that have an answer; select values carry what the form submits. */
@@ -35,7 +38,7 @@ export function fillPacket(
   job: string,
   fields: FilledField[],
   resume?: FillPacket['resume'],
-  extra: Pick<FillPacket, 'asked' | 'partial' | 'cover' | 'years' | 'aiConsent' | 'noAi'> = {},
+  extra: Pick<FillPacket, 'asked' | 'partial' | 'cover' | 'years' | 'aiConsent' | 'noAi' | 'history'> = {},
 ): FillPacket {
   const pay = fields.filter((f) => f.note?.startsWith('salary: ')).map((f) => f.note!.slice(8));
   return {
