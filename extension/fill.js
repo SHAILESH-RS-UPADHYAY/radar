@@ -259,12 +259,22 @@
     return [...new Set(texts)].join(', ');
   };
 
+  /** The nearest ancestor that matches, through shadow roots too. */
+  const inside = (el, selector) => {
+    for (let n = el; n; n = n.parentElement || n.getRootNode().host) if (n.matches && n.matches(selector)) return n;
+    return null;
+  };
+  // Not questions (SmartRecruiters): the search box inside an open dropdown, and the page's own experience and
+  // education entry forms, which RADAR fills as whole entries. The country-code list's search box read as a new
+  // question made each open list look like a new step, and the pass that followed opened the list again (2026-12-21).
+  const NOT_ASKED = 'spl-dropdown-search, oc-experience-edit-form, oc-education-edit-form';
+
   /** Every question in the form, in order. */
   function questions() {
     const out = [];
     const seen = new Set();
     for (const el of deepAll(scope, CONTROL)) {
-      if (seen.has(el)) continue;
+      if (seen.has(el) || inside(el, NOT_ASKED)) continue;
       let q;
       if (el.matches('button[aria-haspopup="listbox"]')) {
         if (!visible(el)) continue;
@@ -334,7 +344,7 @@
       return on ? choiceText(on) : '';
     }
     if (q.kind === 'select') return (q.el.selectedOptions[0] || {}).textContent || '';
-    if (q.kind === 'listbox') return q.el.textContent || '';
+    if (q.kind === 'listbox') return deepText(q.el) || '';
     return q.el.value || '';
   }
   // A requirement you answered No to (Apex: U.S. person for export control; Foodics: 3+ years; Parallel: French):
@@ -372,8 +382,12 @@
         return selectAnswered(q.el);
       case 'combo':
         return comboHasValue(q.el) || (!!q.el.value.trim() && !radarPreflight.isPanelText(q.el.value));
-      case 'listbox':
-        return !PLACEHOLDER.test(q.el.textContent.trim()) && !!q.el.textContent.trim();
+      case 'listbox': {
+        // The words as drawn: SmartRecruiters slots "+91" into its dial-code button, which holds no text of its own,
+        // so it read as unanswered and every pass opened its list again.
+        const said = deepText(q.el).trim();
+        return !PLACEHOLDER.test(said) && !!said;
+      }
       default:
         // RADAR's own panel words in a field are a leak, not an answer: the field still needs one.
         // A restored answer longer than the box allows is not an answer: the form refuses it (Luxasia, 2026-12-09).
@@ -576,6 +590,13 @@
     return pick?.shadowRoot?.querySelector('button') || pick;
   }
 
+  /** A step's own Next (SmartRecruiters' page 1): it opens the next page and sends nothing. */
+  function stepNext() {
+    const b = submitButton();
+    const host = b && b.getRootNode().host;
+    return b && /^next$/i.test(((host || b).textContent || '').trim()) ? b : null;
+  }
+
   function fileInput() {
     return (
       scope.querySelector(
@@ -607,8 +628,14 @@
     el.dispatchEvent(new Event('change', { bubbles: true }));
   }
 
+  // While you type or click in the page, RADAR writes without taking the cursor from you.
+  let userAt = 0;
+  for (const type of ['keydown', 'pointerdown'])
+    document.addEventListener(type, (e) => e.isTrusted && (userAt = Date.now()), true);
+  const userBusy = () => Date.now() - userAt < 3000;
+
   async function typeInto(el, text) {
-    el.focus({ preventScroll: true });
+    if (!userBusy()) el.focus({ preventScroll: true });
     if (!still && text.length > 24) {
       const step = Math.max(3, Math.ceil(text.length / 16));
       for (let i = step; i < text.length; i += step) {
@@ -651,7 +678,18 @@
     '[role="option"], [data-automation-id="promptLeafNode"], [id^="react-select-"][id*="-option-"], [class*="select__option"], ' +
     '.dropdown-location, .dropdown-results > div';
 
+  // SmartRecruiters draws an option's words through a slot: its role="option" node holds none, and they belong to the
+  // component around it. With no words to read, no city and no country code was ever picked (CERN, 2026-12-21).
+  const optionText = (o) => {
+    let n = o;
+    let text = n.textContent;
+    while (!text.trim() && (n = n.getRootNode().host)) text = n.textContent;
+    return text;
+  };
+
   async function pickCombo(input, wanted, loose, strict) {
+    // A list needs the cursor: it waits until you have stopped typing elsewhere.
+    for (let i = 0; i < 40 && userBusy(); i++) await sleep(500);
     const w = norm(wanted);
     // Whole words only: "india" must not pick "Indianapolis" (or "Indiana").
     // norm() leaves only [a-z0-9 ], so w needs no escaping.
@@ -659,14 +697,16 @@
     const tokens = w.split(' ').filter((t) => t.length > 2);
     const optionsNow = () => {
       const listId = input.getAttribute('aria-controls') || input.getAttribute('aria-owns');
-      // SmartRecruiters' City box lists its suggestions inside the component's shadow root: look there too.
-      const root = input.getRootNode();
-      const list = listId && ((root.getElementById && root.getElementById(listId)) || document.getElementById(listId));
-      return (list ? [...list.querySelectorAll(OPTION_SEL)] : deepAll(document, OPTION_SEL)).filter(visible);
+      // SmartRecruiters' City box keeps its list in the shadow root around the input's own, and each option in two
+      // more: look outward for the list, and inward for its options.
+      let list = null;
+      for (let root = input.getRootNode(); listId && !list && root; root = root.host && root.host.getRootNode())
+        list = root.getElementById ? root.getElementById(listId) : null;
+      return deepAll(list || document, OPTION_SEL).filter(visible);
     };
     // Best option by meaning: exact, then whole word, then most of the answer's words ("Yes, I am authorized" ~ "Yes").
     const best = (options, i) => {
-      const t = (o) => norm(o.textContent);
+      const t = (o) => norm(optionText(o));
       // A school takes only its own name: "Chandigarh University" is not "Chandigarh University Uttar Pradesh"
       // (Quora, 2026-12-09), another campus in another state.
       // With no exact name, the list's own "Other" is the true answer (Quora lists only the Uttar Pradesh campus).
@@ -743,7 +783,7 @@
       input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Unidentified', bubbles: true }));
       for (let i = 0; i < 40; i++) {
         await sleep(100);
-        const hit = optionsNow().find((o) => radarPreflight.namesPlace(o.textContent, wanted));
+        const hit = optionsNow().find((o) => radarPreflight.namesPlace(optionText(o), wanted));
         if (hit) return choose(hit);
       }
     }
@@ -753,7 +793,7 @@
       setValue(input, 'Other');
       for (let i = 0; i < 30; i++) {
         await sleep(100);
-        const hit = optionsNow().find((o) => /^other\b/.test(norm(o.textContent)));
+        const hit = optionsNow().find((o) => /^other\b/.test(norm(optionText(o))));
         if (hit) return choose(hit);
       }
     }
@@ -773,7 +813,7 @@
         input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Unidentified', bubbles: true }));
         for (let i = 0; i < 20; i++) {
           await sleep(100);
-          const hit = optionsNow().find((o) => want.test(norm(o.textContent)));
+          const hit = optionsNow().find((o) => want.test(norm(optionText(o))));
           if (hit) return choose(hit);
         }
       }
@@ -797,7 +837,7 @@
     clickLike(button);
     for (let i = 0; i < 30; i++) {
       await sleep(100);
-      const options = [...document.querySelectorAll(OPTION_SEL)].filter(visible);
+      const options = deepAll(document, OPTION_SEL).filter(visible);
       if (options.length) return options;
     }
     return [];
@@ -809,19 +849,22 @@
     const options = await openListbox(button);
     const wanted = values.map(norm);
     const hit =
-      options.find((o) => wanted.includes(norm(o.textContent))) ||
-      options.find((o) => wanted.some((w) => w.length > 3 && norm(o.textContent).startsWith(w)));
+      options.find((o) => wanted.includes(norm(optionText(o)))) ||
+      options.find((o) => wanted.some((w) => w.length > 3 && norm(optionText(o)).startsWith(w)));
     if (!hit) {
       closeListbox(button);
       return false;
     }
+    hit.scrollIntoView({ block: 'nearest' });
     clickLike(hit);
     await sleep(200);
+    // Never left open: an open list takes every click on the page.
+    if (button.getAttribute('aria-expanded') === 'true') closeListbox(button);
     return true;
   }
 
   async function listboxOptions(button) {
-    const options = (await openListbox(button)).map((o) => o.textContent.trim());
+    const options = (await openListbox(button)).map((o) => optionText(o).trim());
     closeListbox(button);
     await sleep(100);
     return options.filter((t) => t && !PLACEHOLDER.test(t));
@@ -1081,7 +1124,11 @@
         !new RegExp(country, 'i').test(code.text || '');
       if (country && (!code.shows || wrong)) {
         const pick = questionOf(code.ctrl);
-        if (pick && !userTyped.has(pick.el)) await answer(pick, [country]);
+        // One try per picker: a list RADAR cannot pick from is never opened a second time.
+        if (pick && !userTyped.has(pick.el) && !dialTried.has(pick.el)) {
+          dialTried.add(pick.el);
+          await answer(pick, [country]);
+        }
       }
       const now = code && countryCodeBeside(q.el);
       // A picker left on another country's code keeps the full number: without it the number would be a wrong one.
@@ -1120,7 +1167,17 @@
       ? n.nodeValue
       : /^(style|script|svg)$/i.test(n.nodeName)
         ? ''
-        : [...(n.shadowRoot ? n.shadowRoot.childNodes : []), ...n.childNodes].map(deepText).join('');
+        : // What is drawn: a component's own tree, with the words slotted into it. SmartRecruiters slots "+91" into its
+          // dial-code button, so the picker read as empty on every pass and was opened again each time.
+          [
+            ...(n.shadowRoot
+              ? n.shadowRoot.childNodes
+              : n.nodeName === 'SLOT' && n.assignedNodes().length
+                ? n.assignedNodes()
+                : n.childNodes),
+          ]
+            .map(deepText)
+            .join('');
   const CODE_CTRL = /country|dial|flag|calling.?code|phone.?code|\biti\b/i;
   function countryCodeBeside(el) {
     let node = el;
@@ -1160,6 +1217,7 @@
 
   // Controls you typed into yourself (trusted keystrokes): RADAR never replaces those.
   const userTyped = new WeakSet();
+  const dialTried = new WeakSet();
   // Inside a shadow root (SmartRecruiters' phone box) the event reaches the document retargeted to the host: the real
   // input is the first node of its path. A field you cleared or changed is yours from then on.
   const edit = (e) => e.isTrusted && userTyped.add(e.composedPath()[0] || e.target);
@@ -1736,6 +1794,30 @@
     };
     document.addEventListener('visibilitychange', shown);
     addEventListener('pageshow', shown);
+    // Never over the form's own Next or Submit (SmartRecruiters keeps Next at the bottom right, under the panel's
+    // corner): a panel you have not dragged moves up above that button, or to its left when there is no room above.
+    const keepClear = () => {
+      if (OFF || host.style.left || document.hidden) return;
+      // Looked up once a second at most: a scroll asks on every frame.
+      if (Date.now() - pressAt > 1000) [press, pressAt] = [submitButton(), Date.now()];
+      const b = press && press.isConnected ? press : null;
+      const r = b && visible(b) ? b.getBoundingClientRect() : null;
+      const p = hud.getBoundingClientRect();
+      const home = { left: innerWidth - 16 - p.width, top: innerHeight - 16 - p.height };
+      const over =
+        r && r.bottom > home.top && r.top < innerHeight - 16 && r.right > home.left && r.left < innerWidth - 16;
+      const up = over && r.top - 12 - p.height >= 8;
+      const bottom = up ? innerHeight - r.top + 12 + 'px' : '16px';
+      const right = over && !up && r.left - 12 - p.width >= 8 ? innerWidth - r.left + 12 + 'px' : '16px';
+      if (host.style.bottom !== bottom) host.style.bottom = bottom;
+      if (host.style.right !== right) host.style.right = right;
+    };
+    let press = null;
+    let pressAt = 0;
+    let clearing = 0;
+    const clearSoon = () => (clearing ||= requestAnimationFrame(() => ((clearing = 0), keepClear())));
+    addEventListener('scroll', clearSoon, { passive: true, capture: true });
+    addEventListener('resize', clearSoon);
     const $ = (s) => root.querySelector(s);
     // Version, and a health dot: green when this script, the RADAR server and your sign-in all answer.
     $('.ver').textContent = 'v' + chrome.runtime.getManifest().version;
@@ -1797,6 +1879,13 @@
         cancelAnimationFrame(raf);
         b = room();
         [x, y] = [clamp(x, b.x0, b.x1), clamp(y, b.y0, b.y1)];
+        // Not over the form's own Next or Submit either: the card moves up above it.
+        const press = submitButton();
+        const r = press && visible(press) ? press.getBoundingClientRect() : null;
+        const o = box.getBoundingClientRect();
+        const [l, t] = [o.left + card.offsetLeft + x, o.top + card.offsetTop + y];
+        if (r && r.right > l && r.left < l + card.offsetWidth && r.bottom > t && r.top < t + card.offsetHeight)
+          y = clamp(y - (t + card.offsetHeight - r.top + 12), b.y0, b.y1);
         set();
       };
       fit();
@@ -1916,6 +2005,8 @@
       watch.disconnect();
       document.removeEventListener('visibilitychange', shown);
       removeEventListener('pageshow', shown);
+      removeEventListener('scroll', clearSoon, { capture: true });
+      removeEventListener('resize', clearSoon);
       clearInterval(hex);
       // The panel powers down like an old monitor: a glitch, a collapse to one bright line, then a dot that fades.
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) return host.remove();
@@ -2027,6 +2118,7 @@
       onMirror: (fn) => (mirror = fn),
       // Every question you owe gets its own box: what you type goes straight into the form's field (text fields
       // live, as you type), and Enter or leaving the box teaches RADAR the answer for every later form.
+      keepClear,
       needs(list) {
         // Not while you are typing in a box: the list waits until you leave it.
         if (root.activeElement && root.activeElement.closest('.list')) return (pendingNeeds = list);
@@ -2563,10 +2655,8 @@
   async function burn(hud, review) {
     burning = true;
     try {
-      if ((await hud.fuse(FUSE_SECONDS, await review)) === 'go') {
-        await exclusive(() => sendNow(hud));
-        return 'sent';
-      }
+      if ((await hud.fuse(FUSE_SECONDS, await review)) === 'go')
+        return (await exclusive(() => sendNow(hud))) === 'step' ? 'step' : 'sent';
     } finally {
       burning = false;
     }
@@ -2608,6 +2698,14 @@
       return park(hud, [
         'not sent: ' + [...new Set([...gaps, ...bad])].slice(0, 4).join(', ') + ' still empty or invalid',
       ]);
+    // A step's Next is not a send: nothing is logged, and RADAR stays with the form for its next page. It used to wait
+    // 60 s for a confirmation and press again, which on SmartRecruiters is the next page's own button.
+    const next = stepNext();
+    if (next) {
+      hud.log('SYS', "fuse burned down: pressing the form's Next", 'dim');
+      next.click();
+      return 'step';
+    }
     hud.log('SYS', "fuse burned down: pressing the form's Submit", 'dim');
     await ask({ type: 'armed', sent: sentAnswers() });
     const sentAt = Date.now();
@@ -2770,6 +2868,7 @@
       const arrived = entry.version !== version && entry.packet;
       captchaNow(); // notes a CAPTCHA while it is still unsolved
       tickAi(packet, hud);
+      if (hud) hud.keepClear();
       const seen = stepNow();
       const newStep = seen.sig !== step.sig || seen.done < step.done;
       step = seen;
@@ -2818,8 +2917,10 @@
       }
       // HACK: once every answer is in and pre-flight is clean, light the fuse (once per tab).
       if (!AUTO && hud && !fuseLit && !arrived && !newStep && asking === 0 && !packet.partial) {
-        // HACK ticks required consents itself (owner's rule, 2026-12-08); an arbitration agreement stays yours.
-        for (const q of questions())
+        // HACK ticks required consents itself (owner's rule, 2026-12-08); an arbitration agreement stays yours, and so
+        // does the privacy declaration on SmartRecruiters' second page (owner, 2026-12-21).
+        const yours = /(^|\.)smartrecruiters\.com$/.test(location.hostname) && /\/screening\b/.test(location.pathname);
+        for (const q of yours ? [] : questions())
           if (
             q.kind === 'checkbox' &&
             q.required &&
@@ -2872,7 +2973,14 @@
           fuseLit = true;
           // Held unless the switch is off: a reply that never came (DistantJob's fuse ran on 2026-12-09) holds it too.
           const review = ask({ type: 'packet' }).then((e) => holdWhy(packet) || (e && e.review) || false);
-          if ((await burn(hud, review)) === 'sent') return;
+          const burned = await burn(hud, review);
+          if (burned === 'sent') return;
+          if (burned === 'step') {
+            fuseLit = false; // the next page gets its own fuse
+            await sleep(2500);
+            step = { sig: '', done: 0 };
+            continue;
+          }
         }
       }
       if (!arrived && !newStep) continue;
@@ -3026,11 +3134,17 @@
       try {
         verdict = radarPreflight.preflight(snapshot(entry.packet));
       } catch {}
+      const gap = questions().find((q) => q.required && !answered(q));
+      // A step's Next sends nothing, so SUBMIT presses it at once (SmartRecruiters' page 1).
+      const next = stepNext();
+      if (next && !gap) {
+        hud.log('SYS', "pressed the form's own Next", 'dim');
+        return void next.click();
+      }
       if (verdict.submit) {
         fuseLit = true; // the watch loop must not light a second one
         return burn(hud, holdWhy(entry.packet) || false);
       }
-      const gap = questions().find((q) => q.required && !answered(q));
       const target = (gap && gap.el) || submitButton();
       if (target) {
         target.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'center' });

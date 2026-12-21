@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { chromium, expect, test, type BrowserContext, type Page, type Worker } from '@playwright/test';
+import { buildSmartRecruiters, type SrWindow } from './smartrecruiters';
 
 // The ON/OFF switch, from everywhere it can be reached. Playwright cannot press a toolbar icon, so a click is checked by
 // what Chrome does with one: it opens the popup the icon has on that tab, else it fires onClicked.
@@ -629,4 +630,55 @@ test('twelve HACK tabs each show their panel, also after the page re-renders', a
     await expect.poll(() => shown(p), { timeout: 5_000 }).toBe('ok');
     expect(await p.locator('[data-radar-hud]').count()).toBe(1);
   }
+});
+
+const SR_FORM = 'https://jobs.smartrecruiters.com/oneclick-ui/company/CERN/publication/60f3dd10';
+/** HACK on SmartRecruiters' one-click form (the copy in ./smartrecruiters.ts), with these extras in the packet. */
+const hackSr = async (opts: { history?: boolean }, packet: object = {}) => {
+  const radar = await visit(RADAR_DASHBOARD);
+  await listen(radar);
+  const job = await visit(SR_FORM);
+  await job.evaluate(buildSmartRecruiters, opts);
+  const id = await fillPage(job);
+  await tell(radar, { type: 'launch', matchId: 'm1', tailoredId: null, url: SR_FORM, tabId: id });
+  const answers = { 'First name': 'Shailesh', 'Last name': 'Upadhyay', Email: 'me@example.com', City: 'Kharar' };
+  const fields = [
+    ...Object.entries(answers).map(([label, value]) => ({ name: label, label, type: 'text', required: true, value })),
+    { name: 'tel', label: 'Phone number', type: 'tel', required: true, value: '+919792263924' },
+  ];
+  const asked = fields.map((f) => f.label);
+  await tell(radar, { type: 'arm', matchId: 'm1', packet: { radar: 1, job: 'CERN', fields, asked, ...packet } });
+  const sr = () => job.evaluate(() => (window as unknown as SrWindow).sr);
+  return { radar, job, sr };
+};
+
+test('SmartRecruiters page 1: the city is picked, India +91 is set once, and Next is reachable', async () => {
+  test.setTimeout(120_000);
+  const { job, sr } = await hackSr({});
+  await expect(job.locator('spl-phone-field input[type=tel]')).toHaveValue('9792263924', { timeout: 60_000 });
+  await expect(job.locator('spl-select')).toHaveAttribute('value', 'IN');
+  // Kharar is not in the list: Chandigarh is picked from it, never left as typed text.
+  await expect(job.locator('spl-autocomplete[label="City"] input')).toHaveValue('Chandigarh, India', {
+    timeout: 60_000,
+  });
+  await expect(job.locator('spl-autocomplete[label="City"] [role="option"]')).toHaveCount(0);
+  // The dial-code list was opened once and is left alone from then on, whatever is clicked on the page.
+  await job.locator('main').click({ position: { x: 5, y: 5 } });
+  await job.waitForTimeout(5000);
+  expect((await sr()).codeOpens).toBe(1);
+  await expect(job.locator('spl-select button')).toHaveAttribute('aria-expanded', 'false');
+  // The panel stands clear of the form's own Next.
+  const over = await job.evaluate(() => {
+    const next = document.querySelector('oc-nav-first-page spl-button')!.getBoundingClientRect();
+    const hud = document.querySelector('[data-radar-hud]')!.shadowRoot!.querySelector('.hud')!.getBoundingClientRect();
+    return next.right > hud.left && next.left < hud.right && next.bottom > hud.top && next.top < hud.bottom;
+  });
+  expect(over).toBe(false);
+  // The panel's SUBMIT presses that Next; page 2's privacy declaration is left unticked.
+  await job.locator('[data-act="submit"]').click();
+  await expect.poll(() => job.evaluate(() => location.pathname)).toMatch(/\/screening$/);
+  expect((await sr()).error).toBe('');
+  await job.waitForTimeout(8000);
+  await expect(job.locator('spl-checkbox input')).not.toBeChecked();
+  await expect.poll(() => panels(job)).toBe(1);
 });
