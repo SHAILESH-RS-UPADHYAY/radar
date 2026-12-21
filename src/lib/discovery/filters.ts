@@ -25,6 +25,7 @@ export const HIDDEN_BY = [
   'sales',
   'abroad',
   'citizensOnly',
+  'remoteElsewhere',
 ] as const;
 export type HiddenBy = (typeof HIDDEN_BY)[number];
 export type Bucket = { to: 'main'; offer: AbroadOffer | null } | { to: 'maybe'; reason: string } | { to: HiddenBy };
@@ -109,9 +110,12 @@ export function bucket(m: any, r: Rules): Bucket {
   }
   const offer = r.offers.get(j.id) ?? null;
   if (yours || offer) return { to: 'main', offer };
+  // Remote, but open to one other country only: hidden, it cannot be taken from India (owner, 2026-12-21). The
+  // country check writes its finding as a MAYBE note, and every such note is about a remote job.
   if (m.status === 'new' && typeof m.notes === 'string' && m.notes.startsWith(MAYBE_NOTE))
-    return { to: 'maybe', reason: m.notes.slice(MAYBE_NOTE.length) };
+    return { to: 'remoteElsewhere' };
   const abroad = abroadPlace(j.location, j.work_type);
   if (!abroad) return { to: 'main', offer: null };
-  return m.status === 'new' ? { to: 'maybe', reason: maybeReason(abroad, j.work_type) } : { to: 'abroad' };
+  if (m.status !== 'new') return { to: 'abroad' };
+  return abroad.remote ? { to: 'remoteElsewhere' } : { to: 'maybe', reason: maybeReason(abroad, j.work_type) };
 }

@@ -147,3 +147,4 @@ Each line is what went wrong, its root cause, and the fix.
 - No tool attaches to a running Chrome on this machine. Tests run in Playwright's own Chromium, on saved pages and
   fixtures only.
 - Batch 08 work is logged in `docs/radar-upgrade-log.md`. Phases that change the extension add a pointer here.
+- Batch 08 phase 1: new icons from `public/brand/radar-mark.svg`, extension 1.56.1. See `docs/radar-upgrade-log.md`.

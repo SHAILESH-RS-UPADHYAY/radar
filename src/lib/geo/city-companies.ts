@@ -58,6 +58,19 @@ export const isAnywhere = (place: string) =>
   /^(world\s?\w*|anywhere|any\s?where|global|everywhere)$/i.test(place.trim());
 
 /**
+ * A places list as it is saved and shown: any spelling of "worldwide" becomes "Worldwide", and a place named twice is
+ * kept once. The box takes free text, so a mistyped "Worldwie" used to be stored and shown as typed.
+ */
+export function tidyPlaces(places: string[]): string[] {
+  const seen = new Set<string>();
+  return places
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .map((p) => (/^world\s?\w*$/i.test(p) ? 'Worldwide' : p))
+    .filter((p) => !seen.has(p.toLowerCase()) && !!seen.add(p.toLowerCase()));
+}
+
+/**
  * Where a job sits relative to your places: cities, onboarding's regions ("India", "Europe"), "Worldwide" for
  * anywhere at all, and "Remote" for remote roles being wanted. Shared by scoring and the dashboard's location
  * filter so both read locations the same way.

@@ -20,4 +20,41 @@ and deploy result are written in by the commit after it.
 - Batch 07: finished except its live check in a real signed-in Chrome, which the owner does from his own setup.
 - Migrations: none. Env vars: none. Flags: none yet.
 - Left or risky: Docker Desktop had to be started by hand on this machine; if it is down, migration tests cannot run.
+- Commit: `850694d`. Deploy to Oracle: success.
+
+## Phase 1 · small open fixes · 2026-12-21
+
+- Goal: close six small open items before the larger work.
+- Built:
+  - Typo. Root cause: the places box saves free text, so a mistyped "Worldwie" was stored in `user_profiles.location`
+    and shown as typed. `tidyPlaces` now writes any spelling of "worldwide" as "Worldwide" and keeps a repeated place
+    once, on save (settings and onboarding routes) and on display. "Worldwide" is a suggestion in the places box.
+  - Old links. `grep -rni "vercel.app"` over `src`, `scripts`, `supabase`, `extension`, `e2e` and `public` finds
+    nothing. The only hits are the stats plates in `README.md` (`shailesh-stats.vercel.app`, a live image service),
+    left as they are. Links saved in a profile live in the database (`user_profiles.portfolio` and
+    `application_kit`); they are edited in Settings, and the server steps list has a read-only query to find them.
+  - Pinecone. No code called it any more. Removed the two keys from `.env.example` and `ci.yml`, and corrected
+    `docs/architecture.md` and the README's deploy section, which still described Vercel and Pinecone.
+  - Deploy after CI. Root cause: `deploy.yml` and `ci.yml` both started on push, so a commit that failed its tests was
+    still deployed. `deploy.yml` now calls `ci.yml` as its first job and the deploy job `needs` it. The server checks
+    out the exact commit CI passed on, and skips a run whose commit is already behind the server's. Rollback is
+    unchanged.
+  - Logo. The app already drew the portfolio's dial (`RadarLogo.tsx`), but the favicon, the PWA and Apple icons and
+    the extension's icons still showed the old "R" tile. The dial is now a file, `public/brand/radar-mark.svg`, with
+    the full logo beside it (`radar-logo.svg`), and `node scripts/make-icons.mjs` draws every icon from it.
+  - Scope filter. Three of the four rules already held and are tested. The fourth did not: a remote job open to one
+    other country went to MAYBE. It is now hidden and counted under "Remote, one other country only". A posting that
+    offers a visa or relocation still stays in the main feed.
+- Files: `src/lib/geo/city-companies.ts`, `src/lib/discovery/filters.ts`, the settings and onboarding routes, the
+  settings and dashboard pages, `.github/workflows/ci.yml` and `deploy.yml`, `.env.example`, `public/brand/`,
+  `public/*.png`, `src/app/icon.svg`, `extension/icons/`, `scripts/make-icons.mjs`, docs.
+- Skills and MCP: `humanizer` for the commit message. `sharp` (ships with Next.js) to draw the icons.
+- Tests: `tidyPlaces` in `city-companies.test.ts`; remote for one country, remote anywhere, remote India and the visa
+  case in `filters.test.ts`. `npm run check`: 603 pass. Build: compiles. Playwright: 31 pass.
+- Decisions: one workflow with `needs:` over `workflow_run`, so one run shows CI and deploy and `gh run watch` covers
+  both. The deploy group moved to the deploy job so every commit is still tested.
+- The 2026-12-20 note put one-country remote jobs in MAYBE; the batch 08 brief says hidden, so the brief was followed.
+  It is one line in `bucket()` if the owner wants MAYBE back.
+- Migrations: none. Env vars: `PINECONE_API_KEY` and `PINECONE_INDEX_NAME` can be removed from the server. Flags: none.
+- Extension: 1.56.1 (icons only).
 - Commit and deploy: written in by the next commit.

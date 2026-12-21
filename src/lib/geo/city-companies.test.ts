@@ -9,6 +9,7 @@ import {
   knownCompaniesIn,
   locatedInIndia,
   placeFit,
+  tidyPlaces,
 } from './city-companies';
 
 describe('city aliases', () => {
@@ -248,6 +249,11 @@ describe('Anywhere, typos included', () => {
     const { isAnywhere, placeFit } = await import('./city-companies');
     for (const p of ['Worldwide', 'Worldwie', 'world wide', 'Anywhere', 'Global']) expect(isAnywhere(p), p).toBe(true);
     for (const p of ['Pune', 'Remote', 'World Bank Office']) expect(isAnywhere(p), p).toBe(false);
+    expect(tidyPlaces(['Pune', 'Worldwie', ' world wide ', 'pune', 'Anywhere', ''])).toEqual([
+      'Pune',
+      'Worldwide',
+      'Anywhere',
+    ]);
     const owner = 'Hyderabad, Pune, Remote, Anywhere, Worldwie'.split(', ');
     expect(placeFit(owner, 'Berlin, Germany').kind).toBe('any');
     expect(placeFit(owner, 'Pune, India').kind).toBe('city');

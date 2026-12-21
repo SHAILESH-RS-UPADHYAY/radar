@@ -1,5 +1,8 @@
 name: CI
-on: [push, pull_request]
+# A push to main runs this through deploy.yml, which deploys only when it passes. Pull requests run it alone.
+on:
+  pull_request:
+  workflow_call:
 jobs:
   lint-and-build:
     runs-on: ubuntu-latest
@@ -22,6 +25,4 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
           NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder
           SUPABASE_SERVICE_ROLE_KEY: placeholder
-          PINECONE_API_KEY: placeholder
-          PINECONE_INDEX_NAME: radar-jobs
           CRON_SECRET: ci-secret

@@ -22,6 +22,7 @@ import { ResumeAuditView } from '@/components/settings/ResumeAuditView';
 import { ApplicationKitSection } from '@/components/settings/ApplicationKitSection';
 import { ExtensionAnswers } from '@/components/settings/ExtensionAnswers';
 import { ScanConsole, type ScanDone } from '@/components/dashboard/ScanConsole';
+import { isAnywhere, tidyPlaces } from '@/lib/geo/city-companies';
 
 interface CityCompany {
   name: string;
@@ -41,6 +42,7 @@ const CITY_SUGGESTIONS = [
   'Delhi',
   'Kolkata',
   'Remote',
+  'Worldwide',
 ];
 const ROLE_SUGGESTIONS = [
   'AI Engineer',
@@ -370,10 +372,7 @@ export default function SettingsPage() {
     [save],
   );
 
-  const cities = (profile?.location || '')
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
+  const cities = tidyPlaces((profile?.location || '').split(','));
   const citiesKey = cities.join('|');
 
   // Companies really present in the selected cities.
@@ -381,7 +380,7 @@ export default function SettingsPage() {
     if (loading) return;
     const list = citiesKey ? citiesKey.split('|') : [];
     const remote = list.some((c) => c.toLowerCase() === 'remote');
-    const real = list.filter((c) => c.toLowerCase() !== 'remote');
+    const real = list.filter((c) => c.toLowerCase() !== 'remote' && !isAnywhere(c));
     if (!real.length && !remote) return;
     const params = new URLSearchParams({ cities: real.join(','), ...(remote ? { remote: '1' } : {}) });
     let cancelled = false;
@@ -396,8 +395,10 @@ export default function SettingsPage() {
     };
   }, [api, citiesKey, loading]);
 
-  const setCities = (next: string[]) =>
-    update({ location: next.join(', ') }, { location: next.join(', ') }, 'Locations');
+  const setCities = (list: string[]) => {
+    const next = tidyPlaces(list).join(', ');
+    update({ location: next }, { location: next }, 'Locations');
+  };
   const toggleDream = (company: string) => {
     if (!dream.includes(company) && dream.length >= MAX_DREAM_COMPANIES)
       return setNotice({

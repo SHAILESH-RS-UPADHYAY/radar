@@ -244,9 +244,11 @@ curl -X POST http://localhost:3000/api/cron
 Then run migrations **001 → 022** in Supabase. Sign up,
 upload your resume, pick roles and cities, and press **SCAN NOW**.
 
-## `▌DEPLOY` (Vercel)
+## `▌DEPLOY`
 
-In **Vercel → Settings → Environment Variables** (Production), paste values **without quotes**, then redeploy.
+RADAR runs on one server under pm2. A push to `main` runs CI, and only when it passes does `deploy.yml` pull, build
+and restart that commit (it puts the previous commit back when the build or the health check fails). Environment
+values live in `.env.production` on the server, **without quotes**.
 
 | Variable                                                                                   | Needed      | From                                                                             |
 | ------------------------------------------------------------------------------------------ | ----------- | -------------------------------------------------------------------------------- |

@@ -4,18 +4,16 @@
 
 | Piece                   | Role                                                                                                                                                     |
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Next.js app (`src/app`) | UI pages and API route handlers, deployed on Vercel                                                                                                      |
+| Next.js app (`src/app`) | UI pages and API route handlers, on the Oracle server                                                                                                    |
 | Clerk                   | Authentication. API routes call `auth()`; the browser sends a fresh session token on every API call (`src/lib/hooks/use-api.ts`)                         |
 | Supabase Postgres       | Companies, jobs, user profiles, match scores (the Vault), logs. Accessed server-side with the service-role key                                           |
-| Pinecone                | Creates embeddings (`multilingual-e5-large`, 1024-d) and stores one vector per job for similarity search                                                 |
+| pgvector                | One Gemini vector per job (`job_vectors`) and per resume; similarity search runs inside Postgres                                                         |
 | RADAR · Auto-Fill       | Chrome extension (`extension/`): opens a match's application form filled with the answers from `POST /api/apply/prepare`; marks Submit, never presses it |
 
 ## Pipeline
 
-Three routes, each time-boxed and resumable, all behind `Bearer CRON_SECRET`. Vercel Cron runs the loop every 6
-hours: `/api/cron` at 02:30, 08:30, 14:30 and 20:30 UTC, `/api/cron/autopilot` an hour after each, and
-`/api/cron/discover` daily at 01:30 (Hobby allows each cron entry once a day, so each route has four entries). The
-GitHub Actions workflow runs all three on demand.
+Three routes, each time-boxed and resumable, all behind `Bearer CRON_SECRET`. The server's crontab runs the loop
+(the README lists the times), and the GitHub Actions workflow runs all three on demand.
 
 ```
 /api/cron/discover                  src/lib/discovery/run.ts
@@ -46,7 +44,7 @@ GitHub Actions workflow runs all three on demand.
 │
 └─ matchAllUsers()                  src/lib/pipeline/match.ts
      for each user with a resume/profile:
-       Pinecone top-K by resume vector  (+ every open job at a dream company)
+       pgvector top-K by resume vector  (+ every open job at a dream company)
        computeMatchScore()          src/lib/ai/matcher.ts
        upsert match_scores          status is preserved
        score ≥ vault_min_score and status = 'new'
@@ -97,7 +95,7 @@ new ──save/auto-vault──▶ saved ──apply──▶ applied
 
 - The Supabase client times out requests after 25 s and retries transient failures: connection failures for every
   method, gateway errors and dropped connections for reads only (a write that may have landed is never repeated).
-- Closed postings lose their Pinecone vector, so they cannot crowd the top-K search.
+- Closed postings are left out of the top-K search, so they cannot crowd it.
 - The Clerk webhook writes identity fields only (a late retry never resets preferences) and deletes the profile on
   `user.deleted`; dream companies and matches cascade.
 - `GET /api/health` reports database and vector-index reachability for uptime monitors.

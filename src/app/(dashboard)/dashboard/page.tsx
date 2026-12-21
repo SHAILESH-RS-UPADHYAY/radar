@@ -214,6 +214,7 @@ const HIDDEN_LABELS: Record<string, string> = {
   sales: 'Sales track',
   abroad: 'Abroad (Vault)',
   citizensOnly: 'US citizens or clearance only',
+  remoteElsewhere: 'Remote, one other country only',
 };
 
 function EmptyState({

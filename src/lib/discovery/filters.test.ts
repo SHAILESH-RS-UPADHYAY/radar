@@ -51,7 +51,7 @@ describe('which Discovery bucket a job lands in', () => {
       ).toBe('main');
   });
 
-  it('sends on-site, hybrid and one-country remote jobs abroad to MAYBE with the reason', () => {
+  it('sends on-site and hybrid jobs abroad to MAYBE with the reason, and hides a remote job for one other country', () => {
     expect(bucket(match({ location: 'Berlin, Germany' }), rules())).toEqual({
       to: 'maybe',
       reason: 'On-site in Berlin, Germany, sponsorship not mentioned',
@@ -59,10 +59,15 @@ describe('which Discovery bucket a job lands in', () => {
     expect(bucket(match({ location: 'London, UK', work_type: 'hybrid' }), rules())).toMatchObject({
       reason: 'Hybrid in London, UK, sponsorship not mentioned',
     });
-    expect(bucket(match({ location: 'Remote - United States', work_type: 'remote' }), rules())).toMatchObject({
-      to: 'maybe',
-      reason: 'Remote, United States only, sponsorship not mentioned',
-    });
+    expect(to(match({ location: 'Remote - United States', work_type: 'remote' }))).toBe('remoteElsewhere');
+    expect(to(match({ location: 'Remote', work_type: 'remote' }))).toBe('main');
+    expect(to(match({ location: 'Remote - India', work_type: 'remote' }))).toBe('main');
+    expect(
+      bucket(
+        match({ location: 'Remote - United States', work_type: 'remote' }),
+        rules({ offers: new Map([['j1', 'visa']]) }),
+      ),
+    ).toEqual({ to: 'main', offer: 'visa' });
   });
 
   it('keeps a job abroad in the main feed with its badge when the JD offers a visa or relocation', () => {
@@ -76,19 +81,15 @@ describe('which Discovery bucket a job lands in', () => {
     });
   });
 
-  it('lists a match the country check noted under MAYBE, and keeps hiding an auto-saved job abroad from the Vault', () => {
+  it('hides a match the country check noted, and keeps hiding an auto-saved job abroad from the Vault', () => {
     expect(
-      bucket(
+      to(
         match(
           { location: 'Remote', work_type: 'remote' },
           { notes: MAYBE_NOTE + 'remote, needs the right to work in the United States' },
         ),
-        rules(),
       ),
-    ).toEqual({
-      to: 'maybe',
-      reason: 'remote, needs the right to work in the United States',
-    });
+    ).toBe('remoteElsewhere');
     expect(to(match({ location: 'Berlin, Germany' }, { status: 'saved', auto_saved: true }))).toBe('abroad');
     expect(to(match({ location: 'Berlin, Germany' }, { status: 'saved', auto_saved: false }))).toBe('main');
   });

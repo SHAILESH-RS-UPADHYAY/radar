@@ -1,22 +1,27 @@
 name: Deploy to Oracle
-# Every push to main is pulled, built and restarted on the server. A failed install, build or health check puts the
-# previous commit back and marks the run red. .env.production* on the server is untracked and never touched.
+# Every push to main runs CI first. Only when CI passes is that same commit pulled, built and restarted on the
+# server. A failed install, build or health check puts the previous commit back and marks the run red.
+# .env.production* on the server is untracked and never touched.
 on:
   push:
     branches: [main]
   workflow_dispatch:
 
-concurrency:
-  group: deploy-prod
-  cancel-in-progress: false
-
 permissions:
   contents: read
 
 jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
   deploy:
+    needs: ci
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    # One deploy at a time. CI is outside the group, so every commit is still tested.
+    concurrency:
+      group: deploy-prod
+      cancel-in-progress: false
     steps:
       - name: Pull, build and restart on the server
         uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
@@ -61,8 +66,14 @@ jobs:
             }
 
             # Tracked files only: no git clean, so the untracked .env.production* files stay as they are.
+            # The commit CI passed on is the one deployed, and an older run never replaces a newer deploy.
+            SHA="${{ github.sha }}"
             git fetch origin
-            git reset --hard origin/main
+            if git merge-base --is-ancestor "$SHA" HEAD; then
+              echo "the server is already at or past $SHA: nothing to deploy"
+              exit 0
+            fi
+            git reset --hard "$SHA"
             echo "building $(git rev-parse --short HEAD): $(git log -1 --format=%s)"
 
             build || rollback "install or build failed"
