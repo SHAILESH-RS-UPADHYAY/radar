@@ -1227,3 +1227,5 @@ Every "scout" in the repo, listed before the change:
 - Code review: 4 findings, all fixed. A worker that cannot be deleted gets no second one beside it; the setting in
   `.env.example` stands alone on its line, because a note behind it became part of the value; the two rollbacks by hand
   now say how to start the worker.
+- Commit: `ead038c`. CI and deploy: run 51156881543, success. The server's log says `worker: radar-scout deleted` and
+  `worker: radar-recon is online`; `/api/health` shows `recon` with a run from the new process.
