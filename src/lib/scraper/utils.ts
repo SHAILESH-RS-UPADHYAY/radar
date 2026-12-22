@@ -331,12 +331,13 @@ export const SKILL_ALIASES: Record<string, string[]> = {
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const SKILL_PATTERNS = Object.entries(SKILL_ALIASES).map(
   ([canonical, aliases]) =>
-    // "-to-" / " to market" keep "Go-to-market" (sales JDs) from reading as the Go language.
+    // "-to-" / " to market" keep "Go-to-market" (sales JDs) from reading as the Go language, and "-get" and "-live"
+    // keep a "Go-getter" and a "Go-Live" out (an underground cable engineer's JD named Go that way, 2026-12-23).
     [
       canonical,
       canonical === 'go'
         ? // The language is written "Go" or "golang"; lowercase "go" is the English verb ("needs to go next").
-          /(^|[^A-Za-z0-9+#.])([Gg]olang|GoLang|GOLANG|Go)(?![A-Za-z0-9+#]|-to-| to market| (?:to|beyond|live|further|ahead|back|out|get)\b)/
+          /(^|[^A-Za-z0-9+#.])([Gg]olang|GoLang|GOLANG|Go)(?![A-Za-z0-9+#]|-(?:to-|get|[Ll]ive)| to market| (?:to|beyond|live|further|ahead|back|out|get)\b)/
         : new RegExp('(^|[^a-z0-9+#.])(' + aliases.map(escapeRe).join('|') + ')(?![a-z0-9+#]|-to-| to market)', 'i'),
     ] as const,
 );
@@ -547,6 +548,58 @@ const DEFAULT_TITLE_EXCLUDE = [
 const hasWord = (lower: string, words: string[]) =>
   words.some((k) => new RegExp('[^a-z]' + escapeRe(k) + '[^a-z]').test(lower));
 
+// "Engineer" and "analyst" alone let in the engineers of plants, buildings and machines and the analysts of a
+// finance team: 36 of the 389 jobs of the first Jobs by Workable read were theirs ("Underground Cable Engineer",
+// "Duty Engineer" at a hotel). A title that names one of these fields needs a word of software's own beside it:
+// "Machine Learning Scientist, Structural Biology" stays, "Structural Engineer" goes. A field that software teams
+// work for as well ("Solutions Architect - Manufacturing", "Analytics Engineer, Finance") is listed with its role.
+// Checked on 2,982 real titles of 2026-12-23 (606 company boards and Jobs by Workable): 55 dropped, among them no
+// software, data or AI role.
+const OTHER_FIELDS = [
+  'mechanical',
+  'electrical',
+  'civil',
+  'structural',
+  'chemical',
+  'facade',
+  'façade',
+  'piping',
+  'pipe stress',
+  'hvac',
+  'mep',
+  'elv',
+  'plumbing',
+  'cable',
+  'turbine',
+  'homologation',
+  'welding',
+  'geotechnical',
+  'petroleum',
+  'drilling',
+  'marine',
+  'commissioning',
+  'costing',
+  'kyc',
+  'field service',
+  'duty engineer',
+  'site engineer',
+  'procurement engineer',
+  'logistics engineer',
+  'manufacturing engineer',
+  'maintenance engineer',
+  'financial analyst',
+  'finance analyst',
+  'accounting analyst',
+  'tax analyst',
+  'logistics analyst',
+  'supply chain analyst',
+];
+/** The title keywords every trade uses: with one of these alone, a title can belong to another field. */
+const ANY_FIELD = ['engineer', 'analyst', 'scientist', 'architect'];
+const anyOf = (words: string[]) => new RegExp('[^a-z](?:' + words.map(escapeRe).join('|') + ')[^a-z]');
+const OTHER_FIELD = anyOf(OTHER_FIELDS);
+const SOFTWARE_WORD = anyOf(DEFAULT_TITLE_KEYWORDS.filter((k) => !ANY_FIELD.includes(k)));
+
 // RADAR_TITLE_FILTER=all opens the feed to every profession (design, marketing, sales, finance, HR, ops) and only
 // keeps leadership titles out. Off by default: it multiplies the stored jobs, so the database needs room first.
 const LEADERSHIP_TITLES = ['director', 'vice president', 'vp', 'head of', 'chief', 'president', 'partner'];
@@ -558,7 +611,10 @@ export function isRelevantTitle(title: string): boolean {
   const exclude = process.env.RADAR_TITLE_EXCLUDE?.trim()
     ? splitEnvList(process.env.RADAR_TITLE_EXCLUDE.toLowerCase())
     : DEFAULT_TITLE_EXCLUDE;
-  return hasWord(lower, titleKeywords()) && !hasWord(lower, exclude);
+  const keywords = titleKeywords();
+  if (!hasWord(lower, keywords) || hasWord(lower, exclude)) return false;
+  // Keywords of your own say which field you look in: the other fields are left out for the default list only.
+  return keywords !== DEFAULT_TITLE_KEYWORDS || !OTHER_FIELD.test(lower) || SOFTWARE_WORD.test(lower);
 }
 
 /** Fill the derived fields every adapter would otherwise compute by hand. */

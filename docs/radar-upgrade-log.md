@@ -1346,6 +1346,43 @@ one country of a SmartRecruiters board, the whole board as before, Epic's place)
 More UAE roles need no code: "Dubai" or "United Arab Emirates" among the JSearch places in Preferences brings what
 JSearch finds there. It reads the postings Google for Jobs lists, LinkedIn's and Indeed's among them.
 
+Commit: `a06b647`. CI and deploy: run 51180954052, success; `/api/health` answered with version `a06b647`.
+
+## Phase 3 · job quality
+
+The first Jobs by Workable read was the sample: 389 jobs from 132 employers.
+
+36 of them were for other fields: "Underground Cable Engineer", "Duty Engineer" at a hotel, "Façade Project
+Engineer", eleven mechanical engineers, financial and tax analysts. The word "engineer" or "analyst" alone had taken
+them through the title filter.
+
+Built:
+
+- A title that names a field outside software needs a software word beside it. The fields are mechanical,
+  electrical, civil, structural, chemical, piping, HVAC, cable, turbine, costing, KYC and their like, and a few whole
+  roles such as "manufacturing engineer" and "financial analyst". "Machine Learning Scientist, Structural Biology"
+  and "Solutions Architect - Manufacturing" stay. Checked on 2,982 real titles of the day (2,593 from 606 company
+  boards, 389 from Jobs by Workable): 55 dropped, among them no software, data or AI role. The rule is off with
+  `RADAR_TITLE_FILTER=all` or `off`, and with keywords of your own (`RADAR_TITLE_KEYWORDS`).
+- Jobs of these titles that are stored already are no longer in what RADAR reads, so they close like any posting
+  that left its board. Applications are not touched.
+- "Go-getter", "Go-get-done" and "Go-Live" no longer read as the Go language. The 389 jobs write "Go" in 17 places,
+  and two of them were these, one in the cable engineer's posting.
+
+Looked at and left as it is:
+
+- Weekday AI, a hiring agency, has 70 of the 389 jobs, and Volga Partners and Mindrift have 28 gig posts. Discovery
+  shows an employer's best two roles and keeps the others behind "+N MORE FROM", and micro1 and OpenTrain were added
+  as gig sources on purpose.
+- 292 of the 389 jobs got their years of experience. Three of the other 97 name years. One ask stands under
+  "Preferred education and experience:" and one opens with "Ideally", and RADAR takes both for wishes by rule. The
+  third is written "3++ years", which it cannot read.
+- Three roles are listed in Dubai and say "Riyadh, KSA" in the title. Both places are abroad, so they are in MAYBE
+  either way.
+
+Tests: `utils.test.ts` (2: the titles above, kept and dropped, and the three ways "Go" is not the language; both
+failed on the old code).
+
 ## Server steps (batch 14)
 
 - Migration 050, one command, no restart:

@@ -62,9 +62,17 @@ describe('extractSkills', () => {
       'where our AI roadmap needs to go next',
       "You're happy to actually go use v0 to build things",
       'Go beyond the obvious. Ready to go live?',
+      'self-confident\n• Go-getter and solution-oriented personality',
+      'Go-get-done, bias-for-action attitude',
+      'Go-Live support and hypercare',
     ])
       expect(extractSkills(text)).not.toContain('go');
-    for (const text of ['Golang microservices', 'exceptional coding skills in Java or Go.', 'Go, Rust or C++'])
+    for (const text of [
+      'Golang microservices',
+      'exceptional coding skills in Java or Go.',
+      'Go, Rust or C++',
+      'Go-based services',
+    ])
       expect(extractSkills(text)).toContain('go');
   });
   it('recognises AI engineering skills', () => {
@@ -165,6 +173,48 @@ describe('isRelevantTitle', () => {
     expect(isRelevantTitle('Product Manager - Data Platform')).toBe(true);
     expect(isRelevantTitle('Data Intern')).toBe(false);
     delete process.env.RADAR_TITLE_EXCLUDE;
+  });
+  it('drops the engineers and analysts of other fields, and keeps a software role that works for one', () => {
+    // Real titles of 2026-12-23, from Jobs by Workable and from company boards.
+    for (const title of [
+      'Underground Cable Engineer',
+      'Duty Engineer',
+      'Façade Project Engineer',
+      'Senior Mechanical Design Engineer',
+      'Electrical Engineer - Hazardous Area Classification Specialist',
+      'Pipe Stress Engineer - VPI',
+      'Senior Civil Engineer',
+      'Steam Turbine Testing Engineer (Saudi Arabia)',
+      'Procurement Engineer',
+      'Senior Manufacturing Engineer',
+      'Field Service Engineer - LV',
+      'Senior US Tax Analyst',
+      'Financial Analyst | Remote',
+      'Strategic Finance Analyst',
+      'URGENT: KYC Remediation Analyst - Immediate Start (Own UAE Visa Required)',
+    ])
+      expect(isRelevantTitle(title), title).toBe(false);
+    for (const title of [
+      'Solutions Architect - Manufacturing',
+      'Senior Analytics Engineer, Finance',
+      'Sr Business Systems Analyst, Finance Systems',
+      'Machine Learning Scientist, Structural Biology',
+      'Software Engineer, Electrical Systems',
+      'Data Engineer - Supply Chain',
+      'Site Reliability Engineer',
+      'Capacity Planning Engineer',
+      'Quality Engineer',
+      'Lead Engineer',
+      'Senior Network Engineer',
+      'Simulation Engineer, Physics Calibration & Sim-to-Real Validation',
+    ])
+      expect(isRelevantTitle(title), title).toBe(true);
+    // Keywords of your own name your field: a mechanical engineer's RADAR keeps mechanical engineers.
+    process.env.RADAR_TITLE_KEYWORDS = 'engineer';
+    expect(isRelevantTitle('Senior Mechanical Design Engineer')).toBe(true);
+    delete process.env.RADAR_TITLE_KEYWORDS;
+    process.env.RADAR_TITLE_FILTER = 'all';
+    expect(isRelevantTitle('Senior Civil Engineer')).toBe(true);
   });
   it('can be turned off or customised by env', () => {
     process.env.RADAR_TITLE_FILTER = 'off';
