@@ -1,0 +1,231 @@
+{
+  "page1": {
+    "title": "Jobs in India",
+    "totalSize": 7,
+    "nextPageToken": "eyJzZWFyY2hBZnRlciI6InBhZ2UtMiJ9",
+    "jobs": [
+      {
+        "department": "Banking",
+        "id": "c90e829d-12aa-4c57-8857-7d577e9a43f7",
+        "title": "Presales Solution Engineer",
+        "state": "published",
+        "description": "<p>Be Part of Us: </p><p>Innovation is and will always be the core of SAP Fioneer. </p><p>SAP Fioneer builds on a heritage of outstanding technology and a deep understanding of corporate and consumer demands. At the heart of it all it is simple: We bring financial services to the next level with innovative software solutions and platforms. </p>",
+        "employmentType": "Full-time",
+        "benefitsSection": "<p>You will have the opportunity to collaborate with some of the brightest minds in the industry on an incredibly ambitious project to shape the ever-evolving financial sector. This is an environment where you can have it all - the agility, enthusiasm and dynamism of a start-up, combined with the established expertise, solid market presence and extensive customer network of a more established organisation. </p>",
+        "requirementsSection": "<p><strong>About the Role</strong></p><p>We are looking for a passionate <strong>Presales Solution Engineer</strong> to join our growing Presales organization.</p>",
+        "url": "https://jobs.workable.com/view/qPZaccZ494XesAuwxBk6tv/hybrid-presales-solution-engineer-in-bengaluru-at-sap-fioneer",
+        "language": "en",
+        "locations": ["Bengaluru, Karnataka, India"],
+        "location": {
+          "city": "Bengaluru",
+          "subregion": "Karnataka",
+          "countryName": "India"
+        },
+        "created": "2026-12-22T03:53:58.633Z",
+        "updated": "2026-12-22T03:53:58.633Z",
+        "company": {
+          "id": "32bdb32c-b79c-4008-89c2-9f40946f73ab",
+          "title": "SAP Fioneer",
+          "website": "http://www.fioneer.com",
+          "image": "https://workablehr.s3.amazonaws.com/uploads/account/logo/562664/logo",
+          "description": "",
+          "url": "https://jobs.workable.com/company/7gpSy323CcsUQ2Reb7x87t/jobs-at-sap-fioneer",
+          "socialSharingImage": "https://workablehr.s3.amazonaws.com/uploads/account/open_graph_logo/562664/social"
+        },
+        "isFeatured": false,
+        "workplace": "hybrid"
+      },
+      {
+        "department": "MSP",
+        "id": "409a935e-3fda-4055-8914-1283e5865ee5",
+        "title": "Managed IT Support Engineer (L2) - MSP",
+        "state": "published",
+        "description": "<p></p><p>Purple Rock is growing its Managed Services team and we're hiring an L2 Managed IT Support Engineer who can start immediately.</p>",
+        "employmentType": "Full-time",
+        "benefitsSection": "<ul><li>Salary: AED 6,000 – 8,000 per month</li><li>Medical insurance</li><li>Annual air ticket</li><li>Annual leave after completing 1 year</li><li>Paid vendor training and certifications</li><li>Exposure to a wide range of clients and technologies</li></ul>",
+        "requirementsSection": "<ul><li>Degree in IT, Computer Science or equivalent</li><li>Minimum 2 years of IT support experience in the UAE with an MSP </li><li>Hands-on experience with RMM tools (e.g. NinjaOne, ConnectWise, Datto)</li><li>Experience working in a ticketing system with SLAs (e.g. Zohodesk, Freshdesk, Zendesk, HaloPSA)</li><li>Microsoft 365 certification (e.g. MS-900, MD-102 or MS-102)</li>",
+        "url": "https://jobs.workable.com/view/8YGuwbYhapoobPGo9RUDeg/managed-it-support-engineer-(l2)---msp-in-dubai-at-purple-rock-it-solutions",
+        "language": "en",
+        "locations": ["Dubai, Dubai, United Arab Emirates"],
+        "location": {
+          "city": "Dubai",
+          "subregion": "Dubai",
+          "countryName": "United Arab Emirates"
+        },
+        "created": "2026-12-21T13:37:43.937Z",
+        "updated": "2026-12-21T13:37:43.937Z",
+        "company": {
+          "id": "de99bbd7-788f-4211-ab4c-90cda9a2a7af",
+          "title": "Purple Rock IT Solutions",
+          "website": "http://www.purplerockdubai.com",
+          "image": "https://workablehr.s3.amazonaws.com/uploads/account/logo/439115/logo",
+          "description": "",
+          "url": "https://jobs.workable.com/company/tuhuByXp8BE6DweJr5B3sK/jobs-at-purple-rock-it-solutions"
+        },
+        "isFeatured": false,
+        "workplace": "on_site"
+      },
+      {
+        "department": "Finance",
+        "id": "c3be0be7-d124-4c37-9095-620c9f46dd8f",
+        "title": "Junior Group Accountant",
+        "state": "published",
+        "description": "<p>We’re Civica and we make software that helps deliver critical services for citizens all around the world. From local to state government, to education, to health and care, over 5,000 public bodies across the globe use our software to help provide critical services to over 100 million citizens. </p>",
+        "employmentType": "Full-time",
+        "benefitsSection": "<p><strong>Why you'll love working with us </strong></p><p>We know that when our people are happy, they will work better and have greater work satisfaction. Here's what you can expect: </p><p><strong>We're all different</strong> - and we love this about us. </p><p><strong>We provide an inclusive,</strong>",
+        "requirementsSection": "<p><strong> What you will bring</strong></p><ul><li>Understanding of management and cost accounting, period-end close and balance sheet control requirements.</li><li>Experience preparing journals, reconciliations and variance analysis.</li><li>Good analytical skills with the ability to identify and explain financial movements clearly.</li>",
+        "url": "https://jobs.workable.com/view/qaVA6NvVez544NXdvvQkKV/junior-group-accountant-in-vadodara-at-civica",
+        "language": "en",
+        "locations": ["Vadodara, Gujarat, India"],
+        "location": {
+          "city": "Vadodara",
+          "subregion": "Gujarat",
+          "countryName": "India"
+        },
+        "created": "2026-12-21T11:41:21.595Z",
+        "updated": "2026-12-21T11:41:21.595Z",
+        "company": {
+          "id": "8433007d-b16d-4cd7-bd7d-a8cd3a8ebff3",
+          "title": "Civica",
+          "website": "https://www.civica.com/en-gb/",
+          "image": "https://workablehr.s3.amazonaws.com/uploads/account/logo/570317/logo",
+          "description": "",
+          "url": "https://jobs.workable.com/company/hjPGx8R2QKQewGU8wuetYP/jobs-at-civica",
+          "socialSharingImage": "https://workablehr.s3.amazonaws.com/uploads/account/open_graph_logo/570317/social"
+        },
+        "isFeatured": false,
+        "workplace": "on_site"
+      }
+    ]
+  },
+  "page2": {
+    "title": "Jobs in India",
+    "totalSize": 7,
+    "nextPageToken": "eyJzZWFyY2hBZnRlciI6InBhZ2UtMyJ9",
+    "jobs": [
+      {
+        "department": "MSP",
+        "id": "00000000-0000-4000-8000-000000000000",
+        "title": "Backend Developer",
+        "state": "closed",
+        "description": "<p></p><p>Purple Rock is growing its Managed Services team and we're hiring an L2 Managed IT Support Engineer who can start immediately.</p>",
+        "employmentType": "Full-time",
+        "benefitsSection": "<ul><li>Salary: AED 6,000 – 8,000 per month</li><li>Medical insurance</li><li>Annual air ticket</li><li>Annual leave after completing 1 year</li><li>Paid vendor training and certifications</li><li>Exposure to a wide range of clients and technologies</li></ul>",
+        "requirementsSection": "<ul><li>Degree in IT, Computer Science or equivalent</li><li>Minimum 2 years of IT support experience in the UAE with an MSP </li><li>Hands-on experience with RMM tools (e.g. NinjaOne, ConnectWise, Datto)</li><li>Experience working in a ticketing system with SLAs (e.g. Zohodesk, Freshdesk, Zendesk, HaloPSA)</li><li>Microsoft 365 certification (e.g. MS-900, MD-102 or MS-102)</li>",
+        "url": "https://jobs.workable.com/view/8YGuwbYhapoobPGo9RUDeg/managed-it-support-engineer-(l2)---msp-in-dubai-at-purple-rock-it-solutions",
+        "language": "en",
+        "locations": ["Dubai, Dubai, United Arab Emirates"],
+        "location": {
+          "city": "Dubai",
+          "subregion": "Dubai",
+          "countryName": "United Arab Emirates"
+        },
+        "created": "2026-12-21T13:37:43.937Z",
+        "updated": "2026-12-21T13:37:43.937Z",
+        "company": {
+          "id": "de99bbd7-788f-4211-ab4c-90cda9a2a7af",
+          "title": "Purple Rock IT Solutions",
+          "website": "http://www.purplerockdubai.com",
+          "image": "https://workablehr.s3.amazonaws.com/uploads/account/logo/439115/logo",
+          "description": "",
+          "url": "https://jobs.workable.com/company/tuhuByXp8BE6DweJr5B3sK/jobs-at-purple-rock-it-solutions"
+        },
+        "isFeatured": false,
+        "workplace": "on_site"
+      },
+      {
+        "id": "1aee680d-beff-427d-ace6-102fbeb5cf0b",
+        "title": "AI Engineer",
+        "state": "published",
+        "description": "<p>JoVE is a US based company producing video solutions with the mission to advance scientific research and education. Our institutional clients comprise over 1,000 universities, colleges, and biopharma companies, including such leaders like Harvard, MIT, Yale, and Stanford. As a rapidly growing company, with offices in the USA, UK, Australia, and India servicing clients in over 60 countries, we are seeking talented ",
+        "employmentType": "Full-time",
+        "benefitsSection": "<ul><li>You can expect compensation competitively placed within the local market. </li></ul><ul><li>You will make a direct impact in accelerating science research and discovery. </li><li>Opportunity to work in a remote and global environment that promotes innovation and collaboration. </li><li>Our strong promotion from within culture draws a clear path to advance your career with us. </li></ul>",
+        "requirementsSection": "<ul><li>3+ years of experience in AI/ML development, with a proven track record of deploying AI models in production.</li></ul><ul><li>Strong programming skills in Python, TensorFlow, PyTorch, or similar frameworks.</li><li>Proficiency with machine learning algorithms, natural language processing (NLP), computer vision, or generative AI techniques.</li>",
+        "url": "https://jobs.workable.com/view/4jThfZH4oT37kustphTk6D/remote-ai-engineer-in-delhi-at-jove",
+        "language": "en",
+        "locations": ["TELECOMMUTE", "Delhi, India"],
+        "location": {
+          "city": "",
+          "subregion": "Delhi",
+          "countryName": "India"
+        },
+        "created": "2026-12-07T09:41:53.560Z",
+        "updated": "2026-12-07T09:41:53.560Z",
+        "company": {
+          "id": "79e93ce6-dd77-4d08-9a1d-13399e5f30e4",
+          "title": "JoVE",
+          "website": "https://www.jove.com/",
+          "image": "https://workablehr.s3.amazonaws.com/uploads/account/logo/736049/logo",
+          "description": "",
+          "url": "https://jobs.workable.com/company/g48ZEXVwaRT6xyPXdsbFX3/jobs-at-jove"
+        },
+        "isFeatured": false,
+        "workplace": "remote"
+      },
+      {
+        "id": "bf78572c-8675-4aa7-91cf-7942af5e8d3a",
+        "title": "AI Engineer",
+        "state": "published",
+        "description": "<p>JoVE is a US based company producing video solutions with the mission to advance scientific research and education. Our institutional clients comprise over 1,000 universities, colleges, and biopharma companies, including such leaders like Harvard, MIT, Yale, and Stanford. As a rapidly growing company, with offices in the USA, UK, Australia, and India servicing clients in over 60 countries, we are seeking talented ",
+        "employmentType": "Full-time",
+        "benefitsSection": "<ul><li>You can expect compensation competitively placed within the local market. </li></ul><ul><li>You will make a direct impact in accelerating science research and discovery. </li><li>Opportunity to work in a remote and global environment that promotes innovation and collaboration. </li><li>Our strong promotion from within culture draws a clear path to advance your career with us. </li></ul>",
+        "requirementsSection": "<ul><li>3+ years of experience in AI/ML development, with a proven track record of deploying AI models in production.</li></ul><ul><li>Strong programming skills in Python, TensorFlow, PyTorch, or similar frameworks.</li><li>Proficiency with machine learning algorithms, natural language processing (NLP), computer vision, or generative AI techniques.</li>",
+        "url": "https://jobs.workable.com/view/pDjSHYMmB7tzmiEiRevEzQ/remote-ai-engineer-in-bengaluru-at-jove",
+        "language": "en",
+        "locations": ["TELECOMMUTE", "Bengaluru, Karnataka, India"],
+        "location": {
+          "city": "Bengaluru",
+          "subregion": "Karnataka",
+          "countryName": "India"
+        },
+        "created": "2026-12-07T09:41:53.181Z",
+        "updated": "2026-12-07T09:41:53.181Z",
+        "company": {
+          "id": "79e93ce6-dd77-4d08-9a1d-13399e5f30e4",
+          "title": "JoVE",
+          "website": "https://www.jove.com/",
+          "image": "https://workablehr.s3.amazonaws.com/uploads/account/logo/736049/logo",
+          "description": "",
+          "url": "https://jobs.workable.com/company/g48ZEXVwaRT6xyPXdsbFX3/jobs-at-jove"
+        },
+        "isFeatured": false,
+        "workplace": "remote"
+      }
+    ]
+  },
+  "page3": {
+    "title": "Jobs in India",
+    "totalSize": 7,
+    "jobs": [
+      {
+        "id": "502f8e25-2932-4546-9d7e-29207298c741",
+        "title": "AI Engineer",
+        "state": "published",
+        "description": "<p>JoVE is a US based company producing video solutions with the mission to advance scientific research and education. Our institutional clients comprise over 1,000 universities, colleges, and biopharma companies, including such leaders like Harvard, MIT, Yale, and Stanford. As a rapidly growing company, with offices in the USA, UK, Australia, and India servicing clients in over 60 countries, we are seeking talented ",
+        "employmentType": "Full-time",
+        "benefitsSection": "<ul><li>You can expect compensation competitively placed within the local market. </li></ul><ul><li>You will make a direct impact in accelerating science research and discovery. </li><li>Opportunity to work in a remote and global environment that promotes innovation and collaboration. </li><li>Our strong promotion from within culture draws a clear path to advance your career with us. </li></ul>",
+        "requirementsSection": "<ul><li>3+ years of experience in AI/ML development, with a proven track record of deploying AI models in production.</li></ul><ul><li>Strong programming skills in Python, TensorFlow, PyTorch, or similar frameworks.</li><li>Proficiency with machine learning algorithms, natural language processing (NLP), computer vision, or generative AI techniques.</li>",
+        "url": "https://jobs.workable.com/view/aUifyc2DaBXnXBvVjado4c/remote-ai-engineer-in-india-at-jove",
+        "language": "en",
+        "locations": ["TELECOMMUTE", "India"],
+        "location": {
+          "city": "",
+          "subregion": null,
+          "countryName": "India"
+        },
+        "created": "2026-12-07T09:41:53.085Z",
+        "updated": "2026-12-07T09:41:53.085Z",
+        "company": {
+          "id": "79e93ce6-dd77-4d08-9a1d-13399e5f30e4",
+          "title": "JoVE",
+          "website": "https://www.jove.com/",
+          "image": "https://workablehr.s3.amazonaws.com/uploads/account/logo/736049/logo",
+          "description": "",
+          "url": "https://jobs.workable.com/company/g48ZEXVwaRT6xyPXdsbFX3/jobs-at-jove"
+        },
+        "isFeatured": false,
+        "workplace": "remote"
+      }
+    ]
+  }
+}

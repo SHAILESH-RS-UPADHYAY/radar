@@ -33,6 +33,7 @@ export const SOURCE_NAMES: Record<Exclude<Provider, 'custom'>, string> = {
   weworkremotely: 'We Work Remotely',
   workingnomads: 'Working Nomads',
   hasjob: 'Hasjob',
+  workablejobs: 'Jobs by Workable',
   indeed_email: 'Indeed alerts (Gmail)',
   linkedin_email: 'LinkedIn alerts (Gmail)',
   wttj_email: 'Welcome to the Jungle alerts (Gmail)',

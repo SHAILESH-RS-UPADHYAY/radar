@@ -1,6 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mockFetch } from '@/test/mock-fetch';
-import { hnRoles, rolesInLine, searchCity, parseHasjobEntry, parseHnPost, parseWwrItem, scrapeBoard } from './boards';
+import {
+  hnRoles,
+  rolesInLine,
+  searchCity,
+  parseHasjobEntry,
+  parseHnPost,
+  parseWwrItem,
+  scrapeBoard,
+  workableJobs,
+  workableLocations,
+} from './boards';
 
 describe('parseHnPost', () => {
   it('parses the standard "Company | Role | Location | Salary | url" header', () => {
@@ -67,6 +77,93 @@ describe('rolesInLine / hnRoles', () => {
       { title: 'Senior SWE', url: null },
     ]);
     expect(hnRoles('Acme | Remote<p>We sell shoes.', 'Remote')).toEqual([]);
+  });
+});
+
+// Listings as jobs.workable.com/api/v1/jobs gave them on 2026-12-23, long texts cut short. Three pages, and the
+// second one ends between two cities of one role.
+describe('Jobs by Workable', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+  const pages = async () => {
+    const { page1, page2, page3 } = (await import('./__fixtures__/workable-jobs.json')).default;
+    return {
+      page1,
+      page2,
+      page3,
+      answers: {
+        ['pageToken=' + page2.nextPageToken]: page3,
+        ['pageToken=' + page1.nextPageToken]: page2,
+        'jobs.workable.com/api/v1/jobs?location=India&day_range=30': page1,
+      },
+    };
+  };
+
+  it('reads India and the UAE unless told otherwise', () => {
+    expect(workableLocations()).toEqual(['India', 'United Arab Emirates']);
+    vi.stubEnv('RADAR_WORKABLE_LOCATIONS', 'India | Singapore');
+    expect(workableLocations()).toEqual(['India', 'Singapore']);
+  });
+
+  it('reads every page, makes one job of a role posted once per city, and leaves out closed and non-tech ones', async () => {
+    vi.stubEnv('RADAR_WORKABLE_LOCATIONS', 'India');
+    const fetch = mockFetch((await pages()).answers);
+    const jobs = await scrapeBoard('workablejobs');
+    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(jobs.map((j) => j.employer + ': ' + j.title).sort()).toEqual([
+      'JoVE: AI Engineer',
+      'Purple Rock IT Solutions: Managed IT Support Engineer (L2) - MSP',
+      'SAP Fioneer: Presales Solution Engineer',
+    ]);
+
+    // Three listings within a second (Delhi, Bengaluru, India) are one job, under the one posted first.
+    const jove = jobs.find((j) => j.employer === 'JoVE')!;
+    expect(jove).toMatchObject({
+      external_id: '502f8e25-2932-4546-9d7e-29207298c741',
+      location: 'Remote (Bengaluru, Karnataka, India · Delhi, India · India)',
+      work_type: 'remote',
+      apply_url: 'https://jobs.workable.com/view/aUifyc2DaBXnXBvVjado4c/remote-ai-engineer-in-india-at-jove',
+      posted_at: '2026-12-07T09:41:53.085Z',
+    });
+    // The years asked for stand in the requirements, so they are in the text and in the EXP chip.
+    expect(jove.description).toMatch(
+      /^JoVE is a US based company[\s\S]*\n\nRequirements\n[\s\S]*3\+ years[\s\S]*\n\nBenefits\n/,
+    );
+    expect(jove.experience_required).toBe('3-5');
+
+    expect(jobs.find((j) => j.employer === 'SAP Fioneer')).toMatchObject({
+      location: 'Bengaluru, Karnataka, India',
+      work_type: 'hybrid',
+      department: 'Banking',
+    });
+    expect(jobs.find((j) => j.employer === 'Purple Rock IT Solutions')).toMatchObject({
+      location: 'Dubai, Dubai, United Arab Emirates',
+      work_type: 'in-office',
+    });
+  });
+
+  it("gives the same job whatever order the board lists a role's cities in", async () => {
+    const { page1, page2, page3 } = await pages();
+    const listings = [...page1.jobs, ...page2.jobs, ...page3.jobs];
+    const jove = (all: unknown[]) => workableJobs(all).find((j) => j.employer === 'JoVE');
+    expect(jove([...listings].reverse())).toEqual(jove(listings));
+  });
+
+  it("gives nothing when a page fails: two of a role's three cities would be another job", async () => {
+    vi.stubEnv('RADAR_WORKABLE_LOCATIONS', 'India');
+    const { answers, page2 } = await pages();
+    mockFetch({ ...answers, ['pageToken=' + page2.nextPageToken]: new Response('no', { status: 404 }) });
+    await expect(scrapeBoard('workablejobs')).rejects.toThrow(/HTTP 404/);
+  });
+
+  it('gives nothing when the read does not fit in its time', async () => {
+    vi.stubEnv('RADAR_WORKABLE_LOCATIONS', 'India');
+    mockFetch((await pages()).answers);
+    vi.spyOn(Date, 'now').mockReturnValueOnce(0).mockReturnValue(141_000);
+    await expect(scrapeBoard('workablejobs')).rejects.toThrow(/India did not fit in one read/);
   });
 });
 

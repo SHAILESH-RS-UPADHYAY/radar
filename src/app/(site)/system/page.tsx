@@ -34,6 +34,7 @@ const BOARD_NOTES: Partial<Record<Provider, string>> = {
   jobicy: 'Remote engineering and data roles, credited to Jobicy',
   fourdayweek: 'Engineering and data roles in India and remote, each linked to its page on 4dayweek.io',
   jooble: 'Official multi-country search API (needs a key)',
+  workablejobs: 'Tech roles in India and the UAE from every employer that hires through Workable',
 };
 const perProvider = (p: Provider) => COMPANY_SEEDS.filter((c) => c.ats_provider === p).length;
 const boards = new Set<string>(BOARD_PROVIDERS);

@@ -14,6 +14,8 @@
 //   jooble      jooble.org/api — official API, needs JOOBLE_API_KEY; descriptions are snippets
 //   weworkremotely  weworkremotely.com category RSS (robots.txt allows it); link back to the WWR listing
 //   workingnomads   workingnomads.com/api/exposed_jobs (robots.txt allows everything); link back to Working Nomads
+//   workablejobs    jobs.workable.com/api/v1/jobs, the search behind Workable's public board (robots.txt leaves it open);
+//                   every employer that hires through Workable, read by country, each job linked to its page there
 //   indeed_email / linkedin_email / wttj_email / opentrain_email / iimjobs_email / shine_email   your own job-alert emails, through the read-only Gmail link
 
 import { createHash } from 'node:crypto';
@@ -66,6 +68,8 @@ export async function scrapeBoard(provider: string): Promise<ScrapedJob[]> {
       return scrapeWorkingNomads();
     case 'hasjob':
       return scrapeHasjob();
+    case 'workablejobs':
+      return scrapeWorkableJobs();
     case 'indeed_email':
     case 'linkedin_email':
     case 'wttj_email':
@@ -155,6 +159,103 @@ async function scrapeWorkingNomads(): Promise<ScrapedJob[]> {
         employer: job.company_name || null,
       }),
     );
+}
+
+// ---------- Jobs by Workable (the public board of every employer that hires through Workable) ----------
+const WORKABLE_BOARD = 'https://jobs.workable.com/api/v1/jobs';
+
+/** Countries read on Jobs by Workable (RADAR_WORKABLE_LOCATIONS, pipe-separated). */
+export const workableLocations = () =>
+  splitEnvList(process.env.RADAR_WORKABLE_LOCATIONS || 'India|United Arab Emirates', '|');
+
+/**
+ * The board's listings → jobs. An employer posts one role once per city (JoVE's "AI Engineer": Bengaluru, Delhi and
+ * India, three listings within a second; 168 roles of 2,053 listings on 2026-12-23): those are one job that names
+ * every place. It is kept under its first listing, so it stays the same job when a city is added later. Pure, for
+ * tests.
+ */
+export function workableJobs(listings: any[]): ScrapedJob[] {
+  const roles = new Map<string, { kept: any; places: Set<string> }>();
+  for (const job of listings) {
+    if (!job?.id || !job.url || !job.title || job.state !== 'published' || !isRelevantTitle(job.title)) continue;
+    const key = [job.company?.id, job.title, job.workplace, job.description].join('\u0001');
+    const role = roles.get(key) ?? { kept: job, places: new Set<string>() };
+    const [at, was] = [String(job.created), String(role.kept.created)];
+    if (at < was || (at === was && String(job.id) < String(role.kept.id))) role.kept = job;
+    for (const place of job.locations || []) if (place && place !== 'TELECOMMUTE') role.places.add(String(place));
+    roles.set(key, role);
+  }
+  const part = (heading: string, html: unknown) => {
+    const text = htmlToText(typeof html === 'string' ? html : '');
+    return text ? heading + '\n' + text : '';
+  };
+  return [...roles.values()].map(({ kept: job, places }) => {
+    // Sorted: the board's order changes between reads, and a job whose location text changes is embedded again.
+    const all = [...places].sort();
+    const place = all.slice(0, 4).join(' · ') + (all.length > 4 ? ` · +${all.length - 4} more` : '');
+    const remote = job.workplace === 'remote';
+    return finalizeJob({
+      external_id: String(job.id),
+      title: String(job.title),
+      // The requirements hold the years asked for, so they are part of the text RADAR reads and scores.
+      description: [
+        htmlToText(typeof job.description === 'string' ? job.description : ''),
+        part('Requirements', job.requirementsSection),
+        part('Benefits', job.benefitsSection),
+      ]
+        .filter(Boolean)
+        .join('\n\n'),
+      location: remote ? 'Remote' + (place ? ' (' + place + ')' : '') : place,
+      apply_url: String(job.url),
+      department: typeof job.department === 'string' && job.department ? job.department : null,
+      work_type: remote
+        ? 'remote'
+        : job.workplace === 'hybrid'
+          ? 'hybrid'
+          : job.workplace === 'on_site'
+            ? 'in-office'
+            : null,
+      salary_min: null,
+      salary_max: null,
+      salary_currency: null,
+      posted_at: toIso(job.created),
+      employer: job.company?.title || null,
+    });
+  });
+}
+
+async function scrapeWorkableJobs(): Promise<ScrapedJob[]> {
+  const listings = new Map<string, any>();
+  // A board has 170 s a run (BOARD_TIMEOUT_MS in scrape.ts). A read that fails or does not fit gives nothing: the
+  // board lists in no order RADAR can rely on, so half a read can hold half of a role's cities, and that role would
+  // be another job at the next read.
+  const until = Date.now() + 140_000;
+  let failed = false;
+  // The countries are read side by side, each one page after page: India and the UAE are about a hundred pages.
+  await Promise.all(
+    workableLocations().map(async (location) => {
+      try {
+        let pageToken = '';
+        do {
+          if (Date.now() > until)
+            throw new Error(`Jobs by Workable: ${location} did not fit in one read (RADAR_WORKABLE_LOCATIONS)`);
+          // day_range 30 is the board's own "Last month" filter, and it gives 20 listings a page at most.
+          const data: any = await fetchJson<any>(
+            WORKABLE_BOARD +
+              '?' +
+              new URLSearchParams({ location, day_range: '30', ...(pageToken ? { pageToken } : {}) }),
+          );
+          for (const job of data.jobs || []) listings.set(String(job.id), job);
+          pageToken = data.jobs?.length ? data.nextPageToken || '' : '';
+          if (pageToken) await new Promise((r) => setTimeout(r, 250));
+        } while (pageToken && !failed);
+      } catch (e) {
+        failed = true;
+        throw e;
+      }
+    }),
+  );
+  return workableJobs([...listings.values()]);
 }
 
 // ---------- Hacker News: Who is hiring? ----------

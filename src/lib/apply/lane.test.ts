@@ -25,6 +25,18 @@ describe('postingKey', () => {
     expect(postingKey('https://jobs.lever.co/e/123/apply')).toBe(postingKey('https://jobs.lever.co/e/123'));
     expect(postingKey('https://jobs.lever.co/e/124')).not.toBe(postingKey('https://jobs.lever.co/e/123'));
   });
+
+  it('a Jobs by Workable listing is one posting with or without its title in the link', () => {
+    const a = postingKey('https://jobs.workable.com/view/1NA2K6nYoSsytq6bSksL4h/remote-ai-engineer-in-india-at-pavago');
+    expect(a).toBe('jobs.workable.com/view/1na2k6nyossytq6bsksl4h');
+    expect(postingKey('https://jobs.workable.com/view/1NA2K6nYoSsytq6bSksL4h')).toBe(a);
+    expect(postingKey('https://jobs.workable.com/view/1NA2K6nYoSsytq6bSksL4h/remote-ai-engineer/apply?x=1')).toBe(a);
+    expect(postingKey('https://jobs.workable.com/view/or2XHWZxSZeMviKxng7Xgp/remote-ai-engineer')).not.toBe(a);
+    expect(applyLane({ apply_url: 'https://jobs.workable.com/view/1NA2K6nYoSsytq6bSksL4h/x' })).toEqual({
+      lane: 'auto',
+      via: 'ATS',
+    });
+  });
 });
 
 describe('postingKey ids', () => {

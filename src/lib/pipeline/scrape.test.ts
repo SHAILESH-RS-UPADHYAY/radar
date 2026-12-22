@@ -23,6 +23,7 @@ describe('closurePolicy', () => {
     expect(hours('jooble')).toBe(5 * 24);
     expect(hours('linkedin_email')).toBe(21 * 24);
     expect(closurePolicy('jooble').liveProofMs).toBe(2 * 24 * 3600_000);
+    expect(hours('workablejobs')).toBe(5 * 24);
   });
 });
 
@@ -34,6 +35,9 @@ describe('dueForScrape', () => {
     expect(dueForScrape({ ats_provider: 'jooble', last_scraped_at: ago(6) }, now)).toBe(false);
     expect(dueForScrape({ ats_provider: 'jooble', last_scraped_at: ago(12) }, now)).toBe(true);
     expect(dueForScrape({ ats_provider: 'jooble', last_scraped_at: null }, now)).toBe(true);
+    // Jobs by Workable is about a hundred requests a read: twice a day.
+    expect(dueForScrape({ ats_provider: 'workablejobs', last_scraped_at: ago(6) }, now)).toBe(false);
+    expect(dueForScrape({ ats_provider: 'workablejobs', last_scraped_at: ago(12) }, now)).toBe(true);
   });
 });
 

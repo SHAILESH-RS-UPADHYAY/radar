@@ -181,11 +181,15 @@ export async function pruneClosedJobs(supabase: SupabaseClient, until: number): 
   return { mode, examined: sweep.examined, jobs: sweep.jobs, matches: sweep.matches, done };
 }
 
-/** Search APIs with daily or monthly quotas run at most this often. */
+/**
+ * Search APIs with daily or monthly quotas run at most this often. So does Jobs by Workable: one read is about a
+ * hundred requests, and twice a day is enough for a board that lists the last month.
+ */
 const QUOTA_INTERVAL: Record<string, number> = {
   jsearch: 23 * HOUR,
   googlejobs: 23 * HOUR,
   jooble: 11 * HOUR,
+  workablejobs: 11 * HOUR,
 };
 
 /** Whether a company's feed is due this run: always, except quota-limited APIs inside their interval. Pure. */

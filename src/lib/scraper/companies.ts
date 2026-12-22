@@ -445,6 +445,7 @@ export const COMPANY_SEEDS: CompanySeed[] = [
   c('We Work Remotely', 'https://weworkremotely.com/', 'weworkremotely', null, 'Board', 'Remote', 'Global'),
   c('Working Nomads', 'https://www.workingnomads.com/', 'workingnomads', null, 'Board', 'Remote', 'Global'),
   c('Hasjob', 'https://hasjob.co/', 'hasjob', null, 'Board', null, 'India'),
+  c('Jobs by Workable', 'https://jobs.workable.com/', 'workablejobs', null, 'Board', null, 'Global'),
   c('Indeed Email Alerts', 'https://indeed.com/', 'indeed_email', null, 'Board', null, 'India'),
   c('LinkedIn Email Alerts', 'https://www.linkedin.com/jobs/', 'linkedin_email', null, 'Board', null, 'India'),
   c(

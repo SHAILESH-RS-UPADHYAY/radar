@@ -64,7 +64,11 @@ export async function ensureCompaniesSeeded(supabase: SupabaseClient): Promise<S
       city: s.city,
       is_active: true,
     });
-    if (insertErr) console.error('[SEED] Insert failed for', s.name + ':', insertErr.message);
+    // 23514: the table's list of sources does not know this one yet. Its migration adds it; until then that is
+    // no error, and one line a run is enough.
+    if (insertErr?.code === '23514')
+      console.warn('[SEED]', s.name, 'waits for its migration (source', s.ats_provider + ')');
+    else if (insertErr) console.error('[SEED] Insert failed for', s.name + ':', insertErr.message);
     else inserted++;
   }
   if (inserted) console.log('[SEED] Inserted', inserted, 'companies');

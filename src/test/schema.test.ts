@@ -3,6 +3,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
+import { COMPANY_SEEDS, MORE_ALERT_SEEDS } from '@/lib/scraper/companies';
+import { BOARD_PROVIDERS } from '@/types';
 
 const DIR = 'supabase/migrations';
 const sql = readdirSync(DIR)
@@ -52,4 +54,14 @@ it('reads only columns the migrations have', () => {
   expect(bad).toEqual([]);
   // A change of style that hides the queries from this test fails here.
   expect(read).toBeGreaterThan(100);
+});
+
+// A source the table's list does not know is refused when its row is added, and the seed only says it waits for
+// its migration: without this test a forgotten migration would look like a pending one for good.
+it('the newest list of sources in the migrations has every source the code adds', () => {
+  const lists = [...sql.matchAll(/ADD CONSTRAINT companies_ats_provider_check CHECK \(ats_provider IN \(([^)]*)\)/g)];
+  const known = new Set([...lists.at(-1)![1].matchAll(/'(\w+)'/g)].map((m) => m[1]));
+  const used = [...BOARD_PROVIDERS, ...[...COMPANY_SEEDS, ...MORE_ALERT_SEEDS].map((s) => s.ats_provider)];
+  expect([...new Set(used)].filter((name) => !known.has(name))).toEqual([]);
+  expect(known.size).toBeGreaterThan(40);
 });

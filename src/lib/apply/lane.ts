@@ -81,6 +81,9 @@ export function postingKey(url: string | null | undefined): string | null {
       if (q.get('for') && q.get('token')) return `greenhouse/${q.get('for')}/${q.get('token')}`.toLowerCase();
       if (board) return `greenhouse/${board[1]}/${board[2]}`.toLowerCase();
     }
+    // Jobs by Workable links a posting with or without its title after the id ("/view/<id>/remote-ai-engineer-…").
+    const listing = host === 'jobs.workable.com' && u.pathname.match(/^\/view\/([^/]+)/);
+    if (listing) return `${host}/view/${listing[1]}`.toLowerCase();
     const ids = ID_PARAMS.filter((k) => q.get(k)).map((k) => `${k}=${q.get(k)}`);
     const path = u.pathname.replace(/\/(apply|application)?\/?$/i, '');
     return (host + path + (ids.length ? '?' + ids.join('&') : '')).toLowerCase();

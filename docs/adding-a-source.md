@@ -29,6 +29,10 @@ StartupMap and YC companies that are hiring are found the same way automatically
 3. Add a line to `src/lib/scraper/companies.ts`. The next pipeline run inserts it; existing rows
    are updated by name.
 
+Employers that hire through Workable need no line of their own for India and the UAE: RADAR reads
+Workable's public board (`workablejobs`, jobs.workable.com) for the countries in
+`RADAR_WORKABLE_LOCATIONS`, and a role the company's own feed also lists is kept once, from that feed.
+
 ## A new ATS or job board
 
 1. Write `scrapeX()` in `src/lib/scraper/adapters.ts` (company ATS) or `boards.ts` (multi-employer

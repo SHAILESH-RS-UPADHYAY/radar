@@ -33,6 +33,7 @@ export const BOARD_PROVIDERS = [
   'weworkremotely',
   'workingnomads',
   'hasjob',
+  'workablejobs',
   'indeed_email',
   'linkedin_email',
   'wttj_email',

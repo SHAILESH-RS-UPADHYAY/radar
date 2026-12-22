@@ -1229,3 +1229,69 @@ Every "scout" in the repo, listed before the change:
   now say how to start the worker.
 - Commit: `ead038c`. CI and deploy: run 51156881543, success. The server's log says `worker: radar-scout deleted` and
   `worker: radar-recon is online`; `/api/health` shows `recon` with a run from the new process.
+
+# Batch 14 · Jobs by Workable, the UAE, game studios · 2026-12-23
+
+What the owner asked for, in order:
+
+1. Why does RADAR show no jobs from Workable, for example Pavago's AI Engineer posting on jobs.workable.com? If the
+   setup is wrong, fix it and push.
+2. Bring good jobs, cleanly.
+3. Plan first, use skills and MCPs, then code.
+4. Add more sources, such as UAE companies and game companies.
+5. Work through the night: find and fix bugs, in the UI too, and make applying easier.
+6. Research new features in career-ops and the other listed projects.
+
+## Phase 1 · Jobs by Workable
+
+Why the jobs were missing: RADAR read Workable one company at a time, through each company's own page on
+apply.workable.com, and only for companies it already knew. Two were on the seed list (Postman, Hugging Face).
+Workable also has a public board for all its employers, jobs.workable.com, and RADAR did not read it. Pavago's posting
+is there.
+
+Checked before reading it:
+
+- `robots.txt` closes `/search` with a query, `/profile*` and one login page. `/api/` and `/view/` are open. Its
+  Content-Signal line says `search=yes, ai-input=yes, ai-train=no`; RADAR trains nothing on it.
+- The terms (21 Sep 2023) have no rule on automated reading. They allow the site "only for the purpose of looking for a
+  job and applying", and RADAR uses it for that.
+- The search behind the board needs no key: `GET /api/v1/jobs?location=&day_range=&pageToken=`, 20 listings a page.
+
+Built:
+
+- Source `workablejobs`, shown as "Jobs by Workable". It is a board like Hasjob, so the rules for boards apply to it: a
+  job missing for 5 days is closed unless its page still opens, a role the company's own feed also lists is kept once,
+  from that feed, and every job links to its page on the board.
+- It reads the countries in `RADAR_WORKABLE_LOCATIONS` (India and the UAE unless set), the last 30 days, twice a day.
+  The countries are read side by side.
+- One role posted once per city is one job that names every city. 168 roles of the 2,053 listings were posted that way
+  on 2026-12-23. The job is kept under the role's first listing, so it stays the same job when a city is added later.
+- A read that fails on a page, or does not fit in 140 s, brings nothing. The board lists in no order RADAR can rely on
+  (the answer for India holds two runs of dates, each newest first), so half a read can hold some of a role's cities,
+  and that role would be another job at the next read.
+- `postingKey` treats `jobs.workable.com/view/<id>` with or without the title behind it as one posting, so an
+  application made through one link counts for the other.
+- The seed line for the board waits for migration 050. Until then each run logs one line,
+  `[SEED] Jobs by Workable waits for its migration`, and reads every other source as before.
+
+Measured on 2026-12-23 with the real board: 104 requests, all answered 200, 55 s. India's 1,161 listings and the UAE's
+892 became 389 jobs from 132 employers after the title filter and the merge of cities (41 jobs name more than one
+place): 207 in office, 121 remote, 61 hybrid. Pavago's four roles are among them, with the link the owner applied
+through.
+
+Tests: `boards.test.ts` (5: default countries, three pages with a role split across two of them, order of listings, a
+failed page, a read out of time), `lane.test.ts` (one posting key for both forms of the link), `scrape.test.ts` (twice a
+day, 5 days of grace), `schema.test.ts` (new: every source name the code seeds is in the newest list of the migrations;
+it failed when 050 left the name out) and `supabase/tests/050_source_workablejobs.sql`. `scripts/test-migrations.sh`
+applied 050, rolled it back and applied it again.
+
+Left for the next phases: staffing agencies and gig posts on the board (Weekday AI alone has 70 of the 389 jobs),
+titles such as "Underground Cable Engineer" that the shared title filter lets through, and reading a form's questions
+ahead (the board publishes them).
+
+## Server steps (batch 14)
+
+- Migration 050, one command, no restart:
+  `ssh radar 'cd ~/apps/radar && docker exec -i -e PGPASSWORD="$(grep -m1 ^POSTGRES_PASSWORD= ~/supabase-db/.env | cut -d= -f2-)" supabase-db psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -1 < supabase/migrations/050_source_workablejobs.sql'`
+- Optional: `RADAR_WORKABLE_LOCATIONS` in `.env.production`, countries separated by `|`. Unset means
+  `India|United Arab Emirates`.
