@@ -327,6 +327,7 @@ docs/                       architecture · database · adding a source · readm
 | `npm run dev`                 | dev server                          |
 | `npm run check`               | typecheck + lint + tests            |
 | `npm run test:extension`      | the extension, in a real Chromium   |
+| `npm run test:site`           | a build, then RADAR's own pages     |
 | `npm run build`               | production build                    |
 | `node docs/readme/render.mjs` | re-render the terminal panels above |
 

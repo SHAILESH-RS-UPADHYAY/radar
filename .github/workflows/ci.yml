@@ -24,11 +24,5 @@ jobs:
       - run: bash scripts/test-migrations.sh
       - run: npx playwright install --with-deps --no-shell chromium
       - run: npm run test:extension
-      - run: npm run build
-        env:
-          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_ci
-          CLERK_SECRET_KEY: sk_test_ci
-          NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder
-          SUPABASE_SERVICE_ROLE_KEY: placeholder
-          CRON_SECRET: ci-secret
+      # Builds with the invented settings of e2e/site/env.mjs, then opens RADAR's own pages on that build.
+      - run: npm run test:site

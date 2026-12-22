@@ -4,7 +4,7 @@ import type { MetadataRoute } from 'next';
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: '/',
-    name: 'RADAR · AI Job Intelligence',
+    name: 'RADAR',
     short_name: 'RADAR',
     description: 'Your career, on autopilot. AI job matching straight from company careers pages.',
     start_url: '/dashboard',

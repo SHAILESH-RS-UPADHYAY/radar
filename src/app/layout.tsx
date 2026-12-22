@@ -22,7 +22,7 @@ export const metadata: Metadata = {
     description: DESCRIPTION,
   },
   appleWebApp: { capable: true, title: 'RADAR', statusBarStyle: 'black-translucent' },
-  icons: { apple: '/apple-icon.png' },
+  // No `icons` here: with it set, Next leaves out the icon files of src/app, and no page had a tab icon.
   twitter: { card: 'summary', title: 'RADAR · AI Job Intelligence Engine', description: DESCRIPTION },
 };
 

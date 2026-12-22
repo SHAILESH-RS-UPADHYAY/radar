@@ -923,3 +923,33 @@ Nothing below has been done on the server. Until then Night Ops is the default a
    restart.
 
 3. Open `/recon` and choose Classified Dossier, then open it on another device: it has the same look.
+
+# Batch 12 · the dial everywhere, your own AI keys, a fast Recon Yes
+
+Plan: `docs/plans/2026-12-22-logo-keys-recon-yes.md`.
+
+## Phase 1 · static icons · 2026-12-22
+
+- Why the tab had no icon: no page linked one. `metadata.icons` in `src/app/layout.tsx` named the Apple icon only, and
+  Next adds the icon files of `src/app` only when `metadata.icons` is not set. `/favicon.ico` was a 404 too. That line is
+  gone and every icon follows the file convention now.
+- The dial is the portfolio's own. Its SVG was read from the live page and from the portfolio's source, and the two are
+  the same. `public/brand/radar-dial.svg` (`radar-mark.svg` before) differs from it by 1 of 255 at most, in 168 of 4
+  million values at 1024 px. The beam stands on the job dot.
+- `scripts/make-icons.mjs` draws all of them: `src/app/icon.svg`, `icon1.png` (16), `icon2.png` (32), `icon3.png` (48),
+  `src/app/apple-icon.png` (180), `public/icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `public/favicon.ico`
+  and `.github/logo.svg`. No page links `favicon.ico`: a browser asks for that address by itself on a PDF or a JSON answer.
+- The three small ones are drawn 16 times larger, scaled down and lightly sharpened. Drawn straight at 16 px, the beam,
+  the dot and the hub ran into each other.
+- On the maskable icon the dial takes 74 % of the width (62 % before), inside the 80 % that every phone shape keeps.
+- The README still had the first logo, an R in a ring. It has the dial now, and it turns with the portfolio's keyframes,
+  which are inside the SVG. Reduced motion stops it.
+- Manifest: the name is RADAR. The colours stay `#000401`, the same as the page's theme colour.
+- Left alone: the extension, whose icons came from this drawing already (the script gives the same files byte for byte),
+  and the Android APK on `/install`. The APK is from 13 December and has the old icon inside; a new one needs the signing
+  key.
+- New: `npm run test:site` builds RADAR with invented settings (`e2e/site/env.mjs`: a Clerk that does not exist, no
+  database, no real key) and opens the pages of that build in Playwright's Chromium. Requests to any other host are
+  stopped. CI runs it in place of its plain build.
+- Tests: 4 page tests (the icon links of the page head and the manifest: status, type and pixel size; the safe zone of
+  the maskable and Apple icons; `favicon.ico`), 942 unit tests, extension e2e 32 pass, lint 0 errors, build OK.
