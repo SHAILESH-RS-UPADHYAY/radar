@@ -13,7 +13,75 @@ import {
 vi.mock('@/lib/net/public', () => ({ publicFetch: (url: string, init: RequestInit) => fetch(url, init) }));
 afterEach(() => vi.unstubAllGlobals());
 
+describe('SmartRecruiters', () => {
+  const posting = (id: string, name: string, city: string) => ({
+    id,
+    name,
+    releasedDate: '2026-12-20T08:00:00.000Z',
+    location: { city, country: 'ae', fullLocation: city + ', United Arab Emirates' },
+    department: { label: 'Tech' },
+  });
+  const detail = {
+    postingUrl: 'https://jobs.smartrecruiters.com/DeliveryHero/744000101-software-engineer-ii-backend',
+    jobAd: { sections: { jobDescription: { text: '<p>Go and Kubernetes, 2+ years</p>' } } },
+  };
+
+  it('reads one country of a board when the board names it, with links to the board itself', async () => {
+    const fetch = mockFetch({
+      '/companies/DeliveryHero/postings/744000101': detail,
+      '/companies/DeliveryHero/postings?limit=100&offset=0&country=ae': {
+        totalFound: 2,
+        content: [
+          posting('744000101', 'Software Engineer II - Backend', 'Dubai'),
+          posting('744000102', 'Rider Captain', 'Dubai'),
+        ],
+      },
+    });
+    const jobs = await scrapeCompany('smartrecruiters', 'DeliveryHero?country=ae');
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]).toMatchObject({
+      external_id: '744000101',
+      title: 'Software Engineer II - Backend',
+      location: 'Dubai, United Arab Emirates',
+      apply_url: detail.postingUrl,
+      description: 'Go and Kubernetes, 2+ years',
+    });
+    expect(fetch.mock.calls.map((c) => String(c[0]).replace('https://api.smartrecruiters.com/v1', ''))).toEqual([
+      '/companies/DeliveryHero/postings?limit=100&offset=0&country=ae',
+      '/companies/DeliveryHero/postings/744000101',
+    ]);
+  });
+
+  it('reads the whole board as before when the board names no country', async () => {
+    const fetch = mockFetch({
+      '/companies/Masdar/postings?limit=100&offset=0': { totalFound: 0, content: [] },
+    });
+    expect(await scrapeCompany('smartrecruiters', 'Masdar')).toEqual([]);
+    expect(String(fetch.mock.calls[0][0])).toBe(
+      'https://api.smartrecruiters.com/v1/companies/Masdar/postings?limit=100&offset=0',
+    );
+  });
+});
+
 describe('scrapeGreenhouse', () => {
+  it('drops the word a board writes in the empty parts of a place', async () => {
+    const job = (id: number, name: string) => ({
+      id,
+      title: 'Gameplay Programmer',
+      absolute_url: 'https://x/' + id,
+      location: { name },
+    });
+    mockFetch({
+      'boards-api.greenhouse.io/v1/boards/epicgames/jobs': {
+        jobs: [job(1, 'BLANK,BLANK,Multiple Locations'), job(2, 'Cary,North Carolina,United States')],
+      },
+    });
+    expect((await scrapeGreenhouse('epicgames')).map((j) => j.location)).toEqual([
+      'Multiple Locations',
+      'Cary,North Carolina,United States',
+    ]);
+  });
+
   it('maps fields and decodes content', async () => {
     mockFetch({
       'boards-api.greenhouse.io/v1/boards/acme/jobs': {

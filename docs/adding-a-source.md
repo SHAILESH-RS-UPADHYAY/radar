@@ -29,6 +29,13 @@ StartupMap and YC companies that are hiring are found the same way automatically
 3. Add a line to `src/lib/scraper/companies.ts`. The next pipeline run inserts it; existing rows
    are updated by name.
 
+A big SmartRecruiters board can be read for one country: `<Company>?country=ae` reads Delivery Hero's
+53 postings in the UAE in place of the first 150 of its 793. The part after `?` is the API's own filter.
+
+If the table already reads the board under another name, the new line adds no second row. A row from the
+public board list (`source = 'jba'`, named after its address, like "Riotgames") takes the line's name and
+place and is read at the pace of the other companies from then on.
+
 Employers that hire through Workable need no line of their own for India and the UAE: RADAR reads
 Workable's public board (`workablejobs`, jobs.workable.com) for the countries in
 `RADAR_WORKABLE_LOCATIONS`, and a role the company's own feed also lists is kept once, from that feed.

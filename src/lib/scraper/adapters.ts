@@ -55,7 +55,8 @@ export async function scrapeGreenhouse(token: string): Promise<ScrapedJob[]> {
       external_id: String(job.id),
       title: job.title || '',
       description,
-      location: job.location?.name || '',
+      // Epic Games fills the parts of a place it leaves open with the word BLANK ("BLANK,BLANK,Multiple Locations").
+      location: (job.location?.name || '').replace(/\bBLANK,\s*/g, ''),
       apply_url: job.absolute_url || '',
       department: job.departments?.[0]?.name || null,
       // The list feed never carries pay; greenhousePay() reads it per job when the JD is opened.
@@ -233,11 +234,14 @@ async function scrapeWorkable(account: string): Promise<ScrapedJob[]> {
 
 // ---------- SmartRecruiters ----------
 // The list endpoint has no description, so we fetch details for relevant postings only.
-async function scrapeSmartRecruiters(company: string): Promise<ScrapedJob[]> {
+// "DeliveryHero?country=ae" reads one country of a board (the API's own filter): talabat's 53 postings in Dubai
+// in place of the first 150 of Delivery Hero's 793.
+async function scrapeSmartRecruiters(board: string): Promise<ScrapedJob[]> {
+  const [company, filter] = board.split('?');
   const base = 'https://api.smartrecruiters.com/v1/companies/' + company + '/postings';
   const listings: any[] = [];
   for (let offset = 0; offset < 1000; offset += 100) {
-    const page = await fetchJson<any>(base + '?limit=100&offset=' + offset);
+    const page = await fetchJson<any>(base + '?limit=100&offset=' + offset + (filter ? '&' + filter : ''));
     listings.push(...(page.content || []));
     if (listings.length >= (page.totalFound || 0) || !page.content?.length) break;
   }

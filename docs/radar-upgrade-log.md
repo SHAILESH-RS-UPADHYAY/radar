@@ -1289,6 +1289,63 @@ Left for the next phases: staffing agencies and gig posts on the board (Weekday 
 titles such as "Underground Cable Engineer" that the shared title filter lets through, and reading a form's questions
 ahead (the board publishes them).
 
+Commit: `7d40984`. CI and deploy: run 51176167480, success; `/api/health` answered with version `7d40984`.
+
+## Phase 2 · game studios, the UAE and the Gulf
+
+56 company boards are new on the seed list: 45 game studios and platforms, and 11 companies of the UAE and the Gulf.
+Each was read once through RADAR's own reader on 2026-12-23 and had tech roles open that day.
+
+| Group            | Boards | Roles that pass the title filter | In India | In the UAE | Remote |
+| ---------------- | ------ | -------------------------------- | -------- | ---------- | ------ |
+| Games            | 45     | 868                              | 17       | 0          | 101    |
+| UAE and the Gulf | 11     | 184                              | 3        | 52         | 20     |
+
+Ubisoft is counted for the first 100 of its 235 postings. The roles in India are at Roblox, Scopely, Rockstar Games,
+Take-Two, KRAFTON India, Zynga, Xsolla, Kwalee, Ubisoft, Tamara and Noon Academy. The roles in the UAE are at Bybit,
+Binance, talabat, Ziina, Masdar, Tamara, Flowdesk and Lean Technologies.
+
+Built:
+
+- A seed whose board the table already reads under another name adds no second row. Both rows would be read, and every
+  job of that board would be stored twice. Until now only the AI company list had this check. The public board list
+  (`board_import`) names a board after its address, so "Riotgames" may be in the table already: that row takes the
+  seed's name and place and is read at the pace of the other companies. If it was retired after a week of 404s, it
+  is read again, and the same rule retires it once more if the board is still gone.
+- A SmartRecruiters board can be read for one country (`DeliveryHero?country=ae`, the API's own filter). Delivery Hero
+  has 793 postings and RADAR keeps 150 a board, so the 53 in Dubai, which are talabat's, would mostly be cut. The seed
+  "talabat (Delivery Hero)" reads only those. If the table already has the whole board, the seed adds nothing and
+  changes nothing.
+- Epic Games writes the word BLANK in the parts of a place it leaves open ("BLANK,BLANK,Multiple Locations"). The
+  Greenhouse reader drops it. No other board is touched, so no stored job changes.
+
+Looked at and left out:
+
+- KRAFTON's board for Seoul: the postings are in Korean, and the years they ask for are too, so RADAR would show
+  "experience not stated" on roles that ask for ten years.
+- Peak Games and VentureOne: the place field holds "Full-time" or the company's name, so RADAR cannot tell that the job
+  is abroad.
+- OKX, Crypto.com, Thunes, Nium and CertiK: found while looking for UAE companies, but they are based elsewhere and had
+  two UAE roles between them.
+- FanDuel and PrizePicks: sports betting.
+- No tech role on the day: Bungie, Housemarque, Digital Extremes, Tactile Games, Kolibri Games, Theorycraft, InnoGames,
+  ArenaNet, Believer, Aldar, Namshi.
+- Boards that share a name with another company: Greenhouse `remedy`, `peak` and `bethesda` are clinics, Ashby
+  `paradox` is a school in Dubai and Ashby `frontier` is in Chicago.
+- No open board: tabby, noon, Kitopi, Property Finder, G42. Hex Trust, Foodics and SmartCrowd hire through Workable,
+  so the UAE read of Jobs by Workable brings them.
+- Job sites: RemoteDXB (its terms forbid automatic collection), Hub71's board on Getro (the API's `robots.txt` closes
+  everything and the terms forbid crawling), Bayt, GulfTalent, NaukriGulf and Wuzzuf (no feed, and closed to bots),
+  Hitmarker, gamejobs.co and Remote Game Jobs (no feed), the Game Developer jobs feed (last entry from 2022), Work With
+  Indies (allowed, but 13 programming roles in two months, each with a one-line text).
+
+Tests: `seed.test.ts` (new, 5: no company or board twice on the list, no second row, the rename of a public-list row,
+a part of a board never takes over the whole board; the last three failed on the old code), `adapters.test.ts` (3:
+one country of a SmartRecruiters board, the whole board as before, Epic's place).
+
+More UAE roles need no code: "Dubai" or "United Arab Emirates" among the JSearch places in Preferences brings what
+JSearch finds there. It reads the postings Google for Jobs lists, LinkedIn's and Indeed's among them.
+
 ## Server steps (batch 14)
 
 - Migration 050, one command, no restart:

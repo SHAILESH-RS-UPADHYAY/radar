@@ -1,12 +1,15 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { COMPANY_SEEDS, MORE_ALERT_SEEDS } from './companies';
 import { aiSeeds } from './ai-companies';
+import { JBA_SOURCE } from './board-import';
 import { flagOn } from '@/lib/flags';
 
 /**
  * Keeps the companies table in line with COMPANY_SEEDS: inserts missing companies and
  * updates the ATS fields of existing ones (matched by name), so fixed tokens reach an
  * already-seeded database. Companies added by hand in the DB are left alone.
+ * A seed whose board is already in the table under another name gets no second row: both would be read, and every
+ * job of that board would be stored twice. If that row came from the public list ("Riotgames"), it becomes the seed.
  * Returns every board in the table ("provider:slug", lower case), or null when the read failed.
  */
 export async function ensureCompaniesSeeded(supabase: SupabaseClient): Promise<Set<string> | null> {
@@ -19,12 +22,13 @@ export async function ensureCompaniesSeeded(supabase: SupabaseClient): Promise<S
     ats_identifier: string | null;
     careers_url: string;
     category: string;
+    source: string | null;
   };
   const existing: Row[] = [];
   for (let from = 0; ; from += 1000) {
     const { data, error } = await supabase
       .from('companies')
-      .select('id, name, ats_provider, ats_identifier, careers_url, category')
+      .select('id, name, ats_provider, ats_identifier, careers_url, category, source')
       .order('created_at', { ascending: true })
       .range(from, from + 999);
     if (error) {
@@ -47,7 +51,35 @@ export async function ensureCompaniesSeeded(supabase: SupabaseClient): Promise<S
     ? aiSeeds().filter((s) => !taken.has(board(s)) && !named.has(s.name.toLowerCase()))
     : [];
   const more = flagOn('more_sources') ? MORE_ALERT_SEEDS : [];
-  const toInsert = [...COMPANY_SEEDS, ...extra, ...more].filter((s) => !byName.has(s.name.toLowerCase()));
+  // "smartrecruiters:deliveryhero?country=ae" is a part of the board "smartrecruiters:deliveryhero".
+  const whole = (r: Parameters<typeof board>[0]) => board(r).split('?')[0];
+  const boards = new Map<string, Row>();
+  for (const row of existing) if (row.ats_identifier && !boards.has(whole(row))) boards.set(whole(row), row);
+  const unnamed = [...COMPANY_SEEDS, ...extra, ...more].filter((s) => !byName.has(s.name.toLowerCase()));
+  const toInsert = unnamed.filter((s) => !s.ats_identifier || !boards.has(whole(s)));
+
+  // The public list names a board after its address. The seed gives it its name and place, and source null moves
+  // it from the list's share of the reads to every run. A part of a board never takes over the whole board.
+  // A row retired after a week of 404s is read again: the seed's board answered when it was added, and a board that
+  // is still gone is retired by the same rule at the next run.
+  for (const s of unnamed) {
+    const row = s.ats_identifier ? boards.get(whole(s)) : undefined;
+    if (row?.source !== JBA_SOURCE || board(row) !== board(s)) continue;
+    const { error: adoptErr } = await supabase
+      .from('companies')
+      .update({
+        name: s.name,
+        careers_url: s.careers_url,
+        category: s.category,
+        country: s.country,
+        city: s.city,
+        source: null,
+        is_active: true,
+      })
+      .eq('id', row.id);
+    if (adoptErr) console.error('[SEED] Rename failed for', s.name + ':', adoptErr.message);
+    else console.log('[SEED]', row.name, 'is', s.name, 'now');
+  }
 
   // One row at a time: a seed whose provider needs a newer migration is rejected alone instead of
   // taking every other new seed down with it (a batch insert is all-or-nothing).
