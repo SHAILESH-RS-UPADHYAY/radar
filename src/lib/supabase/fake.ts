@@ -14,7 +14,11 @@ export function fakeDb(answer: (q: Recorded) => Answer | void = () => {}) {
         if (prop === 'then')
           return (ok: (r: Answer) => unknown, fail: (e: unknown) => unknown) =>
             Promise.resolve()
-              .then(() => ({ data: null, error: null, ...(answer(q) || {}) }))
+              .then(() =>
+                refused(q)
+                  ? { data: null, error: { code: '42703', message: 'an update with or() cannot select()' } }
+                  : { data: null, error: null, ...(answer(q) || {}) },
+              )
               .then(ok, fail);
         return (...args: unknown[]) => (q.calls.push([prop, ...args]), builder(q));
       },
@@ -26,6 +30,12 @@ export function fakeDb(answer: (q: Recorded) => Answer | void = () => {}) {
   };
   return { db: db as unknown as SupabaseClient, log };
 }
+
+/** PostgREST 12 applies `or` to the rows an update or delete gives back as well, and fails: count them instead. */
+const refused = (q: Recorded) => {
+  const all = q.calls.map((c) => c[0]);
+  return all.includes('or') && all.includes('select') && (all.includes('update') || all.includes('delete'));
+};
 
 /** Whether the query made this call with exactly these arguments. */
 export const called = (q: Recorded, method: string, ...args: unknown[]) =>

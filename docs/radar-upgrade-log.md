@@ -1154,3 +1154,24 @@ Ten findings, all fixed.
   reading of the resume (3.5 s) for all three.
 - Tests: 1097 unit tests (19 of them new here), 41 page tests, 32 extension tests; lint 0 errors; build OK. Bringing an
   old fault back made a test fail in all 15 places tried.
+- Commit: `a684058`. CI and deploy: run 51138799455, success; live version `a684058`, `radar-scout` online.
+
+## A form tab you close is heard · 2026-12-23
+
+- The extension told RADAR when you closed a form's tab (rule of 2026-12-19: filled means applied, never opened means
+  dismissed), but `radar-bridge.js` did not pass the message on, so nothing was logged.
+- Passing it on alone would have been wrong. The worker read "filled" from the last report of the form, and the report
+  after the extra questions is empty, so a filled form would have counted as not filled and its job as dismissed. The
+  tab keeps a mark now once something was filled.
+- A job page and its form in a second tab: the last one you close speaks for both. A tab RADAR closes itself says nothing,
+  and neither does a form RADAR found but could not fill.
+- With no dashboard open, Recon gets the messages. A job you applied to can no longer be dismissed (`setMatchStatus`).
+- Extension 1.60.1: reload it in chrome://extensions once no form is answering.
+- Tests: two in the extension's browser tests, one page test, one unit test.
+
+## Two cleanups that could fail without a word · 2026-12-23
+
+- Closing jobs no source lists any more (`scrape.ts`, two places) used an update with both `or` and `select`. PostgREST 12
+  refuses that, 16 does not, and the refusal only reached the server log. The rows are counted now. If the server runs
+  the older version, the first runs after this deploy may close many dead jobs at once.
+- The test database refuses such a query too, so the next one fails in a test.

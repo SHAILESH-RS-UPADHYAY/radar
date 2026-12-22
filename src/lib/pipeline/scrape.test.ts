@@ -1,7 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { called, fakeDb } from '@/lib/supabase/fake';
-import { closeExpired, closurePolicy, dueForScrape, pruneClosedJobs, runScrape, staysClosed } from './scrape';
+import {
+  closeExpired,
+  closeLongGone,
+  closurePolicy,
+  dueForScrape,
+  pruneClosedJobs,
+  runScrape,
+  staysClosed,
+} from './scrape';
 
 describe('closurePolicy', () => {
   const hours = (p: string) => closurePolicy(p).graceMs / 3600_000;
@@ -48,6 +56,17 @@ describe('closeExpired', () => {
     expect(called(log[0], 'update', { is_active: false, closed_at: '2026-12-21T10:00:00.000Z' })).toBe(true);
     expect(called(log[0], 'eq', 'is_active', true)).toBe(true);
     expect(called(log[0], 'lt', 'expires_at', '2026-12-21T10:00:00.000Z')).toBe(true);
+  });
+});
+
+describe('closeLongGone', () => {
+  it('closes open jobs nobody listed or proved live for a month, and counts them', async () => {
+    const { db, log } = fakeDb(() => ({ count: 73 }));
+    expect(await closeLongGone(db, Date.parse('2026-12-21T10:00:00Z'))).toBe(73);
+    const month = '2026-11-21T10:00:00.000Z';
+    expect(called(log[0], 'eq', 'is_active', true)).toBe(true);
+    expect(called(log[0], 'lt', 'scraped_at', month)).toBe(true);
+    expect(called(log[0], 'or', `verified_at.is.null,verified_at.lt.${month}`)).toBe(true);
   });
 });
 

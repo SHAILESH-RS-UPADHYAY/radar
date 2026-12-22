@@ -84,17 +84,17 @@ export function closurePolicy(provider: string): { graceMs: number; liveProofMs:
  */
 const LONG_GONE_MS = 30 * DAY;
 
-async function closeLongGone(supabase: SupabaseClient, now = Date.now()): Promise<number> {
+export async function closeLongGone(supabase: SupabaseClient, now = Date.now()): Promise<number> {
   const before = new Date(now - LONG_GONE_MS).toISOString();
-  const { data, error } = await supabase
+  // Counted, not selected: PostgREST 12 fails an update that has both `or` and `select` (42703), and closes nothing.
+  const { count, error } = await supabase
     .from('jobs')
-    .update({ is_active: false })
+    .update({ is_active: false }, { count: 'exact' })
     .eq('is_active', true)
     .lt('scraped_at', before)
-    .or(`verified_at.is.null,verified_at.lt.${before}`)
-    .select('id');
+    .or(`verified_at.is.null,verified_at.lt.${before}`);
   if (error) throw new Error(error.message);
-  return data?.length ?? 0;
+  return count ?? 0;
 }
 
 /**
@@ -411,15 +411,15 @@ async function scrapeOne(
     const { graceMs, liveProofMs } = closurePolicy(company.ats_provider);
     let stale = supabase
       .from('jobs')
-      .update({ is_active: false })
+      .update({ is_active: false }, { count: 'exact' }) // no select: see closeLongGone
       .eq('company_id', company.id)
       .eq('is_active', true)
       .lt('scraped_at', new Date(start - graceMs).toISOString());
     if (liveProofMs)
       stale = stale.or(`verified_at.is.null,verified_at.lt.${new Date(start - liveProofMs).toISOString()}`);
-    const { data: gone, error: staleErr } = await stale.select('id');
+    const { count: gone, error: staleErr } = await stale;
     if (staleErr) console.error('[SCRAPE]', company.name, 'stale cleanup failed:', staleErr.message);
-    deactivated = gone?.length || 0;
+    deactivated = gone ?? 0;
 
     const durationMs = Date.now() - start;
     const status = unique.length > 0 ? 'success' : 'partial';
