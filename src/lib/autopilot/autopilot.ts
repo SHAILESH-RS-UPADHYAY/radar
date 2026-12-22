@@ -11,6 +11,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { inStrictCity, placeFit } from '@/lib/geo/city-companies';
 import { tooSeniorFor } from '@/lib/ai/matcher';
+import { overMaxStored } from '@/lib/experience';
+import { maxYears } from '@/lib/discovery/max-years';
 import { applicationFormUrl, atsFromUrl } from '@/lib/apply/form';
 import { jobKey } from '@/lib/scraper/utils';
 import { splitList } from '@/lib/resume/profile';
@@ -132,6 +134,8 @@ export interface PickOptions {
   cities: string[];
   bar: number;
   years: number;
+  /** Preferences > Max experience required; null: any. */
+  maxYears: number | null;
   /**
    * Everything ever applied to, Gmail finds and rejections included: a role is never applied to twice (HappyRobot, Oct
    * and Dec 2026; Emerson, applied on Indeed yet still in the Vault, Dec 2026). See appliedTo.
@@ -178,6 +182,7 @@ export function notEligible(c: QueueCandidate, o: Omit<PickOptions, 'limits'>): 
   if (c.provider && ACCOUNT_WALL.has(c.provider)) return 'needs an account';
   if (c.provider && NO_FORM.has(c.provider)) return 'no form RADAR can fill';
   if (tooSeniorFor(c.experience, o.years, c.title)) return 'too senior';
+  if (overMaxStored(c.title, c.experience, o.maxYears)) return 'over your max experience';
   // Internships and co-ops want students: someone already working (not a fresher) is past them.
   if (o.years > 0 && /\b(intern|internship|co-?op)\b/i.test(c.title)) return 'an internship';
   // Under your bar it is an OVERCLOCK near miss from 50 up: the run tailors your resume to it before its form opens.
@@ -327,6 +332,7 @@ export async function loadAutopilot(supabase: SupabaseClient, userId: string) {
     cities,
     bar: profile.vault_min_score ?? 80,
     years: profile.is_fresher ? 0 : (profile.experience_years ?? 0),
+    maxYears: (await maxYears(supabase, userId)).max,
     applied: rows
       .filter((r) => r.status === 'applied')
       .map((r) => ({

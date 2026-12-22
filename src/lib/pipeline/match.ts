@@ -11,6 +11,8 @@ import { alertOwnership } from '@/lib/integrations/alert-owner';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { calibrate, embedText, parseEmbedding, resumeShift, similarityAll, toVectorLiteral } from '@/lib/ai/embeddings';
 import { computeMatchScore, tooSeniorFor, type MatchInput } from '@/lib/ai/matcher';
+import { overMaxStored } from '@/lib/experience';
+import { maxYears } from '@/lib/discovery/max-years';
 import { extractSkills, mapLimit } from '@/lib/scraper/utils';
 import { appliedTo, loadApplied, type Applied } from '@/lib/apply/applied';
 import { splitList } from '@/lib/resume/profile';
@@ -102,12 +104,19 @@ const repeats = (applied: readonly Applied[], r: Pick<VaultRow, 'jobs'>) =>
 
 /**
  * The Vault for a bar. In: every new match at or above it, GHOST MODE and MANUAL OVERRIDE alike, except roles that ask
- * clearly more years than you have, early estimates, and roles you already applied to (any listing, Gmail included, see
- * appliedTo). Out: what RADAR saved that is now under the bar, too senior, or applied to. What you saved yourself
- * is never in `rows` here. Pure.
+ * clearly more years than you have, or more than Preferences allow (`max`, null: any), early estimates, and roles you
+ * already applied to (any listing, Gmail included, see appliedTo). Out: what RADAR saved that is now under the bar, too
+ * senior, or applied to. What you saved yourself is never in `rows` here. Pure.
  */
-export function vaultMoves(rows: VaultRow[], bar: number, years: number, applied: readonly Applied[]) {
-  const senior = (r: VaultRow) => tooSeniorFor(r.jobs.experience_required, years, r.jobs.title);
+export function vaultMoves(
+  rows: VaultRow[],
+  bar: number,
+  years: number,
+  applied: readonly Applied[],
+  max: number | null = null,
+) {
+  const senior = ({ jobs: j }: VaultRow) =>
+    tooSeniorFor(j.experience_required, years, j.title) || !!overMaxStored(j.title, j.experience_required, max);
   // A job abroad (MAYBE) is yours to decide: never saved for GHOST. ponytail: one with a visa offer stays out too;
   // the offer is read from the JD, which this read does not load.
   const abroad = (r: VaultRow) =>
@@ -180,7 +189,8 @@ export async function syncVault(
     (await loadApplied(supabase, userId).catch((e: Error) => {
       throw new MatchError(e.message, 500);
     }));
-  const { add, drop } = vaultMoves(rows, bar, years, apps);
+  const { max } = await maxYears(supabase, userId);
+  const { add, drop } = vaultMoves(rows, bar, years, apps, max);
   const open = gate
     ? await gateForVault(
         supabase,

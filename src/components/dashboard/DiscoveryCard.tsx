@@ -80,7 +80,7 @@ export function DiscoveryCard({
             login={needsLogin(job)}
             className="text-lg font-bold leading-snug text-white sm:text-xl"
           />
-          <JobFacts job={job} />
+          <JobFacts job={job} untold={match.exp_unstated} />
           {match.maybe && (
             <p data-testid="maybe-reason" className="mt-2 font-mono text-[11px] text-hud-amber">
               MAYBE · {match.maybe}

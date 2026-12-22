@@ -1,7 +1,7 @@
 // Scout's Inbox (flag scout, migration 042). GET lists what Scout found and you have not decided (new and later), each
 // with the filter that leaves it out today, if any (`out`);
-// PATCH { id, status } records Yes / No / Later. Yes tailors the resume and cover letter for the job (OVERCLOCK,
-// with its CV fact check) and puts it in the Vault, ready for HACK. Nothing is ever sent from here.
+// PATCH { id, status } records Yes / No / Later. Yes puts the job in the Vault as your own save, ready for HACK, and
+// tailors its resume and cover letter (OVERCLOCK, with its CV fact check). Nothing is ever sent from here.
 import { NextResponse, type NextRequest } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { z } from 'zod';
@@ -49,8 +49,16 @@ export async function PATCH(req: NextRequest) {
   if (error) return serverError('API /scout/inbox', error);
   if (!item) return NextResponse.json({ error: 'Not found' }, { status: 404 });
   if (body.status !== 'yes') return NextResponse.json({ ok: true });
+  // Your own save, before anything else can fail: no filter of RADAR's takes it out of the Vault again.
+  const { error: saveError } = await supabase
+    .from('match_scores')
+    .update({ status: 'saved', auto_saved: false, status_changed_at: new Date().toISOString() })
+    .eq('user_id', userId)
+    .eq('id', item.match_id)
+    .neq('status', 'applied');
+  if (saveError) return serverError('API /scout/inbox', saveError);
 
-  // Same rule as OVERCLOCK: tailoring is on the Overclock plan. The Yes is kept; the job waits in Discovery.
+  // Same rule as OVERCLOCK: tailoring is on the Overclock plan.
   if (flagOn('plans') && (await planOf(supabase, userId)) === 'free')
     return NextResponse.json({
       ok: true,
@@ -61,15 +69,10 @@ export async function PATCH(req: NextRequest) {
   const limited = await guard(userId, 'ai', 6);
   if (limited) return limited;
   try {
-    const { movedToVault } = await withAccount(
-      supabase,
-      userId,
-      () => overclockMatch(supabase, userId, item.match_id),
-      'tailor',
-    );
-    return NextResponse.json({ ok: true, ready: true, movedToVault, matchId: item.match_id });
+    await withAccount(supabase, userId, () => overclockMatch(supabase, userId, item.match_id), 'tailor');
+    return NextResponse.json({ ok: true, ready: true, matchId: item.match_id });
   } catch (e) {
-    // The Yes stays; the tailoring can be run again from OVERCLOCK.
+    // The Yes and the save stay; INFILTRATE in the Vault can run the tailoring again.
     return NextResponse.json({
       ok: true,
       ready: false,

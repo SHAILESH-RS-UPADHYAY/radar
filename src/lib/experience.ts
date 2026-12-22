@@ -165,11 +165,16 @@ export function overMax(title: string, min: number | null, max: number): 'years'
   return max < 5 && seniorTitle(title) ? 'title' : null;
 }
 
-const BUCKET_MIN: Record<ExperienceLevel, number> = { fresher: 0, '0-1': 0, '1-3': 1, '3-5': 3, '5+': 5 };
+// As bucketOf below fills them: 1-3 holds asks of 2, 3-5 asks of 3 to 5, 5+ asks of 6 and up.
+const BUCKET_MIN: Record<ExperienceLevel, number> = { fresher: 0, '0-1': 0, '1-3': 2, '3-5': 3, '5+': 6 };
 
-/** The lowest years of a stored bucket (jobs.experience_required), for lists that hold no JD. Pure. */
+/** The fewest years a job in a stored bucket (jobs.experience_required) asks for, for lists that hold no JD. Pure. */
 export const bucketMin = (b: string | null | undefined): number | null =>
   b && b in BUCKET_MIN ? BUCKET_MIN[b as ExperienceLevel] : null;
+
+/** overMax for a list that holds no JD: by the job's stored bucket. `max` null: any. Pure. */
+export const overMaxStored = (title: string, bucket: string | null | undefined, max: number | null | undefined) =>
+  max == null ? null : overMax(title, bucketMin(bucket), max);
 
 /** The bucket stored with a job at scrape time. Pure. */
 export function bucketOf({ min, text }: Years): ExperienceLevel | null {

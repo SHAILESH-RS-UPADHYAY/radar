@@ -1,9 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // Where each match goes in Discovery: the main feed, MAYBE (a job abroad whose posting says nothing about a visa), or
-// hidden by one named filter. Shared by /api/dashboard and scripts/discovery-filters.ts, so the counts agree.
+// hidden by one named filter. Shared by /api/dashboard and scripts/discovery-filters.mts, so the counts agree.
 
 import { belowPayFloor, isInternship } from '@/lib/vault/filters';
 import { tooSeniorFor } from '@/lib/ai/matcher';
+import { overMaxStored } from '@/lib/experience';
 import { locatedInIndia } from '@/lib/geo/city-companies';
 import type { AbroadOffer } from '@/lib/geo/sponsorship';
 
@@ -19,6 +20,7 @@ export const HIDDEN_BY = [
   'applied',
   'ancient',
   'tooSenior',
+  'overMaxYears',
   'internship',
   'belowPayFloor',
   'notAJobPage',
@@ -83,6 +85,8 @@ export interface Rules {
   years: number;
   /** Preferences say how many years you have. */
   yearsSet: boolean;
+  /** Preferences > Max experience required; null: any. */
+  maxYears?: number | null;
   maxAgeMs: number;
   now: number;
   /** A role you applied to already, on any listing. */
@@ -102,6 +106,8 @@ export function bucket(m: any, r: Rules): Bucket {
   const yours = m.status === 'saved' && !m.auto_saved;
   if (!yours) {
     if (tooSeniorFor(j.experience_required, r.years, j.title)) return { to: 'tooSenior' };
+    // After the check above: a job your own years rule out already stays under that count, whatever the maximum.
+    if (overMaxStored(j.title, j.experience_required, r.maxYears)) return { to: 'overMaxYears' };
     if (r.yearsSet && r.years >= 1 && isInternship(j.title)) return { to: 'internship' };
     if (belowPayFloor({ job: j } as any)) return { to: 'belowPayFloor' };
     if (notAJobPage(j.apply_url)) return { to: 'notAJobPage' };

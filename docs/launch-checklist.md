@@ -5,7 +5,7 @@ Draft, owner to review. Tick each box on the server or in the browser; nothing h
 ## Before switching any flag on
 
 - [ ] Back up the database (Supabase dashboard → Database → Backups, or `pg_dump`).
-- [ ] Apply migrations 035 to 044 in order (see "Server steps" in `docs/radar-upgrade-log.md`). After each one:
+- [ ] Apply migrations 035 to 046 in order (see "Server steps" in `docs/radar-upgrade-log.md`). After each one:
       `NOTIFY pgrst, 'reload schema';` is already inside the file.
 - [ ] `curl -s https://radar-jobs.tech/api/health` shows `"ok": true` and the commit you expect in `"version"`.
 - [ ] Response headers on any page include `strict-transport-security`, `content-security-policy:

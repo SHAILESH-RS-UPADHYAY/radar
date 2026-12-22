@@ -80,7 +80,7 @@ export function VaultCard({
             login={needsLogin(job)}
             className="text-lg font-bold leading-snug text-white sm:text-xl"
           />
-          <JobFacts job={job} statedExp={statedExp} />
+          <JobFacts job={job} statedExp={statedExp} untold={match.exp_unstated} />
           <SkillChips matching={match.matching_skills} missing={match.missing_skills} maxMatching={8} maxMissing={5} />
           <p className="mt-4 text-sm leading-relaxed text-dim">
             <span className="text-phosphor">&gt; </span>

@@ -123,6 +123,11 @@ score  = round(clamp(score, 0, 100))              # ≥ 80 → Vault · 50–79 
                                                   # a role that asks clearly more years never auto-vaults
 ```
 
+**Max experience required** in Settings (any, or up to 1, 2 or 5 years) hides jobs that ask for more. They are counted
+under HIDDEN BY FILTERS in Discovery, RADAR never saves, tailors or queues them by itself, and Recon's inbox leaves them
+out. At 1 or 2 years it also hides Senior, Lead, Manager and similar titles.
+→ `src/lib/discovery/max-years.ts` · `src/lib/experience.ts`
+
 ---
 
 ## `▌SYSTEM://05` — VAULT · nothing enters unverified
@@ -183,7 +188,7 @@ Recon (internal name: scout) runs your saved searches by itself every few hours 
 `/recon`, linked from the dashboard with a count of new jobs. A search can ask for job titles, places, a lowest match
 score, at most so many years of experience (2 unless you change it), remote, a visa or relocation for jobs abroad, a
 lowest yearly pay and AI companies only. When you edit one, the inbox hides what it now leaves out and says how many. Y
-says yes (the resume and cover letter are tailored and the job is readied for HACK), N no, L later. It sits behind the
+says yes (the job goes to your Vault, and its resume and cover letter are tailored), N no, L later. It sits behind the
 `scout` flag. → `src/lib/scout/scout.ts` · `scripts/scout.ts` (pm2 app `radar-scout`)
 
 ---

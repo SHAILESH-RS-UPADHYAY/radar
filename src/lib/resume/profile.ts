@@ -1,4 +1,5 @@
 import { ageDays } from '@/lib/discovery/age';
+import { maxYears } from '@/lib/discovery/max-years';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ApplicationKit, Portfolio, SettingsProfile } from '@/types';
 import { cleanKit } from '@/lib/validate';
@@ -56,9 +57,14 @@ export async function loadSettingsProfile(supabase: SupabaseClient, userId: stri
   if (error) throw new Error(error.message);
   const p = data as unknown as ProfileRow | null;
   if (!p) return null;
-  // Read apart so a database without migration 031 still loads every other setting.
-  const { data: age, error: ageError } = await read('posting_max_age_days');
+  // Read apart so a database without migration 031 or 046 still loads every other setting.
+  const [{ data: age, error: ageError }, exp] = await Promise.all([
+    read('posting_max_age_days'),
+    maxYears(supabase, userId),
+  ]);
   return {
+    max_exp_years: exp.max,
+    max_exp_ready: exp.ready,
     posting_max_age_days: ageError
       ? null
       : ageDays((age as { posting_max_age_days?: number } | null)?.posting_max_age_days),

@@ -1,4 +1,5 @@
 import { AGE_DAYS } from '@/lib/discovery/age';
+import { ANY_YEARS, MAX_YEARS } from '@/lib/discovery/max-years';
 import { NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { createServerClient } from '@/lib/supabase/client';
@@ -43,6 +44,7 @@ interface SettingsPatch {
   vault_min_score?: unknown;
   auto_vault?: unknown;
   posting_max_age_days?: unknown;
+  max_exp_years?: unknown;
   auto_overclock?: unknown;
   overclock_daily_cap?: unknown;
   dream_companies?: unknown;
@@ -85,6 +87,14 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ error: 'posting_max_age_days: ' + AGE_DAYS.join(' | ') }, { status: 400 });
     update.posting_max_age_days = body.posting_max_age_days;
   }
+  if (body.max_exp_years !== undefined) {
+    if (body.max_exp_years !== null && !MAX_YEARS.includes(body.max_exp_years as never))
+      return NextResponse.json(
+        { error: 'max_exp_years: ' + MAX_YEARS.join(', ') + ' or null for any' },
+        { status: 400 },
+      );
+    update.max_exp_years = body.max_exp_years ?? ANY_YEARS;
+  }
   if (typeof body.auto_overclock === 'boolean') update.auto_overclock = body.auto_overclock;
   if (typeof body.overclock_daily_cap === 'number')
     update.overclock_daily_cap = Math.max(0, Math.min(20, Math.round(body.overclock_daily_cap)));
@@ -113,11 +123,13 @@ export async function PATCH(req: Request) {
             error:
               'posting_max_age_days' in update
                 ? 'The posting age window needs migration 031. Run supabase/migrations/031_posting_age_window.sql.'
-                : update.application_kit
-                  ? 'The Application Kit needs migration 009. Run supabase/migrations/009_sources_apply_kit.sql.'
-                  : update.portfolio
-                    ? 'Portfolio needs migration 008. Run supabase/migrations/008_portfolio.sql.'
-                    : 'This setting needs migration 007. Run supabase/migrations/007_discovery_verify_autopilot.sql.',
+                : 'max_exp_years' in update
+                  ? 'Max experience required needs migration 046. Run supabase/migrations/046_max_experience.sql.'
+                  : update.application_kit
+                    ? 'The Application Kit needs migration 009. Run supabase/migrations/009_sources_apply_kit.sql.'
+                    : update.portfolio
+                      ? 'Portfolio needs migration 008. Run supabase/migrations/008_portfolio.sql.'
+                      : 'This setting needs migration 007. Run supabase/migrations/007_discovery_verify_autopilot.sql.',
           },
           { status: 503 },
         );
@@ -134,9 +146,9 @@ export async function PATCH(req: Request) {
         if (error) return serverError('API /settings', error);
       }
     }
-    // A new bar (or auto-vault switched on) moves the jobs now, not at the next scan.
+    // A new bar or maximum (or auto-vault switched on) moves the jobs now, not at the next scan.
     let vault: { added: number; removed: number } | null = null;
-    if ('vault_min_score' in update || 'auto_vault' in update) {
+    if ('vault_min_score' in update || 'auto_vault' in update || 'max_exp_years' in update) {
       const { data: p } = await supabase
         .from('user_profiles')
         .select('vault_min_score, auto_vault, is_fresher, experience_years')

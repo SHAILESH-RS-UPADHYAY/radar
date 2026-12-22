@@ -209,7 +209,8 @@ const SECTIONS: { key: LaneTab; label: string; hint: string }[] = [
 const HIDDEN_LABELS: Record<string, string> = {
   applied: 'Applied already',
   ancient: 'Posted too long ago',
-  tooSenior: 'Asks more years',
+  tooSenior: 'Asks more years than you have',
+  overMaxYears: 'Over your max experience',
   internship: 'Internship',
   belowPayFloor: 'Pay under your floor',
   notAJobPage: 'Not a job page',

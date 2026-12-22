@@ -9,11 +9,12 @@ import { isSchemaMissing } from '@/lib/supabase/errors';
 import { flagFor } from '@/lib/user-flags';
 import { canUse } from '@/lib/plans';
 import { matchedRole } from '@/lib/ai/matcher';
-import { bucketMin, overMax, requiredYears } from '@/lib/experience';
+import { bucketMin, overMax, overMaxStored, requiredYears } from '@/lib/experience';
 import { placeFit } from '@/lib/geo/city-companies';
 import { countryLimit } from '@/lib/geo/country-limit';
 import { abroadOffer } from '@/lib/geo/sponsorship';
 import { abroadPlace } from '@/lib/discovery/filters';
+import { maxYears } from '@/lib/discovery/max-years';
 import { every } from '@/lib/discovery/reads';
 import { isAiCompany } from '@/lib/scraper/ai-companies';
 import { mapLimit } from '@/lib/scraper/utils';
@@ -117,6 +118,12 @@ export function jdDrop(search: SavedSearch, c: Card, jd: string | null): Drop | 
   return null;
 }
 
+/** What Preferences > Max experience required leaves out of the inbox, whatever its search allows, or null. Pure. */
+function overPreferences(c: Card, max: number | null): Drop | null {
+  const over = overMaxStored(c.jobs.title, c.jobs.experience_required, max);
+  return over && (over === 'title' ? 'senior' : 'years');
+}
+
 /** How much of the job's listed asks your resume covers, 0 to 100. Pure. */
 export const coverage = (c: Pick<Candidate, 'matching_skills' | 'missing_skills'>) => {
   const have = c.matching_skills?.length || 0;
@@ -145,12 +152,16 @@ interface Item {
 }
 
 /**
- * The undecided inbox: the newest run first, its best match on top. `out` names the filter of its search that leaves an
- * item out today: one found before the filter was set, so an edited search tidies its inbox at once. Nothing is
- * deleted. An item you put off (Later), one whose search is gone and one another search takes are never left out.
+ * The undecided inbox: the newest run first, its best match on top. `out` names the filter that leaves an item out
+ * today: the maximum in Preferences, or a filter set on its search after it was found, so a change tidies the inbox at
+ * once. Nothing is deleted. A search's filter spares an item another search takes and one whose search is gone; an item
+ * you put off (Later) always stays.
  */
 export async function waiting(supabase: SupabaseClient, userId: string) {
-  const mine = await supabase.from('saved_searches').select('*').eq('user_id', userId);
+  const [mine, { max }] = await Promise.all([
+    supabase.from('saved_searches').select('*').eq('user_id', userId),
+    maxYears(supabase, userId),
+  ]);
   if (mine.error) return { error: mine.error };
   const searches = (mine.data || []) as SavedSearch[];
   const rows: Item[] = [];
@@ -171,9 +182,11 @@ export async function waiting(supabase: SupabaseClient, userId: string) {
   const drop = (s: SavedSearch, c: Card) => cardDrop(s, c, null) ?? jdDrop(s, c, null);
   const items = rows
     .map((i) => {
-      const own = i.status === 'new' ? searches.find((s) => s.id === i.search_id) : undefined;
-      const out = own ? drop(own, i.match_scores) : null;
-      return { ...i, out: out && searches.some((s) => !drop(s, i.match_scores)) ? null : out };
+      if (i.status !== 'new') return { ...i, out: null };
+      const c = i.match_scores;
+      const own = searches.find((s) => s.id === i.search_id);
+      const out = own ? drop(own, c) : null;
+      return { ...i, out: overPreferences(c, max) ?? (out && searches.some((s) => !drop(s, c)) ? null : out) };
     })
     .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.match_scores.score - a.match_scores.score);
   return { items };
@@ -280,16 +293,19 @@ async function scoutAccount(
     if (error) throw new Error('adding to the inbox: ' + error.message);
     for (const r of data || []) added.add(r.match_id);
   }
-  if (added.size) {
-    const top = open.filter((c) => added.has(c.id)).slice(0, 3);
+  // The digest speaks of what the inbox shows. What only Preferences hold back is there too, for a higher maximum.
+  const { max } = await maxYears(supabase, userId);
+  const shown = open.filter((c) => added.has(c.id) && !overPreferences(c, max));
+  if (shown.length) {
+    const top = shown.slice(0, 3);
     await supabase.from('ops_events').insert({
       user_id: userId,
       source: 'radar',
       kind: 'scout_digest',
       summary:
-        `Recon found ${added.size} new job${added.size > 1 ? 's' : ''} for your saved searches: ` +
+        `Recon found ${shown.length} new job${shown.length > 1 ? 's' : ''} for your saved searches: ` +
         top.map((c) => `${c.jobs.title} at ${c.jobs.employer || c.jobs.companies?.name}`).join('; ') +
-        (added.size > top.length ? '; more in the Inbox.' : '.'),
+        (shown.length > top.length ? '; more in the Inbox.' : '.'),
       external_id: 'scout:' + new Date(now).toISOString().slice(0, 16),
       occurred_at: new Date(now).toISOString(),
     });
@@ -303,7 +319,7 @@ async function scoutAccount(
       'id',
       list.map((s) => s.id),
     );
-  return { found: added.size, runs: passes.map((p) => p.run) };
+  return { found: shown.length, runs: passes.map((p) => p.run) };
 }
 
 /**

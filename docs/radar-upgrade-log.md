@@ -701,3 +701,49 @@ Migrations 035 to 044 are applied on the live database (owner, 2026-12-22); this
   and SQL test passes on docker. Playwright (own Chromium, mocked API) at 360 and 1366 px: 16 checks, no sideways scroll. 830 pass,
   lint 0 errors, build OK, extension e2e 32 pass (`npx playwright test --fully-parallel --workers=3`: 47 to 58 s
   instead of 2.7 minutes, each test has its own browser profile).
+- Commit: `aa88ee3`. CI and deploy: success; `/api/health` gave `"version":"aa88ee3"`, pm2 shows `radar-scout` online and
+  `scout.lastRunAt` is from right after the restart.
+
+## Phase 3 · max experience in Discovery and GHOST MODE · 2026-12-22
+
+- Settings > Preferences has "Max experience required" under EXPERIENCE: any, or up to 1, 2 or 5 years. It starts at 2 on the owner's
+  account (`RADAR_ADMIN_EMAIL`) and at any on every other.
+- One reader (`src/lib/discovery/max-years.ts`) and one check (`overMaxStored` in `src/lib/experience.ts`) serve every
+  list:
+  - Discovery and GHOST MODE hide what is over it and count it under HIDDEN BY FILTERS as "Over your max experience". A
+    job your own years rule out already stays under "Asks more years than you have".
+  - The Vault's automatic saves leave, or come back, as soon as the setting changes. ZERO-DAY does not queue such a job,
+    and auto-OVERCLOCK does not tailor for it (it would have spent AI calls on jobs Discovery hides).
+  - Recon's inbox, its count on the dashboard and its digest go by the lower of the search's maximum and this one.
+- What stays: jobs you saved or applied to, items you put off with LATER, and jobs that give no years, whose card now
+  says EXP NOT STATED.
+- Why 1, 2 and 5: a list holds no JD, only the stored range, and those ranges end at 1, 2 and 5 years. A maximum of 3 or
+  4 would show jobs that ask for 5.
+- Two bugs found on the way, both fixed:
+  1. `bucketMin` read the stored range `1-3` as 1 year and `5+` as 5, but they hold asks of 2 and of 6 and up. The EXP
+     menu listed jobs that ask for 2 years under "1 year", and so did the "Up to 1 year" preset.
+  2. After a YES in Recon's inbox the page said the job is in the Vault. It was there only if the tailored resume's
+     projected score reached the bar, and then as RADAR's own save, which any filter could take out again. A YES is now
+     your own save, made before the tailoring starts, and a failed tailoring says so.
+- Migration `046_max_experience.sql`: `user_profiles.max_exp_years` (NULL never chosen, 99 any). Until it is applied the
+  starting values above hold, the box in Settings is greyed out, and a save answers 503 with the file's name.
+- A ZERO-DAY queue built earlier today keeps its picks until ↻ REFRESH QUEUE, as after a change of the bar.
+- Tests, written first and seen failing: 22 new (the reader, the counts, the toggle and both defaults on the dashboard
+  route, the settings route, the Vault, ZERO-DAY, auto-OVERCLOCK, the inbox, the digest, a YES). 852 pass. On a throwaway
+  Postgres and PostgREST, the real routes with two accounts before and after 046: right counts, and neither account's
+  choice moved the other's list. Playwright (own Chromium, mocked API) at 360 and 1366 px: 10 checks on Settings, the
+  dashboard and Recon, and the 16 of phase 2 again.
+
+## Server steps (batch 10)
+
+Nothing below has been done on the server. In this order:
+
+1. Supabase SQL editor: `045_recon_filters.sql`, then `046_max_experience.sql`. Each file ends with its own ROLLBACK
+   block; roll back 046 first.
+2. `RADAR_ADMIN_EMAIL` in `.env.production` is the email you sign in with (batch 08, step 3). If it is not set, your
+   account starts at any: choose "Up to 2 years" in Preferences, under EXPERIENCE.
+3. `/recon`: press EDIT on the saved search, move the titles from SEARCH NAME to JOB TITLES, and save it.
+4. `pm2 restart radar-scout`, then `pm2 logs radar-scout --lines 30 --nostream`: one line per search
+   (`[SCOUT] search 7684a16d: 1710 new matches, 1025 fit, left out: ...`) and one for the run
+   (`[SCOUT] <time> accounts 1, failed 0, new jobs N`).
+5. `curl -s https://radar-jobs.tech/api/health` shows `"scout":{"lastRunAt":"...","stale":false}`.

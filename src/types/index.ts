@@ -88,6 +88,10 @@ export type Stage = (typeof STAGES)[number];
 export interface SettingsProfile {
   /** Discovery hides new matches posted longer ago than this; null until migration 031. */
   posting_max_age_days?: number | null;
+  /** Jobs that ask for more years than this are hidden; null: any. */
+  max_exp_years?: number | null;
+  /** The maximum can be changed (false until migration 046). */
+  max_exp_ready?: boolean;
   full_name: string | null;
   location: string | null;
   is_fresher: boolean;

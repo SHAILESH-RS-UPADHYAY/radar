@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bucketMin, overMax, requiredYears, seniorTitle } from './experience';
+import { bucketMin, bucketOf, overMax, requiredYears, seniorTitle } from './experience';
 
 // [what it shows, title, JD snippet, the fewest years the job requires]
 const CASES: [string, string, string, number | null][] = [
@@ -252,12 +252,16 @@ describe('overMax: the rule for roles asking at most N years', () => {
 });
 
 describe('bucketMin', () => {
-  it('turns the stored bucket into its lowest years', () => {
+  it('turns the stored bucket into the fewest years bucketOf puts in it', () => {
+    // Its 1-3 holds asks of 2 only, its 5+ asks of 6 and up: with 1 and 5 here, a 1-year maximum let 2 years through.
+    for (const y of [0, 1, 2, 3, 4, 5, 6, 12])
+      for (const max of [1, 2, 5])
+        expect((bucketMin(bucketOf({ min: y, text: y + ' yrs' })) ?? 99) > max, `${y} at most ${max}`).toBe(y > max);
     expect(bucketMin('fresher')).toBe(0);
     expect(bucketMin('0-1')).toBe(0);
-    expect(bucketMin('1-3')).toBe(1);
+    expect(bucketMin('1-3')).toBe(2);
     expect(bucketMin('3-5')).toBe(3);
-    expect(bucketMin('5+')).toBe(5);
+    expect(bucketMin('5+')).toBe(6);
     expect(bucketMin(null)).toBeNull();
     expect(bucketMin('junk')).toBeNull();
   });

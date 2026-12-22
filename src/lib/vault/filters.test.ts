@@ -147,7 +147,7 @@ describe('lanes', () => {
 describe('experience buckets', () => {
   it('uses the JD years when RADAR read them, else the stored bucket', () => {
     const m = job({ exp: '1-3' });
-    expect(expBucket(m)).toBe('1');
+    expect(expBucket(m)).toBe('2');
     expect(expBucket(m, { text: '3 yrs', min: 3 })).toBe('3');
     expect(expBucket(m, { text: '8+ yrs', min: 8 })).toBe('5');
     expect(expBucket(job({ exp: null }))).toBe('none');
@@ -177,7 +177,9 @@ describe('applyFilters and signalFacets', () => {
 
   it('narrows by lane, experience, sources and pay together', () => {
     expect(applyFilters(list, { ...DEFAULT_FILTERS, lane: 'startup' })).toHaveLength(2);
-    expect(applyFilters(list, { ...DEFAULT_FILTERS, lane: 'startup', exp: ['1'] })).toHaveLength(1);
+    expect(applyFilters(list, { ...DEFAULT_FILTERS, lane: 'startup', exp: ['2'] })).toHaveLength(1);
+    // The 1-3 bucket holds asks of 2 years, so it is not "up to 1 year".
+    expect(applyFilters(list, { ...DEFAULT_FILTERS, lane: 'startup', exp: ['0', '1'] })).toHaveLength(0);
     expect(applyFilters(list, { ...DEFAULT_FILTERS, sources: ['jooble'] })).toHaveLength(1);
     expect(applyFilters(list, { ...DEFAULT_FILTERS, sources: ['jooble', 'lever'] })).toHaveLength(2);
     expect(applyFilters(list, { ...DEFAULT_FILTERS, pay: 'disclosed' })).toHaveLength(3);
@@ -196,7 +198,7 @@ describe('applyFilters and signalFacets', () => {
     expect(f.lanes).toMatchObject({ all: 4, startup: 2, mnc: 1, board: 1, growth: 0 });
     expect(f.sources.map((s) => s.key).sort()).toEqual(['ashby', 'lever']);
     expect(f.origins).toMatchObject({ ats: 2, board: 0, alert: 0 });
-    expect(f.exp).toMatchObject({ '1': 1, none: 1, '0': 0 });
+    expect(f.exp).toMatchObject({ '2': 1, none: 1, '1': 0, '0': 0 });
   });
 });
 

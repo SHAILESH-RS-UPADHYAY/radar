@@ -8,6 +8,7 @@ import { appliedTo, MAIL_JOB_URL, type Applied } from '@/lib/apply/applied';
 import { ALERT_SOURCE_KEYS } from '@/lib/vault/filters';
 import { abroadOffer, type AbroadOffer } from '@/lib/geo/sponsorship';
 import { abroadPlace, bucket, HIDDEN_BY, MAYBE_NOTE } from '@/lib/discovery/filters';
+import { maxYears } from '@/lib/discovery/max-years';
 
 const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
   auth: { persistSession: false },
@@ -82,6 +83,7 @@ const years = me?.is_fresher ? 0 : (me?.experience_years ?? 99);
 const base = {
   years,
   yearsSet: !!me && (me.is_fresher || me.experience_years != null),
+  maxYears: (await maxYears(db, user)).max,
   now: Date.now(),
   repeats: (m: any) => !!appliedTo(list, employerOf(m), m.jobs.title),
 };

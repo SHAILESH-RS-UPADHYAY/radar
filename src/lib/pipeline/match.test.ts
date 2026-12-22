@@ -54,6 +54,16 @@ describe('vaultMoves', () => {
     const rows = [row('a', 90), row('b', 85), row('c', 70), row('d', 69)];
     expect(vaultMoves(rows, 70, 1, []).add.map((r) => r.id)).toEqual(['a', 'b', 'c']);
   });
+  it('keeps jobs over your max experience out of the Vault, and sends back those RADAR saved', () => {
+    const rows = [
+      row('a', 90, { exp: '1-3' }),
+      row('b', 90, { exp: '3-5' }),
+      row('c', 90, { title: 'Senior AI Engineer', exp: '1-3', status: 'saved', auto_saved: true }),
+    ];
+    expect(vaultMoves(rows, 70, 5, [], 2)).toMatchObject({ add: [{ id: 'a' }], drop: ['c'] });
+    expect(vaultMoves(rows, 70, 5, []).add.map((r) => r.id)).toEqual(['a', 'b']);
+    expect(vaultMoves(rows, 70, 5, []).drop).toEqual([]);
+  });
   it('never saves a MAYBE job or a job abroad, and sends back one RADAR saved before', () => {
     const abroad = (id: string, more: Partial<VaultRow> = {}): VaultRow => {
       const r = row(id, 90, more);

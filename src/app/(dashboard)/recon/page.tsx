@@ -129,7 +129,7 @@ export default function ReconInbox() {
         setNote(
           out.ready
             ? `Ready to apply: ${item.match_scores.jobs.title} is in the Vault. Open it there and press ↯ HACK.`
-            : `Saved your Yes. Tailoring did not finish (${out.error || 'try again'}): run it from OVERCLOCK.`,
+            : `${item.match_scores.jobs.title} is in the Vault, but its resume was not tailored: ${out.error || 'something went wrong'}. INFILTRATE there tries again.`,
         );
       setItems((list) =>
         (list || []).flatMap((i) => (i.id !== item.id ? [i] : status === 'later' ? [{ ...i, status }] : [])),
@@ -415,7 +415,7 @@ export default function ReconInbox() {
                 <Field
                   id="maxYears"
                   label="MAX EXPERIENCE"
-                  help="Leaves out jobs that ask for more, and Senior, Lead, Manager and similar titles. A job that gives no years stays, tagged EXP NOT STATED."
+                  help="Leaves out jobs that ask for more, and Senior, Lead, Manager and similar titles. A job that gives no years stays, tagged EXP NOT STATED. If Settings has a lower maximum, that one counts."
                 >
                   <select {...box('maxYears')} value={form.years} onChange={(e) => set({ years: e.target.value })}>
                     <option value="">Any</option>

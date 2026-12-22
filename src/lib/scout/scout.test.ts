@@ -211,6 +211,7 @@ describe('a scout run', () => {
       jds?: Record<string, string>;
       searches?: Partial<SavedSearch>[];
       fail?: string;
+      max?: number;
     } = {},
   ) => {
     const { db, log } = fakeDb((q: Recorded) => {
@@ -221,7 +222,9 @@ describe('a scout run', () => {
           ? { error: { code: 'PGRST205', message: 'Could not find the table' } }
           : { data: (opts.searches ?? [{ terms: ['ai'], min_score: 70 }]).map((o) => search(o)) };
       if (q.table === 'user_profiles')
-        return { data: { flags: opts.flagged ? ['scout'] : [], plan: 'free', email: null } };
+        return {
+          data: { flags: opts.flagged ? ['scout'] : [], plan: 'free', email: null, max_exp_years: opts.max ?? null },
+        };
       if (q.table === 'usage_daily') return { data: [] };
       if (q.table === 'match_scores') {
         // As PostgREST: this status only, first seen since, after the cursor, at most 1,000 rows a read.
@@ -284,6 +287,19 @@ describe('a scout run', () => {
     expect(runLine(r.searches![0])).toBe(
       'search s1: 6 new matches, 2 fit, left out: match score 1, other job titles 1, senior titles 1, asks more years 1',
     );
+  });
+
+  it('counts in its digest what the inbox shows: not what the maximum in Preferences holds back', async () => {
+    const senior = cand('m2', {}, { title: 'Senior AI Engineer' });
+    const any = [{ max_years: null }];
+    const both = run({ max: 2, searches: any, rows: [cand('m1'), senior] });
+    expect(await both.go()).toMatchObject({ found: 1 });
+    expect(JSON.stringify(both.log.filter((q) => q.table === 'ops_events'))).toContain('Recon found 1 new job for');
+    // The search takes any experience, so both are kept: a higher maximum shows the second at once.
+    expect(both.added().map((r) => r.match_id)).toEqual(['m1', 'm2']);
+    const none = run({ max: 2, searches: any, rows: [senior] });
+    expect(await none.go()).toMatchObject({ found: 0 });
+    expect(none.log.some((q) => q.table === 'ops_events')).toBe(false);
   });
 
   it('applies each search’s own filters', async () => {
@@ -353,14 +369,15 @@ describe('the inbox', () => {
     match_scores: cand(id, { score }, j),
     ...over,
   });
-  const read = async (rows: unknown[], searches = [search()]) => {
+  const read = async (rows: unknown[], searches = [search()], max: number | null = null) => {
     const { db, log } = fakeDb((q) => {
+      if (q.table === 'user_profiles') return { data: { max_exp_years: max } };
       if (q.table === 'saved_searches') return { data: searches };
       const [, from, to] = q.calls.find((c) => c[0] === 'range') as [string, number, number];
       return { data: rows.slice(from, to + 1) };
     });
     const { items } = await waiting(db, 'ua');
-    for (const q of log) expect(q.calls).toContainEqual(['eq', 'user_id', 'ua']);
+    for (const q of log) expect(q.calls).toContainEqual(['eq', q.table === 'user_profiles' ? 'id' : 'user_id', 'ua']);
     return items!.map((i) => [i.id, i.out]);
   };
   const senior = { title: 'Senior Engineer' };
@@ -386,6 +403,30 @@ describe('the inbox', () => {
     const any = search({ id: 's2', max_years: null });
     expect(await read([item('a', {}, senior)], [search(), any])).toEqual([['a', null]]);
     expect(await read([item('a', {}, senior)], [search(), { ...any, terms: ['data'] }])).toEqual([['a', 'senior']]);
+  });
+
+  it('holds every search to the maximum in Preferences too, whichever is lower', async () => {
+    const rows = [item('a', {}, { experience_required: '3-5' }), item('b', {}, senior), item('c')];
+    const any = [search({ max_years: null })];
+    expect(await read(rows, any)).toEqual([
+      ['a', null],
+      ['b', null],
+      ['c', null],
+    ]);
+    expect(await read(rows, any, 2)).toEqual([
+      ['a', 'years'],
+      ['b', 'senior'],
+      ['c', null],
+    ]);
+    expect(await read([item('a', {}, { experience_required: '1-3' })], [search({ max_years: 0 })], 2)).toEqual([
+      ['a', 'years'],
+    ]);
+    // A removed search holds nothing any more; Preferences still do. What you put off stays.
+    const others = [item('d', { search_id: null }, senior), item('e', { status: 'later' }, senior)];
+    expect(await read(others, any, 2)).toEqual([
+      ['d', 'senior'],
+      ['e', null],
+    ]);
   });
 
   it('shows the newest run first, and its best match on top', async () => {

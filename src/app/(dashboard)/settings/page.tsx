@@ -1,6 +1,7 @@
 'use client';
 
 import { AGE_DAYS, DEFAULT_AGE_DAYS } from '@/lib/discovery/age';
+import { MAX_YEARS } from '@/lib/discovery/max-years';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -330,17 +331,21 @@ export default function SettingsPage() {
           failedRef.current = false;
           setChanged(true);
           markSaved(label);
-          // A new bar moves jobs between the Vault and Discovery on the spot; say how many went each way.
+          // A new bar or maximum moves jobs in and out of the Vault on the spot; say how many went each way. Those over
+          // the maximum are hidden in Discovery too, so they did not go back there.
+          const max = 'max_exp_years' in patch;
           const moved = d.vault as { added: number; removed: number } | null;
           if (moved && (moved.added || moved.removed)) {
             const jobs = (n: number) => n + (n === 1 ? ' job' : ' jobs');
             const went = [
               moved.added && jobs(moved.added) + ' moved into your Vault',
-              moved.removed && (moved.added ? moved.removed : jobs(moved.removed)) + ' went back to Discovery',
+              moved.removed &&
+                (moved.added ? moved.removed : jobs(moved.removed)) +
+                  (max ? ' left your Vault' : ' went back to Discovery'),
             ].filter(Boolean);
             setNotice({
               tone: 'ok',
-              text: `Bar at ${d.profile?.vault_min_score ?? patch.vault_min_score}%: ${went.join(' and ')}.`,
+              text: `${max ? 'Max experience saved' : `Bar at ${d.profile?.vault_min_score ?? patch.vault_min_score}%`}: ${went.join(' and ')}.`,
             });
           }
           // Take the server's copy only once nothing newer is queued behind this save.
@@ -833,6 +838,33 @@ export default function SettingsPage() {
                     />
                   </div>
                 )}
+                <label className="mt-6 flex flex-col items-start gap-3 border-t border-phosphor/10 pt-5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                  <span>
+                    <span className="block text-sm text-ink">Max experience required</span>
+                    <span className="mt-1 block text-xs leading-relaxed text-dim">
+                      Hides jobs that ask for more years, and at 1 or 2 years also Senior, Lead, Manager and similar
+                      titles. A job that gives no years stays, marked EXP NOT STATED. So does anything you saved or
+                      applied to.
+                    </span>
+                  </span>
+                  <select
+                    value={profile.max_exp_years ?? ''}
+                    disabled={!profile.max_exp_ready}
+                    aria-label="Max experience required"
+                    className="shrink-0 border border-phosphor/25 bg-black px-2 py-1 font-mono text-xs text-phosphor disabled:opacity-40"
+                    onChange={(e) => {
+                      const max = e.target.value ? Number(e.target.value) : null;
+                      update({ max_exp_years: max }, { max_exp_years: max }, 'Max experience');
+                    }}
+                  >
+                    <option value="">Any</option>
+                    {MAX_YEARS.map((y) => (
+                      <option key={y} value={y}>
+                        Up to {y} year{y > 1 ? 's' : ''}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               </Section>
 
               <Section

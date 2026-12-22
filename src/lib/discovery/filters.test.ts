@@ -107,6 +107,32 @@ describe('which Discovery bucket a job lands in', () => {
   });
 });
 
+describe('Max experience required (Preferences)', () => {
+  const max2 = rules({ years: 99, yearsSet: false, maxYears: 2 });
+  it('hides what asks for more, and senior titles whatever their JD asks', () => {
+    for (const exp of ['3-5', '5+']) expect(to(match({ experience_required: exp }), max2), exp).toBe('overMaxYears');
+    for (const exp of ['fresher', '0-1', '1-3', null])
+      expect(to(match({ experience_required: exp }), max2)).toBe('main');
+    expect(to(match({ title: 'Senior Engineer', experience_required: '1-3' }), max2)).toBe('overMaxYears');
+    expect(to(match({ title: 'Founding Engineer' }), max2)).toBe('main');
+    expect(to(match({ title: 'Member of Technical Staff' }), max2)).toBe('main');
+  });
+  it('never hides what you saved or applied to, and hides what RADAR saved by itself', () => {
+    const asks5 = { experience_required: '5+' };
+    expect(to(match(asks5, { status: 'saved' }), max2)).toBe('main');
+    expect(to(match(asks5, { status: 'applied' }), max2)).toBe('main');
+    expect(to(match(asks5, { status: 'saved', auto_saved: true }), max2)).toBe('overMaxYears');
+  });
+  it('switched off, hides nothing', () => {
+    const off = rules({ years: 99, yearsSet: false, maxYears: null });
+    expect(to(match({ experience_required: '5+' }), off)).toBe('main');
+    expect(to(match({ title: 'Senior Engineer', experience_required: '1-3' }), off)).toBe('main');
+  });
+  it('leaves a job your own years already rule out under its old count', () => {
+    expect(to(match({ experience_required: '5+' }), rules({ years: 1, maxYears: 2 }))).toBe('tooSenior');
+  });
+});
+
 describe('abroadPlace', () => {
   it('reads remote locations with slashes and parentheses', () => {
     expect(abroadPlace('Remote / Canada', 'remote')).toEqual({ remote: true, place: 'Canada' });

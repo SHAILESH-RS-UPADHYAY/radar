@@ -17,6 +17,7 @@ import { PER_COMPANY, isOpenApplication } from '@/types';
 import { serverError } from '@/lib/api';
 import { abroadOffer, type AbroadOffer } from '@/lib/geo/sponsorship';
 import { abroadPlace, ageDays, bucket, citizensOnly, HIDDEN_BY, type HiddenBy } from '@/lib/discovery/filters';
+import { maxYears } from '@/lib/discovery/max-years';
 import { flagOn } from '@/lib/flags';
 import { reconBadge } from '@/lib/scout/scout';
 import { isAiCompany, isAiRole } from '@/lib/scraper/ai-companies';
@@ -99,6 +100,7 @@ export async function GET(req: NextRequest) {
     .eq('id', userId)
     .maybeSingle()
     .then((r) => r);
+  const maxSetting = maxYears(supabase, userId);
   const ownsPromise = alertOwnership(supabase, userId);
   let tier = 0;
   let [tracked, discovery, alerts] = await load(supabase, userId, TIERS[tier], after);
@@ -139,6 +141,7 @@ export async function GET(req: NextRequest) {
   // The posting age window is a setting (migration 031); without the column it is the default, 14 days.
   const { data: age } = await ageSetting;
   const maxAgeDays = ageDays(age?.posting_max_age_days);
+  const { max } = await maxSetting;
   const hidden = Object.fromEntries(HIDDEN_BY.map((k) => [k, 0])) as Record<HiddenBy, number>;
   const offers = new Map<string, AbroadOffer | null>();
   const maybe = new Map<string, string>();
@@ -146,6 +149,7 @@ export async function GET(req: NextRequest) {
   const rules = {
     years,
     yearsSet: !!me && (me.is_fresher || me.experience_years != null),
+    maxYears: max,
     maxAgeMs: maxAgeDays * 86_400_000,
     now: Date.now(),
     repeats,
@@ -241,6 +245,7 @@ export async function GET(req: NextRequest) {
     notes: m.notes ?? null,
     maybe: maybe.get(m.id) ?? null,
     ...(aiOn && aiJob(m.jobs) ? { ai: true } : {}),
+    ...(max !== null && m.status !== 'applied' && !m.jobs.experience_required ? { exp_unstated: true } : {}),
     resume_version_id: m.resume_version_id ?? null,
     last_event: null as OpsEvent | null,
     events: [] as OpsEvent[],

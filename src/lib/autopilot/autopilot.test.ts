@@ -33,6 +33,7 @@ const opts: PickOptions = {
   cities: ['Pune'],
   bar: 80,
   years: 1,
+  maxYears: null,
   applied: [],
   appliedPerCompany: new Map(),
   limits: { vault: 50, overclock: 50 },
@@ -59,6 +60,15 @@ describe('notEligible', () => {
         applied: [{ company: 'acme', title: 'Backend Engineer' }],
       }),
     ).toBe('already applied to this role');
+  });
+  it('never picks a job over your max experience, which Discovery hides', () => {
+    const senior = job({ title: 'Senior Backend Engineer', experience: '1-3' });
+    expect(notEligible(senior, opts)).toBeNull();
+    expect(notEligible(senior, { ...opts, maxYears: 2 })).toBe('over your max experience');
+    expect(notEligible(job({ experience: '3-5' }), { ...opts, years: 5, maxYears: 2 })).toBe(
+      'over your max experience',
+    );
+    expect(notEligible(job({}), { ...opts, maxYears: 2 })).toBeNull();
   });
   it('takes a 50–79 match from the OVERCLOCK pile, unless you take none a day from it', () => {
     expect(notEligible(job({ score: 70 }), opts)).toBeNull();
