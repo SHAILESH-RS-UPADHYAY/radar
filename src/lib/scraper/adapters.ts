@@ -375,6 +375,15 @@ export async function scrapeBambooHR(subdomain: string): Promise<ScrapedJob[]> {
   });
 }
 
+/**
+ * The years a board gives in a field of its own ("4 to 6", "7 -12 Years"), as the JD's first line: every reader of a
+ * JD's years finds them there (src/lib/experience.ts). First, because finalizeJob cuts a long JD at its end.
+ */
+const yearsLine = (field: unknown) => {
+  const years = String(field ?? '').trim();
+  return years && `Experience: ${years}${/\b(?:years?|yrs?)\b/i.test(years) ? '' : ' years'}\n\n`;
+};
+
 // ---------- Keka (identifier "sub" or "sub/portal") ----------
 // robots.txt allows /careers only; the list carries the whole description, so one request a board.
 export async function scrapeKeka(identifier: string): Promise<ScrapedJob[]> {
@@ -388,7 +397,7 @@ export async function scrapeKeka(identifier: string): Promise<ScrapedJob[]> {
       finalizeJob({
         external_id: String(j.id),
         title: j.title,
-        description: htmlToText(j.description || j.excerpt || ''),
+        description: yearsLine(j.experience) + htmlToText(j.description || j.excerpt || ''),
         location: (j.jobLocations || []).map((l: any) => [l.city, l.countryName].filter(Boolean).join(', ')).join('; '),
         apply_url: `${site}/${portal === 'default' ? '' : portal + '/'}jobdetails/${j.id}`,
         department: j.departmentName || null,
@@ -422,7 +431,7 @@ export async function scrapeDarwinbox(host: string): Promise<ScrapedJob[]> {
       finalizeJob({
         external_id: String(j.id),
         title: j.title,
-        description: htmlToText(decodeEntities(j.jd_summary || '')),
+        description: yearsLine(j.experience) + htmlToText(decodeEntities(j.jd_summary || '')),
         location: (j.officelocations_area || [j.locations])
           .filter(Boolean)
           .map((l: string) => l.replace(/\s+/g, ' ').trim())
@@ -430,7 +439,6 @@ export async function scrapeDarwinbox(host: string): Promise<ScrapedJob[]> {
         apply_url: `https://${host}/ms/candidatev2/main/careers/jobDetails/${j.id}`,
         department: j.department_name || null,
         work_type: Number(j.is_remote) ? 'remote' : null,
-        experience_required: j.experience || undefined,
         salary_min: null,
         salary_max: null,
         salary_currency: null,

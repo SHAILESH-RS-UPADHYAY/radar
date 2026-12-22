@@ -71,17 +71,24 @@ const titleTokens = (s: string) =>
  * The ways one target role can appear in a title. "AI / ML Engineer" is an AI engineer or an ML engineer, so each
  * side of a slash (or "&") takes the words that follow the last one: ["ai engineer", "ml engineer"].
  */
-function roleForms(role: string): string[][] {
-  const parts = role.split(/[/&]/).map((p) => titleTokens(p).filter((w) => !SENIORITY_WORDS.has(w)));
+function roleForms(role: string, levels: boolean): string[][] {
+  const parts = role.split(/[/&]/).map((p) => titleTokens(p).filter((w) => levels || !SENIORITY_WORDS.has(w)));
   const tail = parts[parts.length - 1].slice(1);
   return parts.map((words, i) => (i < parts.length - 1 ? [...words, ...tail] : words)).filter((w) => w.length);
 }
 
-/** A target role matches when every word of one of its forms (ignoring seniority) appears in the job title. */
-export function matchedRole(targetRoles: string[] | undefined, jobTitle: string | null | undefined): string | null {
+/**
+ * A target role matches when every word of one of its forms appears in the job title. Seniority words are ignored,
+ * unless `levels`: "Junior Developer" then asks for a junior.
+ */
+export function matchedRole(
+  targetRoles: string[] | undefined,
+  jobTitle: string | null | undefined,
+  levels = false,
+): string | null {
   if (!targetRoles?.length || !jobTitle) return null;
   const title = new Set(titleTokens(jobTitle));
-  return targetRoles.find((role) => roleForms(role).some((words) => words.every((w) => title.has(w)))) ?? null;
+  return targetRoles.find((role) => roleForms(role, levels).some((words) => words.every((w) => title.has(w)))) ?? null;
 }
 
 /** +5 in one of your cities, -10 remote you did not ask for, -25 elsewhere. */

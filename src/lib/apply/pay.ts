@@ -8,6 +8,8 @@
 // 2.7k vectors (2026-10-30) where this query takes ~150 ms.
 
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { payLpa, type PayFields } from '@/lib/vault/filters';
+import type { Rates } from './fx';
 
 export interface PayBand {
   currency: string;
@@ -25,12 +27,22 @@ export const MIN_SAMPLE = 5;
 // ponytail: annual floors only; monthly INR or JPY above the floor slips through. Store a pay period if bands skew.
 const ANNUAL_FLOOR: Record<string, number> = { INR: 100_000, JPY: 1_000_000 };
 
-type PayRow = {
-  salary_min: number | null;
-  salary_max: number | null;
-  salary_currency: string | null;
-  salary_period?: string | null;
-};
+// 40 hours a week, all year.
+const YEAR_HOURS = 2080;
+/** A posting's pay for a year, its upper end, in its own currency; null when it states none, or no yearly figure. Pure. */
+export function yearlyPay(j: PayFields): number | null {
+  const top = Math.max(j.salary_min || 0, j.salary_max || 0);
+  if (!top || !j.salary_currency) return null;
+  // Pay by the hour is stored as it is; a month's became a year's when the job was read (parseSalaryRange).
+  if (j.salary_period === 'hour') return top * YEAR_HOURS;
+  const lpa = payLpa({ job: j });
+  if (j.salary_currency === 'INR') return lpa && lpa * 100_000;
+  return top >= (ANNUAL_FLOOR[j.salary_currency] ?? 10_000) ? top : null;
+}
+
+/** An amount in another currency at these USD rates; null without a rate for both. Pure. */
+export const convert = (amount: number, from: string, to: string, rates: Rates | null): number | null =>
+  from === to ? amount : rates?.[from] && rates[to] ? (amount / rates[from]) * rates[to] : null;
 
 const at = (sorted: number[], p: number) => {
   const i = (sorted.length - 1) * p;
@@ -39,7 +51,7 @@ const at = (sorted: number[], p: number) => {
 };
 
 /** Postings' pay → the 25th, 50th and 75th percentile of their midpoints in one currency, or null when too few. Pure. */
-export function payBand(rows: PayRow[], currency: string): PayBand | null {
+export function payBand(rows: PayFields[], currency: string): PayBand | null {
   const floor = ANNUAL_FLOOR[currency] ?? 10_000;
   const mids = rows
     .filter((r) => r.salary_currency === currency && r.salary_period !== 'hour')

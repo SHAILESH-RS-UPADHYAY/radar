@@ -28,8 +28,9 @@ For each: switch it on, reload the page it touches, check it, watch `pm2 logs ra
 - [ ] `byo_keys` → Settings > AI keys saves a key and shows its last 4 only.
 - [ ] `answer_memory` → Settings > My answers lists your kit's answers once.
 - [ ] `scout` → Recon (internal name: scout): the dashboard shows ◎ RECON, /recon saves a search (old /scout links
-      redirect there); `pm2 start ecosystem.config.js --only radar-scout && pm2 save`; after its first run
-      `/api/health` shows `scout.lastRunAt`.
+      redirect there), with every filter once 045 is applied;
+      `pm2 start ecosystem.config.js --only radar-scout && pm2 save`; after its first run `/api/health` shows
+      `scout.lastRunAt`.
 - [ ] `mail_drafts` → only after the Google scopes below; CONNECT DRAFTS, then an interview mail leaves a draft.
 
 ## Google (only for mail_drafts)

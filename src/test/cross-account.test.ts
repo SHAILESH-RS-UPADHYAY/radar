@@ -31,6 +31,8 @@ const OWNED: Record<string, string> = {
   usage_daily: 'user_id',
   user_dream_companies: 'user_id',
   resume_versions: 'user_id',
+  saved_searches: 'user_id',
+  scout_items: 'user_id',
   user_profiles: 'id',
 };
 // Routes that are not one account's: the scheduler (CRON_SECRET), Clerk's webhook (signed), the health check, and
@@ -47,6 +49,7 @@ const body = {
   kind: 'prep',
   status: 'applied',
   url: 'https://x.io/j/1',
+  name: 'x',
 };
 
 function pinned(q: Recorded): string | null {
@@ -73,6 +76,8 @@ function pinned(q: Recorded): string | null {
 }
 
 beforeAll(() => {
+  // Every feature on: a route behind a flag that is off answers before it reads anything, which proves nothing.
+  vi.stubEnv('RADAR_FLAGS', 'all');
   vi.stubGlobal(
     'fetch',
     vi.fn(async () => new Response('{}', { status: 503 })),
@@ -81,25 +86,33 @@ beforeAll(() => {
   vi.spyOn(console, 'warn').mockImplementation(() => {});
   vi.spyOn(console, 'log').mockImplementation(() => {});
 });
-afterAll(() => vi.unstubAllGlobals());
+afterAll(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
 
 describe('no route reaches another account’s rows', () => {
   for (const [path, load] of Object.entries(routes)) {
     if (SKIP.test(path)) continue;
-    it(path.replace('../app', ''), async () => {
-      const mod = (await load()) as Record<string, (req: NextRequest, ctx: unknown) => Promise<Response>>;
-      for (const method of ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']) {
-        const handler = mod[method];
-        if (!handler) continue;
-        const fake = fakeDb(() => ({ data: null, error: null }));
-        db.current = fake.db;
-        log.current = fake.log;
-        const url = `https://radar.test/api/x?matchId=${B_ID}&id=${B_ID}`;
-        const req = new NextRequest(url, method === 'GET' ? { method } : { method, body: JSON.stringify(body) });
-        await handler(req, { params: Promise.resolve({ id: B_ID }) }).catch(() => null);
-        const bad = fake.log.map(pinned).filter(Boolean);
-        expect(bad, `${method} ${path}`).toEqual([]);
-      }
-    });
+    it(
+      path.replace('../app', ''),
+      async () => {
+        const mod = (await load()) as Record<string, (req: NextRequest, ctx: unknown) => Promise<Response>>;
+        for (const method of ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']) {
+          const handler = mod[method];
+          if (!handler) continue;
+          const fake = fakeDb(() => ({ data: null, error: null }));
+          db.current = fake.db;
+          log.current = fake.log;
+          const url = `https://radar.test/api/x?matchId=${B_ID}&id=${B_ID}`;
+          const req = new NextRequest(url, method === 'GET' ? { method } : { method, body: JSON.stringify(body) });
+          await handler(req, { params: Promise.resolve({ id: B_ID }) }).catch(() => null);
+          const bad = fake.log.map(pinned).filter(Boolean);
+          expect(bad, `${method} ${path}`).toEqual([]);
+        }
+        // Each test loads a whole route: over 5 s on a busy machine, the default limit.
+      },
+      30_000,
+    );
   }
 });

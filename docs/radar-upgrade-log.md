@@ -658,3 +658,46 @@ Migrations 035 to 044 are applied on the live database (owner, 2026-12-22); this
 - Tests: 65 in `experience.test.ts` (55 JD snippets), written first and seen failing. 792 pass, lint 0 errors, build
   OK, extension e2e 32 pass. One run had `cross-account.test.ts` time out under load; it passed alone twice and in the
   next full run.
+- Commit: `3b80b62`. CI and deploy: success; `/api/health` gave `"version":"3b80b62"` and a fresh `scout.lastRunAt`.
+
+## Phase 2 · the missing Recon filters, and why Recon found nothing · 2026-12-22
+
+- Root cause, found while testing the worker on the real schema: no Recon run could ever find a job. The worker asked
+  for `match_scores.created_at` and `jobs.created_at`, which no migration has. PostgREST refused the read (42703), the
+  code ignored the error, counted 0 jobs and moved `last_run_at` on, and `/api/health` said `stale:false`. The unit
+  tests used the same wrong names in their fake rows, so they passed. The committed worker, run on a throwaway
+  Postgres and PostgREST with 1,711 matches waiting, found 0. It reads `first_seen_at` now and finds 1,025 of them.
+- So that it cannot happen again: `src/test/schema.test.ts` checks the columns of the app's queries against the
+  migrations (it fails on the old worker). A read or write that fails now counts the account as failed, keeps its place
+  for the next run and is logged; when every account fails there is no heartbeat, so health turns stale. All 187
+  different queries and 124 written columns in `src` and `scripts` were asked of the real schema once: no other is wrong.
+- The form (`/recon`): a label and a line of help on every box, and the new filters: max experience (2 years for a new
+  search), remote (any, remote only, remote from anywhere), lowest pay a year with its currency, a visa or relocation
+  for jobs abroad, AI companies only. Each saved search has EDIT and REMOVE and says in words what it looks for. A
+  search without job titles says so, because the owner's one has its titles in the name box.
+- The worker (`src/lib/scout/scout.ts`) applies every filter: first those a card can answer, then the JDs of the jobs
+  that are left. It logs one line per search, for example
+  `search 7684a16d: 1710 new matches, 1025 fit, left out: match score 680, senior titles 1, asks more years 1`.
+- Other bugs fixed in it: it saw the first 1,000 matches only (PostgREST's limit; it reads all pages now); "ai" matched
+  "Retail"; "Bangalore" missed "Bengaluru" and "India" missed "Pune"; a match saved while a run was reading could be
+  skipped.
+- The inbox: an item its search would leave out today is hidden, counted by reason and shown on SHOW THEM; nothing is
+  deleted, and items put off with LATER stay. The dashboard count follows. It lists every item (it stopped at 1,000),
+  newest run first with the best match on top. N, Y and L no longer fire while a dropdown has the focus or with Ctrl.
+- `src/lib/scraper/adapters.ts`: Darwinbox wrote "4 - 7 Years" into `jobs.experience_required`, whose CHECK refuses it,
+  so no Darwinbox job that states its years was ever saved. Keka's years field was never read. Both now go into the
+  JD's first line, where the shared rule reads them.
+- Migration `045_recon_filters.sql`: the filter columns on `saved_searches` with their checks, 2 years for the searches
+  already saved, and `last_run_at` emptied, so the next run looks through the last 7 days again. Until it is applied the
+  form hides the new boxes, searches still save, and the worker already keeps to 2 years.
+- Decisions:
+  - A job that states no pay, or whose currency has no rate, stays; hourly pay counts as 2,080 hours a year.
+  - "Remote only" brings in open remote jobs whatever cities are listed.
+  - "AI engineer" also takes "AI/ML Engineer" and "Machine Learning Developer" for "ML engineer", through the matcher
+    Discovery scores with. A level you write ("Junior Developer") has to be in the title.
+  - An item two searches want stays as long as one of them takes it.
+- Tests, written first and seen failing: 30 for the worker, the inbox and the badge, 7 for the form, 8 for the API, one for the two
+  job boards, one for the schema; the saved searches and the inbox joined the cross-account test. Every migration, rollback
+  and SQL test passes on docker. Playwright (own Chromium, mocked API) at 360 and 1366 px: 16 checks, no sideways scroll. 830 pass,
+  lint 0 errors, build OK, extension e2e 32 pass (`npx playwright test --fully-parallel --workers=3`: 47 to 58 s
+  instead of 2.7 minutes, each test has its own browser profile).

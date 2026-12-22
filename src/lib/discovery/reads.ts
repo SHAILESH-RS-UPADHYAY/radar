@@ -43,11 +43,19 @@ const READ_MAX = 1000;
  * Every row with this status, a page at a time, each page starting after the last id of the one before. Pages were
  * cut with OFFSET until 2026-12-21: page n read and joined the n-1 pages before it again, 157,000 buffers for a
  * Vault of 4,652 jobs. `select` must include `id`. Migration 035 adds the index this order reads straight from.
+ * `since` leaves out matches first seen before it.
  */
-export async function every(supabase: SupabaseClient, userId: string, select: string, status: string): Promise<Read> {
+export async function every(
+  supabase: SupabaseClient,
+  userId: string,
+  select: string,
+  status: string,
+  since?: string,
+): Promise<Read> {
   const rows: any[] = [];
   for (let after: string | null = null; ;) {
     let query = supabase.from('match_scores').select(select).eq('user_id', userId).eq('status', status);
+    if (since) query = query.gte('first_seen_at', since);
     if (after) query = query.gt('id', after);
     const { data, error } = await query.order('id').limit(READ_MAX);
     if (error) return { data: null, error };

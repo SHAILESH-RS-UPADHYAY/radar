@@ -180,9 +180,11 @@ through **C2 · OPS**. Only the verdict is stored, and the token is sealed with 
 → `src/lib/integrations/gmail.ts` · `src/lib/crypto.ts`
 
 Recon (internal name: scout) runs your saved searches by itself every few hours and puts what they find in an inbox at
-`/recon`, linked from the dashboard with a count of new jobs. Y says yes (the resume and cover letter are tailored and
-the job is readied for HACK), N no, L later. It sits behind the `scout` flag. → `src/lib/scout/scout.ts` ·
-`scripts/scout.ts` (pm2 app `radar-scout`)
+`/recon`, linked from the dashboard with a count of new jobs. A search can ask for job titles, places, a lowest match
+score, at most so many years of experience (2 unless you change it), remote, a visa or relocation for jobs abroad, a
+lowest yearly pay and AI companies only. When you edit one, the inbox hides what it now leaves out and says how many. Y
+says yes (the resume and cover letter are tailored and the job is readied for HACK), N no, L later. It sits behind the
+`scout` flag. → `src/lib/scout/scout.ts` · `scripts/scout.ts` (pm2 app `radar-scout`)
 
 ---
 

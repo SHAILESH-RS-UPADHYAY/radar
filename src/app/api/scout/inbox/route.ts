@@ -1,4 +1,5 @@
-// Scout's Inbox (flag scout, migration 042). GET lists what Scout found and you have not decided (new and later);
+// Scout's Inbox (flag scout, migration 042). GET lists what Scout found and you have not decided (new and later), each
+// with the filter that leaves it out today, if any (`out`);
 // PATCH { id, status } records Yes / No / Later. Yes tailors the resume and cover letter for the job (OVERCLOCK,
 // with its CV fact check) and puts it in the Vault, ready for HACK. Nothing is ever sent from here.
 import { NextResponse, type NextRequest } from 'next/server';
@@ -14,6 +15,7 @@ import { overclockMatch } from '@/lib/autopilot/overclock';
 import { guard } from '@/lib/guard';
 import { flagOn } from '@/lib/flags';
 import { planOf } from '@/lib/plans';
+import { waiting } from '@/lib/scout/scout';
 
 export const maxDuration = 300;
 export const dynamic = 'force-dynamic';
@@ -23,18 +25,10 @@ export async function GET() {
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const supabase = createServerClient();
   if (!(await flagFor(supabase, userId, 'scout'))) return NextResponse.json({ available: false });
-  const { data, error } = await supabase
-    .from('scout_items')
-    .select(
-      'id, status, coverage, flags, created_at, match_id, saved_searches(name), match_scores!inner(score, matching_skills, missing_skills, jobs(title, location, apply_url, employer, companies(name)))',
-    )
-    .eq('user_id', userId)
-    .in('status', ['new', 'later'])
-    .order('created_at', { ascending: false })
-    .range(0, 999);
+  const { items, error } = await waiting(supabase, userId);
   if (error)
     return isSchemaMissing(error) ? NextResponse.json({ available: false }) : serverError('API /scout/inbox', error);
-  return NextResponse.json({ available: true, items: data });
+  return NextResponse.json({ available: true, items });
 }
 
 export async function PATCH(req: NextRequest) {

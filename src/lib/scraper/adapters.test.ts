@@ -222,6 +222,23 @@ describe('India ATS boards (more_sources)', () => {
     expect(jobs[0].location).toContain('Hyderabad');
   });
 
+  it('reads the years a Keka or Darwinbox board gives in a field of its own', async () => {
+    const keka = (await import('./__fixtures__/keka.json')).default;
+    mockFetch({
+      'acme.keka.com/careers/api/jobs/default/active': [{ ...keka[0], title: 'Engineer', experience: '4 to 6' }],
+    });
+    const [k] = await scrapeCompany('keka', 'acme');
+    expect(k.description).toMatch(/^Experience: 4 to 6 years\n/);
+    const darwinbox = (await import('./__fixtures__/darwinbox.json')).default;
+    // The recorded jobs are sales and product roles, which the title filter leaves out: renamed, so rows come back.
+    const data = darwinbox.data.map((j) => ({ ...j, title: 'Data Engineer' }));
+    mockFetch({ 'dbx.darwinbox.in/ms/candidateapi/job/alljobs': { ...darwinbox, data } });
+    const jobs = await scrapeCompany('darwinbox', 'dbx.darwinbox.in');
+    // The database takes five values here: "4 - 7 Years", stored as it came, had every such job refused.
+    expect(jobs.map((j) => j.experience_required)).toEqual(['3-5', '3-5', '5+']);
+    expect(jobs[0].description).toMatch(/^Experience: 4 - 7 Years\n/);
+  });
+
   it('reads a Darwinbox board page by page', async () => {
     const fixture = (await import('./__fixtures__/darwinbox.json')).default;
     mockFetch({ 'dbx.darwinbox.in/ms/candidateapi/job/alljobs': fixture });

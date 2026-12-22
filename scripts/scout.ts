@@ -6,7 +6,7 @@
 //   node --import tsx scripts/scout.ts --dry-run                         (loads the code, touches nothing, exits 0)
 // No top-level await: pm2 loads this file with require(), where it is not allowed.
 import { createServerClient } from '../src/lib/supabase/client';
-import { runScout } from '../src/lib/scout/scout';
+import { runLine, runScout } from '../src/lib/scout/scout';
 
 // A typo or 0 in RADAR_SCOUT_EVERY_H falls back to 6 h; NaN here used to start the next run straight away, forever.
 const hours = Math.max(1, Number(process.env.RADAR_SCOUT_EVERY_H) || 6);
@@ -33,14 +33,17 @@ async function once() {
   try {
     const supabase = createServerClient();
     const r = await runScout(supabase);
-    // Heartbeat for /api/health: when the worker last finished a run.
-    await supabase.from('source_state').upsert({
-      source: 'scout_worker',
-      synced_at: new Date().toISOString(),
-      notes: { users: r.users, found: r.found },
-    });
+    // Heartbeat for /api/health: when the worker last finished a run. None when every account failed, so health calls
+    // it stale after two missed runs.
+    if (r.users || !r.failed)
+      await supabase.from('source_state').upsert({
+        source: 'scout_worker',
+        synced_at: new Date().toISOString(),
+        notes: { users: r.users, found: r.found, failed: r.failed },
+      });
+    for (const run of r.searches) console.log('[SCOUT] ' + runLine(run));
     console.log(
-      `[SCOUT] ${new Date().toISOString()} accounts ${r.users}, new jobs ${r.found} (${Date.now() - started} ms)`,
+      `[SCOUT] ${new Date().toISOString()} accounts ${r.users}, failed ${r.failed}, new jobs ${r.found} (${Date.now() - started} ms)`,
     );
   } catch (e) {
     console.error('[SCOUT] run failed:', (e as Error).message);

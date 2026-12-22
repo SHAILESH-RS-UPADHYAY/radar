@@ -216,11 +216,18 @@ export function expBucket(m: MatchedJob, stated?: StatedExperience): ExpBucket {
   return String(Math.min(5, Math.max(0, y))) as ExpBucket;
 }
 
+/** A posting's pay as it is stored. */
+export interface PayFields {
+  salary_min: number | null;
+  salary_max: number | null;
+  salary_currency: string | null;
+  salary_period?: string | null;
+}
 /**
  * Pay in lakhs per year for INR postings (the upper end when given); null for other currencies or none. A figure under
  * ₹2 lakh is a month's pay ("₹30-60k/month" is 7.2 LPA), not a year's.
  */
-export function payLpa(m: MatchedJob): number | null {
+export function payLpa(m: { job: PayFields }): number | null {
   const { salary_min, salary_max, salary_currency, salary_period } = m.job;
   if (salary_currency !== 'INR' || salary_period === 'hour') return null;
   const top = Math.max(salary_min || 0, salary_max || 0);
@@ -237,7 +244,7 @@ export function payLpa(m: MatchedJob): number | null {
  * not say stays. ponytail: one floor for every account; a Preferences field when someone needs another.
  */
 export const PAY_FLOOR_LPA = 8.4;
-export const belowPayFloor = (m: MatchedJob, floor = PAY_FLOOR_LPA) => {
+export const belowPayFloor = (m: { job: PayFields }, floor = PAY_FLOOR_LPA) => {
   const lpa = payLpa(m);
   return lpa !== null && lpa < floor;
 };
