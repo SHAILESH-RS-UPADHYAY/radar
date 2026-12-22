@@ -10,7 +10,7 @@ module.exports = {
   apps: [
     {
       name: 'radar-scout',
-      script: 'scripts/scout.ts',
+      script: 'scripts/recon.ts',
       interpreter: 'node',
       interpreter_args: '--env-file=.env.production --import tsx',
       cwd: __dirname,

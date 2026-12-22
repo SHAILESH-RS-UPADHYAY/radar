@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createServerClient } from '@/lib/supabase/client';
-import { env, missingServerEnv } from '@/lib/env';
+import { env, missingServerEnv, reconEveryHours } from '@/lib/env';
 
 const STALE_MS = 48 * 3600_000;
 
@@ -48,17 +48,18 @@ export async function GET() {
       .maybeSingle();
     lastRunAt = data?.finished_at ?? null;
   }
-  // The Scout worker (pm2 app radar-scout) writes a heartbeat after each run; null until it has run once.
-  let scout: { lastRunAt: string | null; stale: boolean } | null = null;
+  // The Recon worker (scripts/recon.ts) writes a heartbeat after each run, in a row still named scout_worker; null until
+  // it has run once.
+  let recon: { lastRunAt: string | null; stale: boolean } | null = null;
   if (database.ok) {
     const { data } = await createServerClient()
       .from('source_state')
       .select('synced_at')
       .eq('source', 'scout_worker')
       .maybeSingle();
-    const every = Math.max(1, Number(process.env.RADAR_SCOUT_EVERY_H) || 6) * 3600_000;
+    const every = reconEveryHours() * 3600_000;
     if (data?.synced_at)
-      scout = { lastRunAt: data.synced_at, stale: Date.now() - Date.parse(data.synced_at) > 2 * every };
+      recon = { lastRunAt: data.synced_at, stale: Date.now() - Date.parse(data.synced_at) > 2 * every };
   }
   const pipeline = {
     cronSecretSet: !!env.cronSecret(),
@@ -72,7 +73,8 @@ export async function GET() {
       database,
       vectors,
       pipeline,
-      scout,
+      recon,
+      scout: recon, // the old name, for one release (batch 13)
       missingEnv,
       checkedAt: new Date().toISOString(),
     },

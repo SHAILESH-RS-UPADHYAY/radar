@@ -1,5 +1,5 @@
 // What happens after a Yes in Recon (migration 049). The API puts the job in the queue and answers at once; the Recon
-// worker (scripts/scout.ts) takes it, tailors the resume and writes the letter, and the card goes from queued through
+// worker (scripts/recon.ts) takes it, tailors the resume and writes the letter, and the card goes from queued through
 // running to ready, or to failed with the reason. The queue is four columns of scout_items.
 import type { PostgrestError, SupabaseClient } from '@supabase/supabase-js';
 import { isSchemaMissing } from '@/lib/supabase/errors';

@@ -16,7 +16,7 @@ frame-ancestors 'none'…`, `x-content-type-options: nosniff` (`curl -sI https:/
 - [ ] `RADAR_ADMIN_EMAIL` = your sign-in email (admin page, owner-only answers).
 - [ ] `RADAR_KEY_ENC_KEY` = 32+ random characters (`openssl rand -base64 32`), before `byo_keys`.
 - [ ] Optional: `JSEARCH_API_KEY`, `RADAR_JSEARCH_DAILY`, `RADAR_JSEARCH_USER_DAILY`, `GEMINI_PAID_API_KEY`,
-      `RADAR_IMPORT_PER_RUN`, `RADAR_IMPORT_SHARE`, `RADAR_SCOUT_EVERY_H`, `RADAR_TIME_ZONE`.
+      `RADAR_IMPORT_PER_RUN`, `RADAR_IMPORT_SHARE`, `RADAR_RECON_EVERY_H`, `RADAR_TIME_ZONE`.
 - [ ] Remove `PINECONE_API_KEY` and `PINECONE_INDEX_NAME` (unused since pgvector).
 
 ## Flags, one at a time (`RADAR_FLAGS=a,b,c`, or per account from /admin/users)
@@ -31,7 +31,7 @@ For each: switch it on, reload the page it touches, check it, watch `pm2 logs ra
 - [ ] `scout` → Recon (internal name: scout): the dashboard shows ◎ RECON, /recon saves a search (old /scout links
       redirect there), with every filter once 045 is applied;
       `pm2 start ecosystem.config.js --only radar-scout && pm2 save`; after its first run `/api/health` shows
-      `scout.lastRunAt`.
+      `recon.lastRunAt`.
 - [ ] `mail_drafts` → only after the Google scopes below; CONNECT DRAFTS, then an interview mail leaves a draft.
 
 ## Google (only for mail_drafts)

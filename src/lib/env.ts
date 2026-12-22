@@ -34,6 +34,13 @@ const clean = (value: string) =>
 /** An optional server variable, cleaned the same way; null when unset. */
 export const readEnv = (name: string): string | null => clean(process.env[name] || '') || null;
 
+/**
+ * Hours between two runs of the Recon worker: RADAR_RECON_EVERY_H, else its old name RADAR_SCOUT_EVERY_H, else 6. A typo
+ * or 0 counts as not set: NaN here used to start the next run straight away, forever.
+ */
+export const reconEveryHours = () =>
+  Math.max(1, Number(readEnv('RADAR_RECON_EVERY_H')) || Number(readEnv('RADAR_SCOUT_EVERY_H')) || 6);
+
 function required(name: string, value: string | undefined): string {
   if (!value?.trim()) throw new MissingEnvError([name]);
   return clean(value);

@@ -1,5 +1,5 @@
 // Scout (Recon to its users; flag scout, migrations 042 and 045): your saved searches run on their own
-// (scripts/scout.ts under pm2), and what they find waits in the Inbox for a Yes, No or Later. A search leaves a job out
+// (scripts/recon.ts under pm2), and what they find waits in the Inbox for a Yes, No or Later. A search leaves a job out
 // by its card first (cardDrop), then by its JD (jdDrop); each run counts what every filter left out. Each found job
 // carries how much of its asks your resume covers and its warnings: ghost (listed for weeks, maybe not hiring),
 // repost (the same role at the same company came back under a new id) and "exp not stated". One digest per account per
@@ -419,7 +419,7 @@ export async function runScout(supabase: SupabaseClient, now = Date.now()) {
       searches.push(...r.runs);
     } catch (e) {
       failed++;
-      console.error('[SCOUT] one account failed, tried again next run:', (e as Error).message);
+      console.error('[RECON] one account failed, tried again next run:', (e as Error).message);
     }
   }
   return { users, found, failed, searches };

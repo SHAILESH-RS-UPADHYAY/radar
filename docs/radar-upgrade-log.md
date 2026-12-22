@@ -1175,3 +1175,36 @@ Ten findings, all fixed.
   refuses that, 16 does not, and the refusal only reached the server log. The rows are counted now. If the server runs
   the older version, the first runs after this deploy may close many dead jobs at once.
 - The test database refuses such a query too, so the next one fails in a test.
+- Commits: `d5a569d` (closed form tabs) and `010b861` (the two cleanups), pushed together. CI and deploy: run
+  51153452310, success, `radar-scout` online.
+
+## Server steps (batch 12)
+
+- Migrations 048 and 049, one command each, are in the report of batch 12. Neither needs a restart.
+- AI keys for everyone: add `byo_keys` to `RADAR_FLAGS` in `.env.production`, then
+  `pm2 restart radar --update-env`. The worker reads the file again when it restarts, which every deploy does.
+
+# Batch 13 · the worker is called radar-recon · 2026-12-23
+
+Every "scout" in the repo, listed before the change:
+
+| Where                                                                               | Decision                                                    |
+| ----------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| pm2 app `radar-scout` (`ecosystem.config.js`, `deploy.yml`, docs)                   | `radar-recon`                                               |
+| `scripts/scout.ts`                                                                  | `scripts/recon.ts`                                          |
+| Log prefix `[SCOUT]`                                                                | `[RECON]`                                                   |
+| `RADAR_SCOUT_EVERY_H`, the only setting with the old name                           | `RADAR_RECON_EVERY_H`; the old name is still read           |
+| `scout` in `/api/health`                                                            | `recon`; `scout` says the same for one more release         |
+| Tables `scout_items` and `saved_searches`, their columns and RLS policies           | stay: a rename needs a migration and gives nothing back     |
+| Stored values: the flag `scout`, the heartbeat row `scout_worker` in `source_state` | stay, same reason. `/admin/users` shows the flag as "Recon" |
+| `/api/scout/*`, `src/lib/scout/`, the redirect from `/scout`                        | stay: code and addresses, nothing the server runs by name   |
+| Old log entries and applied migrations                                              | stay as written                                             |
+
+## Phase 1 · the file, its setting, the health page
+
+- `git mv scripts/scout.ts scripts/recon.ts`; ecosystem, comments, README, checklist and `.env.example` follow.
+- `reconEveryHours()` in `src/lib/env.ts` serves the worker and the health page: new name, old name, 6. A typo in the new
+  one falls through to the old one.
+- The pm2 app keeps its old name in this phase, so the deploy step stays the same.
+- Tests: `src/app/api/health/route.test.ts`, 4 tests (fallback, typos, both names in the answer, stale after two missed
+  runs).
