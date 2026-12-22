@@ -30,6 +30,31 @@
   margin: 0 auto;
   padding: 18px 16px 64px;
 }
+/* Before migration 047 only the browser knows the look: nothing shows until it has said which one. */
+.rc:not([data-recon]) {
+  visibility: hidden;
+}
+.rc-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+.rc-looks {
+  display: flex;
+  border: 1px solid var(--rc-line);
+}
+.rc-looks button {
+  padding: 5px 10px;
+  color: var(--color-dim);
+  font: 500 11px/1.5 var(--rc-type);
+  cursor: pointer;
+}
+.rc-looks button[aria-pressed='true'] {
+  background: var(--rc-chosen);
+  color: var(--color-white);
+}
 .rc-home,
 .rc-eyebrow,
 .rc-counts dt {
@@ -486,6 +511,7 @@
   --glow: 43 255 136;
   --rc-line: #1f3a2c;
   --rc-field: #457f62;
+  --rc-chosen: #163426;
   --rc-label: #5faf84;
   --rc-link: var(--color-phosphor);
   --rc-focus: var(--color-phosphor);
@@ -510,6 +536,10 @@ body:has(.rc[data-recon='night']) {
   }
   & :is(.rc-tag, .rc-small, .rc .font-mono, input, select) {
     border-radius: 6px;
+  }
+  & .rc-looks {
+    overflow: hidden;
+    border-radius: 8px;
   }
 
   & .rc-radar {
@@ -658,6 +688,313 @@ body:has(.rc[data-recon='night']) {
   from {
     opacity: 0;
     transform: translateY(10px);
+  }
+}
+
+/* ---------- Classified Dossier ---------- */
+.rc[data-recon='dossier'] {
+  /* The desk. */
+  --color-void: #2b2620;
+  --color-white: #f3ead7;
+  --color-ink: #f3ead7;
+  --color-dim: #d9cbaa;
+  --color-phosphor: #f3ead7;
+  --glow: 217 164 65;
+  --rc-line: #6b5f4a;
+  --rc-chosen: #4a4033;
+  --rc-label: #d9a441;
+  --rc-link: #d9a441;
+  --rc-focus: #d9a441;
+  --rc-display: var(--font-fraunces);
+  --rc-weight: 900;
+  --rc-body: var(--font-plex-mono);
+  --rc-type: var(--font-special-elite);
+
+  /* What lies on it is paper: dark ink, the same names. */
+  & :is(.rc-row, .rc-job, .rc-card, .rc-note, .rc-left, .rc-counts > div) {
+    --color-black: #fffaf0;
+    --color-white: #2a241c;
+    --color-ink: #2a241c;
+    --color-dim: #5e5240;
+    --color-phosphor: #2a241c;
+    --color-hud-amber: #7a4700;
+    --color-hud-cyan: #2a241c;
+    --color-hud-red: #a32219;
+    --rc-line: #a8946a;
+    --rc-field: #7d6a47;
+    --rc-label: #5e5240;
+    --rc-link: #9b1c1c;
+    --rc-focus: #2a241c;
+    --rc-have: #3e6b2e;
+    color: var(--color-ink);
+    color-scheme: light;
+  }
+}
+body:has(.rc[data-recon='dossier']) {
+  background: #2b2620;
+}
+.rc[data-recon='dossier'] {
+  /* The lamp over the desk. */
+  background: radial-gradient(90% 620px at 62% 0, rgb(217 164 65 / 0.13), transparent 70%), var(--color-void);
+
+  /* Special Elite sits low in its line. */
+  & :is(.rc-tag, .rc-act, .rc-back) {
+    padding-top: 0.45em;
+  }
+  & :is(.rc-small, button.font-mono) {
+    padding-block: 11px 6px;
+  }
+  & .rc-looks button {
+    padding: 7px 10px 4px;
+    font-size: 12px;
+  }
+  & .rc-eyebrow {
+    font-size: 13px;
+    letter-spacing: 0.2em;
+  }
+  & .rc-home {
+    font-size: 12px;
+  }
+  & h1 {
+    font-size: clamp(32px, 4.6vw, 44px);
+  }
+
+  /* Three paper slips, not quite straight. */
+  & .rc-counts > div {
+    border: 0;
+    background: #d9cbaa;
+    box-shadow: 0 3px 0 rgb(0 0 0 / 0.35);
+    transform: rotate(-1.2deg);
+  }
+  & .rc-counts > div:nth-child(2) {
+    transform: rotate(0.9deg);
+  }
+  & .rc-counts > div:nth-child(3) {
+    transform: rotate(-0.5deg);
+  }
+  & .rc-counts dd {
+    color: var(--color-ink);
+    font-weight: 400;
+    font-size: 27px;
+  }
+
+  & :is(.rc-note, .rc-left) {
+    border: 0;
+    border-left: 5px solid #b3261e;
+    background: #f3ead7;
+  }
+  & .rc-left {
+    margin-right: 6px;
+    border-left-color: #a8946a;
+    background: #d9cbaa;
+  }
+
+  /* The list: folder tabs. The chosen one is pulled out by the 6 px the others leave free. */
+  & .rc-row {
+    grid-template-columns: 50px minmax(0, 1fr) auto;
+    width: calc(100% - 6px);
+    border: 0;
+    border-radius: 4px 14px 4px 4px;
+    background: #d9cbaa;
+    box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.14);
+    transition:
+      background-color 0.15s,
+      transform 0.15s;
+  }
+  & .rc-row:hover {
+    background: #e2d3b2;
+  }
+  & .rc-row[aria-current] {
+    background: #f3ead7;
+    transform: translateX(6px);
+  }
+  & .rc-file {
+    color: var(--color-dim);
+    font: 400 10px/1.3 var(--rc-type);
+    letter-spacing: 0.12em;
+  }
+  & .rc-file b {
+    display: block;
+    color: var(--color-ink);
+    font-weight: 400;
+    font-size: 16px;
+    letter-spacing: 0;
+  }
+  & .rc-score {
+    order: 3;
+    color: #a32219;
+    font: 400 23px/1 var(--rc-type);
+  }
+
+  /* The job: a paper file with a tab, a clip and a stamp. */
+  & .rc-job {
+    position: relative;
+    margin-top: 28px;
+    border-radius: 0 6px 6px 6px;
+    background: #f3ead7;
+    box-shadow: 0 6px 0 #14110d;
+  }
+  & .rc-tab {
+    position: absolute;
+    bottom: 100%;
+    left: 0;
+    overflow: hidden;
+    max-width: min(300px, 70%);
+    border-radius: 9px 14px 0 0;
+    background: #e2d3b2;
+    padding: 8px 20px 3px 16px;
+    color: var(--color-ink);
+    font: 400 13px/1.3 var(--rc-type);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  & .rc-clip {
+    position: absolute;
+    top: -17px;
+    right: 26px;
+    fill: none;
+    stroke: #6f6a62;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    transform: rotate(7deg);
+  }
+  & .rc-subject {
+    padding-right: 48px;
+    color: var(--color-dim);
+    font: 400 12px/1.5 var(--rc-type);
+    letter-spacing: 0.08em;
+  }
+  & .rc-top {
+    gap: 10px;
+  }
+  & .rc-job h2 {
+    font-size: clamp(21px, 2.7vw, 32px);
+  }
+  /* Turned by 14 degrees it needs the room of its corners too, so it has margins and the title wraps beside it. */
+  & .rc-match {
+    display: grid;
+    gap: 5px;
+    margin: 14px 6px 14px 10px;
+    border: 4px solid #b3261e;
+    border-radius: 6px;
+    box-shadow:
+      inset 0 0 0 2px #f3ead7,
+      inset 0 0 0 3px #b3261e;
+    padding: 12px 16px 6px;
+    color: #b3261e;
+    font: 400 15px/1 var(--rc-type);
+    letter-spacing: 0.18em;
+    text-align: center;
+    transform: rotate(-14deg);
+  }
+  & .rc-match b {
+    font-weight: 400;
+    font-size: 38px;
+    letter-spacing: 0;
+  }
+  & .rc-box {
+    border: 2px dashed #a8946a;
+  }
+  & .rc-box h3 {
+    font-weight: 400;
+    font-size: 12.5px;
+  }
+  & .rc-gist b {
+    font-weight: 400;
+    font-family: var(--rc-type);
+    font-size: 15px;
+  }
+
+  & .rc-actions {
+    border-top: 1px dashed #a8946a;
+    border-radius: 0 0 6px 6px;
+    background: #f3ead7;
+  }
+  & .rc-act {
+    gap: 0;
+    border: 2px solid #2a241c;
+    border-radius: 4px;
+    font-weight: 400;
+    font-size: 14.5px;
+    letter-spacing: 0;
+  }
+  & .rc-act[data-kind='yes'] {
+    background: #2a241c;
+    color: #f3ead7;
+  }
+  & .rc-act[data-kind='yes']:hover {
+    background: #473c2e;
+  }
+  & .rc-act[data-kind='later'] {
+    border-color: #a8946a;
+    background: #d9cbaa;
+    color: #2a241c;
+  }
+  & .rc-act[data-kind='later']:hover {
+    background: #e2d3b2;
+  }
+  & .rc-act[data-kind='no'] {
+    border-color: #b3261e;
+    color: #b3261e;
+  }
+  & .rc-act[data-kind='no']:hover {
+    background: rgb(179 38 30 / 0.08);
+  }
+  & kbd {
+    font: inherit;
+  }
+  & .rc-act kbd::before {
+    content: '\00a0· ';
+  }
+  & kbd + kbd::before {
+    content: '/ ';
+  }
+  & .rc-move {
+    font: 400 13.5px/1 var(--rc-type);
+  }
+
+  & .rc-card {
+    border: 0;
+    border-radius: 4px;
+    background: #f3ead7;
+    box-shadow: 0 6px 0 #14110d;
+  }
+  & :is(input:not([type='checkbox']), select) {
+    font-family: var(--rc-body);
+  }
+
+  @media (min-width: 768px) {
+    & .rc-left {
+      margin-right: 12px;
+    }
+  }
+  @media (max-width: 767.98px) {
+    & .rc-side {
+      background: #f3ead7;
+    }
+    & .rc-back {
+      background: var(--color-void);
+    }
+    & .rc-job {
+      margin-top: 38px;
+      border-radius: 0;
+      box-shadow: none;
+    }
+    & .rc-tab {
+      top: -38px;
+      bottom: auto;
+      left: 16px;
+      border-radius: 0 0 9px 9px;
+      padding: 4px 14px;
+    }
+    & .rc-match {
+      margin: 10px 2px 10px 8px;
+      padding: 9px 9px 4px;
+      font-size: 11px;
+    }
+    & .rc-match b {
+      font-size: 27px;
+    }
   }
 }
 

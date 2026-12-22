@@ -826,3 +826,30 @@ Plan: `docs/plans/2026-12-22-recon-looks.md`. Recon's data, filters, worker and 
   throwaway Postgres and PostgREST with two accounts: each one counts its own resumes only. Playwright (own Chromium,
   invented jobs): 46 checks on keys, focus, one decision at a time, the sheet, Back, an empty, failed and switched-off
   inbox; screenshots at 360, 768 and 1366 px. Extension e2e 32 pass, lint 0 errors, build OK.
+- Commit: `92bcff1`. CI and deploy: success; `/api/health` gave `"version":"92bcff1"`, `radar-scout` online. Signed out,
+  `/recon` goes to the sign-in page and `/api/match/:id` answers 401.
+
+## Phase 2 · Classified Dossier and the choice · 2026-12-22
+
+- Classified Dossier: a desk, folder tabs for the jobs, and the selected job as a paper file with a tab, a paper clip and
+  a red "MATCH 84%" stamp turned by 14 degrees. The stamp has a column of its own, so a long title wraps beside it.
+  - A job's file number is its place in the list when the page was opened. It stays the same while you decide.
+  - The tab carries the name of the search that found the job.
+  - "Last run" stands at the end of the line with the counts, so this look has it too.
+- Shades changed so that all text passes 4.5:1. `#7A6A4E` gives 4.39 on the file and 3.27 on a folder tab, so all muted
+  text is `#5E5240`. On the folder tabs the red is `#A32219` (`#B3261E` gives 4.07 there); the stamp and Shred stay
+  `#B3261E`. Missing skills are a dark amber, `#7A4700`.
+- The choice (`src/components/recon/use-recon-look.ts`): two buttons in the top corner of `/recon`, and "Recon look" in
+  Preferences with a small drawing of each look. Preferences shows it only where Recon is switched on.
+  - Saved with the account in `user_profiles.recon_look`, migration `047_recon_look.sql`. The server renders the page in
+    that look, so the other one never flashes first.
+  - Before 047 the choice is kept in the browser, Night Ops by default, and no request is sent. The page stays blank for
+    the moment until the browser has said which look it is.
+  - The first time a page finds the column and no saved look, a choice kept in the browser moves to the account.
+  - It does not go through the other settings' save, which marks the profile as changed and offers a rescan.
+- `/api/settings`: GET gives `recon: { look, ready }` (null where Recon is off), PATCH takes `recon_look` and names the
+  migration while the column is missing.
+- Tests: 4 new route tests, 934 pass. Migration 047 with its rollback, applied again after it, and its SQL test pass on
+  Docker. Playwright: the 46 checks of phase 1 in this look too, and 17 on the choice (Preferences, the toggle, before
+  and after 047, a failed save, Recon off); screenshots of both looks at 360, 768 and 1366 px. Extension e2e 32 pass,
+  lint 0 errors, build OK.

@@ -20,9 +20,11 @@ import Link from 'next/link';
 import { timeAgo } from '@/components/dashboard/types';
 import { useApi } from '@/lib/hooks/use-api';
 import { DROPS, dropWords, type Drop } from '@/lib/scout/search';
+import { RECON_LOOKS, type SavedLook } from '@/lib/scout/look';
 import type { JobDetail } from '@/lib/scout/view';
-import { LOOKS, type Look, type ReconLook } from './looks';
+import { LOOKS, type Look } from './looks';
 import { Searches } from './Searches';
+import { useReconLook } from './use-recon-look';
 import './recon.css';
 
 interface Item {
@@ -63,7 +65,7 @@ const MEANS: Record<Answer, string> = {
 };
 /** The years a job asks for: "0–1 YRS", "5+ YRS". */
 const years = (exp: string | null) =>
-  !exp ? 'NOT STATED' : exp === 'fresher' ? 'FRESHER' : exp.replace('-', '–') + ' YRS';
+  !exp ? 'NOT STATED' : exp === 'fresher' ? 'FRESHER' : exp.replace('-', '–') + '\u00a0YRS';
 const place = (job: Item['match_scores']['jobs']) =>
   `${job.employer || job.companies?.name || 'Company not given'} · ${job.location || 'place not given'}`;
 const high = (score: number) => score >= 75 || undefined;
@@ -84,17 +86,24 @@ const Row = memo(function Row({
   item,
   i,
   on,
+  look,
   onPick,
 }: {
   item: Item;
   i: number;
   on: boolean;
+  look: Look;
   onPick: (id: string, i: number) => void;
 }) {
   const { score, jobs: job } = item.match_scores;
   return (
     <li>
       <button type="button" className="rc-row" aria-current={on || undefined} onClick={() => onPick(item.id, i)}>
+        {look.file && (
+          <span className="rc-file" aria-hidden="true">
+            FILE <b>{look.file(item.no)}</b>
+          </span>
+        )}
         <span className="rc-score" data-high={high(score)}>
           {score}
           <span className="sr-only">% match</span>
@@ -165,8 +174,13 @@ function Job({
   const { score, missing_skills, jobs: job } = item.match_scores;
   const remote = job.work_type === 'remote' || /\bremote\b/i.test(job.location || '');
   const posted = detail && (detail.postedAt ? 'posted ' + timeAgo(detail.postedAt) : 'posting date not given');
+  const search = item.saved_searches?.name || 'a saved search';
   return (
     <>
+      {look.cover?.(search)}
+      {look.file && look.subject && (
+        <p className="rc-subject">{look.subject(look.file(item.no), years(job.experience_required))}</p>
+      )}
       <div className="rc-top">
         <div className="min-w-0">
           <p className="rc-tags">
@@ -222,17 +236,25 @@ function Job({
         </p>
       )}
       <p className="rc-found">
-        Your resume covers {item.coverage}% of its asks. Found by {item.saved_searches?.name || 'a saved search'}.
+        Your resume covers {item.coverage}% of its asks. Found by {search}.
       </p>
     </>
   );
 }
 
-export function ReconInbox({ lastRun, tailored }: { lastRun: string | null; tailored: number | null }) {
+export function ReconInbox({
+  lastRun,
+  tailored,
+  saved,
+}: {
+  lastRun: string | null;
+  tailored: number | null;
+  saved: SavedLook;
+}) {
   const api = useApi();
   const phone = usePhone();
-  const id: ReconLook = 'night';
-  const look = LOOKS[id];
+  const { look: id, choose } = useReconLook(saved);
+  const look = LOOKS[id ?? 'night'];
   const [items, setItems] = useState<Item[] | null>(null);
   const [trouble, setTrouble] = useState<'off' | 'failed' | null>(null);
   const [at, setAt] = useState<{ id: string | null; i: number }>({ id: null, i: 0 });
@@ -273,7 +295,7 @@ export function ReconInbox({ lastRun, tailored }: { lastRun: string | null; tail
   const counts = items && {
     waiting: open.filter((i) => i.status === 'new').length,
     later: open.filter((i) => i.status === 'later').length,
-    tailored: (tailored ?? 0) + added,
+    tailored: tailored === null ? null : tailored + added,
   };
 
   // The selected job's detail, and the next one's so J shows it at once. The pause skips jobs passed by quickly.
@@ -390,7 +412,7 @@ export function ReconInbox({ lastRun, tailored }: { lastRun: string | null; tail
 
   if (trouble === 'off')
     return (
-      <main className="rc" data-recon={id}>
+      <main className="rc" data-recon={id ?? undefined}>
         <p className="rc-wrap">
           Recon is not switched on for this account.{' '}
           <Link href="/dashboard" className="rc-link">
@@ -444,11 +466,27 @@ export function ReconInbox({ lastRun, tailored }: { lastRun: string | null; tail
   );
 
   return (
-    <main className="rc" data-recon={id}>
+    <main className="rc" data-recon={id ?? undefined}>
       <div className="rc-wrap">
-        <Link href="/dashboard" className="rc-home">
-          ← DASHBOARD
-        </Link>
+        <div className="rc-bar">
+          <Link href="/dashboard" className="rc-home">
+            ← DASHBOARD
+          </Link>
+          <div role="group" aria-label="Look" className="rc-looks">
+            {RECON_LOOKS.map((l) => (
+              <button
+                key={l}
+                type="button"
+                aria-pressed={l === id}
+                onClick={async () => {
+                  if (!(await choose(l))) setNote('Could not save the look. It lasts until you reload the page.');
+                }}
+              >
+                {LOOKS[l].name}
+              </button>
+            ))}
+          </div>
+        </div>
         <header className="rc-head">
           {look.emblem}
           <div className="rc-titles">
@@ -460,7 +498,7 @@ export function ReconInbox({ lastRun, tailored }: { lastRun: string | null; tail
             {(['waiting', 'later', 'tailored'] as const).map((k) => (
               <div key={k} data-count={k}>
                 <dt>{k.toUpperCase()}</dt>
-                <dd>{k === 'tailored' && tailored === null ? '–' : (counts?.[k] ?? '–')}</dd>
+                <dd>{counts?.[k] ?? '–'}</dd>
               </div>
             ))}
           </dl>
@@ -493,7 +531,7 @@ export function ReconInbox({ lastRun, tailored }: { lastRun: string | null; tail
                   </a>
                   <ul ref={list} className="rc-list" aria-label="Jobs in the inbox">
                     {shown.map((item, i) => (
-                      <Row key={item.id} item={item} i={i} on={i === cur} onPick={pick} />
+                      <Row key={item.id} item={item} i={i} on={i === cur} look={look} onPick={pick} />
                     ))}
                   </ul>
                 </>

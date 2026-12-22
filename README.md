@@ -187,9 +187,11 @@ through **C2 · OPS**. Only the verdict is stored, and the token is sealed with 
 Recon (internal name: scout) runs your saved searches by itself every few hours and puts what they find in an inbox at
 `/recon`, linked from the dashboard with a count of new jobs. A search can ask for job titles, places, a lowest match
 score, at most so many years of experience (2 unless you change it), remote, a visa or relocation for jobs abroad, a
-lowest yearly pay and AI companies only. Every run looks at the last 7
-days of matches that are not in the inbox yet. When you edit a search, the inbox hides what it now leaves out and says how many. Y
-says yes (the job goes to your Vault, and its resume and cover letter are tailored), N no, L later. It sits behind the
+lowest yearly pay and AI companies only. Every run looks at the last 7 days of matches that are not in the inbox yet.
+When you edit a search, the inbox hides what it now leaves out and says how many. The list is on the left and the
+selected job on the right (on a phone it opens over the list). Y says yes (the job goes to your Vault, and its resume and
+cover letter are tailored), N no, L later, J and K move. It has two looks, Night Ops and Classified Dossier, chosen on
+the page or in Preferences: `src/components/recon`. It sits behind the
 `scout` flag. → `src/lib/scout/scout.ts` · `scripts/scout.ts` (pm2 app `radar-scout`)
 
 ---

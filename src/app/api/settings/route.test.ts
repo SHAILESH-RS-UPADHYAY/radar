@@ -6,14 +6,19 @@ const { db } = vi.hoisted(() => ({ db: { current: null as unknown } }));
 vi.mock('@clerk/nextjs/server', () => ({ auth: async () => ({ userId: 'ua' }) }));
 vi.mock('@/lib/supabase/client', () => ({ createServerClient: () => db.current }));
 
-function open({ before046 = false, max = null as number | null } = {}) {
+function open({
+  before046 = false,
+  before047 = false,
+  max = null as number | null,
+  look = null as string | null,
+} = {}) {
   const { db: fake, log } = fakeDb((q: Recorded) => {
     if (q.table !== 'user_profiles') return { data: [] };
     const change = q.calls.find((c) => c[0] === 'update')?.[1] as object | undefined;
     const asked = change ? Object.keys(change).join() : String(q.calls[0][1]);
-    if (before046 && asked.includes('max_exp_years'))
+    if ((before046 && asked.includes('max_exp_years')) || (before047 && asked.includes('recon_look')))
       return { error: { code: change ? 'PGRST204' : '42703', message: 'column does not exist' } };
-    return { data: change ? null : { email: 'new@x.io', max_exp_years: max, auto_vault: false } };
+    return { data: change ? null : { email: 'new@x.io', max_exp_years: max, recon_look: look, auto_vault: false } };
   });
   db.current = fake;
   const wrote = () =>
@@ -61,5 +66,46 @@ describe('Settings: max experience required', () => {
     const r = await patch({ max_exp_years: 2 });
     expect(r.status).toBe(503);
     expect(r.body.error).toContain('046');
+  });
+});
+
+describe('Settings: the look of Recon', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('saves a look, and nothing it does not know', async () => {
+    const { log, wrote } = open();
+    expect((await patch({ recon_look: 'dossier' })).status).toBe(200);
+    expect((await patch({ recon_look: 'night' })).status).toBe(200);
+    for (const recon_look of ['paper', '', null, 1]) {
+      const r = await patch({ recon_look });
+      expect(r.status, String(recon_look)).toBe(400);
+      expect(r.body.error).toMatch(/night, dossier/);
+    }
+    expect(wrote()).toEqual([{ recon_look: 'dossier' }, { recon_look: 'night' }]);
+    for (const q of log.filter((r) => r.calls.some((c) => c[0] === 'update')))
+      expect(q.calls).toContainEqual(['eq', 'id', 'ua']);
+  });
+
+  it('gives the page the look, and whether it can be saved', async () => {
+    vi.stubEnv('RADAR_FLAGS', 'scout');
+    const recon = async () => (await (await GET()).json()).recon;
+    open();
+    expect(await recon()).toEqual({ look: null, ready: true });
+    open({ look: 'dossier' });
+    expect(await recon()).toEqual({ look: 'dossier', ready: true });
+    open({ before047: true });
+    expect(await recon()).toEqual({ look: null, ready: false });
+  });
+
+  it('has no look to choose where Recon is off', async () => {
+    vi.stubEnv('RADAR_FLAGS', '');
+    open({ look: 'dossier' });
+    expect((await (await GET()).json()).recon).toBeNull();
+  });
+
+  it('names the migration while the column is missing', async () => {
+    open({ before047: true });
+    const r = await patch({ recon_look: 'dossier' });
+    expect([r.status, r.body.error]).toEqual([503, expect.stringMatching(/047/)]);
   });
 });

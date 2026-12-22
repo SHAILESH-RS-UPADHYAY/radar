@@ -19,6 +19,8 @@ import { GmailLink } from '@/components/settings/GmailLink';
 import { TargetImport } from '@/components/settings/TargetImport';
 import { PortfolioSection } from '@/components/settings/PortfolioSection';
 import { LookPicker } from '@/components/looks/LookPicker';
+import { ReconLookPicker } from '@/components/recon/ReconLookPicker';
+import type { SavedLook } from '@/lib/scout/look';
 import { ResumeAuditView } from '@/components/settings/ResumeAuditView';
 import { ApplicationKitSection } from '@/components/settings/ApplicationKitSection';
 import { ExtensionAnswers } from '@/components/settings/ExtensionAnswers';
@@ -276,6 +278,8 @@ export default function SettingsPage() {
   const [name, setName] = useState('');
   const [cityCompanies, setCityCompanies] = useState<CityCompany[]>([]);
   const [companyFilter, setCompanyFilter] = useState('');
+  /** The look of Recon's inbox; null where Recon is not switched on. */
+  const [recon, setRecon] = useState<SavedLook | null>(null);
 
   const queue = useRef<Promise<void>>(Promise.resolve());
   const failedRef = useRef(false);
@@ -301,6 +305,7 @@ export default function SettingsPage() {
       setProfile(d.profile);
       setName(d.profile?.full_name || '');
       setDream(d.dreamCompanies || []);
+      setRecon(d.recon ?? null);
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -787,6 +792,7 @@ export default function SettingsPage() {
               />
 
               <LookPicker />
+              {recon && <ReconLookPicker saved={recon} />}
 
               <Section
                 id="experience"

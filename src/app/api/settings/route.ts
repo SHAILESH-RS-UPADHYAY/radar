@@ -9,6 +9,8 @@ import { loadSettingsProfile } from '@/lib/resume/profile';
 import { isSchemaMissing } from '@/lib/supabase/errors';
 import { cleanKit, cleanPortfolio, MAX_DREAM_COMPANIES } from '@/lib/validate';
 import { serverError, bodyOf } from '@/lib/api';
+import { isReconLook, RECON_LOOKS, reconLook } from '@/lib/scout/look';
+import { flagFor } from '@/lib/user-flags';
 import { tidyPlaces } from '@/lib/geo/city-companies';
 import { syncVault } from '@/lib/pipeline/match';
 
@@ -20,15 +22,17 @@ export async function GET() {
 
   try {
     const supabase = createServerClient();
-    const [profile, { data: dream }] = await Promise.all([
+    const [profile, { data: dream }, recon] = await Promise.all([
       loadSettingsProfile(supabase, userId),
       supabase.from('user_dream_companies').select('companies(name)').eq('user_id', userId),
+      // Null where Recon is not switched on: there is no inbox to choose a look for.
+      flagFor(supabase, userId, 'scout').then((on) => (on ? reconLook(supabase, userId) : null)),
     ]);
     const dreamCompanies = (dream || [])
       .map((d) => (Array.isArray(d.companies) ? d.companies[0] : d.companies) as { name: string } | null)
       .filter(Boolean)
       .map((c) => c!.name);
-    return NextResponse.json({ profile, dreamCompanies });
+    return NextResponse.json({ profile, dreamCompanies, recon });
   } catch (err) {
     return serverError('API /settings', err);
   }
@@ -45,6 +49,7 @@ interface SettingsPatch {
   auto_vault?: unknown;
   posting_max_age_days?: unknown;
   max_exp_years?: unknown;
+  recon_look?: unknown;
   auto_overclock?: unknown;
   overclock_daily_cap?: unknown;
   dream_companies?: unknown;
@@ -95,6 +100,11 @@ export async function PATCH(req: Request) {
       );
     update.max_exp_years = body.max_exp_years ?? ANY_YEARS;
   }
+  if (body.recon_look !== undefined) {
+    if (!isReconLook(body.recon_look))
+      return NextResponse.json({ error: 'recon_look: ' + RECON_LOOKS.join(', ') }, { status: 400 });
+    update.recon_look = body.recon_look;
+  }
   if (typeof body.auto_overclock === 'boolean') update.auto_overclock = body.auto_overclock;
   if (typeof body.overclock_daily_cap === 'number')
     update.overclock_daily_cap = Math.max(0, Math.min(20, Math.round(body.overclock_daily_cap)));
@@ -125,11 +135,13 @@ export async function PATCH(req: Request) {
                 ? 'The posting age window needs migration 031. Run supabase/migrations/031_posting_age_window.sql.'
                 : 'max_exp_years' in update
                   ? 'Max experience required needs migration 046. Run supabase/migrations/046_max_experience.sql.'
-                  : update.application_kit
-                    ? 'The Application Kit needs migration 009. Run supabase/migrations/009_sources_apply_kit.sql.'
-                    : update.portfolio
-                      ? 'Portfolio needs migration 008. Run supabase/migrations/008_portfolio.sql.'
-                      : 'This setting needs migration 007. Run supabase/migrations/007_discovery_verify_autopilot.sql.',
+                  : 'recon_look' in update
+                    ? 'The Recon look needs migration 047. Run supabase/migrations/047_recon_look.sql.'
+                    : update.application_kit
+                      ? 'The Application Kit needs migration 009. Run supabase/migrations/009_sources_apply_kit.sql.'
+                      : update.portfolio
+                        ? 'Portfolio needs migration 008. Run supabase/migrations/008_portfolio.sql.'
+                        : 'This setting needs migration 007. Run supabase/migrations/007_discovery_verify_autopilot.sql.',
           },
           { status: 503 },
         );
