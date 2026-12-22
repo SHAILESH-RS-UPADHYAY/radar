@@ -23,7 +23,7 @@ type Api = ReturnType<typeof useApi>;
 
 /** POST /api/apply/prepare: the form RADAR read for this match, with every answer it could give. */
 export interface Prepared {
-  source: 'greenhouse' | 'lever' | 'standard' | 'page';
+  source: 'greenhouse' | 'lever' | 'workable' | 'standard' | 'page';
   /** The page with the form itself (Greenhouse embed, Lever /apply, Ashby /application, else the apply link). */
   formUrl: string;
   fields: FilledField[];

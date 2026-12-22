@@ -1029,3 +1029,18 @@ test('a link RADAR filled that the page then alters is put back exactly as saved
   await job.waitForTimeout(500);
   await expect(job.locator('#li')).toHaveValue(url, { timeout: 15_000 });
 });
+
+test("a Workable form starts clean on its job board too: the site's saved draft goes, nothing else does", async () => {
+  for (const url of [
+    'https://apply.workable.com/acme/j/0123456789/apply/',
+    'https://jobs.workable.com/view/abc/ai-engineer',
+  ]) {
+    const page = await visit(url);
+    await page.evaluate(() => {
+      localStorage.setItem('evergreen-persistence-0123456789', '{"CA_1":"3300"}');
+      localStorage.setItem('theme', 'dark');
+    });
+    await page.reload();
+    expect(await page.evaluate(() => Object.keys(localStorage)), url).toEqual(['theme']);
+  }
+});

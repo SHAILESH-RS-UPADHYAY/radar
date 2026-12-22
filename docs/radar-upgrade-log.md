@@ -1383,9 +1383,50 @@ Looked at and left as it is:
 Tests: `utils.test.ts` (2: the titles above, kept and dropped, and the three ways "Go" is not the language; both
 failed on the old code).
 
+Commit: `b967a53`. Its CI run (51183955129) failed on one page test, so it did not deploy. The test, "without
+byo_keys onboarding has its seven steps", looked the panel up by a class that the company list of step 6 also has.
+On the slower runner that list was still fading out when the test scrolled, so it found two boxes. Commit `3f51925`
+makes the test take the first of the two, the panel (it failed with a pause that lets step 6 show, and passes with
+it): run 51187257496, success; `/api/health` answered with version `3f51925`.
+
+## Phase 4 · forms on Jobs by Workable
+
+RADAR reads the questions of a Jobs by Workable form before the tab opens, as it does for Greenhouse and Lever.
+
+- The board publishes each form as JSON at `/api/v1/jobs/<id>/form`, and the id is the one RADAR stores for the job.
+  Its robots.txt closes only search results, profile pages and one login page.
+- `parseWorkableForm` (`src/lib/apply/form.ts`) turns the sections into RADAR's fields: text, email, phone, link,
+  number, date, paragraph, yes/no, list (one choice or several) and file. Checked on the forms of 25 employers (403
+  fields).
+- Left to the open page: Education and Experience, which take entries, a list that comes without its choices, and
+  every box that takes only a yes (the privacy policy, GDPR). RADAR never ticks those.
+- The API sends along an Address guessed from where the request came from. RADAR does not read it.
+- A photo upload is listed as yours to add. Before, RADAR answered every upload that was no cover letter with the
+  resume. One of the 25 forms requires a photo.
+- With the questions known ahead, HACK drafts the written answers while the tab is still opening, and INFILTRATE's
+  FORM://INTERCEPT shows the form's own questions ("WORKABLE FORM · N fields intercepted").
+- A job whose button leads to the company's own site, and a read that fails, get the standard fields as before.
+- Extension 1.61.0: the draft that Workable keeps of an unsent form (in the browser, for an hour) is removed on
+  jobs.workable.com too, before the page reads it. The board shows the same form as apply.workable.com
+  (`shared.applicationForm` in its script), where that draft brought back an earlier try's answers.
+
+Not checked: the fill on an open jobs.workable.com page. RADAR's tests never open a live employer page, and there is
+no saved copy of that one. The form's script gives each input the field's id as its `id` and `name`, which is how
+RADAR finds a field it read ahead. When fewer than 9 in 10 answers find their field, pre-flight holds the form with
+"is this the right form?" and nothing is sent. Watch the first HACK on a Jobs by Workable job.
+
+Tests: `apply.test.ts` (6: the kinds of field, the limits and choices, boxes that take only a yes, an answer that is
+no form, the instant fill from your facts, the reader and its fallbacks), `extension-power.spec.ts` (1: the draft is
+removed on both Workable sites; it failed for the board on the old manifest).
+
+A second page test depended on timing and is fixed here. "The loading screen shows the dial until the page is there"
+looked for the dial from outside the page, and the dial is up for under half a second: it failed 5 times in 31
+local runs. It watches from inside the page now: 24 of 24 runs passed, and it fails when the dial is missing.
+
 ## Server steps (batch 14)
 
 - Migration 050, one command, no restart:
   `ssh radar 'cd ~/apps/radar && docker exec -i -e PGPASSWORD="$(grep -m1 ^POSTGRES_PASSWORD= ~/supabase-db/.env | cut -d= -f2-)" supabase-db psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -1 < supabase/migrations/050_source_workablejobs.sql'`
 - Optional: `RADAR_WORKABLE_LOCATIONS` in `.env.production`, countries separated by `|`. Unset means
   `India|United Arab Emirates`.
+- Extension 1.61.0: reload it in chrome://extensions once no form is answering.

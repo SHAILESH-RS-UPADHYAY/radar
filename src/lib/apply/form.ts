@@ -3,8 +3,9 @@
 // RADAR — FORM://INTERCEPT: the questions an application form will ask, read before you open it
 // ============================
 // Greenhouse publishes each posting's questions on its public Job Board API (?questions=true). Lever renders them
-// into the apply page (robots.txt allows it; each custom card carries its full definition as JSON). Ashby's form API
-// sits under /api/, which its robots.txt disallows, so Ashby and every other source get the standard fields.
+// into the apply page (robots.txt allows it; each custom card carries its full definition as JSON). Jobs by Workable
+// publishes each form as JSON (/api/v1/jobs/<id>/form; its robots.txt closes only search and profile pages). Ashby's
+// form API sits under /api/, which its robots.txt disallows, so Ashby and every other source get the standard fields.
 // Nothing here submits anything: RADAR reads the form, you send it.
 
 import { decodeEntities, fetchJson, fetchText, htmlToText } from '@/lib/scraper/utils';
@@ -24,7 +25,7 @@ export interface FormField {
 
 export interface ApplicationForm {
   /** page = questions the extension read on the open form, which RADAR could not read ahead. */
-  source: 'greenhouse' | 'lever' | 'standard' | 'page';
+  source: 'greenhouse' | 'lever' | 'workable' | 'standard' | 'page';
   fields: FormField[];
 }
 
@@ -131,6 +132,66 @@ export function parseLeverForm(html: string): FormField[] {
   return out;
 }
 
+const WORKABLE_TYPES: Record<string, FormField['type']> = {
+  text: 'text',
+  number: 'text',
+  date: 'text',
+  url: 'url',
+  email: 'email',
+  phone: 'tel',
+  paragraph: 'textarea',
+  file: 'file',
+};
+
+/**
+ * A Jobs by Workable form (a list of sections, each with its fields) → form fields. Pure.
+ * Left to the open page: Education and Experience, which take entries, a list without its choices, and every box
+ * that takes only a yes (the privacy policy, GDPR), which is never RADAR's to tick. A value the API sends along is not
+ * read: its Address is the place the request came from.
+ */
+export function parseWorkableForm(sections: any): FormField[] {
+  const out: FormField[] = [];
+  for (const section of Array.isArray(sections) ? sections : [])
+    for (const f of section?.fields || []) {
+      if (f.onlyTrueAllowed || f.id === 'gdpr' || f.id === 'privacy_policy') continue;
+      const choices = ((f.options || []) as { name?: unknown; value?: unknown }[]).filter((o) => o?.value);
+      const type: FormField['type'] | undefined =
+        f.type === 'boolean'
+          ? 'select'
+          : choices.length
+            ? f.singleOption === false
+              ? 'multiselect'
+              : 'select'
+            : WORKABLE_TYPES[f.type];
+      if (!type || !f.id || !f.label) continue;
+      // The box cuts a longer answer off, so the limit goes with the question (as the extension reads it on a page).
+      const help = [
+        f.helper,
+        f.type === 'number' ? 'A number only.' : '',
+        f.maxLength > 0 ? `At most ${f.maxLength} characters.` : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
+      out.push({
+        name: String(f.id),
+        label: String(f.label).trim(),
+        type,
+        required: !!f.required,
+        ...(f.type === 'boolean'
+          ? { options: ['Yes', 'No'] }
+          : choices.length
+            ? {
+                options: choices.map((o) => String(o.value)),
+                // What the form submits for a choice, when it names one for each.
+                ...(choices.every((o) => o.name != null) ? { values: choices.map((o) => String(o.name)) } : {}),
+              }
+            : {}),
+        ...(help ? { help: help.slice(0, 300) } : {}),
+      });
+    }
+  return out;
+}
+
 /**
  * The page where the application form itself is, so the extension lands on the form. Checked live (2026-10-02):
  * Greenhouse's embed form works for every board, also where the hosted page redirects to the company's own site
@@ -223,6 +284,19 @@ export async function readApplicationForm(job: {
     if (lever) {
       const fields = parseLeverForm(await fetchText(lever, 12_000));
       if (fields.length) return { source: 'lever', fields };
+    }
+    // The board's job id is the id of its form. A job that sends you to the company's own site has no form there.
+    if (job.provider === 'workablejobs' && UUID.test(job.externalId)) {
+      const fields = parseWorkableForm(
+        await fetchJson<any>(
+          `https://jobs.workable.com/api/v1/jobs/${job.externalId}/form?includeAccountMetadata=true`,
+          {
+            retries: 0,
+            timeoutMs: 10_000,
+          },
+        ),
+      );
+      if (fields.length) return { source: 'workable', fields };
     }
   } catch (err) {
     console.warn('[APPLY] form read failed, using the standard fields:', err instanceof Error ? err.message : err);

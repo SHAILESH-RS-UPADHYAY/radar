@@ -57,11 +57,20 @@ for (const width of [360, 1366])
   });
 
 test('the loading screen shows the dial until the page is there', async ({ page }) => {
+  // Watched from inside the page: the dial is up for under half a second, and a look from outside came before or
+  // after it one time in six.
+  await page.addInitScript(() => {
+    const seen = window as unknown as { dial?: true };
+    new MutationObserver(() => {
+      const sweep = document.querySelector('[role=status] svg .gl-sweep');
+      const shown = sweep?.closest('[role=status]')?.textContent?.trim() === 'LOADING';
+      if (shown && sweep!.getBoundingClientRect().width > 0) seen.dial = true;
+    }).observe(document, { childList: true, subtree: true });
+  });
   await page.goto('/recon', { waitUntil: 'commit' });
-  const loader = page.getByRole('status').filter({ hasText: /^LOADING$/ });
-  await expect(loader.locator('svg .gl-sweep')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Recon inbox' })).toBeVisible();
-  await expect(loader).toHaveCount(0);
+  expect(await page.evaluate(() => (window as unknown as { dial?: true }).dial)).toBe(true);
+  await expect(page.getByRole('status').filter({ hasText: /^LOADING$/ })).toHaveCount(0);
 });
 
 test.describe('with reduced motion', () => {

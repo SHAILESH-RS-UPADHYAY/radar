@@ -42,7 +42,7 @@ For each: switch it on, reload the page it touches, check it, watch `pm2 logs ra
 
 ## Extension
 
-- [ ] Reload the extension (chrome://extensions → RADAR → reload) once no form is answering; version 1.60.1.
+- [ ] Reload the extension (chrome://extensions → RADAR → reload) once no form is answering; version 1.61.0.
 - [ ] One HACK on a saved form copy, read every answer, HOLD before send.
 
 ## Phone

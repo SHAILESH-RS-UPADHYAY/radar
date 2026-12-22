@@ -707,7 +707,11 @@ export function fillFromProfile(
   const [first, ...rest] = c.fullName.trim().split(/\s+/);
 
   // A cover-letter upload is left for the letter RADAR writes (a "Motivation letter" upload got the resume before).
-  if (field.type === 'file') return isCoverLetter(field) ? null : { value: 'resume.pdf', note: 'your resume PDF' };
+  // A photo is yours to add: the extension never puts the PDF in that box either (Workable's optional "Photo").
+  if (field.type === 'file')
+    return isCoverLetter(field) || /photo|avatar|picture|image/.test(label)
+      ? null
+      : { value: 'resume.pdf', note: 'your resume PDF' };
   const studied = educationDate(field, c);
   if (studied) return { value: studied, note: 'your degree dates' };
   // Sponsorship depends on where the job is, so it outranks an answer taught on another form.

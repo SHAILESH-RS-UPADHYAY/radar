@@ -13,8 +13,15 @@ import {
   RESIDE_HERE,
   RESIDE_THERE,
 } from './answers';
-import { describe, expect, it } from 'vitest';
-import { applicationFormUrl, parseGreenhouseForm, parseLeverForm } from './form';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { mockFetch } from '@/test/mock-fetch';
+import {
+  applicationFormUrl,
+  parseGreenhouseForm,
+  parseLeverForm,
+  parseWorkableForm,
+  readApplicationForm,
+} from './form';
 import { currencyIn } from './fx';
 import {
   abroadPay,
@@ -103,6 +110,109 @@ const lever =
   }) +
   '<textarea name="comments"></textarea>';
 
+// Shapes copied from forms of Jobs by Workable (GET /api/v1/jobs/<id>/form, 2026-12-23), cut down. The address
+// value is the place the API guessed for the request.
+const workable = [
+  {
+    name: 'Personal information',
+    fields: [
+      { id: 'firstname', label: 'First name', required: true, maxLength: 127, type: 'text' },
+      { id: 'lastname', label: 'Last name', required: true, maxLength: 127, type: 'text' },
+      { id: 'email', label: 'Email', required: true, maxLength: 255, type: 'email' },
+      {
+        id: 'phone',
+        label: 'Phone',
+        required: false,
+        helper: 'The hiring team may use this number to contact you about this job.',
+        maxLength: 255,
+        type: 'phone',
+      },
+      {
+        id: 'address',
+        label: 'Address',
+        required: true,
+        helper: 'Include your city, region, and country, so that employers can easily manage your application.',
+        type: 'text',
+        value: 'Frankfurt, Germany',
+        prefilledByLocation: true,
+      },
+      { id: 'avatar', label: 'Photo', required: false, maxFileSize: 12000000, type: 'file' },
+    ],
+  },
+  {
+    name: 'Profile',
+    fields: [
+      {
+        id: 'education',
+        label: 'Education',
+        required: false,
+        type: 'group',
+        fields: [{ id: 'school', label: 'School', required: true, maxLength: 255, type: 'text' }],
+      },
+      { id: 'resume', label: 'Resume', required: true, maxFileSize: 12000000, type: 'file' },
+      { id: 'CA_16102', label: 'Salary Expectations', required: false, max: 9999999999999, type: 'number' },
+    ],
+  },
+  {
+    name: 'Details',
+    fields: [
+      { id: 'cover_letter', label: 'Cover letter', required: false, maxLength: 200000, type: 'paragraph' },
+      {
+        id: 'QA_13016137',
+        label:
+          '1. Have you designed and built an AI-powered application or workflow that has been used in a production environment?',
+        required: true,
+        type: 'boolean',
+      },
+      {
+        id: 'QA_13016148',
+        label: '12. What is your earliest availability to start if selected?',
+        required: true,
+        options: [
+          { name: '6724432', value: 'Immediately' },
+          { name: '6724433', value: 'Within 1 month' },
+          { name: '6724434', value: 'More than 1 month' },
+        ],
+        singleOption: true,
+        type: 'dropdown',
+      },
+      {
+        id: 'QA_13013564',
+        label: 'Which of the following areas best represent your professional expertise? Select all that apply.',
+        required: true,
+        options: [
+          { name: '6722034', value: 'Tax Specialist' },
+          { name: '6722035', value: 'Accounting & Audit Specialist' },
+        ],
+        singleOption: false,
+        type: 'multiple',
+      },
+      {
+        id: 'QA_12955608',
+        label:
+          'What is your current notice period and how soon would you be available to start if selected for this role?',
+        required: true,
+        maxLength: 127,
+        type: 'text',
+      },
+    ],
+  },
+  {
+    fields: [
+      {
+        id: 'privacy_policy',
+        omit: false,
+        onlyTrueAllowed: true,
+        required: true,
+        submissionMeta: { policyId: 27960 },
+        type: 'boolean',
+        url: 'https://example.com/privacy-notice-for-job-applicants/',
+      },
+    ],
+  },
+  { accountMetadata: {} },
+];
+
 const me: Candidate = {
   fullName: 'Asha Rao',
   email: 'asha@example.com',
@@ -158,6 +268,120 @@ describe('parseLeverForm', () => {
       ['cards[c1][field1]', 'textarea', 'Why do you want to work at Palantir?'],
       ['comments', 'textarea', 'Additional information'],
     ]);
+  });
+});
+
+describe('parseWorkableForm', () => {
+  const fields = parseWorkableForm(workable);
+  it('reads every question, and leaves the entries and the privacy box to the page', () => {
+    expect(fields.map((f) => [f.name, f.type, f.required])).toEqual([
+      ['firstname', 'text', true],
+      ['lastname', 'text', true],
+      ['email', 'email', true],
+      ['phone', 'tel', false],
+      ['address', 'text', true],
+      ['avatar', 'file', false],
+      ['resume', 'file', true],
+      ['CA_16102', 'text', false],
+      ['cover_letter', 'textarea', false],
+      ['QA_13016137', 'select', true],
+      ['QA_13016148', 'select', true],
+      ['QA_13013564', 'multiselect', true],
+      ['QA_12955608', 'text', true],
+    ]);
+    expect(JSON.stringify(fields)).not.toContain('Frankfurt');
+  });
+  it('gives a yes/no question its two answers, a list its choices, and a short box its limit', () => {
+    const by = (name: string) => fields.find((f) => f.name === name)!;
+    expect(by('QA_13016137').options).toEqual(['Yes', 'No']);
+    expect(by('QA_13016148')).toMatchObject({
+      options: ['Immediately', 'Within 1 month', 'More than 1 month'],
+      values: ['6724432', '6724433', '6724434'],
+    });
+    expect(by('QA_12955608').help).toBe('At most 127 characters.');
+    expect(by('CA_16102').help).toBe('A number only.');
+    expect(by('phone').help).toBe(
+      'The hiring team may use this number to contact you about this job. At most 255 characters.',
+    );
+  });
+  it('never reads a box that takes only a yes, whatever it is called', () => {
+    const box = { required: true, onlyTrueAllowed: true, type: 'boolean' };
+    expect(
+      parseWorkableForm([
+        {
+          fields: [
+            { ...box, id: 'gdpr', label: 'I agree to the processing of my personal data' },
+            { ...box, id: 'QA_7', label: 'I confirm that everything above is true' },
+            { id: 'privacy_policy', label: 'Privacy policy', required: false, type: 'boolean' },
+            { id: 'QA_8', label: 'Your portfolio', required: false, type: 'url' },
+          ],
+        },
+      ]).map((f) => [f.name, f.type]),
+    ).toEqual([['QA_8', 'url']]);
+  });
+  it('reads nothing from an answer that is no form, and skips a list that came without its choices', () => {
+    expect(parseWorkableForm({ error: 'not found' })).toEqual([]);
+    expect(
+      parseWorkableForm([{ fields: [{ id: 'QA_1', label: 'Country', required: true, type: 'dropdown' }] }]),
+    ).toEqual([]);
+  });
+  it('fills your own facts at once with no AI, and leaves the photo and the written answers', async () => {
+    const r = await answerForm(fields, me, {
+      job: { title: 'AI Engineer', company: 'Northwind', location: 'Remote (India)', description: '' },
+      resumeText: '',
+      tailoredText: null,
+      deadline: 0,
+      draft: false,
+    });
+    expect(r.fields.map((f) => [f.name, f.by, f.value])).toEqual([
+      ['firstname', 'profile', 'Asha'],
+      ['lastname', 'profile', 'Rao'],
+      ['email', 'profile', 'asha@example.com'],
+      ['phone', 'profile', '+91 98765 43210'],
+      ['address', 'profile', 'Bengaluru'],
+      ['avatar', 'you', ''],
+      ['resume', 'profile', 'resume.pdf'],
+      ['CA_16102', 'profile', '32 LPA (INR 32,00,000 a year)'],
+      ['cover_letter', 'you', ''],
+      ['QA_13016137', 'you', ''],
+      ['QA_13016148', 'you', ''],
+      ['QA_13013564', 'you', ''],
+      ['QA_12955608', 'profile', '30 days'],
+    ]);
+    expect(r.model).toBeNull();
+  });
+});
+
+describe('readApplicationForm', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const job = (externalId: string) => ({
+    provider: 'workablejobs',
+    identifier: null,
+    externalId,
+    applyUrl: 'https://jobs.workable.com/view/aUifyc2DaBXnXBvVjado4c/remote-ai-engineer-in-india-at-jove',
+  });
+  const id = '502f8e25-2932-4546-9d7e-29207298c741';
+
+  it('reads the form of a Jobs by Workable job by the job’s id', async () => {
+    const fetch = mockFetch({ [`/api/v1/jobs/${id}/form`]: workable });
+    const form = await readApplicationForm(job(id));
+    expect(form.source).toBe('workable');
+    expect(form.fields).toHaveLength(13);
+    expect(String(fetch.mock.calls[0][0])).toBe(
+      `https://jobs.workable.com/api/v1/jobs/${id}/form?includeAccountMetadata=true`,
+    );
+  });
+  it('falls back to the standard fields when the board has no form for the job', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    mockFetch({});
+    expect((await readApplicationForm(job(id))).source).toBe('standard');
+    const fetch = mockFetch({ [`/api/v1/jobs/${id}/form`]: [{ accountMetadata: {} }] });
+    expect((await readApplicationForm(job(id))).source).toBe('standard');
+    expect(fetch).toHaveBeenCalledTimes(1);
+    // An id that is no job id of the board asks nothing.
+    const none = mockFetch({});
+    expect((await readApplicationForm(job('wk-1234'))).source).toBe('standard');
+    expect(none).not.toHaveBeenCalled();
   });
 });
 
