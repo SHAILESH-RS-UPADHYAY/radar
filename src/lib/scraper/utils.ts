@@ -29,15 +29,20 @@ export interface ScrapedJob {
 
 const USER_AGENT = 'Mozilla/5.0 (compatible; RADAR-JobBot/1.0; personal job search)';
 
+/** A JSON answer, with retries. `via` makes the request: publicFetch for a host that came from someone else's page. */
 export async function fetchJson<T = unknown>(
   url: string,
-  init: RequestInit & { timeoutMs?: number; retries?: number } = {},
+  init: RequestInit & {
+    timeoutMs?: number;
+    retries?: number;
+    via?: (url: string, init: RequestInit) => Promise<Response>;
+  } = {},
 ): Promise<T> {
-  const { timeoutMs = 20000, retries = 2, ...rest } = init;
+  const { timeoutMs = 20000, retries = 2, via = fetch, ...rest } = init;
   let lastErr: unknown;
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
-      const res = await fetch(url, {
+      const res = await via(url, {
         ...rest,
         headers: { 'user-agent': USER_AGENT, accept: 'application/json', ...(rest.headers || {}) },
         signal: AbortSignal.timeout(timeoutMs),
@@ -141,7 +146,7 @@ export function decodeEntities(text: string): string {
   return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, code: string) => {
     if (code[0] === '#') {
       const n = code[1].toLowerCase() === 'x' ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
-      return Number.isFinite(n) ? String.fromCodePoint(n) : m;
+      return n <= 0x10ffff ? String.fromCodePoint(n) : m;
     }
     return ENTITIES[code.toLowerCase()] ?? m;
   });
@@ -157,12 +162,12 @@ export function htmlToText(html: string | null | undefined): string {
   const unescaped = /&lt;\/?[a-z]/i.test(html) ? decodeEntities(html) : html;
   return decodeEntities(
     unescaped
-      .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, '')
+      .replace(/<(script|style)\b[\s\S]*?(?:<\/\1>|$)/gi, '')
       .replace(/<br\s*\/?>/gi, '\n')
-      .replace(/<li[^>]*>/gi, '\n• ')
-      .replace(/<\/?(p|div|section|article|h[1-6]|ul|ol|table|tr|blockquote)\b[^>]*>/gi, '\n\n')
+      .replace(/<li\b[^<>]*>/gi, '\n• ')
+      .replace(/<\/?(p|div|section|article|h[1-6]|ul|ol|table|tr|blockquote)\b[^<>]*>/gi, '\n\n')
       // Inline tags (<strong>, <a>, <span>…) end without a space: "<b>Go</b>lang" is one word.
-      .replace(/<[^>]+>/g, ''),
+      .replace(/<[^<>]+>/g, ''),
   )
     .replace(/ /g, ' ')
     .replace(/[ \t\f\v]+/g, ' ')

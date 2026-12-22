@@ -75,7 +75,8 @@ export function formatDescription(raw: string): string {
   else if (/&(?:#\d+|#x[0-9a-f]+|[a-z]+);/i.test(text)) text = decodeEntities(text);
   if (!text.includes('\n') && text.length > 120) {
     text = text
-      .replace(/\s+[•·▪]\s+/g, '\n• ')
+      .replace(/\s+/g, ' ')
+      .replace(/ [•·▪] /g, '\n• ')
       .replace(SECTION_IN_TEXT, (m, lead: string, name: string, offset: number, all: string) =>
         /[A-Z•]/.test(all[offset + m.length] || '') ? lead.trimEnd() + '\n\n' + name + '\n' : m,
       );
@@ -100,7 +101,7 @@ type Hit = { start: number; end: number; tone: Tone; years?: number };
 
 const YEARS = /\b(\d{1,2})\s*\+?\s*(?:(?:-|–|to)\s*\d{1,2}\s*\+?\s*)?(?:years?|yrs?)\b/gi;
 const MONEY =
-  /[$€£₹]\s?\d[\d,.]*\s?(?:[kKmM]|L\b)?(?:\s?(?:-|–|to)\s?[$€£₹]?\s?\d[\d,.]*\s?(?:[kKmM]|L\b)?)?(?:\s?(?:LPA|lakhs?)\b)?|\b\d[\d,.]*\s?[kK]?(?:\s?(?:-|–|to)\s?\d[\d,.]*\s?[kK]?)?\s?(?:USD|EUR|GBP|INR|LPA)\b/g;
+  /[$€£₹]\s?\d[\d,.]{0,20}\s?(?:[kKmM]|L\b)?(?:\s?(?:-|–|to)\s?[$€£₹]?\s?\d[\d,.]{0,20}\s?(?:[kKmM]|L\b)?)?(?:\s?(?:LPA|lakhs?)\b)?|\b\d[\d,.]{0,20}\s?[kK]?(?:\s?(?:-|–|to)\s?\d[\d,.]{0,20}\s?[kK]?)?\s?(?:USD|EUR|GBP|INR|LPA)\b/g;
 const URL_RE = /https?:\/\/[^\s)]+/g;
 const QUOTED = /"[^"\n]{1,80}"|“[^”\n]{1,80}”/g;
 const NUMBER = /\b\d+(?:[.,]\d+)?(?:%|x|k|K|M|ms|s)?\b/g;
@@ -258,6 +259,9 @@ function isHeading(t: string, prevBlank: boolean, next: string | undefined): boo
   return prevBlank && !!next && words <= 7 && !/[.!?,;:)]$/.test(t) && /^[A-Z]/.test(t);
 }
 
+/** The next line with text, so a heading is recognised across the blank line under it (formatDescription leaves one). */
+const nextText = (lines: string[], i: number) => lines[i + 1] || lines[i + 2];
+
 /** The description as terminal lines: sections, paragraphs and bullets, marked against your profile. */
 export function jdLines(
   description: string,
@@ -269,12 +273,6 @@ export function jdLines(
   const companyRe =
     company && company.trim().length > 1 ? new RegExp('\\b' + escapeRe(company.trim()) + '\\b', 'g') : null;
   const source = formatDescription(description).split('\n');
-  // The next line with text, so a heading can be recognised across the blank line under it.
-  const nextText = (i: number) =>
-    source
-      .slice(i + 1)
-      .find((l) => l.trim())
-      ?.trim();
   const out: TermLine[] = [];
   const blank = (): TermLine => ({ kind: 'blank', mark: null, segs: [] });
 
@@ -287,7 +285,7 @@ export function jdLines(
       if (last && last.kind !== 'blank' && last.kind !== 'head') out.push(blank());
       return;
     }
-    if (isHeading(text, prevBlank, nextText(i))) {
+    if (isHeading(text, prevBlank, nextText(source, i))) {
       // A blank line before a new section, but not between a heading and its sub-heading.
       const last = out[out.length - 1];
       if (last && last.kind !== 'blank' && last.kind !== 'head') out.push(blank());
@@ -451,7 +449,7 @@ const isAction = (s: string) => {
 /** "• • Own the tests", "1. Own the tests". */
 const BULLETS = /^(?:(?:[^\p{L}\p{N}]+|\d{1,2}[.)])\s+)+/u;
 /** A line without its full stop gets one, so it does not run into the next. */
-const closed = (s: string) => (/[.!?:…]["”’)]?$/.test(s) ? s : s.replace(/[,;\s]+$/, '') + '.');
+const closed = (s: string) => (/[.!?:…]["”’)]?$/.test(s) ? s : s.replace(/(?<![,;\s])[,;\s]+$/, '') + '.');
 
 /**
  * What the posting says the job is, in its own words: the part about the role, else the first paragraph that is not
@@ -465,7 +463,7 @@ export function jobGist(raw: string): string | null {
   lines.forEach((line, i) => {
     if (!line || LABELLED.test(line)) return;
     const { head, said } = parts[parts.length - 1];
-    if (isHeading(line, i === 0 || !lines[i - 1], lines.slice(i + 1).find(Boolean))) {
+    if (isHeading(line, i === 0 || !lines[i - 1], nextText(lines, i))) {
       // An unknown line on its own under "What you will do" does not end that part: an action is a point of a list
       // that was stored without its bullets, anything else a subheading.
       const inRole = ROLE_PART.test(head) && ![ROLE_PART, OTHER_PART, SECTION_LINE].some((known) => known.test(line));

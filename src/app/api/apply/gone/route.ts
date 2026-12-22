@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { createServerClient } from '@/lib/supabase/client';
 import { isUuid } from '@/lib/validate';
 import { serverError } from '@/lib/api';
+import { rateLimited } from '@/lib/guard';
 import { politeFetcher } from '@/lib/discovery/polite';
 import { checkPosting, mayOpen, recordChecks } from '@/lib/pipeline/verify';
 
@@ -20,6 +21,9 @@ export async function POST(req: NextRequest) {
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: 'Expected { matchId }' }, { status: 400 });
+  // Each report makes RADAR open a page somewhere. A batch reports 20 forms at most.
+  if (rateLimited(userId + ':gone', 30))
+    return NextResponse.json({ error: 'Too many requests. Wait a minute and try again.' }, { status: 429 });
 
   const supabase = createServerClient();
   const { data: match, error } = await supabase

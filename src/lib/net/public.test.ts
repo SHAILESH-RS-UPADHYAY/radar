@@ -1,7 +1,9 @@
-import { createServer, type AddressInfo } from 'node:net';
+import { createServer as createWebServer, type RequestListener, type Server } from 'node:http';
+import { createServer, type AddressInfo, type LookupFunction } from 'node:net';
 import type { LookupAddress } from 'node:dns';
-import { describe, expect, it, vi } from 'vitest';
-import { guardedLookup, PrivateAddressError, publicAddress, publicRequest, publicUrl } from './public';
+import { gzipSync } from 'node:zlib';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { guardedLookup, PrivateAddressError, publicAddress, publicPage, publicRequest, publicUrl } from './public';
 
 const names =
   (...ips: string[]) =>
@@ -92,9 +94,10 @@ describe('a request to a typed address', () => {
       ['2606:4700::1111', 'fd00::5'],
       [],
     ])
-      await expect(publicRequest(url, init(), { resolve: names(...ips) }), String(ips)).rejects.toBeInstanceOf(
-        PrivateAddressError,
-      );
+      await expect(
+        publicRequest(url, init(), { lookup: guardedLookup(names(...ips)) }),
+        String(ips),
+      ).rejects.toBeInstanceOf(PrivateAddressError);
     await expect(publicRequest(url.replace('llm.example.com', '127.0.0.1'), init())).rejects.toBeInstanceOf(
       PrivateAddressError,
     );
@@ -122,5 +125,95 @@ describe('a request to a typed address', () => {
       undefined,
     ]);
     expect(resolve).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('a page found in a job, on a website or in a profile', () => {
+  let server: Server | undefined;
+  afterEach(() => server?.close());
+  /** A website of the test's own. Every name leads to it, except the ones that lead inside. */
+  const serve = async (answer: RequestListener) => {
+    server = createWebServer(answer).listen(0, '127.0.0.1');
+    await new Promise((ok) => server!.once('listening', ok));
+    return `:${(server.address() as AddressInfo).port}`;
+  };
+  const lookup: LookupFunction = (host, options, done) =>
+    host.startsWith('inside.')
+      ? guardedLookup(names('127.0.0.1'))(host, options, done)
+      : options.all
+        ? done(null, [{ address: '127.0.0.1', family: 4 }])
+        : done(null, '127.0.0.1', 4);
+  const open = (url: string, maxBytes?: number, headers: (u: URL) => Record<string, string> = () => ({})) =>
+    publicPage(url, { headers, signal: AbortSignal.timeout(5_000) }, { lookup, maxBytes });
+
+  it('follows redirects, says where it ended, and sends each site its own headers only', async () => {
+    const seen: string[] = [];
+    const port = await serve((req, res) => {
+      seen.push(`${req.headers.host} ${req.url} ${req.headers['x-key'] ?? '-'}`);
+      if (req.url === '/job?id=1') res.writeHead(302, { location: 'http://b.example.com' + port + '/moved' }).end();
+      else if (req.url === '/moved') res.writeHead(301, { location: '/here?x=2#top' }).end();
+      else res.writeHead(200, { 'content-encoding': 'gzip' }).end(gzipSync('\ufeffकाम मिला'));
+    });
+    const page = await open(`http://a.example.com${port}/job?id=1`, undefined, (u): Record<string, string> =>
+      u.hostname === 'a.example.com' ? { 'x-key': 'secret' } : {},
+    );
+    expect(page).toEqual({ status: 200, url: `http://b.example.com${port}/here?x=2#top`, text: 'काम मिला' });
+    expect(seen).toEqual([
+      `a.example.com${port} /job?id=1 secret`,
+      `b.example.com${port} /moved -`,
+      `b.example.com${port} /here?x=2 -`,
+    ]);
+  });
+
+  it.each([
+    'http://127.0.0.1:5432/',
+    'http://169.254.169.254/latest/meta-data/',
+    'http://[::1]/',
+    'http://localhost:8000/',
+    'http://supabase-db:5432/',
+    'http://inside.example.com:8000/',
+    'https://inside.example.com/',
+    'http://user:pass@b.example.com/',
+    'http://b.example.com:22/',
+    'file:///etc/passwd',
+  ])('never goes to %s, asked for or sent there', async (location) => {
+    let calls = 0;
+    const port = await serve((_, res) => (calls++, res.writeHead(302, { location }).end()));
+    await expect(open(location)).rejects.toBeInstanceOf(PrivateAddressError);
+    expect(calls).toBe(0);
+    await expect(open(`http://a.example.com${port}/`)).rejects.toBeInstanceOf(PrivateAddressError);
+    expect(calls).toBe(1);
+  });
+
+  it('gives up on a circle, on an answer that is too large, also once unpacked, and on one it cannot read', async () => {
+    const port = await serve((req, res) => {
+      if (req.url === '/circle') res.writeHead(302, { location: '/circle' }).end();
+      else if (req.url === '/zip') res.writeHead(200, { 'content-encoding': 'gzip' }).end(gzipSync('a'.repeat(1e6)));
+      else if (req.url === '/broken') res.writeHead(200, { 'content-encoding': 'gzip' }).end('no gzip');
+      else if (req.url === '/br') res.writeHead(200, { 'content-encoding': 'br' }).end('?');
+      else res.end('a'.repeat(1e6));
+    });
+    const at = (path: string) => open(`http://a.example.com${port}${path}`, 100_000);
+    await expect(at('/circle')).rejects.toThrow('redirects');
+    await expect(at('/plain')).rejects.toThrow('too large');
+    await expect(at('/zip')).rejects.toThrow('too large');
+    await expect(at('/broken')).rejects.toThrow();
+    await expect(at('/br')).rejects.toThrow('packed');
+  });
+
+  it('does not wait for a server that switches protocols or hangs up', async () => {
+    let answer = 'HTTP/1.1 101 Switching Protocols\r\nUpgrade: x\r\nConnection: Upgrade\r\n\r\n';
+    const raw = createServer((s) => {
+      s.on('error', () => {});
+      s.once('data', () => (answer ? s.write(answer) : s.end()));
+    }).listen(0, '127.0.0.1');
+    await new Promise((ok) => raw.once('listening', ok));
+    const url = `http://a.example.com:${(raw.address() as AddressInfo).port}/`;
+    const started = Date.now();
+    await expect(open(url)).rejects.toThrow('No answer');
+    answer = '';
+    await expect(open(url)).rejects.toThrow();
+    expect(Date.now() - started).toBeLessThan(2_000);
+    raw.close();
   });
 });

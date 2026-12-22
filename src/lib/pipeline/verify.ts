@@ -31,8 +31,8 @@ const CLOSED_TITLE = /\b(404|not found|expired|no longer|closed)\b/i;
 const visibleText = (html: string) =>
   html
     .slice(0, 400_000)
-    .replace(/<(script|style|noscript|template)[\s\S]*?<\/\1>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
+    .replace(/<(script|style|noscript|template)\b[\s\S]*?(?:<\/\1>|$)/gi, ' ')
+    .replace(/<[^<>]+>/g, ' ')
     .replace(/\s+/g, ' ');
 
 /** What an apply link's answer means. Pure, for tests. */
@@ -47,7 +47,7 @@ export function classifyPosting(status: number, html: string, requestedUrl?: str
     if (from.pathname.split('/').filter(Boolean).length >= 2 && to.pathname === '/' && from.host === to.host)
       return 'closed';
   }
-  const title = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || '';
+  const title = html.match(/<title\b[^<>]*>([^<]*)<\/title>/i)?.[1] || '';
   if (CLOSED_TITLE.test(title)) return 'closed';
   return CLOSED_TEXT.test(visibleText(html)) ? 'closed' : 'live';
 }

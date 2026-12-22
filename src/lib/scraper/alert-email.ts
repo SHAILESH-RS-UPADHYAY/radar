@@ -324,15 +324,15 @@ function card(link: JobLink, title: string, lines: string[]): Card {
   };
 }
 
-const ANCHOR = /<a\b[^>]*?\bhref\s*=\s*(["'])(.*?)\1[^>]*>([\s\S]*?)<\/a>/gi;
+const ANCHOR = /<a\b[^<>]*?\bhref\s*=\s*(["'])(.*?)\1[^<>]*>([\s\S]*?)(?:<\/a>|(?=<a\b)|$)/gi;
 
 /** An HTML fragment as its text nodes, one per line: card fields sit in their own cells, spans and paragraphs. */
 const textLines = (html: string) =>
   decodeEntities(
     html
-      .replace(/<(script|style|head)\b[\s\S]*?<\/\1>/gi, ' ')
+      .replace(/<(script|style|head)\b[\s\S]*?(?:<\/\1>|(?=<body\b)|$)/gi, ' ')
       .replace(/<br\s*\/?>/gi, '\n')
-      .replace(/<[^>]+>/g, '\n'),
+      .replace(/<[^<>]+>/g, '\n'),
   )
     .split('\n')
     .map((l) => l.replace(/\s+/g, ' ').trim())

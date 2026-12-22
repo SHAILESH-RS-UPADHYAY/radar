@@ -39,6 +39,9 @@ export function aiEngine(): { provider: string; name: string; model: string } | 
   return e ? { provider: e.provider, name: e.name, model: modelOf(e) } : null;
 }
 
+/** Words an AI wrote for a form or a letter. Nothing RADAR asks for comes near this, and its checks slow down with length. */
+export const Prose = z.string().max(8_000);
+
 // A link shown beside a job or project ("Live app", "Code").
 const Link = z.object({ label: z.string(), url: z.string() });
 
@@ -140,7 +143,8 @@ export const unfence = (text: string) => {
   const bare = text
     .trim()
     .replace(/^```(?:json)?\s*/i, '')
-    .replace(/\s*```$/, '');
+    .replace(/```$/, '')
+    .trimEnd();
   // Some replies wrap the object in a sentence ("Here is the JSON: {…}. Good luck!").
   const start = bare.indexOf('{');
   const end = bare.lastIndexOf('}');
@@ -307,7 +311,9 @@ async function chatJson(e: Engine, system: string, user: string, left: () => num
       : new TailorError('The AI reply came back incomplete.', 502);
   const content = choice?.message?.content ?? '';
   const text = typeof content === 'string' ? content : content.map((p) => p.text ?? '').join('');
-  return text.replace(/<think>[\s\S]*?<\/think>/g, '');
+  // Some models think aloud first; the answer comes after it.
+  const thought = text.lastIndexOf('</think>');
+  return thought < 0 ? text : text.slice(thought + 8);
 }
 
 export const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta';
@@ -443,9 +449,12 @@ async function replyFrom(
   return { text: await chatJson(e, system, user, left, cancel), model: e.provider + ':' + modelOf(e) };
 }
 
+/** The longest reply taken from your own key. A resume is about 30,000 characters. */
+const MAX_REPLY = 100_000;
+
 /**
  * A reply from an engine. Any model can sit behind your own key, so there the reply is checked here as well: one that is
- * not JSON, or misses `schema`, counts as a failure and the next key is asked.
+ * not JSON, is far too long or misses `schema` counts as a failure and the next key is asked.
  */
 export async function askEngine(
   e: Engine,
@@ -457,7 +466,7 @@ export async function askEngine(
   const reply = await replyFrom(e, system, user, deadline, cancel);
   if (e.own)
     try {
-      schema.parse(parseJsonReply(reply.text));
+      schema.parse(parseJsonReply(z.string().max(MAX_REPLY).parse(reply.text)));
     } catch {
       throw new TailorError(`${e.name} did not answer in the form RADAR asks for. Another model may.`, 400);
     }

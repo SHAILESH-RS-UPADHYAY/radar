@@ -170,17 +170,17 @@ const ROLE_NOUN = /\b(engineer|developer|scientist|programmer|architect|analyst|
 export function parseHnPost(
   html: string,
 ): { employer: string; title: string; location: string; salary: string | null; url: string | null } | null {
-  const firstLine = decodeEntities(html.split(/<p>/i)[0].replace(/<[^>]+>/g, '')).trim();
+  const firstLine = decodeEntities(html.split(/<p>/i)[0].replace(/<[^<>]+>/g, '')).replace(/\s+/g, ' ');
   const parts = firstLine
-    .split(/\s+[|•·–—]\s+|\s\|\s?|\|/)
+    .split(/ [|•·–—] | \| ?|\|/)
     .map((p) => p.trim())
     .filter(Boolean);
   if (parts.length < 2) return null;
 
   // "*Thinkwell Is Hiring: AI Engineers, …" names the company before "is hiring" or the colon.
   const employer = parts[0]
-    .replace(/\(.*?\)|\*/g, '')
-    .split(/\s+is hiring\b|:/i)[0]
+    .replace(/\(.{0,200}?\)|\*/g, '')
+    .split(/ is hiring\b|:/i)[0]
     .trim()
     .slice(0, 80);
   const rest = parts.slice(1);
@@ -243,7 +243,7 @@ export function rolesInLine(line: string): string[] {
 export function hnRoles(html: string, firstLineTitle = ''): { title: string; url: string | null }[] {
   const roles: { title: string; url: string | null }[] = [];
   html.split(/<p>|<br\s*\/?>|\n/i).forEach((raw, n) => {
-    const text = decodeEntities(raw.replace(/<[^>]+>/g, ' '));
+    const text = decodeEntities(raw.replace(/<[^<>]+>/g, ' '));
     // The first line opens with the employer ("Acme | Senior Engineer | Remote") and links its website.
     const href = n ? [...raw.matchAll(/href="([^"]+)"/g)].map((m) => decodeEntities(m[1]))[0] : undefined;
     for (const title of rolesInLine(n ? text : text.split('|').slice(1).join('|'))) {
@@ -252,8 +252,8 @@ export function hnRoles(html: string, firstLineTitle = ''): { title: string; url
     }
   });
   if (roles.length) return roles;
-  const phrase = decodeEntities(html.replace(/<[^>]+>/g, ' ')).match(
-    /((?:[A-Z][\w+#/.-]*\s+){0,3})(Engineer|Developer|Scientist|Programmer|SWE|MLE)s?\b/,
+  const phrase = decodeEntities(html.replace(/<[^<>]+>/g, ' ')).match(
+    /((?:[A-Z][\w+#/.-]{0,40}\s+){0,3})(Engineer|Developer|Scientist|Programmer|SWE|MLE)s?\b/,
   );
   const title = phrase ? (phrase[1] + phrase[2]).trim() : firstLineTitle;
   return title && isRelevantTitle(title) ? [{ title, url: null }] : [];

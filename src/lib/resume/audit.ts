@@ -14,9 +14,9 @@ const BUZZ =
 const FIRST_PERSON = /\b(I|my|me)\b/;
 const METRIC = /\d|%|[$₹€£]/;
 const SECTIONS: [string, RegExp][] = [
-  ['experience or projects', /^\s*(work |professional )?(experience|employment|projects?|internships?)\b/im],
-  ['education', /^\s*education\b/im],
-  ['skills', /^\s*(technical |core )?skills\b/im],
+  ['experience or projects', /^(work |professional )?(experience|employment|projects?|internships?)\b/i],
+  ['education', /^education\b/i],
+  ['skills', /^(technical |core )?skills\b/i],
 ];
 
 /** The audit of a resume's text (without the details typed during onboarding). */
@@ -34,14 +34,14 @@ export function auditResume(text: string): ResumeAudit {
   const buzz = [...new Set([...text.matchAll(BUZZ)].map((m) => m[1].toLowerCase()))];
   const firstPerson = bullets.filter((b) => FIRST_PERSON.test(b)).length;
   const contact = [
-    ['email', /[\w.+-]+@[\w-]+\.[\w.]+/.test(text)],
+    ['email', /[\w.+-]@[\w-]+\.[\w.]/.test(text)],
     // Ten digits, so a date range like "2019 - 2023" is not a phone number.
     ['phone', (text.match(/\+?\d[\d\s().-]{8,}\d/g) || []).some((m) => m.replace(/\D/g, '').length >= 10)],
     ['LinkedIn', /linkedin\.com\//i.test(text)],
     ['GitHub or portfolio', /github\.com\/|gitlab\.com\/|behance\.net\/|https?:\/\/(?!(?:www\.)?linkedin)/i.test(text)],
   ] as const;
   const noContact = contact.filter(([, has]) => !has).map(([name]) => name);
-  const noSection = SECTIONS.filter(([, re]) => !re.test(text)).map(([name]) => name);
+  const noSection = SECTIONS.filter(([, re]) => !lines.some((l) => re.test(l))).map(([name]) => name);
   const share = bullets.length ? quantified / bullets.length : 0;
 
   const checks: (ResumeAudit['checks'][number] & { weight: number })[] = [

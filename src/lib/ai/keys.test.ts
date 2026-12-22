@@ -276,9 +276,13 @@ describe('when a key cannot answer', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it.each(['internal: hello there', '{"hello there":1}'])(
-    'moves on from a custom server whose answer has the wrong form, and repeats nothing of it (%s)',
-    async (said) => {
+  it.each([
+    ['words', 'internal: hello there'],
+    ['other fields', '{"hello there":1}'],
+    ['far too long', `{"ok":true,"hello there":"${'x'.repeat(100_000)}"}`],
+  ])(
+    'moves on from a custom server whose answer has the wrong form, and repeats nothing of it: %s',
+    async (_, said) => {
       // A row of its own each time: a key that just failed goes last for a minute.
       state.rows = [row(said.length % 10, 'custom', server)];
       custom.mockResolvedValue({ status: 200, text: JSON.stringify(chat(said)) });

@@ -9,6 +9,8 @@ import {
   scrapeTeamtailor,
 } from './adapters';
 
+// The wall in front of a host from outside has its own tests (net/public.test.ts); here it is a plain fetch.
+vi.mock('@/lib/net/public', () => ({ publicFetch: (url: string, init: RequestInit) => fetch(url, init) }));
 afterEach(() => vi.unstubAllGlobals());
 
 describe('scrapeGreenhouse', () => {

@@ -10,7 +10,7 @@
 // Last, formatting tells (dashes, "!", lists, emojis) are scrubbed so none of them can ever reach the form.
 
 import { z } from 'zod';
-import { completeJson, unfence } from '@/lib/ai/tailor';
+import { completeJson, Prose, unfence } from '@/lib/ai/tailor';
 
 /** Words and phrases that give a text away as AI-written. Also the draft prompt's "never write" list. */
 export const STOCK_PHRASES = [
@@ -68,7 +68,7 @@ const TELLS: [RegExp, string][] = [
   [/[—–]/, 'a dash (— or –)'],
   [/!/, 'an exclamation mark'],
   [/\p{Extended_Pictographic}/u, 'an emoji'],
-  [/^\s*([-*•]|\d+[.)])\s/m, 'list formatting'],
+  [/^[ \t]*([-*•]|\d+[.)])\s/m, 'list formatting'],
   [/\*\*|__|^#+\s/m, 'markdown'],
   [/;/, 'a semicolon'],
   [/\bpassionate\b|\bled the development\b/i, 'banned wording ("passionate", "led the development")'],
@@ -139,13 +139,13 @@ export function aiTells(text: string, company?: string): string[] {
 export function scrub(text: string): string {
   return text
     .replace(/(\d)\s*[–—]\s*(\d)/g, '$1-$2')
-    .replace(/\s*[—–]\s*/g, ', ')
+    .replace(/(?<!\s)\s*[—–]\s*/g, ', ')
     .replace(/!+/g, '.')
     .replace(/\p{Extended_Pictographic}️?/gu, '')
     .replace(/\*\*|__/g, '')
-    .replace(/^\s*([-*•]|\d+[.)])\s+/gm, '')
+    .replace(/^[ \t]*([-*•]|\d+[.)])\s+/gm, '')
     .replace(/;\s+(\w)/g, (_, c: string) => '. ' + c.toUpperCase())
-    .replace(/\s+([,.])/g, '$1')
+    .replace(/(?<!\s)\s+([,.])/g, '$1')
     .replace(/([,.])\1+/g, '$1')
     .replace(/[ \t]{2,}/g, ' ')
     .trim();
@@ -183,7 +183,7 @@ Reply with JSON only: {"answers":[{"name":"<name>","value":"<the rewritten answe
 const Review = z.object({
   reviews: z.array(z.object({ name: z.string(), human: z.boolean(), issues: z.array(z.string()).default([]) })),
 });
-const Rewrite = z.object({ answers: z.array(z.object({ name: z.string(), value: z.string() })) });
+const Rewrite = z.object({ answers: z.array(z.object({ name: z.string(), value: Prose })) });
 
 export const MAX_ROUNDS = 4;
 /** What one validate + fix round may take on a slow model: no round starts without it. */

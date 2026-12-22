@@ -39,7 +39,12 @@ const Post = z.discriminatedUnion('provider', [
   z.object({
     provider: z.literal('custom'),
     key: key(8),
-    label: z.string().trim().min(1, 'Give the server a name.').max(40, 'Keep the name under 40 characters.'),
+    label: z
+      .string()
+      .trim()
+      .min(1, 'Give the server a name.')
+      .max(40, 'Keep the name under 40 characters.')
+      .regex(/^\P{Cc}+$/u, 'Keep the name on one line.'), // it is printed in the log
     baseUrl: z.string().max(200, 'That address is too long.'),
     model: Model,
   }),

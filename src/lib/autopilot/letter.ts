@@ -2,11 +2,11 @@
 // goes through the humanize loop, whose reviewer also checks every claim against the resume, and loses any sentence
 // with a figure, a tool or a story the materials do not have.
 import { z } from 'zod';
-import { completeJson, TailorError, unfence } from '@/lib/ai/tailor';
+import { completeJson, Prose, TailorError, unfence } from '@/lib/ai/tailor';
 import { dropInventedScene, dropSourceClaim, dropUnsupportedFigures } from '@/lib/apply/answers';
 import { humanize, STOCK_PHRASES } from '@/lib/apply/humanize';
 
-const Letter = z.object({ letter: z.string() });
+const Letter = z.object({ letter: Prose });
 /** Under this it is a note, not a letter. */
 const MIN_WORDS = 90;
 const DRAFT_MS = 110_000;

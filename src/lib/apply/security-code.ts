@@ -4,7 +4,7 @@
 /** The code in a security / verification email, or null. Pure. */
 export function extractSecurityCode(subject: string, text: string): string | null {
   const body = text
-    .replace(/<[^>]+>/g, ' ')
+    .replace(/<[^<>]+>/g, ' ')
     .replace(/&nbsp;/g, ' ')
     .replace(/\s+/g, ' ');
   const greenhouse = /security code field[^:]{0,80}:\s*([A-Za-z0-9]{6,12})\b/i.exec(body);

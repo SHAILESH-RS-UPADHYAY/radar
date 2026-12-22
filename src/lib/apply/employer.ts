@@ -23,7 +23,7 @@ export const isBoardUrl = (url: string) => {
 const norm = (s: string) =>
   s
     .toLowerCase()
-    .replace(/\(.*?\)|\[.*?\]/g, ' ')
+    .replace(/\(.{0,200}?\)|\[.{0,200}?\]/g, ' ')
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
 

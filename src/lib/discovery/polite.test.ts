@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { publicPage } from '@/lib/net/public';
 import { parseRobots, politeFetcher, SiteBlockedError } from './polite';
 
-afterEach(() => vi.unstubAllGlobals());
+vi.mock('@/lib/net/public');
+afterEach(() => vi.unstubAllEnvs());
 
 describe('parseRobots', () => {
   it("obeys StartupMap's rules", () => {
@@ -32,17 +34,32 @@ describe('parseRobots', () => {
     expect(robots.delayMs).toBe(4000);
     expect(parseRobots('').allows('/anything')).toBe(true);
   });
+
+  it.each([
+    ['/a*b*c', '/aXbYc', true],
+    ['/a*b*c', '/abc/more', true],
+    ['/a*b*c', '/acb', false],
+    ['/*.pdf$', '/a.pdf.pdf', true],
+    ['/ab*ba$', '/aba', false], // the two pieces may not share a letter
+    ['/ab*ba$', '/abba', true],
+    ['/jobs$', '/jobs', true],
+    ['/jobs$', '/jobs/1', false],
+    ['/jobs*$', '/jobs/1', true],
+    ['*/private', '/x/private', true],
+    ['/a.c', '/abc', false], // a dot is a dot
+    ['/', '/', true],
+  ])('%s against %s: %s', (rule, path, matches) => {
+    expect(parseRobots('User-agent: *\nDisallow: ' + rule).allows(path)).toBe(!matches);
+  });
 });
 
 describe('politeFetcher', () => {
   it('skips disallowed paths without requesting them, and stops at a 429', async () => {
-    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url.endsWith('/robots.txt')) return new Response('User-agent: *\nDisallow: /api\n');
-      if (url.includes('/slow')) return new Response('', { status: 429 });
-      return new Response('<html>ok</html>');
+    vi.mocked(publicPage).mockImplementation(async (url) => {
+      if (url.endsWith('/robots.txt')) return { status: 200, url, text: 'User-agent: *\nDisallow: /api\n' };
+      if (url.includes('/slow')) return { status: 429, url, text: '' };
+      return { status: 200, url, text: '<html>ok</html>' };
     });
-    vi.stubGlobal('fetch', fetchMock);
     const http = politeFetcher({ minIntervalMs: 0 });
 
     expect((await http.get('https://site.test/api/list')).status).toBe(0);
@@ -50,6 +67,13 @@ describe('politeFetcher', () => {
     await expect(http.get('https://site.test/slow')).rejects.toBeInstanceOf(SiteBlockedError);
     await expect(http.get('https://site.test/page')).rejects.toBeInstanceOf(SiteBlockedError);
     // robots.txt once, /page once, /slow once — nothing after the block, nothing under /api.
-    expect(fetchMock.mock.calls.map((c) => new URL(String(c[0])).pathname)).toEqual(['/robots.txt', '/page', '/slow']);
+    const asked = vi.mocked(publicPage).mock.calls;
+    expect(asked.map(([url]) => new URL(url).pathname)).toEqual(['/robots.txt', '/page', '/slow']);
+    // StartupMap's key goes to StartupMap over https, and to nobody a redirect leads to.
+    vi.stubEnv('STARTUPMAP_KEY', 'shared-key');
+    const { headers } = asked[1][1];
+    expect(headers(new URL('https://startupmap.one/x'))).toHaveProperty('x-radar-key', 'shared-key');
+    for (const other of ['http://startupmap.one/', 'https://startupmap.one.evil.test/', 'https://site.test/'])
+      expect(headers(new URL(other)), other).not.toHaveProperty('x-radar-key');
   });
 });

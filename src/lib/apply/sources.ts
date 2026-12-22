@@ -1,47 +1,30 @@
 // Your own public pages, read before a form question is left to you: your GitHub profile (bio, repos, profile README)
 // and your portfolio. LinkedIn is not read: it allows no automated visits, and shows a sign-in page to anyone else.
 
-import { lookup } from 'node:dns/promises';
-import { isIP } from 'node:net';
 import { githubUser, type GithubRepo } from '@/lib/integrations/github';
-import { publicAddress } from '@/lib/net/public';
+import { publicPage } from '@/lib/net/public';
 import { JOB_SPECIFIC, learnKey } from '@/lib/validate';
 import { aiTrap, FOLLOW_UP, isPayQ, NEVER_NAME, PERSONAL, START_QUESTION, YES_NO_QUESTION, YOUR_CALL } from './answers';
 import type { FilledField } from './answers';
 
 const DAY = 86_400_000;
 const MAX_TEXT = 6000;
-const MAX_BYTES = 2_000_000;
 
-/**
- * The portfolio address is typed by a user and fetched by the server, so it must be public: https, and every address
- * its name resolves to (IPv4 and IPv6) is outside the server's own network.
- */
-export async function isPublic(url: string, resolve: typeof lookup = lookup): Promise<boolean> {
-  const { protocol, hostname, port } = new URL(url);
-  if (protocol !== 'https:' || port || isIP(hostname.replace(/^\[|\]$/g, ''))) return false;
-  const found = await resolve(hostname, { all: true }).catch(() => []);
-  return found.length > 0 && found.every((f) => publicAddress(f.address));
-}
-
-async function read(url: string): Promise<string> {
-  // ponytail: the name is resolved again by fetch; pin the address if this server ever holds more than public data.
-  if (!(await isPublic(url))) return '';
-  const res = await fetch(url, {
-    headers: { 'user-agent': 'Mozilla/5.0 (compatible; form-helper)' },
-    redirect: 'error',
+/** One of your pages and where it was found, '' when the site says no. You typed the address: see net/public.ts. */
+async function read(address: string) {
+  const { status, url, text } = await publicPage(address, {
+    headers: () => ({ 'user-agent': 'Mozilla/5.0 (compatible; form-helper)' }),
     signal: AbortSignal.timeout(8000),
   });
-  if (!res.ok || Number(res.headers.get('content-length') || 0) > MAX_BYTES) return '';
-  return (await res.text()).slice(0, MAX_BYTES);
+  return { url, text: status === 200 ? text : '' };
 }
 
 /** The words of a page, or of a README: no tags, scripts or badges. Pure. */
 export const words = (html: string) =>
   html
-    .replace(/<(script|style|svg)\b[\s\S]*?<\/\1>/gi, ' ')
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
-    .replace(/<[^>]+>/g, ' ')
+    .replace(/<(script|style|svg)\b[\s\S]*?(?:<\/\1>|$)/gi, ' ')
+    .replace(/!\[[^[\]]*\]\([^()]*\)/g, ' ')
+    .replace(/<[^<>]+>/g, ' ')
     .replace(/&amp;/g, '&')
     .replace(/&(nbsp|#160);/g, ' ')
     .split('\n')
@@ -57,31 +40,44 @@ export function proseIn(js: string): string {
   const out = new Set<string>();
   for (const [, , text] of js.matchAll(/(["`])((?:(?!\1)[^\\\n]){30,600})\1/g)) {
     const all = text.trim().split(/\s+/);
-    const plain = all.filter((w) => /^["'(]?[A-Za-z][A-Za-z']*[.,:;)"'?]*$|^[\d.,]+[%+kKmMsx]?[.,]?$/.test(w));
+    const plain = all.filter((w) =>
+      /^["'(]?[A-Za-z][A-Za-z']*(?:[.,:;)"?][.,:;)"'?]*)?$|^[\d.,]+[%+kKmMsx]?[.,]?$/.test(w),
+    );
     if (all.length >= 6 && plain.length / all.length > 0.8 && !/[{}<>=[\]|]|https?:|React|minified/.test(text))
       if (!NEVER_NAME.test(text)) out.add(text.trim());
   }
   return [...out].join('\n');
 }
 
-async function portfolioText(url: string): Promise<string> {
-  const html = await read(url);
+async function portfolioText(address: string): Promise<string> {
+  const { url, text: html } = await read(address);
   const text = words(html);
   if (text.length > 1500) return text.slice(0, MAX_TEXT);
-  const scripts = [...html.matchAll(/<script[^>]+src="([^"]+)"/gi)]
+  const scripts = [...html.matchAll(/<script\b[^<>]+src="([^"]+)"/gi)]
     .map((m) => new URL(m[1], url).href)
     .filter((s) => new URL(s).host === new URL(url).host)
     .slice(0, 3);
-  const prose = await Promise.all(scripts.map((s) => read(s).then(proseIn, () => '')));
+  const prose = await Promise.all(
+    scripts.map((s) =>
+      read(s).then(
+        (js) => proseIn(js.text),
+        () => '',
+      ),
+    ),
+  );
   return [text, ...prose].join('\n').slice(0, MAX_TEXT);
 }
 
 async function githubText(user: string): Promise<string> {
-  const json = (path: string) => read('https://api.github.com/users/' + path).then((t) => (t ? JSON.parse(t) : null));
+  const json = (path: string) =>
+    read('https://api.github.com/users/' + path).then(({ text }) => (text ? JSON.parse(text) : null));
   const [me, repos, readme] = await Promise.all([
     json(user).catch(() => null),
     json(`${user}/repos?per_page=100&sort=pushed`).catch(() => null),
-    read(`https://raw.githubusercontent.com/${user}/${user}/HEAD/README.md`).catch(() => ''),
+    read(`https://raw.githubusercontent.com/${user}/${user}/HEAD/README.md`).then(
+      (page) => page.text,
+      () => '',
+    ),
   ]);
   const list = ((repos || []) as GithubRepo[])
     .filter((r) => !r.fork && r.description)

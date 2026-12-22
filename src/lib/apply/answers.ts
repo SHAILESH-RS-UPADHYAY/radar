@@ -8,7 +8,7 @@
 // neither is anything your materials do not say: those stay empty for you to decide.
 
 import { z } from 'zod';
-import { completeJson, unfence } from '@/lib/ai/tailor';
+import { completeJson, Prose, unfence } from '@/lib/ai/tailor';
 import type { FormField } from './form';
 import type { ApplicationKit } from '@/types';
 import { CURRENT_PAY, JOB_SPECIFIC, learnKey, yearlyLakhs } from '@/lib/validate';
@@ -1149,7 +1149,7 @@ export function fillFromProfile(
 }
 
 const Answers = z.object({
-  answers: z.array(z.object({ name: z.string(), value: z.union([z.string(), z.array(z.string())]) })),
+  answers: z.array(z.object({ name: z.string(), value: z.union([Prose, z.array(Prose)]) })),
 });
 
 /** Rules about the owner's own employers and projects: sent only when the candidate is the owner (isOwner). */
@@ -1329,7 +1329,7 @@ export function teamCredit(text: string): string {
         (at === 0 || /[.!?]\s*$/.test(all.slice(0, at)) ? 'We ' : 'we ') + verb.toLowerCase(),
     )
     .replace(
-      /(?:[^.!?]|\.(?=\d))*\b(p95|660 ?ms)\b(?:[^.!?]|\.(?=\d))*(?:[.!?]|$)/gi,
+      /(?<=^|[!?]|\.(?!\d))(?:[^.!?]|\.(?=\d))*\b(p95|660 ?ms)\b(?:[^.!?]|\.(?=\d))*(?:[.!?]|$)/gi,
       (s, _w, at: number, all: string) =>
         /\b(we|our team|the team|us team|us engineers|teamed|together)\b/i.test(s)
           ? s
@@ -1358,7 +1358,7 @@ export function dropInventedScene(text: string): string {
       // "…while hoping they use better acquisition tech than my previous attempts at ad campaigns" (iwoca, 2026-12-10):
       // a past you never had. The clause goes.
       .replace(
-        /(,|\s+(while|and|but|hoping))[^.!?,]*\bmy (previous|past|own|last|earlier|first|many) attempts?\b[^.!?]*(?=[.!?])/gi,
+        /(,|(?<!\s)\s+(while|and|but|hoping))[^.!?,]*\bmy (previous|past|own|last|earlier|first|many) attempts?\b[^.!?]*(?=[.!?])/gi,
         '',
       )
       .replace(
@@ -1403,7 +1403,7 @@ export function dropUnsupportedFigures(text: string, sources: string): string {
  * (noAiRule in preflight.js), for what only the page says. Pure.
  */
 export function noAiRule(text: string): string {
-  for (const raw of String(text || '').split(/[.!?\n]+(?=\s|$)/)) {
+  for (const raw of String(text || '').split(/(?<![.!?\n])[.!?\n]+(?=\s|$)/)) {
     const s = raw.replace(/\s+/g, ' ').trim();
     const ai = '(?:ai|a\\.i\\.|chatgpt|llms?|artificial intelligence)\\b';
     const has = (re: string) => new RegExp(re, 'i').test(s);
@@ -1654,8 +1654,8 @@ export function missingTool(label: string, materials: string): string | null {
 export const namedLetter = (letter: string, company: string) =>
   company ? letter.trim().replace(/^Dear Hiring Team,/i, `Dear ${company} Hiring Team,`) : letter.trim();
 
-const Letter = z.object({ letter: z.string() });
-const Note = z.object({ note: z.string() });
+const Letter = z.object({ letter: Prose });
+const Note = z.object({ note: Prose });
 
 const COVER_SYSTEM = `You write the candidate's cover letter for one job, as the candidate would type it.
 

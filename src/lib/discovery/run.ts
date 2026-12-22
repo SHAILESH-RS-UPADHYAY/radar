@@ -13,6 +13,7 @@
 //      jobs straight from the ATS — the source of truth for what is actually open.
 
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { publicFetch } from '@/lib/net/public';
 import { isSchemaMissing } from '@/lib/supabase/errors';
 import { splitList } from '@/lib/resume/profile';
 import { COMPANY_SEEDS } from '@/lib/scraper/companies';
@@ -530,6 +531,7 @@ async function feedFromLinks(links: string[], name: string | null, website: stri
     const feed = await fetchJson<{ items?: unknown[] }>(`https://${host}/jobs.json`, {
       retries: 0,
       timeoutMs: 10_000,
+      via: publicFetch,
     }).catch(() => null);
     if (Array.isArray(feed?.items)) return { provider: 'teamtailor', identifier: host };
   }

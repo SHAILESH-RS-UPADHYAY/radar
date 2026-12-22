@@ -207,6 +207,8 @@ const LINES: [string, number | null][] = [
   ['We prefer candidates with 5+ years of experience', null],
   ['Nice to have: AWS, 5+ years of Python', null],
   ['Preferred: 3+ years of Go, 5+ years of Rust', null],
+  ['Java is a must, nice to have: 5+ years of Go', null],
+  ['3+ years of Java, nice to have: 5+ years of Go', 3],
   ['Preferred qualifications: at least 5 years of Java', null],
   ['3+ years of experience with React preferred', null],
   ['5+ years of experience (preferred)', null],

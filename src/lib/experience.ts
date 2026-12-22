@@ -128,9 +128,9 @@ const PREFERRED_FIELD =
 export function requiredYears(title: string, description = ''): Years {
   if (FRESHER_TITLE.test(title)) return { min: 0, text: 'Fresher' };
   const text = description
-    .replace(/<li\b[^>]*>/gi, '\n• ')
-    .replace(/<br\s*\/?>|<\/?(?:p|div|li|ul|ol|h[1-6]|tr|section)\b[^>]*>/gi, '\n')
-    .replace(/<[^>]+>/g, ' ')
+    .replace(/<li\b[^<>]*>/gi, '\n• ')
+    .replace(/<br\s*\/?>|<\/?(?:p|div|li|ul|ol|h[1-6]|tr|section)\b[^<>]*>/gi, '\n')
+    .replace(/<[^<>]+>/g, ' ')
     .replace(/&nbsp;/g, ' ')
     // "Preferred candidate profile" heads the real requirements on Indian boards; a preferred place is no wish either.
     .replace(PREFERRED_FIELD, '')
@@ -146,12 +146,14 @@ export function requiredYears(title: string, description = ''): Years {
     }
     if (REQUIREMENT_LINE.test(line) && !WISH_OPENS.test(line)) wishes = false;
     if (wishes) continue;
-    for (const sentence of line.split(/(?<=[.;!?])\s+|\s*\|\s*|\s[•·▪◦●]\s/)) {
+    for (const sentence of line.split(/(?<=[.;!?])\s+|\||\s[•·▪◦●]\s/)) {
       const asks = [...sentence.matchAll(ASK)];
+      const label = WISH_LABEL.exec(sentence);
+      const labelled = WISH_OPENS.test(sentence) ? 0 : label ? label.index + label[0].length : Infinity;
       asks.forEach((m, i) => {
         const end = m.index! + m[0].length;
         const before = sentence.slice(i ? asks[i - 1].index! + asks[i - 1][0].length : 0, m.index!).slice(-60);
-        const rest = sentence.slice(end);
+        const rest = sentence.slice(end, end + 400);
         // Up to the next number, without the clause that leads to it: "3+ years (5+ preferred)" and "3+ years
         // (preferred 5 years)" are 3-year asks.
         const [span, more] = sentence.slice(end, asks[i + 1]?.index).split(/\d/);
@@ -165,7 +167,7 @@ export function requiredYears(title: string, description = ''): Years {
         const bare = !m[2] && !EXPERIENCE.test(counted);
         if (bare && (TERM_BEFORE.test(before) || (hi === null && DEGREE_BEFORE.test(before)))) return;
         if (COMPANY_BEFORE.test(before) && COMPANY_AFTER.test(rest)) return;
-        const listed = WISH_OPENS.test(sentence) || WISH_LABEL.test(sentence.slice(0, m.index!));
+        const listed = labelled <= m.index!;
         // "Preferred 5 years, minimum 3 years": the second is asked for.
         if ((listed && !(i && LEAST.test(before))) || WISH_BESIDE.test(before) || wishedAfter(after)) return;
         const fromZero = FROM_ZERO.test(before);

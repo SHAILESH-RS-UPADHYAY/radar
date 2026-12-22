@@ -1070,8 +1070,9 @@ Plan: `docs/plans/2026-12-22-logo-keys-recon-yes.md`.
     ready, and ↯ HACK works from the toast, the card and the job. HACK's code moved out of the dashboard page into
     `src/components/dashboard/use-hack.ts`, so both pages answer the extension the same way. The extension is unchanged.
 - After, same setup: the server answers a Yes in 24 to 69 ms. Ready to apply came after 41 s in one run and after 191 s in
-  another, when Google refused or stalled nearly every model. Three at once took 198 s, 207 s and over 280 s, before the
-  Gemini change. An own Groq or Gemini key does not share that queue.
+  another, when Google refused or stalled nearly every model. Three at once were ready after 108, 146 and 163 s, on an
+  account whose resume had not been read before and while most Gemini models refused. An own Groq or Gemini key does not
+  share that queue.
 - The cover letter is its own call now and goes through the HUMANIZE loop (two rounds of review and rewrite at most) and
   the fact check. Before, the plan wrote it and nothing reviewed it. This also holds for the OVERCLOCK button and
   auto-OVERCLOCK, which use a few more AI calls per job.
@@ -1084,3 +1085,35 @@ Plan: `docs/plans/2026-12-22-logo-keys-recon-yes.md`.
   1366 px, four in a row, a failure and Try again (page tests); all migrations with rollback and RLS. Pictures in
   `docs/screenshots/recon/`.
 - Server step for the owner: migration 049 (command in the report of batch 12).
+- Commit: `fa77c43`. CI and deploy: success.
+
+## Security review of phases 4 and 5 · 2026-12-22
+
+The guard for a server of your own held: address ranges, odd spellings, DNS rebinding, redirects, TLS, keys in answers and
+logs, other accounts' rows and the encryption were all fine. Six findings, two of them serious, most in older code. All
+are fixed.
+
+1. High, older code. A page, a robots.txt or a portfolio could freeze RADAR for every account. Many text patterns took time
+   with the square of the text's length or worse: a robots.txt of 38 bytes stopped the server for 2.2 s, 128 KB of `<` for
+   18 s, and the time limits cannot fire meanwhile. Every reader of outside text was timed on hostile strings (job posts,
+   pages, robots.txt, job alerts, Hacker News, resumes, forms) and now takes time in line with the length, nearly all of
+   them under 50 ms for 128,000 characters. robots.txt rules are looked up piece by piece and are no pattern any more.
+   Old and new code agree on 30,944 results from 2,062 real postings, comments and pages, apart from a blank line kept
+   before a former list item (1,199 texts), one double space and a line break inside the pay or title of 5 Hacker News
+   posts.
+2. High, new. One long reply of a custom AI server did the same. A reply over 100,000 characters from an own key counts as a
+   failure and the next key is asked; a written answer or a letter may have 8,000.
+3. Medium, older code. The reader of job pages followed a redirect anywhere, the server's own network included. It learned
+   only "live" or "closed", but the request was sent. `publicPage` in `src/lib/net/public.ts` checks every hop now, and
+   job pages, robots.txt, portfolios and the job feeds of career sites on their own domain all go through it.
+4. Medium, new. A server that answers "101 Switching Protocols" left the call open for good, and one of the three places in
+   the Recon queue with it. Such a call fails at once now.
+5. Low, new. A name whose DNS never answers could slow down other connections. These lookups have their own resolver, with
+   a time limit.
+6. Low, new. The name of a custom server could hold a line break and forge a line in the log. It has to be one line.
+
+- Also: reports of a dead posting are limited to 30 a minute, because each one makes RADAR open a page.
+- Tests: `src/test/hostile-text.test.ts` feeds every reader what once made it slow (none of its cases came back within 14 s
+  on the old code), and `net/public.test.ts` has a website of its own that redirects inside, loops, packs too much and
+  switches protocols. 1075 unit, 38 page and 32 extension tests pass; lint 0 errors; build OK.
+- Checked with Node 24 in a Linux container, the version the server runs, because Windows asks for names in another way.

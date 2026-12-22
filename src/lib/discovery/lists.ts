@@ -58,11 +58,11 @@ export function hnRows(comments: { text?: string | null }[], cities: string[]): 
 /** Posts open with "Company | Role | Location", but many open with a sentence: then the board's slug names it. */
 export function hnName(text: string, identifier: string): string {
   const name = text
-    .replace(/<[^>]+>/g, ' ')
+    .replace(/<[^<>]+>/g, ' ')
     .split('|')[0]
-    .replace(/\(.*?\)|\*/g, ' ')
-    .split(/\s+is hiring\b|:|\s[-–—]\s|,/i)[0]
+    .replace(/\(.{0,200}?\)|\*/g, ' ')
     .replace(/\s+/g, ' ')
+    .split(/ is hiring\b|:| [-–—] |,/i)[0]
     .trim();
   const sentence = /\b(we|we're|our|hiring|looking|remote|onsite|partner|building)\b/i;
   if (name && name.length <= 40 && name.split(' ').length <= 5 && !sentence.test(name)) return name;

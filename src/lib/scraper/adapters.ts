@@ -39,6 +39,7 @@ import {
   type ScrapedJob,
 } from './utils';
 import { scrapeBoard, BOARD_PROVIDERS } from './boards';
+import { publicFetch } from '@/lib/net/public';
 
 export type { ScrapedJob } from './utils';
 
@@ -481,7 +482,7 @@ async function scrapeBreezy(subdomain: string): Promise<ScrapedJob[]> {
 // Every Teamtailor career site (custom domain or *.teamtailor.com) serves a public JSON Feed at /jobs.json,
 // with a schema.org JobPosting per item.
 export async function scrapeTeamtailor(host: string): Promise<ScrapedJob[]> {
-  const feed = await fetchJson<any>('https://' + host + '/jobs.json');
+  const feed = await fetchJson<any>('https://' + host + '/jobs.json', { via: publicFetch });
   return (feed.items || []).map((item: any) => {
     const posting = item._jobposting || {};
     const places = (posting.jobLocation || [])

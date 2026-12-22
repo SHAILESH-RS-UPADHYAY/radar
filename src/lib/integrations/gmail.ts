@@ -267,7 +267,9 @@ export const messageHeader = (msg: GmailMessage, name: string) =>
 export const messageDate = (msg: GmailMessage) =>
   msg.internalDate ? new Date(Number(msg.internalDate)).toISOString() : new Date().toISOString();
 
-const decodePart = (data?: string) => (data ? Buffer.from(data, 'base64url').toString('utf-8') : '');
+// A job alert is about 100 KB, where Gmail itself stops showing a message. No mail gets to keep the readers busy.
+const MAX_BODY = 400_000;
+const decodePart = (data?: string) => (data ? Buffer.from(data, 'base64url').toString('utf-8').slice(0, MAX_BODY) : '');
 
 /** The HTML and plain-text bodies of a message; either may be empty. Pure. */
 export function messageBodies(part: MessagePart | undefined): { html: string; text: string } {
