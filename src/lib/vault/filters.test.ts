@@ -93,6 +93,11 @@ describe('statedExperience', () => {
     expect(statedExperience('Engineer', 'Founded 25 years ago. Need 2 years Python.', null).min).toBe(2);
     expect(statedExperience('Software Intern', 'Great team', null)).toEqual({ text: 'Fresher', min: 0 });
     expect(statedExperience('Engineer', 'Great team', '0-1')).toEqual({ text: '0–1 yrs', min: 0 });
+    // Keka and Darwinbox give the years in a field of their own, never in the JD.
+    expect(statedExperience('Engineer', 'Great team', '1-3')).toEqual({ text: '1–3 yrs', min: 2 });
+    expect(statedExperience('Engineer', 'Great team', '3-5')).toEqual({ text: '3–5 yrs', min: 3 });
+    expect(statedExperience('Engineer', 'Great team', '5+')).toEqual({ text: '5+ yrs', min: 6 });
+    expect(statedExperience('Engineer', 'Great team', 'fresher')).toEqual({ text: 'Fresher', min: 0 });
     expect(statedExperience('Engineer', 'Great team', null)).toEqual({ text: null, min: null });
   });
 });

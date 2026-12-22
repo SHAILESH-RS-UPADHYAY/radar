@@ -27,6 +27,7 @@ import {
   fetchText,
   finalizeJob,
   htmlToText,
+  inferExperience,
   inferWorkType,
   isRelevantTitle,
   mapLimit,
@@ -376,12 +377,12 @@ export async function scrapeBambooHR(subdomain: string): Promise<ScrapedJob[]> {
 }
 
 /**
- * The years a board gives in a field of its own ("4 to 6", "7 -12 Years"), as the JD's first line: every reader of a
- * JD's years finds them there (src/lib/experience.ts). First, because finalizeJob cuts a long JD at its end.
+ * The stored range of a job whose board gives the years in a field of its own ("4 to 6", "7 -12 Years"), read with the
+ * JD. The JD stays as the board wrote it: a changed one counts as a re-post, which opens a job RADAR had seen closed.
  */
-const yearsLine = (field: unknown) => {
+const yearsFrom = (field: unknown, title: string, jd: string) => {
   const years = String(field ?? '').trim();
-  return years && `Experience: ${years}${/\b(?:years?|yrs?)\b/i.test(years) ? '' : ' years'}\n\n`;
+  return inferExperience(title, `Experience: ${years}${/\b(?:years?|yrs?)\b/i.test(years) ? '' : ' years'}\n\n${jd}`);
 };
 
 // ---------- Keka (identifier "sub" or "sub/portal") ----------
@@ -393,11 +394,13 @@ export async function scrapeKeka(identifier: string): Promise<ScrapedJob[]> {
   return (list || [])
     .filter((j) => j?.id && isRelevantTitle(j.title || ''))
     .slice(0, MAX_PER_COMPANY)
-    .map((j) =>
-      finalizeJob({
+    .map((j) => {
+      const description = htmlToText(j.description || j.excerpt || '');
+      return finalizeJob({
         external_id: String(j.id),
         title: j.title,
-        description: yearsLine(j.experience) + htmlToText(j.description || j.excerpt || ''),
+        description,
+        experience_required: yearsFrom(j.experience, j.title, description),
         location: (j.jobLocations || []).map((l: any) => [l.city, l.countryName].filter(Boolean).join(', ')).join('; '),
         apply_url: `${site}/${portal === 'default' ? '' : portal + '/'}jobdetails/${j.id}`,
         department: j.departmentName || null,
@@ -406,8 +409,8 @@ export async function scrapeKeka(identifier: string): Promise<ScrapedJob[]> {
         salary_currency: null,
         posted_at: toIso(j.publishedOn),
         employer: null,
-      }),
-    );
+      });
+    });
 }
 
 // ---------- Darwinbox (identifier: the full host, e.g. acme.darwinbox.in) ----------
@@ -427,11 +430,13 @@ export async function scrapeDarwinbox(host: string): Promise<ScrapedJob[]> {
   return all
     .filter((j) => j?.id && isRelevantTitle(j.title || ''))
     .slice(0, MAX_PER_COMPANY)
-    .map((j) =>
-      finalizeJob({
+    .map((j) => {
+      const description = htmlToText(decodeEntities(j.jd_summary || ''));
+      return finalizeJob({
         external_id: String(j.id),
         title: j.title,
-        description: yearsLine(j.experience) + htmlToText(decodeEntities(j.jd_summary || '')),
+        description,
+        experience_required: yearsFrom(j.experience, j.title, description),
         location: (j.officelocations_area || [j.locations])
           .filter(Boolean)
           .map((l: string) => l.replace(/\s+/g, ' ').trim())
@@ -444,8 +449,8 @@ export async function scrapeDarwinbox(host: string): Promise<ScrapedJob[]> {
         salary_currency: null,
         posted_at: j.posted_on ? new Date(Number(j.posted_on) * 1000).toISOString() : toIso(j.created_on),
         employer: null,
-      }),
-    );
+      });
+    });
 }
 
 // ---------- Breezy HR ----------

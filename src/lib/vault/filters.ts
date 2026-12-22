@@ -201,9 +201,8 @@ export function arrivalDay(m: MatchedJob, now = Date.now()): Day {
 export function statedExperience(title: string, description: string, bucket: string | null): StatedExperience {
   const read = requiredYears(title, description);
   if (read.min !== null) return read;
-  if (bucket === 'fresher') return { text: 'Fresher', min: 0 };
-  if (bucket === '0-1') return { text: '0–1 yrs', min: 0 };
-  return { text: null, min: null };
+  const min = bucketMin(bucket);
+  return { text: min === null ? null : bucket === 'fresher' ? 'Fresher' : bucket!.replace('-', '–') + ' yrs', min };
 }
 
 /** Lower bound in years, from the JD when RADAR read it, else from the stored bucket. */

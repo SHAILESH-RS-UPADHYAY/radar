@@ -738,8 +738,16 @@ Migrations 035 to 044 are applied on the live database (owner, 2026-12-22); this
 
 Nothing below has been done on the server. In this order:
 
-1. Supabase SQL editor: `045_recon_filters.sql`, then `046_max_experience.sql`. Each file ends with its own ROLLBACK
-   block; roll back 046 first.
+1. `045_recon_filters.sql`, then `046_max_experience.sql`, in the SQL editor or from the project folder in Git Bash:
+
+   ```bash
+   for f in 045_recon_filters 046_max_experience; do
+     ssh radar 'docker exec -i supabase-db psql -U postgres -d postgres -v ON_ERROR_STOP=1' < supabase/migrations/$f.sql || break
+   done
+   ```
+
+   Each file ends with its own ROLLBACK block; roll back 046 first.
+
 2. `RADAR_ADMIN_EMAIL` in `.env.production` is the email you sign in with (batch 08, step 3). If it is not set, your
    account starts at any: choose "Up to 2 years" in Preferences, under EXPERIENCE.
 3. `/recon`: press EDIT on the saved search, move the titles from SEARCH NAME to JOB TITLES, and save it.
