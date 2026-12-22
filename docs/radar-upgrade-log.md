@@ -904,6 +904,9 @@ Plan: `docs/plans/2026-12-22-recon-looks.md`. Recon's data, filters, worker and 
   system cursor is left alone, as under the site's other looks (`src/components/hud/SignalCursor.tsx`).
 - 942 unit tests, 60 checks of the page in each look (14 of them for the points above) and 20 of the choice pass on the
   production build, axe and the contrast as in phase 3. Extension e2e 32 pass, lint 0 errors, build OK.
+- Commit: `4745861`. CI and deploy: success; `/api/health` gave `"version":"4745861"`, `radar-scout` online. Signed out,
+  `/recon` goes to the sign-in page, `/api/match/:id` and `/api/settings` answer 401. The signed-in page on the live
+  site was not opened: it needs the owner's login.
 
 ## Server steps (batch 11)
 
