@@ -28,7 +28,11 @@ async function profile(page: Page, steps: number) {
   await loaded;
   await next(page);
   await expect(page.locator('header')).toContainText(`STEP 7/${steps}`);
-  await page.locator('.custom-scrollbar').evaluate((e) => e.scrollTo(0, 9999));
+  // The panel: the company list of step 6 has the same class and is still on the page while it fades out.
+  await page
+    .locator('.custom-scrollbar')
+    .first()
+    .evaluate((e) => e.scrollTo(0, 9999));
   await page.getByRole('button', { name: 'LAUNCH RADAR' }).click();
 }
 const title = (page: Page, name: string) => page.getByRole('heading', { level: 1, name });
