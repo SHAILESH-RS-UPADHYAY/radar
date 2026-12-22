@@ -14,7 +14,8 @@
 .rc :is(input, select) {
   font-family: var(--rc-type);
 }
-.rc :is(input:not([type='checkbox']), select) {
+/* A field in use and one the server refused keep the borders the form gives them. */
+.rc :is(input:not([type='checkbox']), select):not(:focus, [aria-invalid='true']) {
   border-color: var(--rc-field);
 }
 .rc ::placeholder {

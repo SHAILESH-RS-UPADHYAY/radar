@@ -61,7 +61,10 @@ export function useReconLook({ look: saved, ready }: SavedLook) {
   );
   useEffect(() => {
     const before = kept();
-    if (ready && !saved && !chosen && before) void choose(before);
+    if (!ready || !before) return;
+    if (saved)
+      keep(null); // the account has a look: this one is from before
+    else if (!chosen) void choose(before);
   }, [ready, saved, choose]);
   return { look, choose };
 }

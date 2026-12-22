@@ -181,6 +181,7 @@ describe('jobGist: what the job is, in two or three lines', () => {
         "About Acme\nAcme builds robots for warehouses all over the world.\n\nWhat you'll do\n• Build the picking planner\n• Own its tests;\n• Talk to customers.",
       ),
     ).toBe('Build the picking planner. Own its tests. Talk to customers.');
+    expect(jobGist('What you will do\n1. Build APIs\n2) 3+ of them a month')).toBe('Build APIs. 3+ of them a month.');
   });
 
   it('skips label lines, and without a role heading takes the first paragraph that is not about the company', () => {
@@ -196,6 +197,7 @@ describe('jobGist: what the job is, in two or three lines', () => {
     const one = jobGist('The role\nYou will ' + 'design and build reliable services '.repeat(20) + '.')!;
     expect(one.length).toBeLessThanOrEqual(GIST_MAX + 1);
     expect(one).toMatch(/ (?:design|and|build|reliable|services)…$/);
+    expect(jobGist('The role\nYou will build ' + 'search, '.repeat(40) + 'and more.')).toMatch(/[a-z]…$/);
   });
 
   it('starts at the sentence that speaks of the job, past the talk before it', () => {
@@ -214,5 +216,32 @@ describe('jobGist: what the job is, in two or three lines', () => {
   it('says nothing when the posting has no text', () => {
     expect(jobGist('')).toBeNull();
     expect(jobGist('Location: Pune')).toBeNull();
+  });
+
+  it('takes the part about the role, whatever the company says of itself in one that sounds like it', () => {
+    const company = 'We make banking fair for everyone in the world.';
+    expect(jobGist(`Our mission\n${company}\n\nAbout the role\n${ROLE}`)).toBe(ROLE);
+    expect(jobGist(`Overview\n${company}\n\nResponsibilities\n${ROLE}`)).toBe(ROLE);
+    expect(jobGist(`Job Title: AI Engineer\n\nAbout us\n${company}\n\nThe role\n${ROLE}`)).toBe(ROLE);
+  });
+
+  it('reads the duties under subheadings, and those of a list that was stored without its bullets', () => {
+    const intro = '<p>Acme is a company that builds warehouse robots across the whole world today.</p>';
+    const li = (...points: string[]) => '<ul>' + points.map((p) => `<li><p>${p}</p></li>`).join('') + '</ul>';
+    const duties = li(
+      'Build data pipelines',
+      'Own the model evaluation suite',
+      'Work with the research team on new ranking models every week',
+    );
+    expect(jobGist(`${intro}<h3>What you will do</h3>${duties}<h3>Requirements</h3>${li('Python')}`)).toBe(
+      'Build data pipelines. Own the model evaluation suite. Work with the research team on new ranking models every week.',
+    );
+    expect(jobGist(`${intro}<h3>What you will do</h3><h4>Customer impact</h4><p>${ROLE}</p>`)).toBe(ROLE);
+  });
+
+  it('goes on with the list a sentence leads into, and never ends on its colon', () => {
+    const lead = 'As an engineer on the search team in Pune you will be responsible for these things:';
+    expect(jobGist(`The role\n${lead}\n• Build APIs!\n• • Own the tests`)).toBe(`${lead} Build APIs! Own the tests.`);
+    expect(jobGist(`The role\n${ROLE}\n${lead}\n• ${'Build reliable services '.repeat(8)}`)).toMatch(/things…$/);
   });
 });

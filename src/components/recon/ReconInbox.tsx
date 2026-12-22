@@ -289,6 +289,8 @@ export function ReconInbox({
   const cur = found >= 0 ? found : Math.max(0, Math.min(at.i, shown.length - 1));
   const job = shown[cur] as Item | undefined;
   const next = shown[cur + 1] as Item | undefined;
+  // Kept by its id, also when nobody picked it, so it stays the selected one when the list around it changes.
+  if (job && (job.id !== at.id || cur !== at.i)) setAt({ id: job.id, i: cur });
   const left = (items || []).filter((i) => i.out);
   const leftBy: Partial<Record<Drop, number>> = {};
   for (const i of left) leftBy[i.out!] = (leftBy[i.out!] || 0) + 1;
@@ -353,9 +355,9 @@ export function ReconInbox({
             : `${title} is in the Vault, but its resume was not tailored: ${(out.error || 'something went wrong').replace(/\.$/, '')}. INFILTRATE there tries again.`,
         );
       }
-      setItems((list) =>
-        (list || []).flatMap((i) => (i.id !== item.id ? [i] : r.ok && status === 'later' ? [{ ...i, status }] : [])),
-      );
+      // One kept for later counts as wanted: your filters no longer leave it out (the inbox API says the same).
+      const kept = r.ok && status === 'later' ? [{ ...item, status, out: null }] : [];
+      setItems((list) => (list || []).flatMap((i) => (i.id === item.id ? kept : [i])));
     },
     [api],
   );
@@ -381,19 +383,27 @@ export function ReconInbox({
     return () => window.removeEventListener('keydown', key);
   }, [shown, cur, job, busy, decide]);
 
-  // Another job in the same panel: its entrance plays again. A new `key` would do that too, and drop the keyboard
+  // Another job in the same panel: its entrance plays again, and the phone's sheet goes back to the top. A new `key` would do that too, and drop the keyboard
   // focus from the button you just pressed.
   useLayoutEffect(() => {
     for (const a of panel.current?.getAnimations({ subtree: true }) || []) {
       a.cancel();
       a.play();
     }
+    dialog.current?.scrollTo(0, 0);
   }, [job?.id]);
 
   // The phone's sheet: a modal dialog, with a history entry so the phone's Back closes it and stays on the page.
+  const closed = useCallback(() => {
+    setSheet(false);
+    if (history.state?.rcSheet) history.back();
+    list.current?.querySelector<HTMLElement>('[aria-current]')?.focus();
+  }, []);
   useEffect(() => {
+    if (!sheet) return;
     const d = dialog.current;
-    if (!d || !sheet) return;
+    // The phone was turned: the job is beside the list there, and the sheet went without a close event.
+    if (!d) return closed();
     if (!d.open) {
       d.showModal();
       history.pushState({ rcSheet: true }, '');
@@ -401,16 +411,10 @@ export function ReconInbox({
     const back = () => d.close();
     window.addEventListener('popstate', back);
     return () => window.removeEventListener('popstate', back);
-  }, [sheet, phone]);
+  }, [sheet, phone, closed]);
   useEffect(() => {
     if (!job) dialog.current?.close();
   }, [job]);
-  const closed = () => {
-    setSheet(false);
-    if (history.state?.rcSheet) history.back();
-    list.current?.querySelector<HTMLElement>('[aria-current]')?.focus();
-  };
-
   if (trouble === 'off')
     return (
       <main className="rc" data-recon={id ?? undefined}>

@@ -9,6 +9,7 @@ vi.mock('@/lib/supabase/client', () => ({ createServerClient: () => db.current }
 function open({
   before046 = false,
   before047 = false,
+  lookFails = false,
   max = null as number | null,
   look = null as string | null,
 } = {}) {
@@ -18,6 +19,8 @@ function open({
     const asked = change ? Object.keys(change).join() : String(q.calls[0][1]);
     if ((before046 && asked.includes('max_exp_years')) || (before047 && asked.includes('recon_look')))
       return { error: { code: change ? 'PGRST204' : '42703', message: 'column does not exist' } };
+    if (lookFails && !change && asked.includes('recon_look'))
+      return { error: { code: '57014', message: 'canceling statement due to statement timeout' } };
     return { data: change ? null : { email: 'new@x.io', max_exp_years: max, recon_look: look, auto_vault: false } };
   });
   db.current = fake;
@@ -95,6 +98,9 @@ describe('Settings: the look of Recon', () => {
     expect(await recon()).toEqual({ look: 'dossier', ready: true });
     open({ before047: true });
     expect(await recon()).toEqual({ look: null, ready: false });
+    // A read that failed once is no missing column: a choice made now still goes to the account.
+    open({ lookFails: true, look: 'dossier' });
+    expect(await recon()).toEqual({ look: null, ready: true });
   });
 
   it('has no look to choose where Recon is off', async () => {

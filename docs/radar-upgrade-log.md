@@ -880,6 +880,30 @@ Plan: `docs/plans/2026-12-22-recon-looks.md`. Recon's data, filters, worker and 
 - The choice on a real Postgres and PostgREST with two accounts: saved for one account only; without the column the page
   and Settings still answer and a save names the migration; it works again once 047 is applied again.
 - 939 unit tests, extension e2e 32 pass, lint 0 errors, build OK.
+- Commit: `9d491b3`. CI and deploy: success; `/api/health` gave `"version":"9d491b3"`, `radar-scout` online.
+
+## Code review of batch 11 · 2026-12-22
+
+`/code-review` over `9ffb384..9d491b3` found 8 things. Each one was reproduced first and then fixed:
+
+- On a phone the next job opened scrolled to where the last one was, with its title out of sight. It starts at its top.
+- Turning a phone with a job open left history entries behind, so Back seemed to do nothing. The sheet now closes when
+  the screen gets wide, and its entry goes with it.
+- SHOW THEM, HIDE THEM and a reload could select another job while nobody had picked one. The selected job is always
+  known by its id now.
+- Later on a job your filters left out: it counts under LATER at once and loses its "Left out" tag, as the API has it.
+- A field the server refused was no longer red in the searches form. It is again.
+- One failed read of the look counted as "migration 047 is missing", so a choice made then stayed in the browser and was
+  never used. Only a missing column counts as that now, and an old choice in the browser is dropped once the account has
+  a look.
+- The two or three lines on a job (`jobGist`) could show the company's mission, or its introduction when the duties stand
+  under subheadings or in a list that was stored without bullets. They now come from the part about the role that speaks
+  of the job, and a line without a full stop gets one. `htmlToText` is not touched, as its text is in the content hash.
+  On the 270 saved public postings 36 summaries changed, and each one now says what the job is; none is empty.
+- Found while checking: the site's radar cursor drew its green trail over the paper of Classified Dossier. There the
+  system cursor is left alone, as under the site's other looks (`src/components/hud/SignalCursor.tsx`).
+- 942 unit tests, 60 checks of the page in each look (14 of them for the points above) and 20 of the choice pass on the
+  production build, axe and the contrast as in phase 3. Extension e2e 32 pass, lint 0 errors, build OK.
 
 ## Server steps (batch 11)
 
