@@ -1208,3 +1208,22 @@ Every "scout" in the repo, listed before the change:
 - The pm2 app keeps its old name in this phase, so the deploy step stays the same.
 - Tests: `src/app/api/health/route.test.ts`, 4 tests (fallback, typos, both names in the answer, stale after two missed
   runs).
+- Commit: `91ff26a`. CI and deploy: run 51155178244, success; `/api/health` shows `recon` with a run from after the deploy.
+
+## Phase 2 · the pm2 app and the deploy
+
+- `ecosystem.config.js` names the app `radar-recon`. The deploy deletes `radar-scout` and `radar-recon` if they exist,
+  starts the app that the checked-out ecosystem file names, and saves the list, so a reboot brings the new name back.
+- A rollback runs the same step on the old commit. Its ecosystem file says `radar-scout`, so that name is started and
+  `radar-recon` is gone: never two workers, never none.
+- New: a server without the worker gets it (it used to be left alone), and every deploy ends with a line that says whether
+  the worker is online. If it is not, the run shows a warning and the site stays up.
+- Undoing the rename with `git revert` also brings back the old workflow, which does not know `radar-recon`. The
+  worker then needs one line on the server, which `docs/launch-checklist.md` has under Rollback. The automatic rollback
+  needs nothing.
+- Tests: `src/lib/deploy-worker.test.ts` takes the step from the workflow and runs it in bash with a made-up pm2. The same
+  step also ran on pm2 7.1.4 in a throwaway container: rename, next deploy, reboot (`pm2 kill`, `pm2 resurrect`),
+  rollback, forward again, and a worker that fails its check.
+- Code review: 4 findings, all fixed. A worker that cannot be deleted gets no second one beside it; the setting in
+  `.env.example` stands alone on its line, because a note behind it became part of the value; the two rollbacks by hand
+  now say how to start the worker.

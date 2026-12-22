@@ -1,6 +1,6 @@
 // Recon worker: runs every saved search on its own, every RADAR_RECON_EVERY_H hours
 // (default 6), one digest per account per run. Between and beside those runs it tailors the jobs you said Yes to
-// (src/lib/scout/yes.ts). pm2 starts it from ecosystem.config.js as app "radar-scout" and logs
+// (src/lib/scout/yes.ts). pm2 starts it from ecosystem.config.js as app "radar-recon" and logs
 // what it prints; SIGINT / SIGTERM stop it once the current step ends.
 //   node --env-file=.env.local --import tsx scripts/recon.ts             (loop)
 //   node --env-file=.env.local --import tsx scripts/recon.ts --once      (one run, then exit)

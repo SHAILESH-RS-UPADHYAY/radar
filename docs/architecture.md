@@ -94,7 +94,7 @@ new ──save/auto-vault──▶ saved ──apply──▶ applied
 ## A Yes in Recon
 
 ```
-Yes ──PATCH /api/scout/inbox──▶ queued ──radar-scout──▶ running ──▶ ready ──↯ HACK──▶ applied
+Yes ──PATCH /api/scout/inbox──▶ queued ──radar-recon──▶ running ──▶ ready ──↯ HACK──▶ applied
                                   ▲                       │
                                   └── 20 s, 60 s, 180 s ──┴── failed (with the reason; Try again queues it)
 ```

@@ -30,7 +30,7 @@ For each: switch it on, reload the page it touches, check it, watch `pm2 logs ra
 - [ ] `answer_memory` → Settings > My answers lists your kit's answers once.
 - [ ] `scout` → Recon (internal name: scout): the dashboard shows ◎ RECON, /recon saves a search (old /scout links
       redirect there), with every filter once 045 is applied;
-      `pm2 start ecosystem.config.js --only radar-scout && pm2 save`; after its first run `/api/health` shows
+      every deploy starts its worker (pm2 app `radar-recon`), and after the first run `/api/health` shows
       `recon.lastRunAt`.
 - [ ] `mail_drafts` → only after the Google scopes below; CONNECT DRAFTS, then an interview mail leaves a draft.
 
@@ -53,5 +53,6 @@ For each: switch it on, reload the page it touches, check it, watch `pm2 logs ra
 ## Rollback
 
 - [ ] A bad deploy: the workflow puts the previous commit back by itself; otherwise `git reset --hard <sha>` on
-      the server, `npm run build`, `pm2 restart radar`.
+      the server, `npm run build`, `pm2 restart radar`, and for the worker (one of the two names is always missing):
+      `pm2 delete radar-scout; pm2 delete radar-recon; pm2 start ecosystem.config.js && pm2 save`.
 - [ ] A bad flag: remove it from `RADAR_FLAGS` and restart. A bad migration: its `-- ROLLBACK` block, in reverse order.

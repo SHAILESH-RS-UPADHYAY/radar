@@ -60,19 +60,39 @@ jobs:
             build() {
               npm ci --include=dev --no-audit --no-fund && npm run build
             }
-            # The Recon worker (pm2 app radar-scout) is started by hand once. After that every deploy and rollback
-            # starts it again from ecosystem.config.js on the code it just built (pm2 restart would keep the script
-            # and interpreter of its first start). A commit whose worker does not pass the check (an old one, after
-            # a rollback) gets it stopped instead. A server where it was never started is left alone.
-            restart_scout() {
-              pm2 describe radar-scout >/dev/null 2>&1 || return 0
+            # The Recon worker: its pm2 app is radar-recon, and was radar-scout until batch 13. The name to start is
+            # read from the ecosystem.config.js that was just checked out, so a rollback past the rename brings
+            # radar-scout back. Both names are deleted first: never two workers, and pm2 restart would keep the script
+            # of its first start. pm2 save makes a reboot of the server start the same list. A commit whose worker does
+            # not pass the check (a very old one, after a rollback) gets none.
+            restart_worker() {
+              local app old
+              for old in radar-scout radar-recon; do
+                pm2 describe "$old" >/dev/null 2>&1 || continue
+                if ! pm2 delete "$old" >/dev/null; then
+                  echo "::warning::$old could not be deleted, so no worker was started beside it: see pm2 list"
+                  return 0
+                fi
+                echo "worker: $old deleted"
+              done
               if [ -f scripts/check-workers.mjs ] && node scripts/check-workers.mjs >/dev/null 2>&1; then
-                { pm2 delete radar-scout && pm2 start ecosystem.config.js --only radar-scout && pm2 save; } ||
-                  echo "::warning::radar-scout did not start again: see pm2 logs radar-scout"
+                app="$(node -p "require('./ecosystem.config.js').apps[0].name")"
+                pm2 start ecosystem.config.js --only "$app" ||
+                  echo "::warning::$app did not start: see pm2 logs $app"
               else
-                pm2 stop radar-scout || true
-                echo "::warning::radar-scout stopped: this commit's worker does not pass scripts/check-workers.mjs"
+                echo "::warning::no worker started: this commit's does not pass scripts/check-workers.mjs"
               fi
+              pm2 save || echo "::warning::pm2 save failed: a reboot would start the old list"
+            }
+            # The worker still runs some seconds after its start. A stopped one is a warning: the site itself is fine.
+            check_worker() {
+              local app state
+              app="$(node -p "require('./ecosystem.config.js').apps[0].name")"
+              state="$(pm2 describe "$app" 2>/dev/null | grep -m1 status || true)"
+              case "$state" in
+                *online*) echo "worker: $app is online" ;;
+                *) echo "::warning::$app is not online: see pm2 logs $app" ;;
+              esac
             }
             # Always ends red. A rollback whose own build fails still restarts pm2 and says so.
             rollback() {
@@ -80,7 +100,7 @@ jobs:
               git reset --hard "$PREV"
               build || echo "::error::rollback build of $PREV failed too: the server needs a look"
               pm2 restart radar --update-env || echo "::error::pm2 restart after rollback failed"
-              restart_scout
+              restart_worker
               exit 1
             }
 
@@ -101,7 +121,7 @@ jobs:
             node scripts/check-workers.mjs || rollback "worker check failed"
 
             pm2 restart radar --update-env || rollback "pm2 restart failed"
-            restart_scout
+            restart_worker
             sleep 8
             # The first request after a restart can be slow: up to 10 tries, 3 s apart, before calling it broken.
             STATUS=000
@@ -112,6 +132,7 @@ jobs:
               sleep 3
             done
             [ "$STATUS" = "200" ] || rollback "health check got HTTP $STATUS"
+            check_worker
 
             echo "deployed $(git rev-parse HEAD)"
             DEPLOY

@@ -201,7 +201,7 @@ writes its cover letter while you go on, and when it is ready ↯ HACK opens the
 repeated up to three times, and then the card says why. It has two looks, Night Ops and Classified Dossier, chosen on
 the page or in Preferences: `src/components/recon`, pictures in `docs/screenshots/recon`. It sits behind the
 `scout` flag. → `src/lib/scout/scout.ts` · `src/lib/scout/yes.ts` · `scripts/recon.ts` (pm2 app
-`radar-scout`)
+`radar-recon`)
 
 ---
 

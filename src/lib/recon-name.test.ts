@@ -1,4 +1,5 @@
-// Recon is the product name; scout stays the internal name (the flag, the tables, /api/scout and the pm2 worker).
+// Recon is the product name and the worker's (pm2 app radar-recon, scripts/recon.ts); scout stays the name of the flag,
+// the tables and /api/scout.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
