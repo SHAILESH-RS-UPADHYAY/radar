@@ -767,6 +767,7 @@ Migrations 035 to 044 are applied on the live database (owner, 2026-12-22); this
   run. It reads on until it has 50 worth trying.
 - Tests: 916 pass, extension e2e 32 pass, lint 0 errors, build OK, migrations OK. The fixes also ran on a throwaway
   Postgres and PostgREST, and in Playwright at 360 and 1366 px (16 new checks, the 26 of phases 2 and 3 again).
+- Commit: `69b76ca`, after `45a4f9f`. CI and deploy of both: success; `/api/health` gave `"version":"69b76ca"`, worker online.
 
 ## Server steps (batch 10)
 
