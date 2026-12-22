@@ -91,7 +91,7 @@ export function PortfolioSection({
       </p>
 
       {!portfolio ? (
-        <p className="font-mono text-xs text-hud-amber">
+        <p className="break-words font-mono text-xs text-hud-amber">
           Run supabase/migrations/008_portfolio.sql once, then your links and projects can be saved here.
         </p>
       ) : (

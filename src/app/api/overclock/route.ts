@@ -22,12 +22,15 @@ const fail = (error: string, status: number) => NextResponse.json({ error }, { s
 export async function GET() {
   const { userId } = await auth();
   if (!userId) return fail('Unauthorized', 401);
-  const { data, error } = await createServerClient()
-    .from('tailored_resumes')
-    .select('id, job_id, base_score, projected_score, created_at, jobs(title, employer, companies(name))')
-    .eq('user_id', userId);
-  // Which AI writes the next tailoring (AI_PROVIDER, else the first provider with a key), for the OVERCLOCK tab.
-  const engine = aiEngine();
+  const supabase = createServerClient();
+  const [{ data, error }, engine] = await Promise.all([
+    supabase
+      .from('tailored_resumes')
+      .select('id, job_id, base_score, projected_score, created_at, jobs(title, employer, companies(name))')
+      .eq('user_id', userId),
+    // Which AI writes the next tailoring, for the OVERCLOCK tab: your own first key, else RADAR's.
+    withAccount(supabase, userId, async () => aiEngine(), 'tailor'),
+  ]);
   if (isSchemaMissing(error)) return NextResponse.json({ ready: false, items: [], engine });
   if (error) return fail(error.message, 500);
   return NextResponse.json({ ready: true, items: data || [], engine });

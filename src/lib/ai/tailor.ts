@@ -4,65 +4,39 @@
 // The model never writes the resume. It reads the master resume (word for word, see resume/master.ts) and the
 // posting and returns a plan: which projects, bullets and skills go first, and a few words to say in the posting's
 // terms. applyPlan carries the plan out with a fact check, so a free model is enough and the page keeps its look.
-// Any of four providers can plan — Google Gemini, Groq, Anthropic or xAI Grok — chosen with AI_PROVIDER; every
-// other provider with a key set is a fallback when the first is down or rate limited. Gemini Flash and Groq have
-// free tiers, so they come first when AI_PROVIDER is not set.
+// completeJson, used by every AI call in RADAR, tries the engines route.ts lists, in order: the account's own keys,
+// then the server's. Gemini Flash and Groq have free tiers, so they come first there unless AI_PROVIDER says otherwise.
 
 import Anthropic from '@anthropic-ai/sdk';
 import type { Portfolio } from '@/types';
 import { z } from 'zod';
 import { calibrate, embedText, fetchJobVector } from '@/lib/ai/embeddings';
 import { computeMatchScore } from '@/lib/ai/matcher';
-import { readEnv } from '@/lib/env';
 import { matchInput, profileSkills, type ScoringJob, type ScoringProfile } from '@/lib/pipeline/match';
 import { extractSkills } from '@/lib/scraper/utils';
 import { guardPosting } from '@/lib/vault/posting-guard';
 import { numbered, resumeToText } from '@/lib/resume/master';
-import { currentAccount, keyFor, preferClaude, switchToPaidGemini } from './route';
+import { currentAccount, engines, paidGemini, serverKeyName, type Engine } from './route';
+import { noteKey } from './keys';
+import { PROVIDERS, type Task } from './providers';
+import { log, redact } from '@/lib/log';
+import { PrivateAddressError, publicRequest } from '@/lib/net/public';
 import { takeUsage } from '@/lib/usage';
 import { createServerClient } from '@/lib/supabase/client';
 
 export { resumeToText };
 
-export type AiProvider = 'groq' | 'gemini' | 'anthropic' | 'grok';
-const PROVIDERS: AiProvider[] = ['gemini', 'groq', 'anthropic', 'grok'];
-const KEY: Record<AiProvider, string> = {
-  groq: 'GROQ_API_KEY',
-  gemini: 'GEMINI_API_KEY',
-  anthropic: 'ANTHROPIC_API_KEY',
-  grok: 'XAI_API_KEY',
-};
-const NAME: Record<AiProvider, string> = { groq: 'Groq', gemini: 'Gemini', anthropic: 'Anthropic', grok: 'Grok' };
-/**
- * Override with GROQ_MODEL / GEMINI_MODEL / ANTHROPIC_MODEL / XAI_MODEL. Gemini defaults to Flash, not Pro:
- * HUMANIZE makes up to 8 calls per form, and Pro billed every one of them.
- */
-const MODEL: Record<AiProvider, () => string> = {
-  groq: () => readEnv('GROQ_MODEL') || 'openai/gpt-oss-120b',
-  gemini: () => readEnv('GEMINI_MODEL') || 'gemini-3.8-flash',
-  anthropic: () => readEnv('ANTHROPIC_MODEL') || 'claude-opus-5',
-  grok: () => readEnv('XAI_MODEL') || 'grok-4.7',
-};
-// Groq and xAI speak the OpenAI chat API.
-const CHAT_URL = {
-  groq: 'https://api.groq.com/openai/v1/chat/completions',
-  grok: 'https://api.x.ai/v1/chat/completions',
-} as const;
 const TIMEOUT_MS = 170_000;
+/** A custom server gets less: nobody but its owner knows how it behaves. */
+const CUSTOM_TIMEOUT_MS = 60_000;
 
-/** Providers to try, in order: AI_PROVIDER first, then every other one whose key is set. */
-export function aiProviders(): AiProvider[] {
-  const preferred = readEnv('AI_PROVIDER')?.toLowerCase() as AiProvider | undefined;
-  const order =
-    preferred && PROVIDERS.includes(preferred) ? [preferred, ...PROVIDERS.filter((p) => p !== preferred)] : PROVIDERS;
-  const usable = order.filter((p) => keyFor(p));
-  return preferClaude() ? ['anthropic', ...usable.filter((p) => p !== 'anthropic')] : usable;
-}
+/** The model an engine writes with when nothing is chosen for it. */
+const modelOf = (e: Engine) => e.model ?? (e.provider === 'custom' ? '' : PROVIDERS[e.provider].model);
 
-/** The provider and model that will write the next tailoring, for the UI; null when no key is set. */
-export function aiEngine(): { provider: AiProvider; name: string; model: string } | null {
-  const p = aiProviders()[0];
-  return p ? { provider: p, name: NAME[p], model: MODEL[p]() } : null;
+/** The provider and model that will write the next tailoring, for the UI; null when there is no key. */
+export function aiEngine(): { provider: string; name: string; model: string } | null {
+  const [e] = engines('tailor');
+  return e ? { provider: e.provider, name: e.name, model: modelOf(e) } : null;
 }
 
 // A link shown beside a job or project ("Live app", "Code").
@@ -184,40 +158,83 @@ export function parseJsonReply(text: string): unknown {
   }
 }
 
-/** HTTP status from a provider's REST API → a TailorError that says what to fix. */
-function httpError(provider: AiProvider, status: number, detail: string): TailorError {
-  const who = NAME[provider];
-  if (status === 401 || status === 403 || (status === 400 && /api[ _-]?key/i.test(detail)))
-    return new TailorError(`${who} rejected ${KEY[provider]}. Check the key on the server.`, 503);
-  if (status === 429) return new TailorError(`${who} is rate limited. Try again shortly.`, 429);
-  return new TailorError(`${who} error (${status})${detail ? ': ' + detail.slice(0, 200) : ''}`, 502);
+/** What a failed request means, in words the key's owner can act on. `detail` is the provider's own message. */
+function httpError(e: Engine, status: number, detail: string, code = ''): TailorError {
+  const badKey = status === 401 || status === 403 || (status === 400 && /api[ _-]?key/i.test(detail));
+  if (!e.own) {
+    if (badKey)
+      return new TailorError(`${e.name} rejected ${serverKeyName(e.provider)}. Check the key on the server.`, 503);
+    if (status === 429) return new TailorError(`${e.name} is rate limited. Try again shortly.`, 429);
+    return new TailorError(`${e.name} error (${status})${detail ? ': ' + detail.slice(0, 200) : ''}`, 502);
+  }
+  // Your own key. 503: it cannot be used as it is. 400: this request was not taken. Neither is worth another round.
+  // Refusals are never quoted: some providers repeat part of the key in them, and a custom server can say anything.
+  if (badKey) return new TailorError(`${e.name} did not accept this key.`, 503);
+  if (status === 402 || /insufficient_quota|insufficient[ _]balance|credit_balance|spend_limit/i.test(code + detail))
+    return new TailorError(`${e.name} says there is no credit left on this key's account.`, 503);
+  if (status === 429) return new TailorError(`${e.name}'s limit for this key is used up for now.`, 429);
+  if (status >= 500 || status === 408) return new TailorError(`${e.name} is down or too busy (error ${status}).`, 502);
+  if (status < 400) return new TailorError(`${e.name} sends this address on to another one. Use that one.`, 400);
+  if (e.base && status === 404)
+    return new TailorError(
+      `${e.name} answered "not found". Check the address (it often ends in /v1) and the model.`,
+      400,
+    );
+  if (status === 404 || /(in)?valid model|model.{0,120}(not (exist|found)|decommissioned)/i.test(detail))
+    return new TailorError(`${e.name} has no model "${modelOf(e)}" for this key.`, 400);
+  const said = e.base ? '' : String(redact(detail.split(e.key).join('…'))).slice(0, 160);
+  return new TailorError(`${e.name} did not take the request (error ${status})${said ? ': ' + said : '.'}`, 400);
 }
 
-async function post(
-  provider: AiProvider,
+/** No answer at all: too slow, or out of reach. `late` is the time it had, in ms, when that ran out. */
+function noAnswer(e: Engine, err: unknown, late = 0): TailorError {
+  if (err instanceof PrivateAddressError) return new TailorError(err.message, 400);
+  if (!e.own) return new TailorError(`Could not reach ${e.name}. Try again.`, 502);
+  return new TailorError(
+    late ? `${e.name} did not answer within ${Math.round(late / 1000)} seconds.` : `${e.name} could not be reached.`,
+    502,
+  );
+}
+
+/** One request to an engine's API, answered in JSON. A custom server goes through the guard in net/public.ts. */
+export async function send<T>(
+  e: Engine,
   url: string,
   headers: Record<string, string>,
-  body: unknown,
-  timeout = TIMEOUT_MS,
-  cancel?: AbortSignal,
-) {
-  let res: Response;
+  { body, timeout = TIMEOUT_MS, cancel }: { body?: unknown; timeout?: number; cancel?: AbortSignal } = {},
+): Promise<T> {
+  const limit = AbortSignal.timeout(timeout);
+  const init = {
+    method: body === undefined ? ('GET' as const) : ('POST' as const),
+    headers: { 'content-type': 'application/json', ...headers },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal: cancel ? AbortSignal.any([limit, cancel]) : limit,
+  };
+  let status: number;
+  let text: string;
   try {
-    res = await fetch(url, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', ...headers },
-      body: JSON.stringify(body),
-      signal: cancel ? AbortSignal.any([AbortSignal.timeout(timeout), cancel]) : AbortSignal.timeout(timeout),
-    });
+    if (e.base) ({ status, text } = await publicRequest(url, init));
+    else {
+      const res = await fetch(url, { ...init, redirect: 'error' });
+      status = res.status;
+      text = await res.text();
+    }
+  } catch (err) {
+    throw noAnswer(e, err, limit.aborted ? timeout : 0);
+  }
+  let data: unknown = {};
+  try {
+    data = JSON.parse(text);
   } catch {
-    throw new TailorError(`Could not reach ${NAME[provider]}. Try again.`, 502);
+    // An HTML error page, say. The status below tells enough.
   }
-  const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-  if (!res.ok) {
-    const error = data.error as { message?: string } | string | undefined;
-    throw httpError(provider, res.status, typeof error === 'string' ? error : error?.message || '');
-  }
-  return data;
+  if (status >= 200 && status < 300) return data as T;
+  const { error, message } = (data ?? {}) as {
+    error?: string | { message?: string; code?: unknown; type?: unknown };
+    message?: unknown;
+  };
+  const said = typeof error === 'string' ? error : error?.message || (typeof message === 'string' ? message : '');
+  throw httpError(e, status, said, typeof error === 'object' ? [error?.code, error?.type, ''].join(' ') : '');
 }
 
 // When the chosen Gemini model is retired, rate limited, busy or cut short, the next one writes: free-tier limits and
@@ -226,80 +243,95 @@ async function post(
 // When Flash is busy, the next-best writers first (Flash-Lite answers but writes flat essays), then the Lites.
 // gemini-4-hydrogen is a preview name: if Google retires it, it 404s, rests a minute and the rest carry on.
 const GEMINI_FALLBACKS = [
-  'gemini-3.8-flash',
+  PROVIDERS.gemini.model,
   'gemini-4-hydrogen',
   'gemini-3-flash-preview',
   'gemini-3.5-flash-lite',
   'gemini-3.1-flash-lite',
 ];
 /**
- * A model that just said it is busy or out of quota rests this long (per server instance), so calls skip it; a
- * provider that rate limited goes last for as long.
+ * A model that just said it is busy or out of quota rests this long (per server instance), so calls skip it; an engine
+ * that rate limited, or a saved key that cannot be used, goes last for as long. Kept per key: one account's limit says
+ * nothing about another's.
  */
 const REST_MS = 60_000;
 const resting = new Map<string, number>();
-const geminiModels = () => {
-  const all = [...new Set([MODEL.gemini(), ...GEMINI_FALLBACKS])];
-  const awake = all.filter((m) => (resting.get(m) ?? 0) <= Date.now());
+const restId = (e: Engine, model = '*' + e.model) => [e.own ?? e.provider, e.key.slice(-6), model].join('|');
+const rests = (e: Engine, model?: string) => (resting.get(restId(e, model)) ?? 0) > Date.now();
+const rest = (e: Engine, model?: string) => {
+  if (resting.size > 5_000) resting.clear();
+  resting.set(restId(e, model), Date.now() + REST_MS);
+};
+/** A model you picked for your own key is the only one it uses; otherwise every model that is not resting. */
+const geminiModels = (e: Engine) => {
+  if (e.own && e.model) return [e.model];
+  const all = [...new Set([modelOf(e), ...GEMINI_FALLBACKS])];
+  const awake = all.filter((m) => !rests(e, m));
   return awake.length ? awake : all;
 };
 /** Waits between rounds when every provider is busy. */
 const BACKOFF_MS = [2_000, 6_000, 15_000, 20_000];
 const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 
-/** One OpenAI-style chat reply (Groq, xAI) in JSON mode. */
-async function chatJson(
-  provider: keyof typeof CHAT_URL,
-  system: string,
-  user: string,
-  timeout?: number,
-  cancel?: AbortSignal,
-) {
-  const data = (await post(
-    provider,
-    CHAT_URL[provider],
-    { authorization: 'Bearer ' + keyFor(provider) },
-    {
-      model: MODEL[provider](),
-      messages: [
-        { role: 'system', content: system },
-        { role: 'user', content: user },
-      ],
-      response_format: { type: 'json_object' },
-    },
-    timeout,
-    cancel,
-  )) as { choices?: { finish_reason?: string; message?: { content?: string } }[] };
-  const choice = data.choices?.[0];
+/** One reply from an OpenAI-style API, in JSON mode where it has one. */
+async function chatJson(e: Engine, system: string, user: string, left: () => number, cancel?: AbortSignal) {
+  type Chat = { choices?: { finish_reason?: string; message?: { content?: string | { text?: string }[] } }[] };
+  const ask = (format: object) =>
+    send<Chat>(
+      e,
+      (e.base ?? (PROVIDERS as Record<string, { base?: string }>)[e.provider].base) + '/chat/completions',
+      { authorization: 'Bearer ' + e.key },
+      {
+        body: {
+          model: modelOf(e),
+          messages: [
+            { role: 'system', content: system },
+            { role: 'user', content: user },
+          ],
+          ...format,
+        },
+        timeout: left(),
+        cancel,
+      },
+    );
+  const data = await ask({ response_format: { type: 'json_object' } }).catch((err) => {
+    // Some models and servers have no JSON mode and refuse the request for it. The prompt asks for JSON as well.
+    if (e.own && err instanceof TailorError && err.status === 400) return ask({});
+    throw err;
+  });
+  const choice = data?.choices?.[0];
   if (choice?.finish_reason === 'content_filter') throw new TailorError('The AI declined to write this.', 422);
-  if (choice?.finish_reason === 'length') throw new TailorError('The AI reply came back incomplete.', 502);
-  return choice?.message?.content || '';
+  if (choice?.finish_reason === 'length')
+    throw e.own
+      ? new TailorError(`${e.name} cut its answer short.`, 400)
+      : new TailorError('The AI reply came back incomplete.', 502);
+  const content = choice?.message?.content ?? '';
+  const text = typeof content === 'string' ? content : content.map((p) => p.text ?? '').join('');
+  return text.replace(/<think>[\s\S]*?<\/think>/g, '');
 }
 
+export const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta';
+
 /** One Gemini JSON reply as text (refusals, cut-offs and HTTP errors become TailorErrors). */
-async function geminiText(
-  model: string,
-  system: string,
-  user: string,
-  timeout?: number,
-  cancel?: AbortSignal,
-): Promise<string> {
-  const data = (await post(
-    'gemini',
-    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-    { 'x-goog-api-key': keyFor('gemini')! },
-    {
-      systemInstruction: { parts: [{ text: system }] },
-      contents: [{ role: 'user', parts: [{ text: user }] }],
-      // Thinking tokens count toward the output limit, so leave the reasoning room on top of the resume.
-      generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 32768 },
-    },
-    timeout,
-    cancel,
-  )) as {
+async function geminiText(e: Engine, system: string, user: string, timeout: number, cancel?: AbortSignal) {
+  const data = await send<{
     promptFeedback?: { blockReason?: string };
     candidates?: { finishReason?: string; content?: { parts?: { text?: string }[] } }[];
-  };
+  }>(
+    e,
+    `${GEMINI_URL}/models/${encodeURIComponent(modelOf(e))}:generateContent`,
+    { 'x-goog-api-key': e.key },
+    {
+      body: {
+        systemInstruction: { parts: [{ text: system }] },
+        contents: [{ role: 'user', parts: [{ text: user }] }],
+        // Thinking tokens count toward the output limit, so leave the reasoning room on top of the resume.
+        generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 32768 },
+      },
+      timeout,
+      cancel,
+    },
+  );
   const candidate = data.candidates?.[0];
   if (data.promptFeedback?.blockReason || candidate?.finishReason === 'SAFETY')
     throw new TailorError('The AI declined to tailor this resume.', 422);
@@ -307,62 +339,120 @@ async function geminiText(
   return (candidate?.content?.parts || []).map((p) => p.text || '').join('');
 }
 
-/** One reply from one provider; for Gemini, each model that is not resting gets one try. `cancel` stops it. */
-async function replyFrom(provider: AiProvider, system: string, user: string, deadline: number, cancel?: AbortSignal) {
-  const left = () => Math.min(TIMEOUT_MS, deadline - Date.now());
-  if (provider === 'gemini') {
-    let last: TailorError | null = null;
-    for (const model of geminiModels()) {
-      if (left() < 5_000) break;
-      try {
-        return { text: await geminiText(model, system, user, left(), cancel), model: 'gemini:' + model };
-      } catch (err) {
-        // Cancelled because another provider answered first: the model did nothing wrong.
-        if (cancel?.aborted || !(err instanceof TailorError) || err.status === 422 || err.status === 503) throw err;
-        last = err;
-        resting.set(model, Date.now() + REST_MS);
-      }
-    }
-    // The admin's free Gemini quota is spent: the paid key gets one more pass over the models.
-    if (last?.status === 429 && switchToPaidGemini()) return replyFrom(provider, system, user, deadline, cancel);
-    throw last ?? new TailorError('Gemini is busy. Try again shortly.', 502);
+/** A call to Claude through Anthropic's SDK, with its errors in our words. The next engine is the retry. */
+export async function claude<T>(e: Engine, timeout: number, work: (api: Anthropic) => Promise<T>): Promise<T> {
+  try {
+    return await work(new Anthropic({ apiKey: e.key, maxRetries: 0, timeout }));
+  } catch (err) {
+    if (!(err instanceof Anthropic.APIError) || typeof err.status !== 'number')
+      throw noAnswer(e, err, err instanceof Anthropic.APIConnectionTimeoutError ? timeout : 0);
+    const { error } = (err.error ?? {}) as {
+      error?: { message?: string; type?: string; details?: { error_code?: string } };
+    };
+    throw httpError(e, err.status, error?.message || err.message, `${error?.type} ${error?.details?.error_code} `);
   }
-  if (provider === 'grok' || provider === 'groq')
-    return { text: await chatJson(provider, system, user, left(), cancel), model: provider + ':' + MODEL[provider]() };
-  const client = new Anthropic({ apiKey: keyFor('anthropic')! });
-  const response = await client.messages
-    .create(
+}
+
+async function claudeText(e: Engine, system: string, user: string, timeout: number, cancel?: AbortSignal) {
+  const reply = await claude(e, timeout, (api) =>
+    api.messages.create(
       {
-        model: MODEL.anthropic(),
-        max_tokens: 8000,
+        model: modelOf(e),
+        max_tokens: 16_000, // its thinking counts toward this too
         system: system + '\n\nReply with a single JSON object and nothing else.',
         messages: [{ role: 'user', content: user }],
       },
       { signal: cancel },
-    )
-    .catch((err) => {
-      if (err instanceof Anthropic.APIError && typeof err.status === 'number')
-        throw httpError('anthropic', err.status, err.message);
-      throw new TailorError('Could not reach Anthropic. Try again.', 502);
-    });
-  const text = response.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
-  return { text, model: 'anthropic:' + (response.model || MODEL.anthropic()) };
+    ),
+  );
+  if (reply.stop_reason === 'refusal') throw new TailorError('The AI declined to write this.', 422);
+  if (reply.stop_reason === 'max_tokens') throw new TailorError('The AI reply came back incomplete.', 502);
+  const text = reply.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
+  return { text, model: 'anthropic:' + (reply.model || modelOf(e)) };
 }
 
-/** A call still running after this long gets company: the next provider starts too, and the first reply wins. */
-const HEDGE_MS = 20_000;
 type Reply = { text: string; model: string };
-type Round = { reply?: Reply; last?: TailorError; busy: boolean };
+
+/** One reply from one engine; for Gemini, each model that is not resting gets one try. `cancel` stops it. */
+async function replyFrom(
+  e: Engine,
+  system: string,
+  user: string,
+  deadline: number,
+  cancel?: AbortSignal,
+): Promise<Reply> {
+  const left = () => Math.max(1, Math.min(e.base ? CUSTOM_TIMEOUT_MS : TIMEOUT_MS, deadline - Date.now()));
+  if (e.provider === 'gemini') {
+    let last: TailorError | null = null;
+    for (const model of geminiModels(e)) {
+      if (left() < 5_000) break;
+      try {
+        return { text: await geminiText({ ...e, model }, system, user, left(), cancel), model: 'gemini:' + model };
+      } catch (err) {
+        // Cancelled because another engine answered first: the model did nothing wrong.
+        if (cancel?.aborted || !(err instanceof TailorError) || err.status === 422 || err.status === 503) throw err;
+        last = err;
+        rest(e, model);
+      }
+    }
+    // The admin's free Gemini quota is spent: the paid key gets one more pass over the models.
+    const paid = last?.status === 429 && paidGemini(e);
+    if (paid) return replyFrom(paid, system, user, deadline, cancel);
+    throw last ?? new TailorError(`${e.name} is busy. Try again shortly.`, 502);
+  }
+  if (e.provider === 'anthropic') return claudeText(e, system, user, left(), cancel);
+  return { text: await chatJson(e, system, user, left, cancel), model: e.provider + ':' + modelOf(e) };
+}
 
 /**
- * One round over the providers, in order. Each starts once every call before it has failed or run HEDGE_MS without
- * a reply, so a model that hangs no longer holds a form for minutes. The first reply wins and the rest are cancelled;
+ * A reply from an engine. Any model can sit behind your own key, so there the reply is checked here as well: one that is
+ * not JSON, or misses `schema`, counts as a failure and the next key is asked.
+ */
+export async function askEngine(
+  e: Engine,
+  system: string,
+  user: string,
+  deadline: number,
+  { cancel, schema = z.unknown() }: { cancel?: AbortSignal; schema?: z.ZodType } = {},
+) {
+  const reply = await replyFrom(e, system, user, deadline, cancel);
+  if (e.own)
+    try {
+      schema.parse(parseJsonReply(reply.text));
+    } catch {
+      throw new TailorError(`${e.name} did not answer in the form RADAR asks for. Another model may.`, 400);
+    }
+  return reply;
+}
+
+/**
+ * A call still running after this long gets company: the next engine starts too, and the first reply wins. Your own key
+ * gets longer for a resume or a letter, which a good model takes its time over.
+ */
+const hedgeAfter = (e: Engine, task: Task) => (e.own && task === 'tailor' ? 60_000 : 20_000);
+type Round = { reply?: Reply; by?: Engine; last?: TailorError; busy: boolean };
+
+/** What Settings shows under a saved key: when it last worked, or why it last failed. */
+const note = (userId: string | undefined, e: Engine, error?: string) => {
+  if (userId && e.own) noteKey(createServerClient(), userId, e.own, error);
+};
+
+/**
+ * One round over the engines, in order. Each starts once every call before it has failed or run its time without a
+ * reply, so a model that hangs no longer holds a form for minutes. The first reply wins and the rest are cancelled;
  * a refusal ends the round.
  */
-function firstReply(providers: AiProvider[], system: string, user: string, deadline: number): Promise<Round> {
+function firstReply(
+  list: Engine[],
+  system: string,
+  user: string,
+  deadline: number,
+  { task, schema }: { task: Task; schema?: z.ZodType },
+): Promise<Round> {
+  const userId = currentAccount()?.userId;
   return new Promise((done) => {
     const stop = new AbortController();
-    const live = new Set<{ overdue: boolean }>();
+    const live = new Set<{ e: Engine; overdue: boolean }>();
     let next = 0;
     let busy = false;
     let last: TailorError | undefined;
@@ -371,26 +461,33 @@ function firstReply(providers: AiProvider[], system: string, user: string, deadl
       if (settled) return;
       settled = true;
       stop.abort();
+      if (round.reply)
+        for (const { e, overdue } of live)
+          if (overdue)
+            note(userId, e, `${e.name} took over ${hedgeAfter(e, task) / 1000} seconds, so another AI answered first.`);
       done(round);
     };
     const launch = () => {
       if (settled) return;
-      if (next >= providers.length) {
+      if (next >= list.length) {
         if (!live.size) settle({ last, busy });
         return;
       }
-      const provider = providers[next++];
-      const call = { overdue: false };
+      const e = list[next++];
+      const call = { e, overdue: false };
       live.add(call);
-      const hedge = setTimeout(() => {
-        call.overdue = true;
-        launch();
-      }, HEDGE_MS);
-      replyFrom(provider, system, user, deadline, stop.signal).then(
+      const hedge = setTimeout(
+        () => {
+          call.overdue = true;
+          launch();
+        },
+        hedgeAfter(e, task),
+      );
+      askEngine(e, system, user, deadline, { cancel: stop.signal, schema }).then(
         (reply) => {
           clearTimeout(hedge);
           live.delete(call);
-          settle({ reply, busy });
+          settle({ reply, by: e, busy });
         },
         (err) => {
           clearTimeout(hedge);
@@ -398,9 +495,11 @@ function firstReply(providers: AiProvider[], system: string, user: string, deadl
           if (settled) return;
           last = err instanceof TailorError ? err : new TailorError('AI error: ' + (err as Error).message, 502);
           if (last.status === 422) return settle({ last, busy: false });
-          if (last.status === 429) resting.set(provider, Date.now() + REST_MS);
+          if (last.status === 429 || (e.own && last.status !== 502)) rest(e);
+          note(userId, e, last.message);
           busy ||= last.status === 502 || last.status === 429;
-          console.warn('[AI]', provider, 'failed:', last.message, next < providers.length ? '→ next provider' : '');
+          const error = last.message.replace(e.name, e.provider); // a custom server's name is its owner's business
+          log('warn', 'AI', 'failed', { model: e.provider + ':' + modelOf(e), own: !!e.own, error });
           if ([...live].every((c) => c.overdue)) launch();
         },
       );
@@ -410,51 +509,53 @@ function firstReply(providers: AiProvider[], system: string, user: string, deadl
 }
 
 /**
- * One JSON reply for any prompt from the configured AI: AI_PROVIDER first, then the others, like tailoring.
- * The caller checks the JSON. Used for application-form answers. When every provider is busy or rate limited, it
- * waits and goes round again until `deadline` (epoch ms); a refusal or a rejected key is not retried.
+ * One JSON reply for any prompt: your own keys in your order, then RADAR's (route.ts). The caller checks the JSON. When
+ * every engine is busy or rate limited, it waits and goes round again until `deadline` (epoch ms); a refusal or a
+ * rejected key is not retried. `task` picks the pinned key; the account's own task counts when it is left out. With a
+ * `schema`, a reply from your own key that misses it sends the call on to the next one.
  */
 export async function completeJson(
   system: string,
   user: string,
-  opts: { deadline?: number } = {},
-): Promise<{ text: string; model: string }> {
-  const deadline = opts.deadline ?? Date.now() + TIMEOUT_MS;
-  const providers = aiProviders();
-  if (!providers.length)
+  opts: { deadline?: number; task?: Task; schema?: z.ZodType } = {},
+): Promise<Reply> {
+  const started = Date.now();
+  const deadline = opts.deadline ?? started + TIMEOUT_MS;
+  const who = currentAccount();
+  const task = opts.task ?? who?.task ?? 'quick';
+  const list = engines(task);
+  if (!list.length)
     throw new TailorError(
-      currentAccount() && !currentAccount()!.admin
-        ? 'Add your Gemini key in Settings > AI keys to use AI.'
+      who && !who.admin
+        ? 'Add an AI key in Settings > AI keys to use AI.'
         : 'AI is not configured. Set GROQ_API_KEY, GEMINI_API_KEY, ANTHROPIC_API_KEY or XAI_API_KEY on the server.',
       503,
     );
-  const who = currentAccount();
   if (who) void takeUsage(createServerClient(), who.userId, 'ai_call').catch(() => {});
   for (let round = 0; ; round++) {
-    // A provider that just rate limited goes last (sort is stable, so the order otherwise holds).
-    const benched = (p: AiProvider) => Number((resting.get(p) ?? 0) > Date.now());
-    const { reply, last, busy } = await firstReply(
-      [...providers].sort((a, b) => benched(a) - benched(b)),
-      system,
-      user,
-      deadline,
-    );
-    if (reply) return reply;
+    // One that just rate limited goes last (sort is stable, so the order otherwise holds).
+    const inOrder = [...list].sort((a, b) => Number(rests(a)) - Number(rests(b)));
+    const { reply, by, last, busy } = await firstReply(inOrder, system, user, deadline, { task, schema: opts.schema });
+    if (reply) {
+      note(who?.userId, by!);
+      log('info', 'AI', 'served', { model: reply.model, own: !!by!.own, task, ms: Date.now() - started });
+      return reply;
+    }
     const wait = BACKOFF_MS[Math.min(round, BACKOFF_MS.length - 1)];
     if (last!.status === 422 || !busy || Date.now() + wait + 5_000 > deadline) throw last!;
-    console.warn(`[AI] every model is busy → again in ${wait / 1000} s`);
+    log('warn', 'AI', `every model is busy, again in ${wait / 1000} s`);
     await sleep(wait);
   }
 }
 
 /**
- * One checked JSON reply from the configured AI (AI_PROVIDER first, then the others). A reply that misses the schema
+ * One checked JSON reply from the first engine that answers (completeJson). A reply that misses the schema
  * gets one more try: it is a bad roll, not a broken model.
  */
 async function askJson<T extends z.ZodType>(system: string, schema: T, user: string) {
   const rule = system + schemaRule(schema);
   for (let attempt = 0; ; attempt++) {
-    const { text, model } = await completeJson(rule, user);
+    const { text, model } = await completeJson(rule, user, { schema });
     const parsed = schema.safeParse(parseJsonReply(text));
     if (parsed.success) return { value: parsed.data as z.infer<T>, model };
     console.warn('[OVERCLOCK]', model, 'reply missed the schema', attempt ? '' : '→ once more');

@@ -107,6 +107,30 @@ body {
   animation: hud-flow 0.8s linear infinite;
 }
 
+/* The same line upright, between your AI keys in Settings: a call runs down it until one answers. */
+@keyframes relay-flow {
+  to {
+    background-position: 0 24px;
+  }
+}
+.relay-flow {
+  background-image: linear-gradient(rgb(var(--glow) / 0.7) 50%, transparent 50%);
+  background-size: 1px 12px;
+  animation: relay-flow 0.8s linear infinite;
+}
+
+/* A key that was just saved. */
+@keyframes key-fresh {
+  from {
+    box-shadow:
+      0 0 0 1px var(--color-phosphor),
+      0 0 34px rgb(var(--glow) / 0.45);
+  }
+}
+.key-fresh {
+  animation: key-fresh 2s ease-out;
+}
+
 /* The scan console's sweep turns around the scope centre once every 3.6s. */
 .radar-sweep {
   transform-box: view-box;
@@ -319,6 +343,7 @@ body {
   .logo-underline,
   .group:hover .logo-mark,
   .hud-flow,
+  .relay-flow,
   .caret-blink,
   .terminal-input-caret {
     animation: none;

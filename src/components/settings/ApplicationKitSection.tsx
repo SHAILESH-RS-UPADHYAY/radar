@@ -144,7 +144,7 @@ export function ApplicationKitSection({
       </p>
 
       {!kit ? (
-        <p className="font-mono text-xs text-hud-amber">
+        <p className="break-words font-mono text-xs text-hud-amber">
           Run supabase/migrations/009_sources_apply_kit.sql once, then the kit can be saved here.
         </p>
       ) : (

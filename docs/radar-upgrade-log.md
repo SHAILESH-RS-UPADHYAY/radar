@@ -1000,3 +1000,36 @@ Plan: `docs/plans/2026-12-22-logo-keys-recon-yes.md`.
   `/recon` open in the tests as they do for an account, with no change to RADAR's code.
 - Tests: 11 page tests (`e2e/site/logo.spec.ts`): the dial turns on seven pages, its ids are unique, the header at 360
   and 1366 px, the loading screen, reduced motion. Pictures in `docs/screenshots/logo/`.
+- Commit: `585a164`. CI and deploy: run 51069245993 green, live version `585a164`, `radar-scout` online, and the live
+  `/install` page has the moving dial.
+
+## Phase 4 · your own AI keys · 2026-12-22
+
+- Settings > AI keys (behind `byo_keys`) takes keys for Groq, Google Gemini, OpenRouter, Anthropic, OpenAI, Mistral,
+  DeepSeek, Together AI, Cerebras and xAI, and any server with an OpenAI-style API. Each key has a model (the provider's
+  own list with a search, or a typed name), a switch, a place in the order, and when it was last used or why it last
+  failed. The order changes by dragging or with the up and down buttons. A key can go first for resumes and cover
+  letters, or for quick answers.
+- The router (`src/lib/ai/route.ts`, `tailor.ts`) tries the account's keys from the top down and then RADAR's free
+  Gemini. The next one starts when a key fails, or has said nothing for 20 s (60 s for an own key on a resume or a
+  letter). A reply that is not in the form RADAR asked for counts as a failure of an own key. The log names provider,
+  model, task and time (`AI served`, `AI failed`), never the key.
+- The repo calls providers with plain `fetch` and Anthropic's SDK, and that stays: no Vercel AI SDK and no new package.
+  Anthropic's server-side `fallbacks` option is not used, because the account picks its model and RADAR has a chain of
+  its own.
+- Saving a key checks it first: the provider's free model list, OpenRouter's key page, or one tiny question to a server
+  of your own. A key that fails is not saved.
+- An address someone types goes through `src/lib/net/public.ts`: https only, no private, local, link-local, metadata or
+  carrier address in IPv4 or IPv6, every address of the name checked again as the connection opens (DNS rebinding), no
+  redirects, 2 MB at most, a time limit. The reader of job pages (`apply/sources.ts`) uses the same address check now.
+- Migration 048 extends `user_ai_keys` in place and moves the old rows over, Gemini first. Before it is applied the panel
+  shows one Gemini and one Anthropic key, as it did.
+- What changes for an account with `byo_keys` on: RADAR's free Gemini answers after its own keys, also when it has none
+  (an account without a key had no AI before), and the admin's own saved keys are used first.
+- Links to one section of Settings (`#gmail`, `#auto-vault`, `#ai-keys`) scroll to it. They arrived before the sections
+  were loaded.
+- The provider marks come from Lobe Icons (MIT, credited in `ProviderMark.tsx`).
+- Page tests: the invented Clerk starts fully now. It never did before, so every call of the page waited 6 s for a token.
+- Tests: 1016 unit tests, among them order, pins, 429 to the next key, keys switched off, the call to a custom server,
+  every blocked address range and that no route returns a key; 8 new page tests (27 in all); all migrations, rollbacks
+  and database tests with RLS; extension e2e 32 pass; lint 0 errors; build OK. Pictures in `docs/screenshots/keys/`.

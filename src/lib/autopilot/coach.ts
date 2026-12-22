@@ -2,10 +2,10 @@
 // RADAR — COACH: everything around the application that decides whether it lands
 // ============================
 // Interview prep, mock interviews, follow-ups, the referral kit, offer negotiation, the upskill plan and the LinkedIn
-// rewrite. Each kind is one JSON reply from the same AI chain as OVERCLOCK (completeJson: AI_PROVIDER first, free tiers
-// before paid), checked with zod, built only from the resume, the profile and the posting. Answers are cached per user,
-// job and kind in coach_notes (migrations 015, 016); kinds that depend on what you type (a mock interview turn, the
-// offer you got) are never cached.
+// rewrite. Each kind is one JSON reply from the same AI chain as OVERCLOCK (completeJson: your own keys first, then
+// RADAR's), checked with zod, built only from the resume, the profile and the posting. Answers are cached per user, job
+// and kind in coach_notes (migrations 015, 016); kinds that depend on what you type (a mock interview turn, the offer
+// you got) are never cached.
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -128,7 +128,7 @@ const jsonRule = (kind: CoachKind) =>
 
 /** One coach reply for the given context, checked against its schema. */
 export async function coach(kind: CoachKind, context: string): Promise<{ output: unknown; model: string }> {
-  const { text, model } = await completeJson(SYSTEM[kind] + jsonRule(kind), context);
+  const { text, model } = await completeJson(SYSTEM[kind] + jsonRule(kind), context, { schema: SCHEMA[kind] });
   const parsed = SCHEMA[kind].safeParse(parseJsonReply(text));
   if (!parsed.success) throw new TailorError('The AI returned an incomplete answer. Try again.', 502);
   return { output: parsed.data, model };

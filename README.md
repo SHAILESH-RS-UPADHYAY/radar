@@ -156,7 +156,13 @@ ANTHROPIC_API_KEY=…           # optional ANTHROPIC_MODEL (default claude-opus-
 XAI_API_KEY=…                 # optional XAI_MODEL       (default grok-4.7)
 ```
 
-→ `src/lib/ai/tailor.ts` · `src/lib/autopilot/overclock.ts`. Auto-OVERCLOCK runs daily under the cap you set in Preferences.
+With `byo_keys` in `RADAR_FLAGS`, every account can add its own keys under Settings › AI keys: Groq, Google Gemini,
+OpenRouter, Anthropic, OpenAI, Mistral, DeepSeek, Together AI, Cerebras, xAI, or any server with an OpenAI-style API
+behind a public https address. RADAR asks them in the account's own order and moves on when one is out of quota, busy or
+too slow; the server's free Gemini key comes last. Keys are sealed with AES-256-GCM (`RADAR_KEY_ENC_KEY`).
+
+→ `src/lib/ai/route.ts` · `src/lib/ai/tailor.ts` · `src/lib/autopilot/overclock.ts`. Auto-OVERCLOCK runs daily under the
+cap you set in Preferences.
 
 ---
 
@@ -308,7 +314,8 @@ src/
     discovery/              polite crawler, StartupMap, ATS detection, imports, orchestrator
     scraper/                ATS + board adapters, seeds, htmlToText, skills
     pipeline/               scrape, match, verify, cron auth
-    ai/                     embeddings, matcher, tailoring (Anthropic · Gemini · Grok)
+    ai/                     embeddings, matcher, tailoring, whose AI key answers first (route.ts, providers.ts)
+    net/                    requests to addresses a person typed: public https only
     apply/                  read a posting's form, answer it, the fill packet, the RADAR FILL bookmark
     extension.ts            the page side of the RADAR · Auto-Fill extension
     jd.ts                   job description → coloured terminal lines

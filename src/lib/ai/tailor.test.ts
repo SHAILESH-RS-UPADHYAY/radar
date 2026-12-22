@@ -11,7 +11,6 @@ import { embedText, fetchJobVector } from '@/lib/ai/embeddings';
 import { SIM_CEIL, SIM_FLOOR } from '@/lib/ai/matcher';
 import {
   aiEngine,
-  aiProviders,
   completeJson,
   cosine,
   parseJsonReply,
@@ -21,6 +20,7 @@ import {
   TailorError,
   type TailoredResume,
 } from './tailor';
+import { engines } from './route';
 
 const r: TailoredResume = {
   name: 'Asha Rao',
@@ -134,18 +134,19 @@ describe('AI providers (Anthropic · Gemini · Grok)', () => {
   });
 
   it('orders providers: AI_PROVIDER first, then any other with a key', () => {
+    const order = () => engines().map((e) => e.provider);
     vi.stubEnv('ANTHROPIC_API_KEY', '');
     vi.stubEnv('GROQ_API_KEY', '');
     vi.stubEnv('GEMINI_MODEL', '');
     vi.stubEnv('GEMINI_API_KEY', 'g');
     vi.stubEnv('XAI_API_KEY', 'x');
     vi.stubEnv('AI_PROVIDER', 'grok');
-    expect(aiProviders()).toEqual(['grok', 'gemini']);
+    expect(order()).toEqual(['xai', 'gemini']);
     vi.stubEnv('AI_PROVIDER', '');
-    expect(aiProviders()).toEqual(['gemini', 'grok']);
+    expect(order()).toEqual(['gemini', 'xai']);
     expect(aiEngine()).toMatchObject({ provider: 'gemini', model: 'gemini-3.8-flash' });
     vi.stubEnv('GROQ_API_KEY', 'q');
-    expect(aiProviders()).toEqual(['gemini', 'groq', 'grok']);
+    expect(order()).toEqual(['gemini', 'groq', 'xai']);
   });
 
   it('reads fenced or wrapped JSON and turns anything else into a retryable error', () => {
@@ -201,7 +202,7 @@ describe('AI providers (Anthropic · Gemini · Grok)', () => {
         : reply(200, grok(JSON.stringify(output))),
     );
     const second = await planTailoring(r, profile, job);
-    expect(second.model).toBe('grok:grok-4.7');
+    expect(second.model).toBe('xai:grok-4.7');
     expect(second.plan.gaps[0].requirement).toBe('Kubernetes');
   });
 
@@ -321,7 +322,7 @@ describe('AI providers (Anthropic · Gemini · Grok)', () => {
       String(url).includes('groq') ? reply(429, { error: { message: 'rate limit' } }) : reply(200, grok('{"ok":true}')),
     );
     vi.stubGlobal('fetch', fetchMock);
-    expect((await completeJson('s', 'u')).model).toBe('grok:grok-4.7');
+    expect((await completeJson('s', 'u')).model).toBe('xai:grok-4.7');
     fetchMock.mockClear();
     await completeJson('s', 'u');
     expect(String(fetchMock.mock.calls[0][0])).toContain('api.x.ai'); // Groq waits its turn

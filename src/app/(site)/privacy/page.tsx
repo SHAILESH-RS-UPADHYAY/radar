@@ -116,7 +116,7 @@ export default function PrivacyPage() {
             items={[
               [
                 'YOUR AI KEYS',
-                'A Gemini or Anthropic key you add is checked once with the provider, stored encrypted, and shown back only as its last 4 characters. Delete it in Settings at any time.',
+                'An AI key you add is checked once with its provider, stored encrypted, and shown back only as its last 4 characters. When that provider writes for you, it gets your resume, your profile and the job posting; a server of your own gets the same. Delete a key in Settings at any time.',
               ],
               [
                 'REMEMBERED ANSWERS',

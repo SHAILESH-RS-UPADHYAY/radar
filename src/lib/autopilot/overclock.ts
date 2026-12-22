@@ -24,6 +24,7 @@ import { applyPlan, unmatched } from '@/lib/resume/master';
 import { lineCounter } from '@/lib/resume/pdf';
 import { extractSkills } from '@/lib/scraper/utils';
 import { guardPosting } from '@/lib/vault/posting-guard';
+import { withAccount } from '@/lib/ai/route';
 import { OVERCLOCK_MIN } from '@/components/dashboard/types';
 import { appliedTo, loadApplied } from '@/lib/apply/applied';
 import { maxYears } from '@/lib/discovery/max-years';
@@ -335,17 +336,23 @@ export async function autoOverclockAll(supabase: SupabaseClient, deadline: numbe
       if (left <= 0) break;
       if (Date.now() > deadline - TAILOR_BUDGET_MS) return summary;
       try {
-        const { movedToVault } = await overclockMatch(supabase, user.id, m.id);
+        const { movedToVault } = await withAccount(
+          supabase,
+          user.id,
+          () => overclockMatch(supabase, user.id, m.id),
+          'tailor',
+        );
         summary.tailored += 1;
         if (movedToVault) summary.movedToVault += 1;
         left -= 1;
       } catch (err) {
         const status = err instanceof TailorError || err instanceof OverclockError ? err.status : 500;
         console.warn('[AUTO-OVERCLOCK]', user.id, m.id, status, err instanceof Error ? err.message : err);
-        // Not configured or rate limited: no point trying more jobs this run.
+        // No key that works, or every limit used up: nothing more for this user today. The next one may have keys of
+        // their own.
         if (status === 503 || status === 429) {
           summary.stopped = err instanceof Error ? err.message : String(err);
-          return summary;
+          break;
         }
         if (status === 400) break; // this user has no resume
       }

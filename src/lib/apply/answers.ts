@@ -1918,6 +1918,7 @@ export async function answerForm(
     notes.map((f, i) =>
       ai(NOTE_SYSTEM, `${user}\n\n<note>\nBOX: ${f.label}\nHOW TO OPEN: ${noteStyle(job, i).opening}\n</note>`, {
         deadline: ctx.deadline - 60_000,
+        schema: Note,
       })
         .then((r) => Note.parse(JSON.parse(unfence(r.text))).note.trim())
         .catch((e) => {
@@ -1929,7 +1930,7 @@ export async function answerForm(
   // The letter is drafted while the questions are answered. A letter that fails leaves its field to you.
   const letterDraft =
     cover.length && !own
-      ? ai(COVER_SYSTEM, user, { deadline: ctx.deadline - 60_000 })
+      ? ai(COVER_SYSTEM, user, { deadline: ctx.deadline - 60_000, task: 'tailor', schema: Letter })
           .then((r) => Letter.parse(JSON.parse(unfence(r.text))).letter.trim())
           // Under 120 words is a note, not a letter: the field stays yours.
           .then((t) => {
@@ -1945,7 +1946,10 @@ export async function answerForm(
   try {
     // Busy models are retried until a minute before the deadline, which leaves the humanize loop a round.
     const { text, model } = ask.length
-      ? await ai(isOwner(c) ? SYSTEM + OWNER_RULES : SYSTEM, user, { deadline: ctx.deadline - 60_000 })
+      ? await ai(isOwner(c) ? SYSTEM + OWNER_RULES : SYSTEM, user, {
+          deadline: ctx.deadline - 60_000,
+          schema: Answers,
+        })
       : { text: '{"answers":[]}', model: null };
     const parsed = Answers.safeParse(JSON.parse(unfence(text)));
     if (!parsed.success)

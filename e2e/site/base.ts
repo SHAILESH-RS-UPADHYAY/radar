@@ -24,7 +24,7 @@ export const test = base.extend<{ api: Record<string, unknown> }>({
       if (pathname in api) return route.fulfill({ json: api[pathname] });
       return route.fulfill({ status: 404, json: { error: 'Not in this test' } });
     });
-    // Clerk's own script never loads: with a loaded window.Clerk in place, its React part uses that one.
+    // Clerk's own scripts never load: with a window.Clerk in place, its React part uses that one.
     await page.addInitScript(() => {
       // The first-visit tour would cover the dashboard.
       localStorage.setItem('radar:tour-seen:user_e2e', '1');
@@ -37,21 +37,36 @@ export const test = base.extend<{ api: Record<string, unknown> }>({
         lastActiveToken: { jwt: { claims: {} } },
       };
       const now = { client: { sessions: [session] }, session, user, organization: null };
+      // Who waits for Clerk to be ready: until it says so, a session token takes its full 6 s to give up.
+      const waiting = new Set<(status: unknown) => void>();
       const clerk: Record<string, unknown> = {
         ...now,
         loaded: false,
         status: 'loading',
-        // The real one arrives as a script, after React has taken over the page.
+        // The real one takes a while. Ready before React has taken over the page, it would put its account button into a
+        // page the server drew without one.
         load: async () => {
           await new Promise((r) => setTimeout(r, 150));
+          await new Promise((r) => requestIdleCallback(r));
           Object.assign(clerk, { loaded: true, status: 'ready' });
+          waiting.forEach((tell) => tell('ready'));
         },
         addListener: (tell: (state: typeof now) => void) => (tell(now), () => {}),
+        on: (event: string, tell: (status: unknown) => void, how?: { notify?: boolean }) => {
+          if (event !== 'status') return;
+          waiting.add(tell);
+          if (how?.notify) tell(clerk.status);
+        },
+        off: (_: string, tell: (status: unknown) => void) => waiting.delete(tell),
       };
-      // Every other call (mountUserButton, openSignIn, on, off) does nothing.
-      (window as unknown as { Clerk: unknown }).Clerk = new Proxy(clerk, {
-        get: (t, k) =>
-          k in t ? t[k as string] : /^(mount|unmount|open|close|on$|off$)/.test(String(k)) ? () => {} : undefined,
+      Object.assign(window, {
+        // Every other call (mountUserButton, openSignIn) does nothing.
+        Clerk: new Proxy(clerk, {
+          get: (t, k) =>
+            k in t ? t[k as string] : /^(mount|unmount|open|close)/.test(String(k)) ? () => {} : undefined,
+        }),
+        // Clerk's second script, its components: Clerk does not start before this exists.
+        __internal_ClerkUICtor: class {},
       });
     });
     await run(page);

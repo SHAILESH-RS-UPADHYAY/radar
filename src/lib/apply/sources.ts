@@ -2,8 +2,9 @@
 // and your portfolio. LinkedIn is not read: it allows no automated visits, and shows a sign-in page to anyone else.
 
 import { lookup } from 'node:dns/promises';
-import { BlockList, isIP } from 'node:net';
+import { isIP } from 'node:net';
 import { githubUser, type GithubRepo } from '@/lib/integrations/github';
+import { publicAddress } from '@/lib/net/public';
 import { JOB_SPECIFIC, learnKey } from '@/lib/validate';
 import { aiTrap, FOLLOW_UP, isPayQ, NEVER_NAME, PERSONAL, START_QUESTION, YES_NO_QUESTION, YOUR_CALL } from './answers';
 import type { FilledField } from './answers';
@@ -12,41 +13,15 @@ const DAY = 86_400_000;
 const MAX_TEXT = 6000;
 const MAX_BYTES = 2_000_000;
 
-// The portfolio address is typed by a user and fetched by the server: never one inside the server's own network.
-const inside = new BlockList();
-for (const [net, bits] of [
-  ['0.0.0.0', 8],
-  ['10.0.0.0', 8],
-  ['100.64.0.0', 10],
-  ['127.0.0.0', 8],
-  ['169.254.0.0', 16],
-  ['172.16.0.0', 12],
-  ['192.168.0.0', 16],
-  ['224.0.0.0', 3],
-] as const)
-  inside.addSubnet(net, bits, 'ipv4');
-// IPv6: unspecified, loopback, unique local, link-local, multicast, and IPv4-mapped (checked as the IPv4 it maps).
-for (const [net, bits] of [
-  ['::', 128],
-  ['::1', 128],
-  ['fc00::', 7],
-  ['fe80::', 10],
-  ['ff00::', 8],
-] as const)
-  inside.addSubnet(net, bits, 'ipv6');
-
-const internal = ({ address, family }: { address: string; family: number }) => {
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address);
-  if (mapped) return inside.check(mapped[1], 'ipv4');
-  return family === 6 ? inside.check(address, 'ipv6') : inside.check(address, 'ipv4');
-};
-
-/** A public https address: every address its name resolves to (IPv4 and IPv6) is outside the server's network. */
+/**
+ * The portfolio address is typed by a user and fetched by the server, so it must be public: https, and every address
+ * its name resolves to (IPv4 and IPv6) is outside the server's own network.
+ */
 export async function isPublic(url: string, resolve: typeof lookup = lookup): Promise<boolean> {
   const { protocol, hostname, port } = new URL(url);
   if (protocol !== 'https:' || port || isIP(hostname.replace(/^\[|\]$/g, ''))) return false;
   const found = await resolve(hostname, { all: true }).catch(() => []);
-  return found.length > 0 && !found.some(internal);
+  return found.length > 0 && found.every((f) => publicAddress(f.address));
 }
 
 async function read(url: string): Promise<string> {

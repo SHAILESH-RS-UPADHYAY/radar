@@ -40,8 +40,11 @@ for f in $(ls -r supabase/migrations/*.sql); do
   sed -n '/^-- ROLLBACK/,$p' "$f" | tail -n +2 | sed -E 's/^-- ?//' | sql >/dev/null || { echo "FAILED rollback of $f"; exit 1; }
   echo "rolled back $(basename "$f")"
 done
+# supabase/tests/before/<file> holds rows from before that migration; the test of the same name checks them after it.
 for f in supabase/migrations/*.sql; do
   grep -q '^-- ROLLBACK' "$f" || continue
+  rows="supabase/tests/before/$(basename "$f")"
+  if [ -e "$rows" ]; then sql <"$rows" >/dev/null || { echo "FAILED rows $rows"; exit 1; }; fi
   apply "$f" || { echo "FAILED to apply $f again"; exit 1; }
   echo "applied again $(basename "$f")"
 done

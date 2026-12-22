@@ -12,6 +12,7 @@ import { keepResumeFile, useKeptResume } from '@/lib/apply/client';
 import type { SettingsProfile } from '@/types';
 import { RadarLogo } from '@/components/hud/RadarLogo';
 import { HudPanel, StatusLight } from '@/components/hud/Hud';
+import { SwitchTrack } from '@/components/hud/SwitchTrack';
 import { Toast, type Notice } from '@/components/hud/Toast';
 import { MAX_DREAM_COMPANIES, resumeProblem } from '@/lib/validate';
 import { useEscapeTo } from '@/lib/hooks/use-escape';
@@ -25,7 +26,7 @@ import { ResumeAuditView } from '@/components/settings/ResumeAuditView';
 import { ApplicationKitSection } from '@/components/settings/ApplicationKitSection';
 import { ExtensionAnswers } from '@/components/settings/ExtensionAnswers';
 import { JsearchSource } from '@/components/settings/JsearchSource';
-import { AiKeys } from '@/components/settings/AiKeys';
+import { AiKeys, useAiKeys } from '@/components/settings/AiKeys';
 import { PlanCard } from '@/components/settings/PlanCard';
 import { MyAnswers } from '@/components/settings/MyAnswers';
 import { ScanConsole, type ScanDone } from '@/components/dashboard/ScanConsole';
@@ -250,6 +251,7 @@ const INDEX = [
   ['identity', 'IDENTITY'],
   ['gmail', 'GMAIL_LINK'],
   ['targets', 'TARGETS'],
+  ['ai-keys', 'AI_KEYS'],
 ];
 
 export default function SettingsPage() {
@@ -290,6 +292,12 @@ export default function SettingsPage() {
   const inFlight = useRef(0);
   const fileRef = useRef<HTMLInputElement>(null);
   const closeNotice = useCallback(() => setNotice(null), []);
+  const aiKeys = useAiKeys(setNotice);
+  // A link to one section (/settings#gmail) opens the page before its sections are there.
+  const ready = !!profile && !!aiKeys.state;
+  useEffect(() => {
+    if (ready && location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+  }, [ready]);
   // Lets a failed save's RETRY button call the latest save without save referencing itself.
   const retryRef = useRef<(patch: Record<string, unknown>, label: string) => void>(() => {});
 
@@ -664,7 +672,7 @@ export default function SettingsPage() {
               >
                 <p className="mb-3 text-[10px] tracking-[0.35em] text-dim">{'// INDEX'}</p>
                 <ol className="space-y-2">
-                  {INDEX.map(([id, label], i) => (
+                  {INDEX.filter(([id]) => id !== 'ai-keys' || aiKeys.state?.available).map(([id, label], i) => (
                     <li key={id}>
                       <a
                         href={'#' + id}
@@ -908,21 +916,7 @@ export default function SettingsPage() {
                   className="flex w-full items-center justify-between gap-4 text-left"
                 >
                   <span className="text-sm text-ink">Save strong matches automatically</span>
-                  <span
-                    className={
-                      'relative h-6 w-11 shrink-0 border transition-colors ' +
-                      (profile.auto_vault ? 'border-phosphor bg-phosphor/20' : 'border-phosphor/25')
-                    }
-                  >
-                    <span
-                      className={
-                        'absolute top-0.5 h-4 w-4 transition-all ' +
-                        (profile.auto_vault
-                          ? 'left-[22px] bg-phosphor shadow-[0_0_8px_var(--color-phosphor)]'
-                          : 'left-0.5 bg-dim')
-                      }
-                    />
-                  </span>
+                  <SwitchTrack on={profile.auto_vault} />
                 </button>
                 <div className={'mt-6 ' + (profile.auto_vault ? '' : 'opacity-40')}>
                   <div className="flex justify-between font-mono text-[11px] tracking-[0.2em] text-dim">
@@ -992,21 +986,7 @@ export default function SettingsPage() {
                         call.
                       </span>
                     </span>
-                    <span
-                      className={
-                        'relative h-6 w-11 shrink-0 border transition-colors ' +
-                        (profile.auto_overclock ? 'border-phosphor bg-phosphor/20' : 'border-phosphor/25')
-                      }
-                    >
-                      <span
-                        className={
-                          'absolute top-0.5 h-4 w-4 transition-all ' +
-                          (profile.auto_overclock
-                            ? 'left-[22px] bg-phosphor shadow-[0_0_8px_var(--color-phosphor)]'
-                            : 'left-0.5 bg-dim')
-                        }
-                      />
-                    </span>
+                    <SwitchTrack on={!!profile.auto_overclock} />
                   </button>
                   {profile.auto_overclock === null ? (
                     <p className="mt-3 font-mono text-[10px] tracking-wider text-hud-amber">
@@ -1136,7 +1116,7 @@ export default function SettingsPage() {
               <TargetImport onNotice={setNotice} />
               <PlanCard onNotice={setNotice} />
               <JsearchSource onNotice={setNotice} />
-              <AiKeys onNotice={setNotice} />
+              <AiKeys desk={aiKeys} onNotice={setNotice} />
               <MyAnswers onNotice={setNotice} />
 
               <Link

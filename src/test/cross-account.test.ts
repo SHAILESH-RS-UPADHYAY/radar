@@ -27,6 +27,7 @@ const OWNED: Record<string, string> = {
   apply_queue: 'user_id',
   coach_notes: 'user_id',
   gmail_links: 'user_id',
+  user_ai_keys: 'user_id',
   user_sources: 'user_id',
   usage_daily: 'user_id',
   user_dream_companies: 'user_id',
@@ -78,6 +79,7 @@ function pinned(q: Recorded): string | null {
 beforeAll(() => {
   // Every feature on: a route behind a flag that is off answers before it reads anything, which proves nothing.
   vi.stubEnv('RADAR_FLAGS', 'all');
+  vi.stubEnv('RADAR_KEY_ENC_KEY', 'test-secret-0123456789abcdef');
   vi.stubGlobal(
     'fetch',
     vi.fn(async () => new Response('{}', { status: 503 })),

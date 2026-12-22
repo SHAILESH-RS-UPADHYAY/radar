@@ -5,7 +5,7 @@ Draft, owner to review. Tick each box on the server or in the browser; nothing h
 ## Before switching any flag on
 
 - [ ] Back up the database (Supabase dashboard → Database → Backups, or `pg_dump`).
-- [ ] Apply migrations 035 to 047 in order (see "Server steps" in `docs/radar-upgrade-log.md`). After each one:
+- [ ] Apply migrations 035 to 048 in order (see "Server steps" in `docs/radar-upgrade-log.md`). After each one:
       `NOTIFY pgrst, 'reload schema';` is already inside the file.
 - [ ] `curl -s https://radar-jobs.tech/api/health` shows `"ok": true` and the commit you expect in `"version"`.
 - [ ] Response headers on any page include `strict-transport-security`, `content-security-policy:
@@ -25,7 +25,8 @@ For each: switch it on, reload the page it touches, check it, watch `pm2 logs ra
 
 - [ ] `plans` → Settings shows CONFIG://00 · PLAN; /admin/users lists accounts.
 - [ ] `ai_feeds`, `more_sources`, `board_import`, `jsearch` → /admin/sources shows rows per provider after a run.
-- [ ] `byo_keys` → Settings > AI keys saves a key and shows its last 4 only.
+- [ ] `byo_keys` → Settings > AI keys (`/settings#ai-keys`) saves a key, shows its last 4 only, and keeps the order you
+      give the keys. An OVERCLOCK then moves "Last used" on the first one.
 - [ ] `answer_memory` → Settings > My answers lists your kit's answers once.
 - [ ] `scout` → Recon (internal name: scout): the dashboard shows ◎ RECON, /recon saves a search (old /scout links
       redirect there), with every filter once 045 is applied;

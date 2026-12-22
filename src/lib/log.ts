@@ -4,7 +4,7 @@ const SECRET_KEY = /(key|token|secret|password|authorization|cookie|refresh)/i;
 const SECRET_TEXT: [RegExp, string][] = [
   [/AIza[0-9A-Za-z_-]{20,}/g, 'AIza…'],
   [/sk-(ant-)?[0-9A-Za-z_-]{16,}/g, 'sk-…'],
-  [/gsk_[0-9A-Za-z]{16,}/g, 'gsk_…'],
+  [/\b(gsk_|xai-|csk-|tgp_v1_)[0-9A-Za-z_-]{16,}/g, '$1…'],
   [/\bBearer\s+[^\s"']+/gi, 'Bearer …'],
   [/ya29\.[0-9A-Za-z_-]+/g, 'ya29.…'],
   [/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '<email>'],

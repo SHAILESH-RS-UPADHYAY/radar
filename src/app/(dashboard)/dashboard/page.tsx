@@ -1949,7 +1949,11 @@ export default function DashboardPage() {
                 >
                   {engine === null && (
                     <p className="font-mono text-xs leading-relaxed text-hud-red">
-                      Set GROQ_API_KEY or GEMINI_API_KEY (both have free tiers) on the server to switch OVERCLOCK on.
+                      OVERCLOCK needs an AI key. Add one in{' '}
+                      <Link href="/settings#ai-keys" className="underline underline-offset-4 hover:text-white">
+                        Settings
+                      </Link>{' '}
+                      (Groq and Google Gemini have free ones), or set GEMINI_API_KEY on the server.
                     </p>
                   )}
                   {engine && <p className="font-mono text-[10px] tracking-[0.2em] text-dim">MODEL · {engine.model}</p>}

@@ -1,20 +1,34 @@
-// Whose key an AI call uses (flag `byo_keys`, migration 039). A route that runs AI for an account wraps the work in
-// withAccount: inside it, every call goes to that account's own key. Only the admin uses the server's keys: free
-// Gemini first, the paid Gemini key (GEMINI_PAID_API_KEY) when free answers 429, and Claude first for resume
-// tailoring. With the flag off, every call uses the server's keys as before.
+// Which AI a call goes to (flag `byo_keys`, migrations 039 and 048). A route that runs AI for an account wraps the work
+// in withAccount. Inside it every call tries the account's own keys first, in the order set in Settings > AI keys (a key
+// pinned to the call's task goes before the others), and then RADAR's: the free Gemini key for an account, the server's
+// whole chain for the admin (Claude first for resume tailoring, the paid Gemini key when the free one answers 429).
+// With the flag off, and outside an account, every call uses the server's chain.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { readEnv } from '@/lib/env';
 import { planOf } from '@/lib/plans';
-import { loadKeys } from './keys';
+import { loadKeys, type OwnKey } from './keys';
+import { keyName, PROVIDERS, type KeyProvider, type Task } from './providers';
 import { flagFor } from '@/lib/user-flags';
 
-export type KeyProvider = 'gemini' | 'anthropic';
+/** One key with what is needed to call it. */
+export interface Engine {
+  provider: KeyProvider;
+  /** What messages call it. */
+  name: string;
+  key: string;
+  /** null: the provider's default, which for Gemini is a chain of models. */
+  model: string | null;
+  /** The address of a custom server. */
+  base?: string;
+  /** The saved key's row. Unset for RADAR's own keys. */
+  own?: string;
+}
+
 interface Account {
   userId: string;
   admin: boolean;
-  keys: Partial<Record<KeyProvider, string>>;
-  /** Resume tailoring: the admin's run goes to Claude first. */
+  keys: OwnKey[];
   task?: 'tailor';
   /** Set once free Gemini answered 429 for the admin. */
   paid?: boolean;
@@ -33,37 +47,60 @@ export async function withAccount<T>(
   return store.run({ userId, admin: plan === 'admin', keys, task }, work);
 }
 
+/** A saved key, ready to be called. */
+export const engineOf = (k: OwnKey): Engine => ({
+  provider: k.provider,
+  name: keyName(k),
+  key: k.key,
+  model: k.model,
+  base: k.base_url ?? undefined,
+  own: k.id,
+});
+
 /** The account the current AI call runs for, if any. */
 export const currentAccount = () => store.getStore();
 
-const ENV: Record<string, string> = {
-  groq: 'GROQ_API_KEY',
-  gemini: 'GEMINI_API_KEY',
-  anthropic: 'ANTHROPIC_API_KEY',
-  grok: 'XAI_API_KEY',
-};
+/** RADAR's own keys and their model overrides, in the order they are tried. */
+const SERVER = {
+  gemini: ['GEMINI_API_KEY', 'GEMINI_MODEL'],
+  groq: ['GROQ_API_KEY', 'GROQ_MODEL'],
+  anthropic: ['ANTHROPIC_API_KEY', 'ANTHROPIC_MODEL'],
+  xai: ['XAI_API_KEY', 'XAI_MODEL'],
+} as const;
+type ServerProvider = keyof typeof SERVER;
+export const serverKeyName = (p: KeyProvider) => SERVER[p as ServerProvider]?.[0] ?? 'its key';
 
-/** The key for one provider in this call, or undefined when this account may not use it. */
-export function keyFor(provider: string): string | undefined {
+/** The server's engines this call may use: AI_PROVIDER first, then every other one whose key is set. */
+function serverEngines(): Engine[] {
   const a = store.getStore();
-  if (!a || a.admin) {
-    if (provider === 'gemini' && a?.paid)
-      return readEnv('GEMINI_PAID_API_KEY') || readEnv('GEMINI_API_KEY') || undefined;
-    return readEnv(ENV[provider]) || undefined;
+  let order = Object.keys(SERVER) as ServerProvider[];
+  const go = (p: ServerProvider) => (order = [p, ...order.filter((o) => o !== p)]);
+  if (a && !a.admin) order = ['gemini'];
+  else {
+    const chosen = readEnv('AI_PROVIDER')?.toLowerCase().replace('grok', 'xai');
+    if (chosen && chosen in SERVER) go(chosen as ServerProvider);
+    if (a?.task === 'tailor') go('anthropic');
   }
-  return a.keys[provider as KeyProvider];
+  return order.flatMap((provider) => {
+    const [keyEnv, modelEnv] = SERVER[provider];
+    const key = (provider === 'gemini' && a?.paid && readEnv('GEMINI_PAID_API_KEY')) || readEnv(keyEnv);
+    const model = readEnv(modelEnv) ?? (provider === 'anthropic' ? 'claude-opus-5' : null);
+    return key ? [{ provider, name: PROVIDERS[provider].name, key, model }] : [];
+  });
 }
 
-/** The admin's free Gemini answered 429: the rest of this call uses the paid key, when there is one. */
-export function switchToPaidGemini(): boolean {
-  const a = store.getStore();
-  if ((a && !a.admin) || a?.paid || !readEnv('GEMINI_PAID_API_KEY')) return false;
-  if (a) a.paid = true;
-  return !!a;
+/** What a call tries, in order: the account's own keys (the one pinned to the task first), then RADAR's. */
+export function engines(task: Task = store.getStore()?.task ?? 'quick'): Engine[] {
+  const pin = task === 'tailor' ? 'pin_tailor' : 'pin_quick';
+  const own = [...(store.getStore()?.keys ?? [])].sort((a, b) => Number(b[pin]) - Number(a[pin]));
+  return [...own.map(engineOf), ...serverEngines()];
 }
 
-/** Claude first for the admin's resume tailoring, when the server has an Anthropic key. */
-export const preferClaude = () => {
+/** The admin's free Gemini answered 429: the same engine on the paid key, now and for the rest of this run. */
+export function paidGemini(e: Engine): Engine | null {
   const a = store.getStore();
-  return !!a?.admin && a.task === 'tailor' && !!readEnv('ANTHROPIC_API_KEY');
-};
+  const key = readEnv('GEMINI_PAID_API_KEY');
+  if (e.own || !a?.admin || !key || e.key === key) return null;
+  a.paid = true;
+  return { ...e, key };
+}

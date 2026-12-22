@@ -232,7 +232,7 @@ export async function humanize(
       const { text } = await complete(
         VALIDATOR,
         `${opts.context}\n\n<answers>\n${JSON.stringify(answers)}\n</answers>`,
-        { deadline: opts.deadline },
+        { deadline: opts.deadline, schema: Review },
       );
       const review = Review.safeParse(JSON.parse(unfence(text)));
       if (review.success) {
@@ -260,7 +260,7 @@ export async function humanize(
       const { text } = await complete(
         FIXER,
         `${opts.context}\n\n<answers_to_fix>\n${JSON.stringify(flagged)}\n</answers_to_fix>`,
-        { deadline: opts.deadline },
+        { deadline: opts.deadline, schema: Rewrite },
       );
       const rewrite = Rewrite.safeParse(JSON.parse(unfence(text)));
       if (!rewrite.success) break;

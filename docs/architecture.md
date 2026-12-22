@@ -91,6 +91,24 @@ new ──save/auto-vault──▶ saved ──apply──▶ applied
 - **auto-vault gate**: a role the seniority rule marks down (5+ yrs below 4, 3–5 yrs below 2) never enters the Vault
   by itself, however high it scores
 
+## AI calls
+
+Every call that writes (form answers, OVERCLOCK, coach notes, Recon, cover letters, the HUMANIZE passes) goes through
+`completeJson()` in `src/lib/ai/tailor.ts`.
+
+1. `withAccount()` (`src/lib/ai/route.ts`) loads the account's own keys from `user_ai_keys` when `byo_keys` is on.
+2. `engines(task)` puts them in the account's order, the key pinned to the task first, then RADAR's own: free Gemini for
+   an account, the server's whole chain for the admin.
+3. The first engine starts. The next one starts when it fails, or when it has said nothing for 20 seconds (60 for an own
+   key writing a resume or a letter). The first reply that fits the schema wins. A key that just failed goes last for a
+   minute.
+4. Each result is written under its key in Settings ("last used", "last error") and logged as `AI served` or `AI failed`
+   with provider, model and time, never the key.
+
+An address an account types for its own server goes through `publicRequest()` (`src/lib/net/public.ts`): https only, no
+private, local, link-local or metadata address, the resolved address checked again when the connection opens, no
+redirects, 2 MB and a time limit.
+
 ## Resilience
 
 - The Supabase client times out requests after 25 s and retries transient failures: connection failures for every

@@ -40,7 +40,9 @@ export function Modal({
     const me = Symbol('modal');
     stack.push(me);
     const previous = document.activeElement as HTMLElement | null;
-    panel.current?.focus();
+    // A box marked data-autofocus goes first, except on a touch screen, where the keyboard would cover the dialog.
+    const box = matchMedia('(pointer: fine)').matches && panel.current?.querySelector<HTMLElement>('[data-autofocus]');
+    (box || panel.current)?.focus();
     const overflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const onKey = (e: KeyboardEvent) => {
