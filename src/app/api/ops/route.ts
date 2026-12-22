@@ -11,6 +11,52 @@ export const dynamic = 'force-dynamic';
 
 const MAX_NOTES = 2000;
 
+// The posting behind an application RADAR read from Gmail: a mail gives a company and at most a role.
+const Details = z.object({
+  url: z.url({ protocol: /^https$/ }).max(2000),
+  title: z.string().trim().min(1).max(300),
+  company: z.string().trim().min(1).max(200),
+  location: z.string().trim().max(200).optional(),
+  description: z.string().trim().max(20000).optional(),
+});
+
+// PATCH { id, job: { url, title, company, location?, description? } } — fill in an application opened from your mail.
+// Only a job made from your own mail ('mail:' ids hold your user id): every other job row is shared.
+async function fillDetails(userId: string, id: string, input: unknown) {
+  const parsed = Details.safeParse(input);
+  if (!parsed.success)
+    return NextResponse.json(
+      { error: 'job must be { url (https), title, company, location?, description? }' },
+      { status: 400 },
+    );
+  const supabase = createServerClient();
+  const { data: match, error } = await supabase
+    .from('match_scores')
+    .select('job_id')
+    .eq('user_id', userId)
+    .eq('id', id)
+    .eq('status', 'applied')
+    .maybeSingle();
+  if (error) return serverError('API /ops', error);
+  if (!match) return NextResponse.json({ error: 'Application not found' }, { status: 404 });
+  const { data: job, error: jobError } = await supabase
+    .from('jobs')
+    .select('external_id')
+    .eq('id', match.job_id)
+    .maybeSingle();
+  if (jobError) return serverError('API /ops', jobError);
+  if (!job?.external_id?.startsWith('mail:'))
+    return NextResponse.json({ error: 'Only an application read from Gmail can be filled in' }, { status: 409 });
+
+  const { url, company, ...rest } = parsed.data;
+  const { error: saveError } = await supabase
+    .from('jobs')
+    .update({ ...rest, employer: company, apply_url: url })
+    .eq('id', match.job_id);
+  if (saveError) return serverError('API /ops', saveError);
+  return NextResponse.json({ id, filled: true });
+}
+
 // PATCH { id, stage?, notes? } — move an application through C2 · OPS or annotate it.
 export async function PATCH(req: NextRequest) {
   const { userId } = await auth();
@@ -19,6 +65,8 @@ export async function PATCH(req: NextRequest) {
   const body = await bodyOf(req, { id: z.string().max(64), stage: z.string().max(40), notes: z.string().max(20000) });
   if (!body || !isUuid(body.id))
     return NextResponse.json({ error: 'Expected { id, stage?, notes? }' }, { status: 400 });
+
+  if (body.job !== undefined) return fillDetails(userId, body.id, body.job);
 
   const update: Record<string, unknown> = {};
   if (body.stage !== undefined) {
