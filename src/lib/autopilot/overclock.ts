@@ -95,6 +95,9 @@ export class OverclockError extends Error {
   }
 }
 
+/** Resumes being read right now: jobs tailored side by side for one account share the reading. */
+const reading = new Map<string, Promise<TailoredResume>>();
+
 /**
  * The user's master resume: the stored one while it still matches the resume text word for word, otherwise one
  * read from the text by the AI, checked word for word and stored. Throws a 400 when the AI cannot copy it exactly.
@@ -107,21 +110,35 @@ export async function masterResume(
   const { data } = await supabase.from('user_profiles').select('master_resume').eq('id', userId).maybeSingle();
   const stored = Resume.safeParse(data?.master_resume);
   if (stored.success && !unmatched(stored.data, resumeText).length) return stored.data;
-  const read = await structureResume(resumeText);
-  const missing = unmatched(read, resumeText);
-  if (missing.length) {
-    console.warn('[OVERCLOCK] the resume read back differently:', missing.slice(0, 3));
-    throw new OverclockError(
-      'RADAR could not copy your resume word for word, so it will not tailor it. Upload a text-based PDF in Preferences.',
-      400,
-    );
-  }
-  await supabase.from('user_profiles').update({ master_resume: read }).eq('id', userId);
+  const key = userId + '\n' + resumeText;
+  const running = reading.get(key);
+  if (running) return running;
+  const read = readResume(supabase, userId, resumeText).finally(() => reading.delete(key));
+  reading.set(key, read);
   return read;
 }
 
+async function readResume(supabase: SupabaseClient, userId: string, resumeText: string): Promise<TailoredResume> {
+  // A word off can be one bad reply. The same twice is the resume.
+  for (let attempt = 0; ; attempt++) {
+    const read = await structureResume(resumeText);
+    const missing = unmatched(read, resumeText);
+    if (!missing.length) {
+      await supabase.from('user_profiles').update({ master_resume: read }).eq('id', userId);
+      return read;
+    }
+    console.warn('[OVERCLOCK] the resume read back differently:', missing.slice(0, 3));
+    if (attempt)
+      throw new OverclockError(
+        'RADAR could not copy your resume word for word, so it will not tailor it. Upload a text-based PDF in Preferences.',
+        400,
+      );
+  }
+}
+
 /**
- * Tailor the resume for one of the user's matches. Returns the cached version unless `force`.
+ * Tailor the resume for one of the user's matches. Returns the cached version unless `force`. A cover letter that could
+ * not be written leaves `cover_letter` empty and the rest as it is.
  * With `scoreLater` it returns as soon as the resume and the letter are saved and adds the projected score afterwards:
  * the free embedding quota can hold that number back for a minute or more.
  * Throws OverclockError / TailorError (both carry an HTTP status).
@@ -137,9 +154,7 @@ export async function overclockMatch(
   const ms: Record<string, number> = {};
   const timed = async <T>(step: string, work: Promise<T>) => {
     const from = performance.now();
-    const done = await work;
-    ms[step] = Math.round(performance.now() - from);
-    return done;
+    return work.finally(() => (ms[step] = Math.round(performance.now() - from)));
   };
   const { data: match, error: matchErr } = await supabase
     .from('match_scores')
@@ -199,10 +214,16 @@ export async function overclockMatch(
     { ...job, company: employer },
     extra?.portfolio ? toPortfolio(extra.portfolio) : null,
   );
-  // Neither needs the other, so neither waits for the other.
+  const facts = [profile.resume_text, ...(profile.skills || []), (profile.experience_years ?? 0) + ' years'].join('\n');
+  // Neither needs the other, so neither waits for the other, and a letter that failed does not cost the resume. With
+  // `force` it does: the version it would replace has its letter.
   const [{ plan, model }, letter] = await Promise.all([
     timed('plan', planTailoring(input)),
-    timed('letter', writeLetter(input, employer)),
+    timed('letter', writeLetter(input, { company: employer, title: job.title, facts })).catch((err) => {
+      if (force) throw err;
+      log('warn', 'OVERCLOCK', 'no letter', { error: (err as Error).message });
+      return '';
+    }),
   ]);
   // A swap or an added skill may not push a line onto a new one: the page is full.
   const count = await lineCounter(master);
@@ -246,6 +267,7 @@ export async function overclockMatch(
     ats: atsCoverage(tailoredText, [...(job.skills || []), ...extractSkills(job.description || '')]),
     flagged: guardPosting(job.description).flagged,
   };
+  // One made meanwhile (INFILTRATE next to the Recon worker) stays unless you asked for a new one: it may have gone out.
   const { data: saved, error } = await supabase
     .from('tailored_resumes')
     .upsert(
@@ -259,14 +281,23 @@ export async function overclockMatch(
         model,
         created_at: new Date().toISOString(),
       },
-      { onConflict: 'user_id,job_id' },
+      { onConflict: 'user_id,job_id', ignoreDuplicates: !force },
     )
     .select(TAILORED_COLUMNS)
-    .single();
+    .maybeSingle();
   if (isSchemaMissing(error)) throw new OverclockError(MIGRATION_HINT, 503);
   if (error) throw new OverclockError(error.message, 500);
+  const { data: row, error: rowError } = saved
+    ? { data: saved, error: null }
+    : await supabase
+        .from('tailored_resumes')
+        .select(TAILORED_COLUMNS)
+        .eq('user_id', userId)
+        .eq('job_id', job.id)
+        .single();
+  if (rowError) throw new OverclockError(rowError.message, 500);
   log('info', 'OVERCLOCK', 'tailored', { model, ms: { ...ms, total: Math.round(performance.now() - started) } });
-  if (scoreLater)
+  if (scoreLater && saved)
     void project()
       .then(async (score) => {
         if (score === null) return;
@@ -291,7 +322,7 @@ export async function overclockMatch(
       .select('id');
     movedToVault = !!moved?.length;
   }
-  return { view: toView(saved), movedToVault };
+  return { view: toView(row), movedToVault };
 }
 
 // One tailoring (AI call + projection) can take well over a minute; never start one that cannot finish.

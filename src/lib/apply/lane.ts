@@ -57,8 +57,13 @@ export function applyLane(job: Parameters<typeof applyUrl>[0]): { lane: Lane; vi
 /** Applying there needs an account (Workday, job boards): kept out of GHOST and tagged LOGIN NEEDED on its card. */
 export const needsLogin = (job: Parameters<typeof applyUrl>[0]) => ['WORKDAY', 'BOARD'].includes(applyLane(job).via);
 
-// Query parameters that name the posting itself (Greenhouse embed token, ?gh_jid=, Indeed jk…); the rest is tracking.
-const ID_PARAMS = ['for', 'token', 'gh_jid', 'jk', 'vjk', 'id', 'jobid', 'job_id', 'currentjobid'];
+// Query parameters that name the posting itself (Greenhouse embed token, ?gh_jid= and ?ashby_jid= on a company's own
+// page, Indeed jk, Taleo and Paycom job, UKG opportunityId, SuccessFactors…); the rest is tracking. One missing here
+// makes every job of that site look like the same posting.
+const ID_PARAMS = [
+  ...['for', 'token', 'gh_jid', 'ashby_jid', 'jk', 'vjk', 'id', 'job', 'jobid', 'job_id', 'currentjobid'],
+  ...['opportunityid', 'career_job_req_id'],
+];
 
 /**
  * One posting however it is linked: host + path without a trailing slash or "/apply" step, plus the query parameters

@@ -13,6 +13,8 @@ const job = (over: Partial<Candidate['jobs']> = {}): Candidate['jobs'] => ({
   posted_at: new Date(NOW - 2 * DAY).toISOString(),
   employer: 'Acme',
   companies: null,
+  external_id: '7',
+  apply_url: '',
   experience_required: null,
   salary_min: null,
   salary_max: null,

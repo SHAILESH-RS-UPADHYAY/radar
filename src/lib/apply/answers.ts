@@ -8,7 +8,7 @@
 // neither is anything your materials do not say: those stay empty for you to decide.
 
 import { z } from 'zod';
-import { completeJson, Prose, unfence } from '@/lib/ai/tailor';
+import { completeJson, parseJsonReply, Prose } from '@/lib/ai/tailor';
 import type { FormField } from './form';
 import type { ApplicationKit } from '@/types';
 import { CURRENT_PAY, JOB_SPECIFIC, learnKey, yearlyLakhs } from '@/lib/validate';
@@ -1375,9 +1375,12 @@ export function dropInventedScene(text: string): string {
  */
 const CLOUD =
   /\b(AWS|ECS|EKS|RDS|S3|Lambda|Bedrock|SageMaker|Step Functions|DynamoDB|CloudFormation|GCP|BigQuery|Azure|Kubernetes|Terraform|Kafka|Spark|Airflow|Snowflake|Databricks|Angular|Svelte|Java|Rust|Scala|Kotlin|C\+\+|C#|Django|Flask|MongoDB|Cassandra|Elasticsearch|Redis|RabbitMQ|GraphQL|PgBouncer|connection pooling|confidence scores?|permission[- ]scoped|scoped by user permissions|led the development|led a team|team lead)\b/gi;
-export function dropUnsupportedFigures(text: string, sources: string): string {
+export const dropUnsupportedFigures = (text: string, sources: string) => figureCheck(sources)(text);
+/** The same for many texts and one set of materials, which is read once. */
+export function figureCheck(sources: string): (text: string) => string {
   const known = new Set(sources.match(/\d+(?:\.\d+)?/g) || []);
-  return (
+  const said = sources.toLowerCase();
+  return (text) =>
     text
       // "a.m." and "p.m." do not end a sentence, and a time of day ("9:00 a.m.", echoed from the question) is not a
       // claimed figure: the cut left "m. m." in front of an answer (Multiplica, 2026-12-09).
@@ -1386,11 +1389,10 @@ export function dropUnsupportedFigures(text: string, sources: string): string {
         const nums = s.replace(/\b\d{1,2}:\d{2}\b/g, '').match(/\d+(?:\.\d+)?/g) || [];
         // So does a cloud service your materials never name: "ECS, RDS and S3 in production" (TribalScale, 2026-12-09).
         const tech = s.match(CLOUD) || [];
-        if (tech.some((x) => !sources.toLowerCase().includes(x.toLowerCase()))) return '';
+        if (tech.some((x) => !said.includes(x.toLowerCase()))) return '';
         return nums.every((n) => known.has(n)) ? s : '';
       })
-      .trim()
-  );
+      .trim();
 }
 
 /**
@@ -1920,7 +1922,7 @@ export async function answerForm(
         deadline: ctx.deadline - 60_000,
         schema: Note,
       })
-        .then((r) => Note.parse(JSON.parse(unfence(r.text))).note.trim())
+        .then((r) => Note.parse(parseJsonReply(r.text)).note.trim())
         .catch((e) => {
           console.error('[NOTE] no note:', e instanceof Error ? e.message : e);
           return '';
@@ -1931,7 +1933,7 @@ export async function answerForm(
   const letterDraft =
     cover.length && !own
       ? ai(COVER_SYSTEM, user, { deadline: ctx.deadline - 60_000, task: 'tailor', schema: Letter })
-          .then((r) => Letter.parse(JSON.parse(unfence(r.text))).letter.trim())
+          .then((r) => Letter.parse(parseJsonReply(r.text)).letter.trim())
           // Under 120 words is a note, not a letter: the field stays yours.
           .then((t) => {
             if (t.split(/\s+/).length >= 120) return t;
@@ -1951,7 +1953,7 @@ export async function answerForm(
           schema: Answers,
         })
       : { text: '{"answers":[]}', model: null };
-    const parsed = Answers.safeParse(JSON.parse(unfence(text)));
+    const parsed = Answers.safeParse(parseJsonReply(text));
     if (!parsed.success)
       return {
         fields: filled,

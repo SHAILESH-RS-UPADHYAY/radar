@@ -43,6 +43,9 @@ const row = (id: string, over = {}) => ({
   ...over,
 });
 const busy = () => new TailorError('Groq is rate limited.', 429);
+/** What a tailoring gives back, as far as the queue looks at it. */
+const done = (cover_letter = 'I would like to work on this.') =>
+  ({ view: { cover_letter }, movedToVault: false }) as never;
 
 describe('the queue behind a Yes in Recon', () => {
   it('tries again after a busy AI, and not when that cannot help', () => {
@@ -65,13 +68,24 @@ describe('the queue behind a Yes in Recon', () => {
     const db = queue(rows);
     vi.mocked(overclockMatch).mockImplementation(async () => {
       expect(rows[0].tailor_state).toBe('running');
-      return {} as never;
+      return done();
     });
     const { jobs } = await claim(db, 1);
     await tailorYes(db, jobs[0]);
     expect(rows[0]).toMatchObject({ tailor_state: 'ready', tailor_error: null });
     // The projected score, which can wait for the embedding quota, does not hold the card back.
     expect(overclockMatch).toHaveBeenCalledWith(db, 'ua', 'm-a', { scoreLater: true });
+  });
+
+  it('is ready without its letter too, and says that it is missing', async () => {
+    const rows = [row('a')];
+    const db = queue(rows);
+    vi.mocked(overclockMatch).mockResolvedValue(done(''));
+    await tailorYes(db, (await claim(db, 1)).jobs[0]);
+    expect(rows[0]).toMatchObject({
+      tailor_state: 'ready',
+      tailor_error: 'The cover letter could not be written this time',
+    });
   });
 
   it('goes back in line after a failed AI call, then shows the error once the tries are used up', async () => {
@@ -106,7 +120,7 @@ describe('the queue behind a Yes in Recon', () => {
       most = Math.max(most, ++now);
       await new Promise((r) => setTimeout(r, 3));
       now--;
-      return {} as never;
+      return done();
     });
     await workYes(queue(rows), {
       stopped: () => rows.every((r) => r.tailor_state === 'ready'),
@@ -115,6 +129,21 @@ describe('the queue behind a Yes in Recon', () => {
     });
     expect([most, overclockMatch]).toEqual([2, expect.objectContaining({})]);
     expect(overclockMatch).toHaveBeenCalledTimes(5);
+  });
+
+  it('takes no job until what the last worker left is back in the queue', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const naps: number[] = [];
+    let fail = 2;
+    // A worker that took one first would find it running, and free it for a second one to do again.
+    const { db, log } = fakeDb((q) => {
+      const release = q.calls.some((c) => c[0] === 'eq' && c[2] === 'running');
+      return release && fail-- > 0 ? { error: { code: '57014', message: 'timeout' } } : { data: [] };
+    });
+    await workYes(db, { stopped: () => naps.length > 3, nap: async (ms) => void naps.push(ms) });
+    expect(naps).toEqual([30_000, 30_000, 2_000, 2_000]);
+    expect(log.map((q) => q.calls[0][0])).toEqual(['update', 'update', 'update', 'select', 'select']);
+    warn.mockRestore();
   });
 
   it('waits quietly before migration 049', async () => {

@@ -20,7 +20,7 @@ import {
 } from 'react';
 import Link from 'next/link';
 import { timeAgo } from '@/components/dashboard/types';
-import { tellOtherTabs, useHack } from '@/components/dashboard/use-hack';
+import { SYNC_CHANNEL, tellOtherTabs, useHack } from '@/components/dashboard/use-hack';
 import { Toast, type Notice } from '@/components/hud/Toast';
 import { useApi } from '@/lib/hooks/use-api';
 import { DROPS, dropWords, type Drop } from '@/lib/scout/search';
@@ -243,7 +243,9 @@ function Job({
               </span>
             )}
           </p>
-          <h2 id="rc-title">{job.title}</h2>
+          <h2 id="rc-title" tabIndex={-1}>
+            {job.title}
+          </h2>
           <p className="rc-place">
             {place(job)}
             {posted && ' · ' + posted}
@@ -307,10 +309,14 @@ export function ReconInbox({
   const closeNotice = useCallback(() => setNotice(null), []);
   /** Yeses on their way to the server: a list read meanwhile does not know them yet. */
   const sending = useRef(new Set<string>());
-  /** Counts your changes to the yes list, so a read that began before one is not taken for news. */
+  /** Counts what you decided and what the worker finished, so a read that began before is not taken for news. */
   const moves = useRef(0);
+  /** Looks at the yes list asked for since the one on its way began. */
+  const looks = useRef(0);
   const [details, setDetails] = useState<Record<string, JobDetail | null>>({});
   const asked = useRef(new Set<string>());
+  /** A button under the job was pressed: it may leave the page, with the keyboard's focus on it. */
+  const pressed = useRef(false);
   const list = useRef<HTMLDivElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const panel = useRef<HTMLElement>(null);
@@ -327,9 +333,9 @@ export function ReconInbox({
     const known = new Set(list.map((i) => i.id));
     for (const item of list) {
       const was = before.get(item.id);
+      if (was && was.tailor_state !== item.tailor_state) moves.current++;
       if (!was || !inWork(was) || inWork(item)) continue;
       const what = `${item.match_scores.jobs.title} at ${company(item)}`;
-      const hack = hackRef.current;
       const ready = item.tailor_state === 'ready';
       if (ready) setAdded((n) => n + 1);
       const text = ready ? `Ready to apply: ${what}.` : `Not tailored: ${what}. ${item.tailor_error || ''}`;
@@ -340,7 +346,9 @@ export function ReconInbox({
         setNotice({
           tone: ready ? 'ok' : 'alert',
           text,
-          action: ready && hack ? { label: '↯ HACK', run: () => hack(item.match_id) } : undefined,
+          // Looked up when it is pressed: the one from here does not know yet that the job is ready.
+          action:
+            ready && hackRef.current ? { label: '↯ HACK', run: () => hackRef.current?.(item.match_id) } : undefined,
         });
     }
     setYes([
@@ -348,17 +356,29 @@ export function ReconInbox({
       ...list.map((i) => ({ ...i, no: before.get(i.id)?.no ?? 0 })),
     ]);
   }, []);
+  /** One look at a time, so an older answer never lands on a newer one. Asked again meanwhile, it looks once more. */
   const watch = useCallback(async () => {
-    const since = moves.current;
-    const r = await api('/api/scout/inbox?yes=1').catch(() => null);
-    const inbox = r?.ok ? await r.json().catch(() => null) : null;
-    // A read that failed changes nothing: the next one comes in a moment.
-    if (inbox?.available && since === moves.current) takeYes(inbox.yes);
+    if (looks.current++) return;
+    let seen;
+    do {
+      seen = looks.current;
+      const since = moves.current;
+      const r = await api('/api/scout/inbox?yes=1').catch(() => null);
+      const inbox = r?.ok ? await r.json().catch(() => null) : null;
+      // A read that failed changes nothing: the next one comes in a moment.
+      if (inbox?.available && since === moves.current) takeYes(inbox.yes);
+    } while (looks.current !== seen);
+    looks.current = 0;
   }, [api, takeYes]);
 
   const load = useCallback(async () => {
-    const r = await api('/api/scout/inbox').catch(() => null);
-    const inbox = r?.ok ? await r.json().catch(() => null) : null;
+    let inbox, since;
+    // Something was decided or finished while it was read: that list is old, so it is read again.
+    do {
+      since = moves.current;
+      const r = await api('/api/scout/inbox').catch(() => null);
+      inbox = r?.ok ? await r.json().catch(() => null) : null;
+    } while (inbox && since !== moves.current);
     if (inbox && !inbox.available) return setTrouble('off');
     setTrouble(inbox ? null : 'failed');
     if (!inbox) return;
@@ -372,17 +392,23 @@ export function ReconInbox({
     void load();
   }, [load]);
 
-  // While something is being tailored the page looks again every few seconds, and on every return to its tab.
+  // While something is being tailored the page looks again every few seconds, and on every return to its tab or window
+  // and after a change in another RADAR tab: a job applied to there is not to be HACKed here.
   const working = (yes || []).some(inWork);
   const queue = !!yes;
   useEffect(() => {
     if (!queue) return;
     const look = () => document.visibilityState === 'visible' && void watch();
     const t = working ? setInterval(look, WATCH_MS) : undefined;
+    const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(SYNC_CHANNEL);
+    if (channel) channel.onmessage = () => void watch();
     document.addEventListener('visibilitychange', look);
+    window.addEventListener('focus', look);
     return () => {
       clearInterval(t);
+      channel?.close();
       document.removeEventListener('visibilitychange', look);
+      window.removeEventListener('focus', look);
     };
   }, [queue, working, watch]);
 
@@ -511,7 +537,7 @@ export function ReconInbox({
         },
       };
     },
-    // The server leaves a role you applied to out of the yes list, so there is none to find here.
+    // The server leaves a role you applied to out of the yes list, and HACK asks it again before a tab opens.
     twin: () => undefined,
     sentTo: (name) => (yes || []).find((i) => company(i) === name)?.sent ?? 0,
     setStatus: async (ids, to, tailoredId = null) => {
@@ -536,6 +562,7 @@ export function ReconInbox({
       setBusy(true);
       setNote(status === 'yes' ? 'Tailoring your resume and cover letter…' : '');
       const { r, out } = await patch({ id: item.id, status });
+      moves.current++;
       setBusy(false);
       const { title } = item.match_scores.jobs;
       // 409: closed or decided since the page was opened. Its card goes, and the note says why.
@@ -563,6 +590,8 @@ export function ReconInbox({
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (!job || (e.target as HTMLElement)?.closest('input, textarea, select')) return;
       const k = e.key.toLowerCase();
+      // A key held down repeats: that moves through the list, and decides on nothing.
+      if (e.repeat && k !== 'j' && k !== 'k') return;
       if (k === 'j' || k === 'k') {
         const i = Math.max(0, Math.min(cur + (k === 'j' ? 1 : -1), shown.length - 1));
         setAt({ id: shown[i].id, i });
@@ -577,6 +606,13 @@ export function ReconInbox({
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
   }, [shown, cur, job, busy, decide]);
+
+  // TRY AGAIN, CLEAR and a Yes on the last job take their own button away: the keyboard goes on from the job's title.
+  const stage = job?.tailor_state;
+  useLayoutEffect(() => {
+    if (pressed.current && document.activeElement === document.body) document.getElementById('rc-title')?.focus();
+    pressed.current = false;
+  }, [job?.id, stage]);
 
   // Another job in the same panel: its entrance plays again, and the phone's sheet goes back to the top. A new `key`
   // would do that too, and drop the keyboard focus from the button you just pressed.
@@ -643,7 +679,6 @@ export function ReconInbox({
       <kbd aria-hidden="true">{key}</kbd>
     </button>
   );
-  const stage = job?.tailor_state;
   const again = (job?.tailor_tries ?? 0) > 0 && stage === 'queued';
   const why = job?.tailor_error?.replace(/\.$/, '');
   /** Under a job you said yes to, in place of the three answers: how far it is and what you can do. */
@@ -652,9 +687,11 @@ export function ReconInbox({
       <p className="rc-stage">{look.stage[stage]}</p>
       <p>
         {stage === 'ready'
-          ? 'Your tailored resume and cover letter are in the Vault. ' +
+          ? (why
+              ? `Your tailored resume is in the Vault. ${why}. `
+              : 'Your tailored resume and cover letter are in the Vault. ') +
             (extension
-              ? 'HACK opens the form in a new tab and fills it. You check it before it goes out.'
+              ? `HACK opens the form in a new tab and fills it${why ? ', with a letter if it asks for one' : ''}. You check it before it goes out.`
               : 'Apply from a computer with the RADAR extension, or open the job in the Vault.')
           : stage === 'failed'
             ? `${why || 'Something went wrong'}. The job is safe in your Vault.`
@@ -677,7 +714,7 @@ export function ReconInbox({
       <article ref={panel} className="rc-job" aria-labelledby="rc-title">
         <Job item={job} detail={details[job.match_id]} look={look} retry={() => retry(job.match_id)} />
         {chosen}
-        <div className="rc-actions" data-stage={stage}>
+        <div className="rc-actions" data-stage={stage} onClickCapture={() => (pressed.current = true)}>
           {!stage ? (
             <>
               {answer('yes', look.yes, 'Y')}

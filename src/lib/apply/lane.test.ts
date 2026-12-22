@@ -33,6 +33,17 @@ describe('postingKey ids', () => {
     expect(a).not.toBe(postingKey('https://job-boards.greenhouse.io/embed/job_app?for=gitlab&token=2'));
     expect(postingKey('https://job-boards.greenhouse.io/digicert/jobs/1')).toBe(a);
   });
+  it("jobs on one page of a company's own site differ by the id in the query", () => {
+    for (const [page, id] of [
+      ['https://acme.com/careers', 'ashby_jid'],
+      ['https://acme.com/jobs', 'gh_jid'],
+      ['https://acme.taleo.net/careersection/2/jobdetail.ftl', 'job'],
+      ['https://recruiting.ultipro.com/ACM1/JobBoard/a/OpportunityDetail', 'opportunityId'],
+    ]) {
+      expect(postingKey(`${page}?${id}=1&utm_source=x`), id).toBe(postingKey(`${page}/?${id}=1`));
+      expect(postingKey(`${page}?${id}=1`), id).not.toBe(postingKey(`${page}?${id}=2`));
+    }
+  });
   it('Indeed jobs differ by jk; a mail link is no posting', () => {
     expect(postingKey('https://in.indeed.com/viewjob?jk=a')).not.toBe(postingKey('https://in.indeed.com/viewjob?jk=b'));
     expect(postingKey('https://mail.google.com/mail/u/0')).toBeNull();

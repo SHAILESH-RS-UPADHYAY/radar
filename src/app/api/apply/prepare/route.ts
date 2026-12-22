@@ -18,6 +18,7 @@ import { serverError } from '@/lib/api';
 import { guard } from '@/lib/guard';
 import { withAccount } from '@/lib/ai/route';
 import { recallAnswer, usedAnswer } from '@/lib/apply/answer-bank';
+import { notNow } from '@/lib/apply/start';
 
 // Drafting plus HUMANIZE's validate → fix rounds on a slow model can take a few minutes.
 export const maxDuration = 300;
@@ -37,8 +38,19 @@ const Body = z.object({
   matchId: z.string().refine(isUuid),
   /** false = profile facts only, no AI: the instant first fill. */
   draft: z.boolean().optional(),
+  /** Questions of a form that is open already. Without them the call starts one, and notNow can refuse it. */
   fields: z.array(PageField).min(1).max(80).optional(),
+  /** Only the question whether the form may be started: HACK asks before it opens a tab. */
+  check: z.boolean().optional(),
 });
+
+/** The answer when notNow said no, or could not tell: then nothing is started either. */
+const refusal = (no: string | Error | null) =>
+  no instanceof Error
+    ? serverError('API /apply/prepare', no)
+    : no
+      ? NextResponse.json({ error: no }, { status: 409 })
+      : null;
 
 // POST { matchId, draft?, fields? } — FORM://INTERCEPT for one of your matches: read the posting's application form
 // (or take the questions the extension read on the open form), fill what your profile and Application Kit say, draft
@@ -54,7 +66,9 @@ async function handlePost(req: NextRequest) {
   const body = parsed.data;
 
   const supabase = createServerClient();
-  const [{ data: match, error }, profile, { data: resume }, user] = await Promise.all([
+  const start = body.fields ? null : notNow(supabase, userId, body.matchId).catch((e: Error) => e);
+  if (body.check) return refusal(await start) ?? NextResponse.json({ ok: true });
+  const [{ data: match, error }, profile, { data: resume }, user, no] = await Promise.all([
     supabase
       .from('match_scores')
       .select(
@@ -66,9 +80,12 @@ async function handlePost(req: NextRequest) {
     loadSettingsProfile(supabase, userId),
     supabase.from('user_profiles').select('resume_text, master_resume').eq('id', userId).maybeSingle(),
     currentUser(),
+    start,
   ]);
   if (error) return serverError('API /apply/prepare', error);
   if (!match || !profile) return NextResponse.json({ error: 'Match not found' }, { status: 404 });
+  const refused = refusal(no);
+  if (refused) return refused;
   // A fill is counted once the match is known to be yours: a bad id costs nothing.
   const limited = await guard(userId, 'fill', 30);
   if (limited) return limited;

@@ -6,7 +6,7 @@ import { formatDescription, jobGist, salaryFromText } from '@/lib/apply/jd';
 import { noAiRule } from '@/lib/apply/answers';
 import { extractSecurityCode } from '@/lib/apply/security-code';
 import { words } from '@/lib/apply/sources';
-import { unfence } from '@/lib/ai/tailor';
+import { parseJsonReply } from '@/lib/ai/tailor';
 import { hnName } from '@/lib/discovery/lists';
 import { parseRobots } from '@/lib/discovery/polite';
 import { requiredYears } from '@/lib/experience';
@@ -20,6 +20,12 @@ const LENGTH = 120_000;
 const LIMIT_MS = 3_000;
 const page = 'https://jobs.example.com/a/b';
 const mail = (html: string) => parseAlertEmail('indeed_email', { html, text: html, date: null });
+const aiReply = (text: string) => {
+  for (const reply of [text, `{"a":"${text}`, `{"a":"${text}"}`])
+    try {
+      parseJsonReply(reply);
+    } catch {}
+};
 
 const readers: [string, (text: string) => unknown, string[]][] = [
   ['a posting page', (s) => classifyPosting(200, s, page, page), ['<', '<script', '<template>', '<title>']],
@@ -37,7 +43,7 @@ const readers: [string, (text: string) => unknown, string[]][] = [
   ['a job alert', mail, ['<a ', '<', '<a href="x">']],
   ['a mail with a code', (s) => extractSecurityCode('Your code', s), ['<', 'code ']],
   ['a resume', auditResume, ['\n', 'a', '1 ']],
-  ['a reply of an AI', unfence, [' ', '\n', '`']],
+  ['a reply of an AI', aiReply, [' ', '\n', '`', '"', '"\n', '\\', '{"a":"\n']],
 ];
 
 it.each(readers)('%s made to be slow is read at once', (_, read, units) => {

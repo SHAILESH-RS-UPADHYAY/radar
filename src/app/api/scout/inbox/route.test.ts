@@ -74,6 +74,8 @@ describe('deciding on a job in the Recon inbox', () => {
       expect.objectContaining({ status: 'yes', tailor_state: 'queued', tailor_tries: 0, tailor_error: null }),
     ]);
     expect(writes[1].calls).toContainEqual(['eq', 'user_id', 'ua']);
+    // One that another tab put to work since the list was read stays in work.
+    expect(writes[1].calls).toContainEqual(['or', 'tailor_state.is.null,tailor_state.eq.failed']);
   });
 
   it('keeps the Yes and says why when the AI limit stops its tailoring', async () => {

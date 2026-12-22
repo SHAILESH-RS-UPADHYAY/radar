@@ -2,6 +2,8 @@
 // and Gmail, so a role you applied to (here, on another site, or rejected since) is never sent twice.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { companyKey } from '@/lib/scraper/utils';
+import { atsFromUrl, formUrlOf } from './form';
+import { postingKey, postingKeys } from './lane';
 
 /**
  * An application RADAR knows, at any stage (rejected and withdrawn ones too): sent by RADAR, recorded from a page you
@@ -17,6 +19,18 @@ export interface Applied {
   gmail?: boolean;
   stage?: string | null;
   applied_at?: string | null;
+  /** The links its posting is reached by (postingKeys), for repeatOf. */
+  keys?: string[];
+}
+
+/** What repeatOf reads of a job, as a read of `jobs` gives it. */
+export interface Listing {
+  title: string;
+  employer: string | null;
+  external_id: string;
+  apply_url: string;
+  resolved_url?: string | null;
+  companies: { name: string; ats_provider?: string | null; ats_identifier?: string | null } | null;
 }
 
 /** The apply link of a job that stands for an application found in Gmail (there is no posting behind it). */
@@ -89,9 +103,10 @@ function indexOf(apps: readonly Applied[]) {
   const index = new Map<string, Entry[]>();
   const put = (k: string, e: Entry) => index.set(k, [...(index.get(k) ?? []), e]);
   for (const a of apps) {
+    const e = { a, ...role(a.title), ...firm(a.company) };
+    for (const key of a.keys ?? []) put('#' + key, e);
     // A mail that named no role says you applied there, not to which role: it holds nothing back.
     if (a.title === 'Application') continue;
-    const e = { a, ...role(a.title), ...firm(a.company) };
     if (!e.title || !e.key) continue;
     put(e.key, e);
     if (e.head) put('^' + e.head, e);
@@ -99,6 +114,11 @@ function indexOf(apps: readonly Applied[]) {
   }
   return index;
 }
+const indexed = (apps: readonly Applied[]) => {
+  let index = indexes.get(apps);
+  if (!index) indexes.set(apps, (index = indexOf(apps)));
+  return index;
+};
 
 /**
  * The application that `title` at `company` repeats, or null: the same company (see sameFirm) and the same role, the
@@ -106,8 +126,7 @@ function indexOf(apps: readonly Applied[]) {
  * calling it for thousands of jobs stays cheap.
  */
 export function appliedTo(apps: readonly Applied[], company: string, title: string): Applied | null {
-  let index = indexes.get(apps);
-  if (!index) indexes.set(apps, (index = indexOf(apps)));
+  const index = indexed(apps);
   const f = firm(company);
   const r = role(title);
   const near = [
@@ -118,30 +137,53 @@ export function appliedTo(apps: readonly Applied[], company: string, title: stri
   return near.find((e) => sameFirm(e, f) && (e.a.gmail ? loose(e, r) : e.title === r.title))?.a ?? null;
 }
 
+/**
+ * The application that sending this job would repeat, or null: one to the same posting, whatever link led there and
+ * whatever it was called there, else one to the same role (appliedTo). For a job about to be opened, where its links
+ * are known; a title alone let "AI Engineer (Remote)" from a job board through to the form "AI Engineer" had gone to.
+ */
+export function repeatOf(apps: readonly Applied[], job: Listing): Applied | null {
+  const r = role(job.title);
+  // Every role a Hacker News post names carries the post's one link: unless that is a posting on an ATS, the role has
+  // to agree too.
+  const post = job.companies?.ats_provider === 'hackernews';
+  for (const url of [job.resolved_url, formUrlOf(job), job.apply_url]) {
+    const key = postingKey(url);
+    const same = key ? indexed(apps).get('#' + key) : undefined;
+    const hit = same?.find((e) => !post || !!atsFromUrl(url!) || loose(e, r));
+    if (hit) return hit.a;
+  }
+  return appliedTo(apps, job.employer || job.companies?.name || '', job.title);
+}
+
 const one = <T>(x: T | T[]): T => (Array.isArray(x) ? x[0] : x);
 
-/** Every application you have, as appliedTo reads them (1,000 a request, PostgREST's cap). */
+/** Every application you have, as appliedTo and repeatOf read them (1,000 a request, PostgREST's cap). */
 export async function loadApplied(supabase: SupabaseClient, userId: string): Promise<Applied[]> {
   const out: Applied[] = [];
   for (let from = 0; ; from += 1000) {
     const { data, error } = await supabase
       .from('match_scores')
-      .select('id, job_id, stage, applied_at, jobs!inner(title, employer, apply_url, companies!inner(name))')
+      .select(
+        'id, job_id, stage, applied_at, jobs!inner(title, employer, external_id, apply_url, resolved_url, companies!inner(name, ats_provider, ats_identifier))',
+      )
       .eq('user_id', userId)
       .eq('status', 'applied')
       .order('id')
       .range(from, from + 999);
     if (error) throw new Error('Reading your applications failed: ' + error.message);
     for (const m of data || []) {
-      const j = one(m.jobs) as { title: string; employer: string | null; apply_url: string; companies: unknown };
+      const row = one(m.jobs) as unknown as Omit<Listing, 'companies'> & { companies: unknown };
+      const j = { ...row, companies: one(row.companies) as NonNullable<Listing['companies']> };
       out.push({
         id: m.id,
         job_id: m.job_id,
-        company: j.employer || (one(j.companies) as { name: string }).name,
+        company: j.employer || j.companies.name,
         title: j.title,
         gmail: j.apply_url === MAIL_JOB_URL,
         stage: m.stage,
         applied_at: m.applied_at,
+        keys: postingKeys({ ...j, form_url: formUrlOf(j) }),
       });
     }
     if (!data || data.length < 1000) break;

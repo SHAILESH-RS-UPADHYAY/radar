@@ -8,6 +8,7 @@ import type { Notice } from '@/components/hud/Toast';
 import {
   adoptPage,
   answerPageQuestions,
+  notNow,
   oneClickApply,
   rememberAnswer,
   reportLanded,
@@ -135,6 +136,12 @@ export function useHack(desk: Desk) {
       return stop(
         `Already applied to this role (${twin.job.company.name} · ${twin.job.title}). Removed it from your list.`,
       );
+    }
+    // The server has the last word: it knows what another window sent, and whether the resume is still being tailored.
+    const no = await notNow(api, id);
+    if (no) {
+      void desk.reload();
+      return stop('Not opened. ' + no);
     }
     const limit = companyCheck(company, desk.sentTo(company));
     if (limit) return stop(`Not opened: ${limit}. Press ↯ HACK again within 20 s to open it anyway.`);

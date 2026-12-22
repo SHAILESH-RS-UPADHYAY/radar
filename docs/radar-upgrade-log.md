@@ -1117,3 +1117,40 @@ are fixed.
   on the old code), and `net/public.test.ts` has a website of its own that redirects inside, loops, packs too much and
   switches protocols. 1075 unit, 38 page and 32 extension tests pass; lint 0 errors; build OK.
 - Checked with Node 24 in a Linux container, the version the server runs, because Windows asks for names in another way.
+- Commit: `b42ffe9`. CI and deploy: success, live version `b42ffe9`, `radar-scout` online.
+
+## Code review of phase 6 · 2026-12-22
+
+Ten findings, all fixed.
+
+1. RADAR could apply to one posting twice. Recon knew your applications by company and title only, so "AI Engineer
+   (Remote)" from a job board led to the form that "AI Engineer" had gone to. A posting is known by its links now
+   (`repeatOf` in `src/lib/apply/applied.ts`), and the server has the last word before any form starts
+   (`src/lib/apply/start.ts`): HACK, INFILTRATE, ZERO-DAY and `/assist` all pass it. The roles of one Hacker News post
+   share a link and still count as different jobs. Links of Taleo, Paycom, UKG, SuccessFactors and Ashby pages differ by
+   an id in the query, which counts too.
+2. A cover letter that failed threw away the finished resume. The job is ready without its letter now, and its card says
+   so. A letter that is unreadable or too short gets a second try.
+3. A Y held down said yes to one job after the other. Only J and K repeat.
+4. HACK worked while the worker was still tailoring the job, so the form got the plain resume, and a second tailoring
+   could replace the one that had gone out. HACK says to wait now, and a tailoring saved meanwhile stays.
+5. The letter's fact check counted the figures and tools of the job post as yours. It goes by your resume, your skills and
+   your years only. The names of the company and the role are left out of the check: "8x8" is no figure you claim.
+6. Three Yes in a row on a new resume read it three times. They share one reading, and a copy that is a word off is made
+   again before RADAR gives up.
+7. A job could be tailored twice: the worker took new jobs before it had freed what the last one left, and a second tab
+   could queue a job that was in work.
+8. An answer that came late could undo what you had just decided on the page. Recon also hears about changes in another
+   RADAR tab now, as the dashboard does.
+9. A dead key hid that another AI was only busy, so nothing was tried again.
+10. After Try again and Clear the keyboard's focus was lost. It goes to the job's title.
+
+- Found on the way: models type real line breaks into JSON, which made a good letter unreadable. RADAR reads them now, in
+  every AI reply.
+- Checked on a local Postgres and PostgREST 12: two Yes at once, a Yes on a job in work, a tailoring saved meanwhile, the
+  same posting under another link, a worker that starts again. This caught a mistake no unit test could see: PostgREST 12
+  has no answer to an update with `or` that also asks for the row.
+- Measured again with the same setup on a quiet night: three Yes at once were ready after 14, 15 and 18 s, with one
+  reading of the resume (3.5 s) for all three.
+- Tests: 1097 unit tests (19 of them new here), 41 page tests, 32 extension tests; lint 0 errors; build OK. Bringing an
+  old fault back made a test fail in all 15 places tried.

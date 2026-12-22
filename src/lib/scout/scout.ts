@@ -9,7 +9,7 @@ import { isSchemaMissing } from '@/lib/supabase/errors';
 import { flagFor } from '@/lib/user-flags';
 import { canUse } from '@/lib/plans';
 import { matchedRole } from '@/lib/ai/matcher';
-import { appliedTo, loadApplied, type Applied } from '@/lib/apply/applied';
+import { loadApplied, repeatOf, type Applied, type Listing } from '@/lib/apply/applied';
 import { bucketMin, overMax, overMaxStored, requiredYears, seniorTitle } from '@/lib/experience';
 import { placeFit } from '@/lib/geo/city-companies';
 import { countryLimit } from '@/lib/geo/country-limit';
@@ -38,17 +38,14 @@ const LOOK_BACK = 7 * DAY;
 /** What the filters read of a match. */
 export interface Card {
   score: number;
-  jobs: {
-    title: string;
+  jobs: Listing & {
     location: string | null;
     work_type: string | null;
-    employer: string | null;
     experience_required: string | null;
     salary_min: number | null;
     salary_max: number | null;
     salary_currency: string | null;
     salary_period: string | null;
-    companies: { name: string; ats_provider?: string | null; ats_identifier?: string | null } | null;
   };
 }
 export interface Candidate extends Card {
@@ -145,9 +142,8 @@ function overPreferences(c: Card, max: number | null, terms: string[] = []): Dro
   return over && 'years';
 }
 
-/** A role you applied to already, through this listing or another. */
-const repeats = (applied: readonly Applied[], { jobs: j }: Pick<Role, 'jobs'>) =>
-  !!appliedTo(applied, j.employer || j.companies?.name || '', j.title);
+/** A posting or a role you applied to already, through this listing or another. */
+const repeats = (applied: readonly Applied[], { jobs }: Pick<Card, 'jobs'>) => !!repeatOf(applied, jobs);
 
 /** How much of the job's listed asks your resume covers, 0 to 100. Pure. */
 export const coverage = (c: Pick<Candidate, 'matching_skills' | 'missing_skills'>) => {
@@ -167,7 +163,7 @@ export function warnings(c: Candidate, seen: Map<string, Set<string>>, now: numb
 
 const PAGE = 1000; // PostgREST gives at most this many rows a read
 const ITEM =
-  'id, status, coverage, flags, created_at, match_id, search_id, saved_searches(name), match_scores!inner(score, status, missing_skills, jobs!inner(is_active, title, location, work_type, employer, experience_required, salary_min, salary_max, salary_currency, salary_period, companies(name, ats_provider, ats_identifier)))';
+  'id, status, coverage, flags, created_at, match_id, search_id, saved_searches(name), match_scores!inner(score, status, missing_skills, jobs!inner(is_active, title, location, work_type, employer, external_id, apply_url, resolved_url, experience_required, salary_min, salary_max, salary_currency, salary_period, companies(name, ats_provider, ats_identifier)))';
 interface Item {
   id: string;
   status: string;
@@ -230,14 +226,13 @@ export async function waiting(supabase: SupabaseClient, userId: string) {
 const YES =
   'id, status, coverage, flags, created_at, match_id, tailor_state, tailor_at, tailor_tries, tailor_error, saved_searches(name), match_scores!inner(score, status, missing_skills, jobs!inner(id, external_id, is_active, title, location, work_type, employer, experience_required, apply_url, resolved_url, companies(name, ats_provider, ats_identifier)))';
 /** An item you said Yes to, with how far its tailoring is and what ↯ HACK needs to open its form. */
-export interface YesItem extends Omit<Item, 'match_scores' | 'search_id'> {
+export interface YesItem extends Omit<Item, 'search_id'> {
   tailor_state: 'queued' | 'running' | 'ready' | 'failed';
   tailor_at: string;
   tailor_tries: number;
   tailor_error: string | null;
   /** Applications this company has from you. */
   sent?: number;
-  match_scores: Card & { jobs: { external_id: string; apply_url: string; resolved_url: string | null } };
 }
 /**
  * The jobs you said Yes to that still wait for your HACK, newest first, each with how many applications its company
@@ -299,7 +294,7 @@ export const runLine = (r: SearchRun) => {
 
 const ROLE = 'id, job_id, jobs!inner(title, employer, companies(name))';
 const MATCH =
-  'id, job_id, score, matching_skills, missing_skills, first_seen_at, scout_items(id), jobs!inner(title, location, work_type, posted_at, employer, is_active, experience_required, salary_min, salary_max, salary_currency, salary_period, companies(name, ats_provider, ats_identifier))';
+  'id, job_id, score, matching_skills, missing_skills, first_seen_at, scout_items(id), jobs!inner(title, location, work_type, posted_at, employer, external_id, apply_url, resolved_url, is_active, experience_required, salary_min, salary_max, salary_currency, salary_period, companies(name, ats_provider, ats_identifier))';
 type Match = Candidate & { jobs: { is_active: boolean }; scout_items?: { id: string }[] };
 
 /** One account's searches. Throws when a read or a write fails: the next run looks at the same days again. */

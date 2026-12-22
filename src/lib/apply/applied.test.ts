@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { appliedTo, type Applied } from './applied';
+import { fakeDb } from '@/lib/supabase/fake';
+import { appliedTo, loadApplied, repeatOf, type Applied, type Listing } from './applied';
 
 const held = (apps: Applied[], company: string, title: string) => !!appliedTo(apps, company, title);
 
@@ -65,5 +66,55 @@ describe('appliedTo', () => {
     const micro1 = [{ company: 'micro1:job-a', title: 'Software Engineer' }];
     expect(held(micro1, 'micro1:job-b', 'Software Engineer')).toBe(false);
     expect(held(micro1, 'micro1', 'Software Engineer')).toBe(false);
+  });
+});
+
+describe('repeatOf', () => {
+  const listing = (title: string, apply_url: string, over: Partial<Listing> = {}): Listing => ({
+    ...{ title, employer: 'Acme', external_id: 'x', apply_url, resolved_url: null, companies: { name: 'Board' } },
+    ...over,
+  });
+  /** Your applications as RADAR reads them from the database. */
+  const sentTo = (...jobs: Listing[]) => {
+    const { db } = fakeDb(() => ({ data: jobs.map((j, i) => ({ id: 'm' + i, job_id: 'j' + i, jobs: j })) }));
+    return loadApplied(db, 'ua');
+  };
+  const acme = { companies: { name: 'Acme', ats_provider: 'greenhouse', ats_identifier: 'acme' }, employer: null };
+
+  it('knows a posting by its link, whatever it is called and wherever it was found', async () => {
+    const apps = await sentTo(
+      listing('AI Engineer', 'https://acme.com/jobs?gh_jid=12345', { ...acme, external_id: '12345' }),
+    );
+    // A job board's listing, once HACK found the employer's own page for it.
+    const found = { resolved_url: 'https://job-boards.greenhouse.io/acme/jobs/12345' };
+    const remote = listing('AI Engineer (Remote)', 'https://board.example/1', { ...found, employer: 'Acme Inc.' });
+    expect(repeatOf(apps, remote)).toMatchObject({ id: 'm0', title: 'AI Engineer' });
+    expect(repeatOf(apps, { ...remote, resolved_url: null })).toBeNull();
+    // Another posting of the same company, and the same role under any link.
+    expect(repeatOf(apps, listing('Data Engineer', 'https://job-boards.greenhouse.io/acme/jobs/9'))).toBeNull();
+    expect(repeatOf(apps, listing('AI Engineer', 'https://elsewhere.example/7'))?.id).toBe('m0');
+  });
+
+  it('does not take the roles of one Hacker News post for one job, unless its link is a posting', async () => {
+    const hn = { companies: { name: 'Hacker News', ats_provider: 'hackernews' } };
+    const page = 'https://acme.com/careers';
+    const apps = await sentTo(listing('Backend Engineer', page, hn));
+    expect(repeatOf(apps, listing('AI Engineer', page, hn))).toBeNull();
+    expect(repeatOf(apps, listing('Backend Engineer (Remote)', page, hn))?.id).toBe('m0');
+    const form = 'https://jobs.lever.co/acme/7e2a1b9c-0000-4000-8000-000000000001';
+    const lever = await sentTo(listing('Backend Engineer', form, hn));
+    expect(repeatOf(lever, listing('AI Engineer', form + '/apply', hn))?.id).toBe('m0');
+  });
+
+  it('knows an application read from a mail by its link once you filled that in', async () => {
+    const mail = { external_id: 'mail:0a1b', companies: { name: 'Found by you', ats_provider: null } };
+    const apps = await sentTo(listing('AI Developer', 'https://acme.com/careers/ai-developer', mail));
+    expect(repeatOf(apps, listing('AI Dev (m/f/d)', 'https://www.acme.com/careers/ai-developer/apply'))?.id).toBe('m0');
+    expect(repeatOf(apps, listing('AI Developer - Search', 'https://acme.com/careers/search'))).toBeNull();
+  });
+
+  it('holds nothing for an application known only from a mail that named no role', async () => {
+    const mail = await sentTo(listing('Application', 'https://mail.google.com/'));
+    expect(repeatOf(mail, listing('AI Engineer', 'https://acme.com/1'))).toBeNull();
   });
 });

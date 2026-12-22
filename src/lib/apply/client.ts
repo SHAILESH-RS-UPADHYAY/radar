@@ -85,6 +85,21 @@ export async function prepareForm(
   return d;
 }
 
+/**
+ * Why RADAR will not start this job's form now (lib/apply/start.ts), or null. Asked before a tab is opened; without an
+ * answer in 4 s the tab opens, and the answers for its form ask the same again.
+ */
+export async function notNow(api: Api, matchId: string): Promise<string | null> {
+  const res = await api('/api/apply/prepare', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ matchId, check: true }),
+    signal: AbortSignal.timeout(4_000),
+  }).catch(() => null);
+  if (res?.status !== 409) return null;
+  return ((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? null;
+}
+
 // Your uploaded resume PDF, kept on this computer only, so a form gets your real file when there is no tailored resume
 // for the job: in this browser's Cache Storage for this address, and in the extension, which keeps it for every RADAR
 // address (localhost, the live site). RADAR's server keeps only its text (see /privacy).

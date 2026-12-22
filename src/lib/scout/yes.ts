@@ -1,7 +1,7 @@
 // What happens after a Yes in Recon (migration 049). The API puts the job in the queue and answers at once; the Recon
 // worker (scripts/scout.ts) takes it, tailors the resume and writes the letter, and the card goes from queued through
 // running to ready, or to failed with the reason. The queue is four columns of scout_items.
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { PostgrestError, SupabaseClient } from '@supabase/supabase-js';
 import { isSchemaMissing } from '@/lib/supabase/errors';
 import { withAccount } from '@/lib/ai/route';
 import { overclockMatch } from '@/lib/autopilot/overclock';
@@ -75,13 +75,14 @@ export async function tailorYes(supabase: SupabaseClient, job: Job) {
     // A worker that stops in the middle of a job over and over does not get it forever.
     if (job.tailor_tries > BACKOFF_MS.length + 1)
       throw Object.assign(new Error('RADAR was interrupted while tailoring this. Try again.'), { status: 400 });
-    await withAccount(
+    const { view } = await withAccount(
       supabase,
       job.user_id,
       () => overclockMatch(supabase, job.user_id, job.match_id, { scoreLater: true }),
       'tailor',
     );
-    await end('ready', Date.now(), null);
+    // Ready without its letter too: HACK does not need it. The card says it is missing.
+    await end('ready', Date.now(), view.cover_letter ? null : 'The cover letter could not be written this time');
     log('info', 'RECON', 'ready', { ...facts, ms: Date.now() - started });
   } catch (e) {
     const error = ((e as Error).message || 'something went wrong').slice(0, 200);
@@ -104,16 +105,15 @@ export async function workYes(
   { stopped, nap, atOnce = AT_ONCE }: { stopped: () => boolean; nap: (ms: number) => Promise<void>; atOnce?: number },
 ) {
   const busy = new Set<Promise<void>>();
-  let fresh = true;
+  let released = false;
   while (!stopped()) {
     let wait = 2_000;
     try {
-      if (fresh) {
-        const { error } = await releaseYes(supabase);
-        fresh = !!error;
-      }
+      // First what the last worker left. Nothing is taken before that worked: done later, it would free our own jobs too.
+      const left: PostgrestError | null = released ? null : (await releaseYes(supabase)).error;
+      released = !left;
       const { jobs, error } =
-        busy.size < atOnce ? await claim(supabase, atOnce - busy.size) : { jobs: [], error: null };
+        released && busy.size < atOnce ? await claim(supabase, atOnce - busy.size) : { jobs: [], error: left };
       if (error) wait = 30_000;
       if (error && !isSchemaMissing(error)) log('warn', 'RECON', 'queue not read', { error: error.message });
       for (const job of jobs) {

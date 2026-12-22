@@ -223,6 +223,25 @@ describe('when a key cannot answer', () => {
     expect(lines.join('\n')).not.toContain('key4');
   });
 
+  it('blames the busy AI and not the dead key after it, so whoever asked knows to try again', async () => {
+    state.rows = [row(1, 'groq'), row(4, 'openai')];
+    const fetch = vi.fn(async (url: string) =>
+      url.includes('groq')
+        ? json(429, { error: { message: 'Rate limit reached' } })
+        : url.includes('openai')
+          ? json(401, { error: { message: 'Incorrect API key provided' } })
+          : json(403, { error: { message: 'API key not valid' } }),
+    );
+    vi.stubGlobal('fetch', fetch);
+    // No time left for a second round.
+    const asked = as('ua', () => completeJson('s', 'u', { deadline: Date.now() + 6_000 }));
+    await expect(asked).rejects.toMatchObject({
+      status: 429,
+      message: "Groq's limit for this key is used up for now.",
+    });
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
   it('starts the next key when one takes too long: 20 seconds, or a minute for a resume', async () => {
     vi.useFakeTimers();
     state.rows = [row(7, 'groq'), row(8, 'mistral')];

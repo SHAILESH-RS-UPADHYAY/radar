@@ -10,7 +10,7 @@
 // Last, formatting tells (dashes, "!", lists, emojis) are scrubbed so none of them can ever reach the form.
 
 import { z } from 'zod';
-import { completeJson, Prose, unfence } from '@/lib/ai/tailor';
+import { completeJson, parseJsonReply, Prose } from '@/lib/ai/tailor';
 
 /** Words and phrases that give a text away as AI-written. Also the draft prompt's "never write" list. */
 export const STOCK_PHRASES = [
@@ -234,7 +234,7 @@ export async function humanize(
         `${opts.context}\n\n<answers>\n${JSON.stringify(answers)}\n</answers>`,
         { deadline: opts.deadline, schema: Review },
       );
-      const review = Review.safeParse(JSON.parse(unfence(text)));
+      const review = Review.safeParse(parseJsonReply(text));
       if (review.success) {
         reviewed = true;
         for (const r of review.data.reviews)
@@ -262,7 +262,7 @@ export async function humanize(
         `${opts.context}\n\n<answers_to_fix>\n${JSON.stringify(flagged)}\n</answers_to_fix>`,
         { deadline: opts.deadline, schema: Rewrite },
       );
-      const rewrite = Rewrite.safeParse(JSON.parse(unfence(text)));
+      const rewrite = Rewrite.safeParse(parseJsonReply(text));
       if (!rewrite.success) break;
       for (const a of rewrite.data.answers)
         if (issues.has(a.name) && a.value.trim()) {

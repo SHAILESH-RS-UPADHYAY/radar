@@ -151,13 +151,20 @@ export const unfence = (text: string) => {
   return start >= 0 && end > start ? bare.slice(start, end + 1) : bare;
 };
 
+/** Real line breaks inside a string, which JSON forbids and models type all the same, in a letter above all. */
+const escapeBreaks = (json: string) =>
+  json.replace(/"(?:[^"\\]|\\[\s\S])*(?:"|\\?$)/g, (s) =>
+    s.replace(/[\u0000-\u001f]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')),
+  );
+
 /** A model's JSON reply as a value; unreadable JSON becomes a 502 the caller can retry. */
 export function parseJsonReply(text: string): unknown {
-  try {
-    return JSON.parse(unfence(text));
-  } catch {
-    throw new TailorError('The AI returned an unreadable answer. Try again.', 502);
-  }
+  const json = unfence(text);
+  for (const read of [() => JSON.parse(json), () => JSON.parse(escapeBreaks(json))])
+    try {
+      return read();
+    } catch {}
+  throw new TailorError('The AI returned an unreadable answer. Try again.', 502);
 }
 
 /** What a failed request means, in words the key's owner can act on. `detail` is the provider's own message. */
@@ -541,12 +548,15 @@ function firstReply(
           clearTimeout(hedge);
           live.delete(call);
           if (settled) return;
-          last = err instanceof TailorError ? err : new TailorError('AI error: ' + (err as Error).message, 502);
-          if (last.status === 422) return settle({ last, busy: false });
-          if (last.status === 429 || (e.own && last.status !== 502)) rest(e);
-          note(userId, e, last.message);
-          busy ||= last.status === 502 || last.status === 429;
-          const error = last.message.replace(e.name, e.provider); // a custom server's name is its owner's business
+          const no = err instanceof TailorError ? err : new TailorError('AI error: ' + (err as Error).message, 502);
+          if (no.status === 422) return settle({ last: no, busy: false });
+          if (no.status === 429 || (e.own && no.status !== 502)) rest(e);
+          note(userId, e, no.message);
+          const wait = no.status === 502 || no.status === 429;
+          // Busy goes before broken: with a wrong key next to a busy model, trying again later still helps.
+          if (wait || !busy) last = no;
+          busy ||= wait;
+          const error = no.message.replace(e.name, e.provider); // a custom server's name is its owner's business
           log('warn', 'AI', 'failed', { model: e.provider + ':' + modelOf(e), own: !!e.own, error });
           if ([...live].every((c) => c.overdue)) launch();
         },

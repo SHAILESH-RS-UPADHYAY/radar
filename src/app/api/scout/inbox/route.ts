@@ -102,7 +102,8 @@ export async function PATCH(req: NextRequest) {
     .in('status', ['new', 'saved']);
   if (saveError) return serverError('API /scout/inbox', saveError);
 
-  // The Yes and the save stay whatever stops the tailoring; the card says why.
+  // The Yes and the save stay whatever stops the tailoring; the card says why. A job in work or ready is left alone:
+  // another tab can have said Yes since the list was read.
   const stopped = await noTailoring(supabase, userId);
   const { error } = await mine({
     status: 'yes',
@@ -111,7 +112,7 @@ export async function PATCH(req: NextRequest) {
     tailor_at: now,
     tailor_tries: 0,
     tailor_error: stopped,
-  });
+  }).or('tailor_state.is.null,tailor_state.eq.failed'); // no select: PostgREST 12 cannot answer one after an `or`
   if (!error) return NextResponse.json({ ok: true, state: stopped ? 'failed' : 'queued', error: stopped ?? undefined });
   if (!isSchemaMissing(error)) return serverError('API /scout/inbox', error);
 

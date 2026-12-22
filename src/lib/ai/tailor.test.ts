@@ -152,6 +152,11 @@ describe('AI providers (Anthropic · Gemini · Grok)', () => {
   it('reads fenced or wrapped JSON and turns anything else into a retryable error', () => {
     expect(parseJsonReply('```json\n' + JSON.stringify(output) + '\n```')).toEqual(output);
     expect(parseJsonReply('Here you go: ' + JSON.stringify(output) + ' Good luck!')).toEqual(output);
+    // Real line breaks and tabs inside a string, which JSON forbids and models type all the same.
+    expect(parseJsonReply('{"letter":"Hello,\n\n\tI said \\"yes\\".\\nBye",\n "n": 1}')).toEqual({
+      letter: 'Hello,\n\n\tI said "yes".\nBye',
+      n: 1,
+    });
     expect(() => parseJsonReply('not json')).toThrow(TailorError);
   });
 
