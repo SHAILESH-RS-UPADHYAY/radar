@@ -2,6 +2,9 @@
 import type { APIRequestContext } from '@playwright/test';
 import { expect, test } from './base';
 
+// The still icons: with motion allowed, the tab's link shows the turning dial (favicon.spec.ts).
+test.use({ contextOptions: { reducedMotion: 'reduce' } });
+
 /** Width and height from a PNG's own header. */
 const size = (png: Buffer) => `${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`;
 

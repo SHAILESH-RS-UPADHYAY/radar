@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { ClerkProvider } from '@clerk/nextjs';
 import './fonts.css';
 import './globals.css';
+import { LiveFavicon } from '@/components/brand/LiveFavicon';
 import SignalCursor from '@/components/hud/SignalCursor';
 import { LookRoot } from '@/components/looks/LookRoot';
 import { ServiceWorker } from '@/components/site/InstallButton';
@@ -72,6 +73,7 @@ export default function RootLayout({
         <body className="antialiased">
           <LookRoot>{children}</LookRoot>
           <SignalCursor />
+          <LiveFavicon />
           <ServiceWorker />
         </body>
       </html>

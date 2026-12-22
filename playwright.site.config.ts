@@ -10,6 +10,7 @@ export default defineConfig({
   fullyParallel: true,
   workers: 2,
   reporter: 'list',
-  use: { baseURL: url },
+  // The full Chromium, as in the extension's tests: CI installs no other.
+  use: { baseURL: url, channel: 'chromium' },
   webServer: { command: `npx next start -H localhost -p ${PORT}`, url: url + '/manifest.webmanifest', env: SITE_ENV },
 });

@@ -953,3 +953,25 @@ Plan: `docs/plans/2026-12-22-logo-keys-recon-yes.md`.
   stopped. CI runs it in place of its plain build.
 - Tests: 4 page tests (the icon links of the page head and the manifest: status, type and pixel size; the safe zone of
   the maskable and Apple icons; `favicon.ico`), 942 unit tests, extension e2e 32 pass, lint 0 errors, build OK.
+- Commit: `8b7c581`. CI stopped at the new page tests, so it was not deployed: CI installs the full Chromium only, and the
+  page tests asked for Playwright's smaller headless one. They run in the full Chromium now, as the extension's do. It
+  went live with phase 2.
+
+## Phase 2 · the dial turns in the tab · 2026-12-22
+
+- `src/components/brand/LiveFavicon.tsx`, rendered once from the root layout. Chrome shows an SVG favicon but plays none
+  of its motion, so the icon link gets a new picture ten times a second.
+- The pictures come from `public/brand/radar-dial.svg` itself, split into four layers: the still parts, the beam, the job
+  dot and the hub. Only the beam is rotated. The dot lights up when the beam meets it, sends a ring and fades, with the
+  portfolio's timing. One turn is 3.2 s, so 32 pictures of 32 px (3.8 KB each). They are kept, and after the first turn
+  nothing is drawn any more.
+- It runs only on a visible page (`visibilitychange`), in a browser with a tab strip (no phone, no installed app) and
+  without a wish for reduced motion. When it stops, the still icons are back in the page head, so Chrome's shortcut and
+  history keep the sharp files.
+- One icon link shows the pictures and the others are out of use meanwhile. Otherwise Chrome could pick a still one by
+  its size. Next writes new icon links on a navigation; the next picture takes them over.
+- Cost, measured on the build in Chromium: 1.7 ms of main thread a second. The page's own motion takes 237 ms there,
+  without a graphics card.
+- Tests: `whileWatched` (starts, pauses when hidden, never runs with reduced motion, leaves no timer behind) in 4 unit
+  tests, 4 page tests (32 pictures in a turn, still icons on a hidden page, a click to another page, reduced motion).
+  946 unit tests, 8 page tests, extension e2e 32 pass, lint 0 errors, build OK.
