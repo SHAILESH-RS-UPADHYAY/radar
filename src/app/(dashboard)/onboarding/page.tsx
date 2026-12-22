@@ -3,7 +3,7 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 /* eslint-disable react/no-unescaped-entities */
 
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { RadarLogo } from '@/components/hud/RadarLogo';
@@ -13,6 +13,8 @@ import { keepResumeFile } from '@/lib/apply/client';
 import { motion, AnimatePresence } from 'framer-motion';
 import { TiltCard } from '@/components/onboarding/TiltCard';
 import { LookWall } from '@/components/looks/LookWall';
+import { Toast, type Notice } from '@/components/hud/Toast';
+import { AiKeyDesk, useAiKeys } from '@/components/settings/AiKeys';
 import { useExtension } from '@/lib/integrations/extension';
 import {
   TOP_CITIES,
@@ -23,6 +25,9 @@ import {
   ORG_CULTURES,
 } from '@/components/onboarding/constants';
 
+/** The screen after the last step. */
+const DONE = 9;
+
 export default function OnboardingPage() {
   const { user } = useUser();
   const api = useApi();
@@ -31,6 +36,13 @@ export default function OnboardingPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const extension = useExtension();
+  const panel = useRef<HTMLDivElement>(null);
+  // The AI keys step comes after the profile is saved (a key belongs to one), and only with the byo_keys flag.
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const closeNotice = useCallback(() => setNotice(null), []);
+  const aiKeys = useAiKeys(setNotice);
+  const lastStep = aiKeys.state?.available ? 8 : 7;
+  const hasKey = !!aiKeys.state?.keys?.some((k) => k.enabled);
 
   // 1. Career State
   const [careerStage, setCareerStage] = useState<'Fresher' | 'Experienced' | 'Intern' | null>(null);
@@ -174,11 +186,12 @@ export default function OnboardingPage() {
     }
   }, []);
 
-  // On a phone the page itself scrolls, so a new step starts at its top.
+  // A new step starts at its top. On a phone the page itself scrolls, on a wide screen the panel does.
   // Braces matter: newer Chrome and Edge return a Promise from scrollTo, and React calls whatever an effect returns
   // as its cleanup ("destroy is not a function" on the next step).
   useEffect(() => {
     window.scrollTo(0, 0);
+    panel.current?.scrollTo(0, 0);
   }, [step]);
 
   const handleNext = () => {
@@ -239,7 +252,7 @@ export default function OnboardingPage() {
       if (resumeFile) await keepResumeFile(resumeFile); // attached by one-click apply when there is no tailored PDF
 
       setLoading(false);
-      setStep(8); // saved: the optional extras, then the dashboard
+      setStep(lastStep === 8 ? 8 : DONE); // saved: your AI keys (8) or straight to the optional extras (DONE), then the dashboard
     } catch (err: any) {
       setError(err.message);
       setLoading(false);
@@ -285,11 +298,11 @@ export default function OnboardingPage() {
           <RadarLogo />
         </Link>
         <span className="font-mono text-[11px] tracking-[0.3em] text-phosphor/70">
-          {step > 7 ? (
+          {step === DONE ? (
             'READY'
           ) : (
             <>
-              STEP <span className="text-phosphor">{step}</span>/7
+              STEP <span className="text-phosphor">{step}</span>/{lastStep}
             </>
           )}
         </span>
@@ -303,7 +316,7 @@ export default function OnboardingPage() {
 
       <div className="w-full max-w-4xl relative z-10 flex flex-col min-h-[calc(100dvh-6rem)] md:min-h-0 md:max-h-[85vh]">
         <div className="flex items-center gap-2 mb-8 shrink-0">
-          {[1, 2, 3, 4, 5, 6, 7].map((s) => (
+          {Array.from({ length: lastStep }, (_, i) => i + 1).map((s) => (
             <div
               key={s}
               className="flex-1 h-1.5 rounded-none relative overflow-hidden"
@@ -320,7 +333,7 @@ export default function OnboardingPage() {
           ))}
         </div>
 
-        <div className="flex-1 md:overflow-y-auto custom-scrollbar pb-4 md:pr-2">
+        <div ref={panel} className="flex-1 md:overflow-y-auto custom-scrollbar pb-4 md:pr-2">
           <AnimatePresence mode="wait">
             <motion.div
               key={step}
@@ -1056,8 +1069,20 @@ export default function OnboardingPage() {
                 </div>
               )}
 
-              {/* Step 8 (after the profile is saved): optional extras. Nothing here is required. */}
+              {/* Step 8 (after the profile is saved): your own AI keys. The same panel as in Settings. */}
               {step === 8 && (
+                <div className="font-sans normal-case">
+                  <h1 className="text-3xl font-black font-mono text-phosphor mb-2 tracking-tight uppercase">AI keys</h1>
+                  <p className="text-sm mb-8 max-w-2xl" style={{ color: 'var(--color-phosphor-mid)' }}>
+                    RADAR's AI works best on a key of your own, because nobody else uses up its limit. You can skip this
+                    and add one later in Settings.
+                  </p>
+                  <AiKeyDesk desk={aiKeys} onNotice={setNotice} />
+                </div>
+              )}
+
+              {/* Everything is saved: optional extras. Nothing here is required. */}
+              {step === DONE && (
                 <div className="normal-case">
                   <h1 className="text-3xl font-black font-mono text-phosphor mb-2 tracking-tight uppercase">
                     You're in.
@@ -1145,6 +1170,18 @@ export default function OnboardingPage() {
           {/* Hide Continue button on auto-continue steps */}
           {step === 8 ? (
             <button
+              onClick={() => setStep(DONE)}
+              className="px-6 py-2.5 text-sm font-bold uppercase tracking-wider rounded-none transition-all hover:-translate-y-0.5"
+              style={
+                hasKey
+                  ? { background: 'var(--color-phosphor)', color: 'var(--color-black)' }
+                  : { border: '1px solid var(--color-phosphor)', color: 'var(--color-phosphor)' }
+              }
+            >
+              {hasKey ? 'Continue' : aiKeys.state?.shared ? "Skip, use RADAR's free AI" : 'Skip for now'}
+            </button>
+          ) : step === DONE ? (
+            <button
               onClick={() => router.push('/dashboard?tour=1')}
               className="px-8 py-2.5 text-sm font-bold uppercase tracking-wider rounded-none text-black transition-all hover:-translate-y-0.5 shadow-[0_0_30px_rgb(var(--glow)/0.5)]"
               style={{ background: 'var(--color-phosphor)' }}
@@ -1172,6 +1209,9 @@ export default function OnboardingPage() {
             </button>
           )}
         </div>
+      </div>
+      <div className="normal-case">
+        <Toast notice={notice} onClose={closeNotice} raised={step === 8} />
       </div>
     </div>
   );

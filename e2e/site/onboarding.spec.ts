@@ -1,0 +1,82 @@
+// The AI keys step of onboarding, on a made-up API: with a key, skipped, on a phone, and not there without byo_keys.
+import type { Page } from '@playwright/test';
+import { expect, test } from './base';
+import { mockKeys } from './keys-api';
+
+test.use({ api: { '/api/onboarding': { ok: true }, '/api/companies': { companies: [] } } });
+
+const next = (page: Page) => page.getByRole('button', { name: 'Continue', exact: true }).click();
+
+/** Answers the seven steps before it and saves the profile. */
+async function profile(page: Page, steps: number) {
+  await page.goto('/onboarding');
+  await page.getByRole('button', { name: /^🎓/ }).click();
+  await page.getByRole('button', { name: 'AI / ML Engineer' }).click();
+  await expect(page.locator('header')).toContainText(`STEP 2/${steps}`);
+  await next(page);
+  await page.getByRole('button', { name: 'Graduate', exact: true }).click();
+  await page.locator('select').first().selectOption('Computer Science & IT');
+  await page.locator('select').nth(1).selectOption({ index: 1 });
+  await next(page);
+  await page.getByRole('button', { name: 'Remote', exact: true }).click();
+  await page.getByRole('button', { name: 'Worldwide' }).click();
+  await next(page);
+  const loaded = page.waitForResponse('**/api/companies?**');
+  await page.getByRole('button', { name: /The Garage/ }).click();
+  await next(page);
+  await expect(page.locator('header')).toContainText(`STEP 6/${steps}`);
+  await loaded;
+  await next(page);
+  await expect(page.locator('header')).toContainText(`STEP 7/${steps}`);
+  await page.locator('.custom-scrollbar').evaluate((e) => e.scrollTo(0, 9999));
+  await page.getByRole('button', { name: 'LAUNCH RADAR' }).click();
+}
+const title = (page: Page, name: string) => page.getByRole('heading', { level: 1, name });
+
+test('a key is checked and saved before the last screen', async ({ page }) => {
+  const calls = await mockKeys(page, []);
+  await profile(page, 8);
+  await expect(title(page, 'AI keys')).toBeVisible();
+  await expect(page.locator('header')).toContainText('STEP 8/8');
+  await page.getByRole('button', { name: 'Groq' }).click();
+  await expect(page.getByRole('link', { name: 'Get a free key' })).toHaveAttribute(
+    'href',
+    'https://console.groq.com/keys',
+  );
+  await page.getByLabel('YOUR GROQ KEY').fill('gsk_right_0000000000Qk9Z');
+  await page.getByRole('button', { name: 'CHECK AND SAVE' }).click();
+  await expect(page.locator('ol > li')).toContainText('••••Qk9Z');
+  await expect.poll(() => calls).toEqual([{ provider: 'groq', key: 'gsk_right_0000000000Qk9Z' }]);
+  await next(page);
+  await expect(title(page, "You're in.")).toBeVisible();
+});
+
+for (const width of [360, 1366])
+  test(`at ${width} px the step fits and can be skipped`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 780 });
+    const calls = await mockKeys(page, []);
+    await profile(page, 8);
+    await expect(title(page, 'AI keys')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+    await page.waitForTimeout(500);
+    // A new step starts at its top, whatever the step before it was scrolled to.
+    expect(
+      await page
+        .locator('.custom-scrollbar')
+        .first()
+        .evaluate((e) => e.scrollTop),
+    ).toBe(0);
+    await info.attach(`onboarding-keys-${width}`, {
+      body: await page.screenshot({ path: process.env.SHOTS && `${process.env.SHOTS}-${width}.png` }),
+      contentType: 'image/png',
+    });
+    await page.getByRole('button', { name: "Skip, use RADAR's free AI" }).click();
+    await expect(title(page, "You're in.")).toBeVisible();
+    await expect.poll(() => calls).toEqual([]);
+  });
+
+test('without byo_keys onboarding has its seven steps', async ({ page }) => {
+  await page.route('**/api/settings/ai-keys', (r) => r.fulfill({ json: { available: false } }));
+  await profile(page, 7);
+  await expect(title(page, "You're in.")).toBeVisible();
+});

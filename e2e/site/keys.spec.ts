@@ -3,23 +3,9 @@
 import type { Page } from '@playwright/test';
 import type { SavedKey } from '../../src/lib/ai/providers';
 import { expect, test } from './base';
+import { mockKeys, row } from './keys-api';
 
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
-const row = (id: string, provider: SavedKey['provider'], over: Partial<SavedKey> = {}): SavedKey => ({
-  id,
-  provider,
-  label: null,
-  base_url: null,
-  model: null,
-  enabled: true,
-  pin_tailor: false,
-  pin_quick: false,
-  last4: 'x7Qa',
-  last_used_at: null,
-  last_error: null,
-  last_error_at: null,
-  ...over,
-});
 const three = () => [
   row('k1', 'groq', { last4: 'aaa1', last_used_at: ago(2) }),
   row('k2', 'gemini', {
@@ -55,28 +41,10 @@ test.use({ api: { '/api/settings': { profile, dreamCompanies: [], recon: null } 
 
 /** Opens Settings with these keys saved. `calls` is every change the page sent. */
 async function open(page: Page, keys: SavedKey[], { full = true, refuse = '' } = {}) {
-  const calls: unknown[] = [];
+  const calls = await mockKeys(page, keys, { full, refuse });
   const broken: string[] = [];
   page.on('pageerror', (e) => broken.push(e.message));
   page.on('console', (m) => /hydrat|React error/i.test(m.text()) && broken.push(m.text()));
-  await page.route('**/api/settings/ai-keys/models**', (r) =>
-    r.fulfill({ json: { models: ['openrouter/free', 'llama-4-scout', 'openai/gpt-oss-20b'] } }),
-  );
-  await page.route(/\/api\/settings\/ai-keys(\?.*)?$/, async (route) => {
-    const q = route.request();
-    if (q.method() === 'GET') return route.fulfill({ json: { available: true, full, shared: true, keys } });
-    const body = q.postDataJSON();
-    calls.push(q.method() === 'DELETE' ? { deleted: new URL(q.url()).searchParams.get('id') } : body);
-    if (refuse) return route.fulfill({ status: 500, json: { error: refuse } });
-    if (q.method() === 'POST') {
-      if (body.key.includes('wrong'))
-        return route.fulfill({ status: 400, json: { error: 'Groq did not accept this key.' } });
-      keys = [...keys, row('new', body.provider, { ...body, key: undefined, last4: body.key.slice(-4) })];
-      return route.fulfill({ json: { ok: true, id: 'new', last4: body.key.slice(-4) } });
-    }
-    if (q.method() === 'DELETE') keys = keys.filter((k) => !q.url().endsWith(k.id));
-    return route.fulfill({ json: { ok: true } });
-  });
   await page.goto('/settings#ai-keys');
   const panel = page.locator('#ai-keys');
   await expect(panel).toBeInViewport();
@@ -107,10 +75,12 @@ test('a key is checked before it is saved, and is never shown again', async ({ p
   await expect(card).toContainText('••••Qk9Z');
   await expect(card).toBeFocused();
   await expect(form).toHaveCount(0);
-  expect(calls).toEqual([
-    { provider: 'groq', key: 'gsk_wrong_00000000000000' },
-    { provider: 'groq', key: 'gsk_right_0000000000Qk9Z' },
-  ]);
+  await expect
+    .poll(() => calls)
+    .toEqual([
+      { provider: 'groq', key: 'gsk_wrong_00000000000000' },
+      { provider: 'groq', key: 'gsk_right_0000000000Qk9Z' },
+    ]);
   expect(await page.content()).not.toContain('gsk_right');
   expect(broken).toEqual([]);
 });
@@ -126,15 +96,17 @@ test('a server of your own is saved with its name, address and model', async ({ 
   const card = panel.locator('ol > li').nth(1);
   await expect(card).toContainText('Lab box');
   await expect(card).toContainText('qwen3-32b');
-  expect(calls).toEqual([
-    {
-      provider: 'custom',
-      label: 'Lab box',
-      baseUrl: 'https://llm.example.org/v1',
-      model: 'qwen3-32b',
-      key: 'local-key-9f3c',
-    },
-  ]);
+  await expect
+    .poll(() => calls)
+    .toEqual([
+      {
+        provider: 'custom',
+        label: 'Lab box',
+        baseUrl: 'https://llm.example.org/v1',
+        model: 'qwen3-32b',
+        key: 'local-key-9f3c',
+      },
+    ]);
 });
 
 test('the order changes with the buttons, the keyboard and by dragging', async ({ page }) => {
@@ -151,7 +123,7 @@ test('the order changes with the buttons, the keyboard and by dragging', async (
   await expect(down).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(panel.getByRole('status').filter({ hasText: 'number 3' })).toHaveText('Groq is now number 3.');
-  expect(calls).toEqual([{ order: ['k2', 'k1', 'k3'] }, { order: ['k2', 'k3', 'k1'] }]);
+  await expect.poll(() => calls).toEqual([{ order: ['k2', 'k1', 'k3'] }, { order: ['k2', 'k3', 'k1'] }]);
 
   await page.waitForTimeout(500); // the cards have settled
   const grip = panel.locator('ol > li').first().getByTitle('Drag to change the order');
@@ -197,13 +169,15 @@ test('each key has its switch, its model and a delete that asks first', async ({
   await panel.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect.poll(names).toEqual(['aaa1', 'aaa3']);
   await expect(page.getByText('Google Gemini key deleted.')).toBeVisible();
-  expect(calls).toEqual([
-    { id: 'k1', enabled: false },
-    { id: 'k2', model: 'llama-4-scout' },
-    { id: 'k3', model: 'my-own-model' },
-    { pin: 'tailor', id: 'k3' },
-    { deleted: 'k2' },
-  ]);
+  await expect
+    .poll(() => calls)
+    .toEqual([
+      { id: 'k1', enabled: false },
+      { id: 'k2', model: 'llama-4-scout' },
+      { id: 'k3', model: 'my-own-model' },
+      { pin: 'tailor', id: 'k3' },
+      { deleted: 'k2' },
+    ]);
   expect(broken).toEqual([]);
 });
 
@@ -246,7 +220,7 @@ test('before migration 048 it is one Gemini and one Anthropic key, as it was', a
   await panel.getByRole('button', { name: /^Delete the/ }).click();
   await panel.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(panel.locator('ol > li')).toHaveCount(0);
-  expect(calls).toEqual([{ deleted: 'gemini' }]);
+  await expect.poll(() => calls).toEqual([{ deleted: 'gemini' }]);
 });
 
 test('without the byo_keys flag there is no panel', async ({ page }) => {

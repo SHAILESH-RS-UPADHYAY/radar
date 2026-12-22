@@ -1033,3 +1033,17 @@ Plan: `docs/plans/2026-12-22-logo-keys-recon-yes.md`.
 - Tests: 1016 unit tests, among them order, pins, 429 to the next key, keys switched off, the call to a custom server,
   every blocked address range and that no route returns a key; 8 new page tests (27 in all); all migrations, rollbacks
   and database tests with RLS; extension e2e 32 pass; lint 0 errors; build OK. Pictures in `docs/screenshots/keys/`.
+- Commit: `a04fdca`. Not deployed: one page test failed in CI. The panel shows a new order before its request has left,
+  and the test read the requests at once. It waits for them now. It went live with phase 5.
+
+## Phase 5 · AI keys in onboarding · 2026-12-22
+
+- A step "AI keys" comes after LAUNCH RADAR has saved the profile, because a key belongs to a profile, and before the
+  "You're in." screen. It is the panel of Settings (`AiKeyDesk`): the providers, the check before saving, the order and
+  a server of your own. Each provider links to its own key page.
+- "Skip, use RADAR's free AI" is always there and changes to Continue once a key is on. Skipping saves nothing, and the
+  panel stays in Settings.
+- Only accounts with `byo_keys` see it, and they count eight steps. The others have the same seven as before.
+- An older fault, fixed for every step: on a laptop a new step opened scrolled down as far as the one before it, which
+  cut off its heading.
+- Tests: 4 new page tests (a key checked and saved, Skip at 360 and at 1366 px, seven steps without the flag), 31 in all.
