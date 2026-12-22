@@ -153,3 +153,4 @@ Each line is what went wrong, its root cause, and the fix.
 - 2026-12-21 · 1.58.0 · NEEDS YOU offers a remembered answer for one tap (batch 08 phase 9, see docs/radar-upgrade-log.md).
 - 2026-12-21 · 1.59.0 · the panel is a bottom sheet under 480 px, a Firefox build (batch 08 phase 12, see docs/radar-upgrade-log.md and docs/mobile-install.md).
 - 2026-12-21 · 1.60.0 · taught answers carry the field's kind and choices for the answer bank; end of batch 08 (see docs/radar-upgrade-log.md phase 13).
+- 2026-12-23 · 1.60.1 · a form tab you close reaches RADAR: filled is logged as applied, never opened is dismissed (see docs/radar-upgrade-log.md).

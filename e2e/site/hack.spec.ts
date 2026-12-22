@@ -92,3 +92,20 @@ test('opens nothing the server says no to, and shows why', async ({ page }) => {
   expect(await extension.launched()).toEqual([]);
   expect(saved).toEqual([]);
 });
+
+test('a form tab you close is applied when it was filled and dismissed when not, and an application stays one', async ({
+  page,
+}) => {
+  const { saved, extension } = await dashboard(page);
+  await expect(page.getByRole('button', { name: '↯ HACK', exact: true }).first()).toBeVisible();
+  await extension.tell({ type: 'closed', matchId: id(3), filled: 0 });
+  await extension.tell({ type: 'closed', matchId: id(1), filled: 1 });
+  await expect(page.getByRole('status').filter({ hasText: 'logged as applied' })).toBeVisible();
+  await extension.tell({ type: 'closed', matchId: id(2), filled: 0 });
+  await expect
+    .poll(() => saved)
+    .toEqual([
+      { ids: [id(1)], status: 'applied' },
+      { ids: [id(2)], status: 'dismissed' },
+    ]);
+});

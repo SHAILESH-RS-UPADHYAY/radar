@@ -489,6 +489,57 @@ test('a NEEDS YOU answer is saved on change and on leaving the box, not only on 
   await expect.poll(async () => (await said(next, 'learn')).map((e) => e.answer)).toEqual(['bash']);
 });
 
+test('closing a form tab tells RADAR it was filled, also after more questions and with the job page still open', async () => {
+  const { radar, job, id } = await hack(
+    `${NAME}<label for="a">Favourite tool?</label><input id="a" required><input type="file" id="resume">`,
+    [ME],
+  );
+  await expect.poll(async () => (await said(radar, 'questions')).length, { timeout: 20_000 }).toBeGreaterThan(0);
+  const [asked] = await said(radar, 'questions');
+  const more = { id: asked.id, packet: { radar: 1, job: 'Acme', fields: [{ ...asked.fields![0], value: 'Docker' }] } };
+  await tell(radar, { type: 'arm', matchId: 'm1', more });
+  // The report after the questions has no lines of its own.
+  await expect.poll(async () => (await entryOf(id)).report?.lines?.length, { timeout: 20_000 }).toBe(0);
+  const page = await visit(JOB + 'posting');
+  await worker.evaluate(
+    async ([t, from]) => {
+      const entry = (await chrome.storage.local.get('tab:' + from))['tab:' + from];
+      await write(t, { ...entry, report: null, filled: false });
+    },
+    [await tabId(page), id],
+  );
+  await job.close();
+  await expect
+    .poll(() =>
+      worker.evaluate(async () => {
+        const all = Object.entries(await chrome.storage.local.get(null)).filter(([k]) => k.startsWith('tab:'));
+        return all.map(([, v]) => (v as { filled?: boolean }).filled);
+      }),
+    )
+    .toEqual([true]);
+  expect(await said(radar, 'closed')).toEqual([]);
+  await page.close();
+  await expect.poll(() => said(radar, 'closed')).toMatchObject([{ matchId: 'm1', filled: 1 }]);
+});
+
+test('a form tab closed with no form opened is told to Recon when no dashboard is open, and one RADAR closes is not', async () => {
+  const { radar, job, id } = await hack('<p>About the job</p>', [ME]);
+  await expect.poll(async () => (await entryOf(id)).packet?.fields?.length).toBe(1);
+  await radar.close(); // the dashboard that started it is gone
+  const recon = await visit('https://radar-jobs.tech/recon');
+  await listen(recon);
+  await job.close();
+  await expect.poll(() => said(recon, 'closed')).toMatchObject([{ matchId: 'm1', filled: 0 }]);
+
+  const second = await hack('<p>About the job</p>', [ME]);
+  await expect.poll(async () => (await entryOf(second.id)).packet?.fields?.length).toBe(1);
+  const closed = second.job.waitForEvent('close');
+  await tell(second.radar, { type: 'close', matchId: 'm1' });
+  await closed;
+  await second.radar.waitForTimeout(500);
+  expect(await said(second.radar, 'closed')).toEqual([]);
+});
+
 test("SmartRecruiters' city list closes on a pick, and +91 is not typed twice", async () => {
   const { job } = await hack(
     `${NAME}<div id="city"></div><div id="phone"></div>

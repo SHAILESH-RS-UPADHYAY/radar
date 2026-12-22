@@ -35,8 +35,9 @@ const merge = (had, next) =>
       }
     : next;
 /**
- * Sends to the RADAR tab that started this form, else to any open RADAR dashboard: Chrome may discard and reload the
- * first one under a new id, and the form's questions then waited for nobody (Clay Labs, 2026-12-09).
+ * Sends to the RADAR tab that started this form, else to any open RADAR page HACK works on (the dashboard, Recon):
+ * Chrome may discard and reload the first one under a new id, and the form's questions then waited for nobody (Clay
+ * Labs, 2026-12-09).
  */
 async function toRadar(formTab, entry, message) {
   try {
@@ -45,7 +46,10 @@ async function toRadar(formTab, entry, message) {
     const tabs = await chrome.tabs.query({});
     const other = tabs.find(
       (t) =>
-        t.id !== entry.radarTab && /^https?:/.test(t.url || '') && RADAR_PAGE.test(t.url) && /\/dashboard/.test(t.url),
+        t.id !== entry.radarTab &&
+        /^https?:/.test(t.url || '') &&
+        RADAR_PAGE.test(t.url) &&
+        /\/(dashboard|recon)\b/.test(t.url),
     );
     if (!other) throw err;
     if (formTab != null) await update(formTab, { radarTab: other.id });
@@ -145,6 +149,7 @@ async function inject(tabId, frameId) {
           .executeScript({ target: { tabId }, func: indeedApply })
           .catch(() => []);
         if (on.expired) {
+          await update(tabId, { gone: true });
           tellRadar(entry, { type: 'gone' });
           setTimeout(() => chrome.tabs.remove(tabId).catch(() => {}), 2500);
           return;
@@ -560,7 +565,8 @@ const handlers = {
   // A frame filled the form: RADAR hears it, and the page's panel shows it (also a panel that loads after it).
   async filled(msg, sender) {
     const report = { frameId: sender.frameId, lines: msg.lines, labels: msg.labels };
-    const entry = await update(sender.tab.id, { report });
+    // Filled once is filled: a later report can be empty (it follows the questions asked) or about the next step.
+    const entry = await update(sender.tab.id, { report, ...(msg.filled ? { filled: true } : {}) });
     if (!entry) return { ok: false };
     tellRadar(entry, { type: 'filled', filled: msg.filled, needs: msg.needs });
     if (sender.frameId !== 0) tellPage(sender.tab.id, { type: 'frame-report', ...report });
@@ -689,7 +695,10 @@ const handlers = {
     return { ok: true };
   },
   async close(msg) {
-    for (const tabId of await tabsForMatch(msg.matchId, true)) await chrome.tabs.remove(tabId).catch(() => {});
+    for (const tabId of await tabsForMatch(msg.matchId, true)) {
+      await TABS.remove(key(tabId)); // closed by RADAR, not by you: no "closed" verdict
+      await chrome.tabs.remove(tabId).catch(() => {});
+    }
     return { ok: true };
   },
   // From a form tab's panel (✕, or CLOSE RADAR ON THIS TAB after logging): RADAR lets go of that tab.
@@ -864,24 +873,28 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
 
 // A tab RADAR opened that you close: you sent it, did not like the job, or had applied before. RADAR logs it as
 // applied when the form was filled, else dismisses it, and never opens it again (owner, 2026-12-19).
-// A tab RADAR never filled (no answers came, or they failed, e.g. Indeed's "too many requests") says nothing about the
-// job, and neither does an unfilled tab in a window closed at once: those are left as they were. A filled tab is
-// logged as before, however it closed.
+// A tab RADAR could not fill (no answers came, they failed, e.g. Indeed's "too many requests", or none fitted the form)
+// says nothing about the job, and neither does an unfilled tab in a window closed at once: those are left as they were.
+// A filled tab is logged however it closed.
 chrome.tabs.onRemoved.addListener(async (tabId, removeInfo) => {
   const entry = await read(tabId);
   await TABS.remove(key(tabId));
   if (!entry || entry.done || entry.gone || entry.auto || !entry.matchId) return;
-  const filled = entry.report && entry.report.lines?.length ? 1 : 0;
-  if (!entry.packet || (!filled && (removeInfo?.isWindowClosing || entry.error))) return;
+  const filled = entry.filled ? 1 : 0;
+  if (!entry.packet || (!filled && (removeInfo?.isWindowClosing || entry.error || entry.report))) return;
+  // The same job is still open in another tab (an Apply that opened a new one): the last one you close speaks for all.
   const others = await tabsForMatch(entry.matchId);
-  if (others.length) return; // the same job is still open in another tab (an Apply that opened a new one)
+  if (others.length) {
+    if (filled) for (const other of others) await update(other, { filled: true });
+    return;
+  }
   tellRadar(entry, { type: 'closed', filled });
 });
 
 // An Apply button that opens the employer's form in a new tab: that tab is RADAR's too, with the same answers.
 chrome.webNavigation.onCreatedNavigationTarget.addListener(async ({ sourceTabId, tabId }) => {
   const entry = await read(sourceTabId);
-  if (entry && !entry.done) await write(tabId, { ...entry, report: null, armedAt: 0 });
+  if (entry && !entry.done) await write(tabId, { ...entry, report: null, filled: false, armedAt: 0 });
 });
 
 // ---- Adopt: the icon on any careers page ----

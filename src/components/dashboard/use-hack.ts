@@ -211,7 +211,8 @@ export function useHack(desk: Desk) {
           text: `Form filled · ${e.filled} fields${e.needs ? ` · ${e.needs} required left for you` : ''}. Review it in that tab and press Submit.`,
         });
       // You closed a tab RADAR opened: filled means you sent it (or had before), empty means not this job. Never again.
-      if (e.type === 'closed') {
+      // An application stays one either way.
+      if (e.type === 'closed' && desk.find(e.matchId)?.status !== 'applied') {
         void desk.setStatus([e.matchId], e.filled ? 'applied' : 'dismissed', e.tailoredId ?? null);
         desk.notify({
           tone: 'info',

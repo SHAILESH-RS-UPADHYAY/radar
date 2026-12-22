@@ -34,8 +34,9 @@ export async function setMatchStatus(
 
   const run = (update: Record<string, unknown>) => {
     let q = supabase.from('match_scores').update(update).eq('user_id', userId).in('id', ids);
-    // Re-applying must not reset an application that has already moved on (e.g. to 'interview').
-    if (status === 'applied') q = q.neq('status', 'applied');
+    // Re-applying must not reset an application that has already moved on (e.g. to 'interview'), and a page or a form tab
+    // left open must not dismiss one: its stage and date would be gone. Undoing an application puts it back to 'saved'.
+    if (status === 'applied' || status === 'dismissed') q = q.neq('status', 'applied');
     return q.select('id');
   };
   // Newest schema first (006 resume versions, then 005 stages); the status change works at every step.

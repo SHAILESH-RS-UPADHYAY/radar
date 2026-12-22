@@ -25,6 +25,10 @@ export function fakeDb(tables: Record<string, Row[]>) {
         filters.push((r) => r[column] === value);
         return query;
       },
+      neq(column: string, value: unknown) {
+        filters.push((r) => r[column] !== value);
+        return query;
+      },
       in(column: string, values: unknown[]) {
         filters.push((r) => values.includes(r[column]));
         return query;

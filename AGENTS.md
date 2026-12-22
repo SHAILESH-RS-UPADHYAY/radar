@@ -12,7 +12,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 These rules hold for every session and every Claude account that applies to jobs for the owner.
 
-- RADAR's extension fills the forms. Start each application with ↯ HACK on a Discovery or Vault card and let the
+- RADAR's extension fills the forms. Start each application with ↯ HACK on a Discovery, Vault or Recon card and let the
   extension fill it. Never type into the employer's form yourself (Claude in Chrome or any other tool).
 - When the extension cannot answer a question, it lists it under NEEDS YOU in its panel. Answer there: the box fills
   the form field and RADAR learns the answer for every later form.

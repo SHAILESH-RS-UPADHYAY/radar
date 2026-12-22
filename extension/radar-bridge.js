@@ -102,6 +102,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
     (msg.type === 'filled' ||
       msg.type === 'gone' ||
       msg.type === 'applied' ||
+      msg.type === 'closed' ||
       msg.type === 'questions' ||
       msg.type === 'autopilot' ||
       msg.type === 'learn' ||
