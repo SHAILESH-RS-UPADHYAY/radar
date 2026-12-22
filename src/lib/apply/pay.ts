@@ -36,7 +36,7 @@ export function yearlyPay(j: PayFields): number | null {
   // Pay by the hour is stored as it is; a month's became a year's when the job was read (parseSalaryRange).
   if (j.salary_period === 'hour') return top * YEAR_HOURS;
   const lpa = payLpa({ job: j });
-  if (j.salary_currency === 'INR') return lpa && lpa * 100_000;
+  if (j.salary_currency === 'INR') return lpa && Math.round(lpa * 100_000);
   return top >= (ANNUAL_FLOOR[j.salary_currency] ?? 10_000) ? top : null;
 }
 

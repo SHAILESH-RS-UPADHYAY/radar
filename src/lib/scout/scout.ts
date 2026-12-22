@@ -9,7 +9,8 @@ import { isSchemaMissing } from '@/lib/supabase/errors';
 import { flagFor } from '@/lib/user-flags';
 import { canUse } from '@/lib/plans';
 import { matchedRole } from '@/lib/ai/matcher';
-import { bucketMin, overMax, overMaxStored, requiredYears } from '@/lib/experience';
+import { appliedTo, loadApplied, type Applied } from '@/lib/apply/applied';
+import { bucketMin, overMax, overMaxStored, requiredYears, seniorTitle } from '@/lib/experience';
 import { placeFit } from '@/lib/geo/city-companies';
 import { countryLimit } from '@/lib/geo/country-limit';
 import { abroadOffer } from '@/lib/geo/sponsorship';
@@ -27,8 +28,12 @@ const DAY = 86_400_000;
 export const GHOST_DAYS = 30;
 /** The tag of a kept job whose JD says nothing about years, when the search has a maximum. */
 const EXP_NOT_STATED = 'exp not stated';
-/** A run looks this far behind the last one, for a match that was being saved while that one read. */
-const OVERLAP = 10 * 60_000;
+/**
+ * Every run judges the matches first seen in these days again, except those in the inbox: a job without its own vector
+ * gets an estimated score first and the real one days later, and a search may have been edited since.
+ * ponytail: a real score that takes longer than this is missed; look back further if the embedding queue grows.
+ */
+const LOOK_BACK = 7 * DAY;
 
 /** What the filters read of a match. */
 export interface Card {
@@ -69,6 +74,22 @@ const roleKey = (c: Role) =>
 const inTitle = (title: string, term: string) =>
   new RegExp(`(^|[^a-z0-9])${lower(term).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}s?($|[^a-z0-9])`).test(lower(title));
 
+const takes = (title: string, term: string) => inTitle(title, term) || !!matchedRole([term], title, true);
+
+/** A senior title, beyond the words you wrote yourself: a search for "Product Manager" wants that Manager, no Senior one. */
+const tooSenior = (title: string, terms: string[]) => {
+  const words = (s: string) => lower(s).split(/[^a-z0-9]+/);
+  const yours = new Set(terms.filter((t) => takes(title, t)).flatMap(words));
+  return (
+    seniorTitle(title) &&
+    seniorTitle(
+      words(title)
+        .filter((w) => !yours.has(w))
+        .join(' '),
+    )
+  );
+};
+
 /**
  * Why a saved search leaves this job out, read from its card alone, or null. `rates` compares pay in two currencies;
  * a job whose pay is not stated, or cannot be compared, stays. Pure.
@@ -78,12 +99,11 @@ export function cardDrop(search: SavedSearch, c: Card, rates: Rates | null): Dro
   const j = c.jobs;
   if (c.score < s.min_score) return 'score';
   // As written, or the same role in other words: "ML engineer" takes a "Machine Learning Developer".
-  if (s.terms.length && !s.terms.some((t) => inTitle(j.title, t)) && !matchedRole(s.terms, j.title, true))
-    return 'title';
+  if (s.terms.length && !s.terms.some((t) => takes(j.title, t))) return 'title';
   const fit = placeFit(s.places, j.location, j.work_type);
   // With the remote filter on, an open remote job is wanted whatever cities you listed.
   if (fit.kind === 'elsewhere' || (fit.kind === 'remote' && !fit.wanted && s.remote === 'any')) return 'place';
-  if (s.max_years !== null && overMax(j.title, null, s.max_years)) return 'senior';
+  if (s.max_years !== null && overMax(j.title, null, s.max_years) && tooSenior(j.title, s.terms)) return 'senior';
   if (s.remote !== 'any') {
     if (j.work_type !== 'remote' && !/\bremote\b|^\s*(?:anywhere|worldwide)\b/i.test(j.location || ''))
       return 'notRemote';
@@ -119,10 +139,15 @@ export function jdDrop(search: SavedSearch, c: Card, jd: string | null): Drop | 
 }
 
 /** What Preferences > Max experience required leaves out of the inbox, whatever its search allows, or null. Pure. */
-function overPreferences(c: Card, max: number | null): Drop | null {
+function overPreferences(c: Card, max: number | null, terms: string[] = []): Drop | null {
   const over = overMaxStored(c.jobs.title, c.jobs.experience_required, max);
-  return over && (over === 'title' ? 'senior' : 'years');
+  if (over === 'title') return tooSenior(c.jobs.title, terms) ? 'senior' : null;
+  return over && 'years';
 }
+
+/** A role you applied to already, through this listing or another. */
+const repeats = (applied: readonly Applied[], { jobs: j }: Pick<Role, 'jobs'>) =>
+  !!appliedTo(applied, j.employer || j.companies?.name || '', j.title);
 
 /** How much of the job's listed asks your resume covers, 0 to 100. Pure. */
 export const coverage = (c: Pick<Candidate, 'matching_skills' | 'missing_skills'>) => {
@@ -142,12 +167,13 @@ export function warnings(c: Candidate, seen: Map<string, Set<string>>, now: numb
 
 const PAGE = 1000; // PostgREST gives at most this many rows a read
 const ITEM =
-  'id, status, coverage, flags, created_at, match_id, search_id, saved_searches(name), match_scores!inner(score, missing_skills, jobs(title, location, work_type, employer, experience_required, salary_min, salary_max, salary_currency, salary_period, companies(name, ats_provider, ats_identifier)))';
+  'id, status, coverage, flags, created_at, match_id, search_id, saved_searches(name), match_scores!inner(score, status, missing_skills, jobs!inner(is_active, title, location, work_type, employer, experience_required, salary_min, salary_max, salary_currency, salary_period, companies(name, ats_provider, ats_identifier)))';
 interface Item {
   id: string;
   status: string;
   created_at: string;
   search_id: string | null;
+  match_id: string;
   match_scores: Card;
 }
 
@@ -155,14 +181,17 @@ interface Item {
  * The undecided inbox: the newest run first, its best match on top. `out` names the filter that leaves an item out
  * today: the maximum in Preferences, or a filter set on its search after it was found, so a change tidies the inbox at
  * once. Nothing is deleted. A search's filter spares an item another search takes and one whose search is gone; an item
- * you put off (Later) always stays.
+ * you put off (Later) always stays. A job no longer on offer is not listed: its posting closed, or you dismissed it,
+ * applied to it, or applied to the same role elsewhere.
  */
 export async function waiting(supabase: SupabaseClient, userId: string) {
-  const [mine, { max }] = await Promise.all([
+  const [mine, { max }, applied] = await Promise.all([
     supabase.from('saved_searches').select('*').eq('user_id', userId),
     maxYears(supabase, userId),
+    loadApplied(supabase, userId).catch((e: Error) => e),
   ]);
   if (mine.error) return { error: mine.error };
+  if (applied instanceof Error) return { error: applied };
   const searches = (mine.data || []) as SavedSearch[];
   const rows: Item[] = [];
   for (let from = 0; ; from += PAGE) {
@@ -171,6 +200,8 @@ export async function waiting(supabase: SupabaseClient, userId: string) {
       .select(ITEM)
       .eq('user_id', userId)
       .in('status', ['new', 'later'])
+      .in('match_scores.status', ['new', 'saved'])
+      .eq('match_scores.jobs.is_active', true)
       .order('created_at', { ascending: false })
       .order('id')
       .range(from, from + PAGE - 1);
@@ -181,12 +212,16 @@ export async function waiting(supabase: SupabaseClient, userId: string) {
   // No JD and no currency rates here: the worker checked both when it added the item.
   const drop = (s: SavedSearch, c: Card) => cardDrop(s, c, null) ?? jdDrop(s, c, null);
   const items = rows
+    .filter((i) => !repeats(applied, i.match_scores))
     .map((i) => {
       if (i.status !== 'new') return { ...i, out: null };
       const c = i.match_scores;
       const own = searches.find((s) => s.id === i.search_id);
       const out = own ? drop(own, c) : null;
-      return { ...i, out: overPreferences(c, max) ?? (out && searches.some((s) => !drop(s, c)) ? null : out) };
+      return {
+        ...i,
+        out: overPreferences(c, max, own?.terms) ?? (out && searches.some((s) => !drop(s, c)) ? null : out),
+      };
     })
     .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.match_scores.score - a.match_scores.score);
   return { items };
@@ -204,7 +239,7 @@ export async function reconBadge(supabase: SupabaseClient, userId: string): Prom
 /** What one search did in one run. */
 export interface SearchRun {
   id: string;
-  /** Matches scored since its last run. */
+  /** Open matches of the last 7 days that are not in the inbox yet. */
   looked: number;
   fit: number;
   /** Each job left out counts once, under the first filter that left it out. */
@@ -213,15 +248,15 @@ export interface SearchRun {
 /** One search's line in the worker's log. By id: names are what people typed. Pure. */
 export const runLine = (r: SearchRun) => {
   const out = dropWords(r.dropped);
-  return `search ${r.id.slice(0, 8)}: ${r.looked} new matches, ${r.fit} fit${out && ', left out: ' + out}`;
+  return `search ${r.id.slice(0, 8)}: looked at ${r.looked} matches, ${r.fit} fit${out && ', left out: ' + out}`;
 };
 
 const ROLE = 'id, job_id, jobs!inner(title, employer, companies(name))';
 const MATCH =
-  'id, job_id, score, matching_skills, missing_skills, first_seen_at, jobs!inner(title, location, work_type, posted_at, employer, is_active, experience_required, salary_min, salary_max, salary_currency, salary_period, companies(name, ats_provider, ats_identifier))';
-type Match = Candidate & { jobs: { is_active: boolean } };
+  'id, job_id, score, matching_skills, missing_skills, first_seen_at, scout_items(id), jobs!inner(title, location, work_type, posted_at, employer, is_active, experience_required, salary_min, salary_max, salary_currency, salary_period, companies(name, ats_provider, ats_identifier))';
+type Match = Candidate & { jobs: { is_active: boolean }; scout_items?: { id: string }[] };
 
-/** One account's searches. Throws when a read or a write fails: its searches then keep their place for the next run. */
+/** One account's searches. Throws when a read or a write fails: the next run looks at the same days again. */
 async function scoutAccount(
   supabase: SupabaseClient,
   userId: string,
@@ -229,13 +264,13 @@ async function scoutAccount(
   rates: Rates | null,
   now: number,
 ) {
-  const from = (s: SavedSearch) => (s.last_run_at ? Date.parse(s.last_run_at) - OVERLAP : now - 7 * DAY);
   const read = (select: string, statuses: string[], since: number) =>
     Promise.all(statuses.map((st) => every(supabase, userId, select, st, new Date(since).toISOString())));
-  const [fresh, past] = await Promise.all([
-    read(MATCH, ['new', 'saved'], Math.min(...list.map(from))),
+  const [fresh, past, applied] = await Promise.all([
+    read(MATCH, ['new', 'saved'], now - LOOK_BACK),
     // A repost is spotted against 60 days of your matches, by title and company alone.
     read(ROLE, ['new', 'saved', 'applied', 'dismissed'], now - 60 * DAY),
+    loadApplied(supabase, userId),
   ]);
   const failed = [...fresh, ...past].find((r) => r.error);
   if (failed) throw new Error('reading matches: ' + failed.error.message);
@@ -243,7 +278,7 @@ async function scoutAccount(
   for (const c of past.flatMap((r) => r.data || []) as Role[])
     seen.set(roleKey(c), (seen.get(roleKey(c)) || new Set()).add(c.job_id));
   const open = (fresh.flatMap((r) => r.data || []) as Match[])
-    .filter((c) => c.jobs.is_active)
+    .filter((c) => c.jobs.is_active && !c.scout_items?.length && !repeats(applied, c))
     .sort((a, b) => b.score - a.score);
 
   const passes = list.map((s) => {
@@ -252,9 +287,8 @@ async function scoutAccount(
       if (why) run.dropped[why] = (run.dropped[why] || 0) + 1;
       return !!why;
     };
-    const recent = open.filter((c) => Date.parse(c.first_seen_at) >= from(s));
-    run.looked = recent.length;
-    return { s, run, drop, kept: recent.filter((c) => !drop(cardDrop(s, c, rates))) };
+    run.looked = open.length;
+    return { s, run, drop, kept: open.filter((c) => !drop(cardDrop(s, c, rates))) };
   });
 
   // Only the JDs of jobs whose card fits, 100 at a time, and none kept once it is judged.
@@ -295,7 +329,8 @@ async function scoutAccount(
   }
   // The digest speaks of what the inbox shows. What only Preferences hold back is there too, for a higher maximum.
   const { max } = await maxYears(supabase, userId);
-  const shown = open.filter((c) => added.has(c.id) && !overPreferences(c, max));
+  const terms = (c: Match) => list.find((s) => s.id === items.get(c.id)?.search_id)?.terms;
+  const shown = open.filter((c) => added.has(c.id) && !overPreferences(c, max, terms(c)));
   if (shown.length) {
     const top = shown.slice(0, 3);
     await supabase.from('ops_events').insert({
@@ -310,15 +345,6 @@ async function scoutAccount(
       occurred_at: new Date(now).toISOString(),
     });
   }
-  // Only the searches this run read: one saved meanwhile still gets its first look back.
-  await supabase
-    .from('saved_searches')
-    .update({ last_run_at: new Date(now).toISOString() })
-    .eq('user_id', userId)
-    .in(
-      'id',
-      list.map((s) => s.id),
-    );
   return { found: shown.length, runs: passes.map((p) => p.run) };
 }
 

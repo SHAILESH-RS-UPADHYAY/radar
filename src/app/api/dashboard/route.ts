@@ -102,6 +102,8 @@ export async function GET(req: NextRequest) {
     .then((r) => r);
   const maxSetting = maxYears(supabase, userId);
   const ownsPromise = alertOwnership(supabase, userId);
+  // The Recon link and its count of new jobs, read alongside the lists; never allowed to break the dashboard.
+  const recon = after ? null : reconBadge(supabase, userId).catch(() => null);
   let tier = 0;
   let [tracked, discovery, alerts] = await load(supabase, userId, TIERS[tier], after);
   while ((isSchemaMissing(tracked.error) || isSchemaMissing(discovery.error)) && tier < TIERS.length - 1) {
@@ -286,8 +288,6 @@ export async function GET(req: NextRequest) {
 
   const tooSenior = hidden.tooSenior;
   if (after) return NextResponse.json({ matches: formatted, more, tooSenior, alreadyApplied: repeated.size, hidden });
-  // The Recon link and its count of new jobs; never allowed to break the dashboard.
-  const recon = reconBadge(supabase, userId).catch(() => null);
 
   // Recruiter replies and RADAR events per application, newest first (five each). The table arrives with migration 006.
   const applied = formatted.filter((m) => m.status === 'applied');

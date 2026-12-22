@@ -135,8 +135,7 @@ export async function PATCH(req: NextRequest) {
   const { body, bad } = await read(req, Change);
   if (bad) return bad;
   const { old, added } = columns(body);
-  // Read afresh: the next run looks through the last 7 days again with the new filters.
-  const { data, error } = await save({ old: { ...old, last_run_at: null }, added }, (r) =>
+  const { data, error } = await save({ old, added }, (r) =>
     g.supabase!.from('saved_searches').update(r).eq('id', body.id).eq('user_id', g.userId!).select().maybeSingle(),
   );
   if (error) return serverError('API /scout/searches', error);

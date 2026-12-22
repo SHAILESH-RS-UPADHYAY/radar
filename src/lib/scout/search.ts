@@ -34,7 +34,6 @@ export interface SavedSearch extends Partial<Filters> {
   terms: string[];
   places: string[];
   min_score: number;
-  last_run_at: string | null;
 }
 export type FullSearch = SavedSearch & Filters;
 export const withDefaults = (s: SavedSearch): FullSearch => ({ ...DEFAULTS, ...s });

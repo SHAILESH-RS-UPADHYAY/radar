@@ -106,7 +106,7 @@ describe('saving a Recon search', () => {
 });
 
 describe('editing a Recon search', () => {
-  it('changes only what is sent, on your own search, and has the next run look back again', async () => {
+  it('changes only what is sent, on your own search', async () => {
     const { log, wrote } = open();
     const r = await send('PATCH', { id: ID, terms: ['AI engineer'], maxYears: 0, payFloor: null });
     expect(r.status).toBe(200);
@@ -115,7 +115,6 @@ describe('editing a Recon search', () => {
       max_years: 0,
       pay_floor: null,
       pay_currency: null,
-      last_run_at: null,
     });
     const update = log.find((q) => q.calls.some((c) => c[0] === 'update'))!;
     expect(update.calls).toContainEqual(['eq', 'id', ID]);
@@ -132,7 +131,7 @@ describe('editing a Recon search', () => {
   it('edits the old fields before migration 045', async () => {
     const { wrote } = open({ before045: true });
     expect((await send('PATCH', { id: ID, name: 'New', maxYears: 1 })).status).toBe(200);
-    expect(wrote()).toEqual({ name: 'New', last_run_at: null });
+    expect(wrote()).toEqual({ name: 'New' });
   });
 });
 

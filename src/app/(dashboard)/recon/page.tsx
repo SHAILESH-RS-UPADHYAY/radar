@@ -109,6 +109,8 @@ export default function ReconInbox() {
   }, [load]);
 
   const shown = useMemo(() => (items || []).filter((i) => all || !i.out), [items, all]);
+  // The card the keys act on, always the highlighted one: the list gets shorter as you decide or hide.
+  const cur = Math.min(at, shown.length - 1);
   const left = (items || []).filter((i) => i.out);
   const leftBy: Partial<Record<Drop, number>> = {};
   for (const i of left) leftBy[i.out!] = (leftBy[i.out!] || 0) + 1;
@@ -122,17 +124,19 @@ export default function ReconInbox() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: item.id, status }),
       }).catch(() => null);
-      const out = r?.ok ? await r.json() : null;
+      const out = await r?.json().catch(() => null);
       setBusy(null);
-      if (!out) return setNote('Could not save that. Try again.');
-      if (status === 'yes')
+      // 409: closed or decided since the page was opened. Its card goes, and the note says why.
+      if (!r?.ok && r?.status !== 409) return setNote('Could not save that. Try again.');
+      if (!r.ok) setNote(`${item.match_scores.jobs.title}: ${out?.error}`);
+      else if (status === 'yes')
         setNote(
           out.ready
             ? `Ready to apply: ${item.match_scores.jobs.title} is in the Vault. Open it there and press ↯ HACK.`
-            : `${item.match_scores.jobs.title} is in the Vault, but its resume was not tailored: ${out.error || 'something went wrong'}. INFILTRATE there tries again.`,
+            : `${item.match_scores.jobs.title} is in the Vault, but its resume was not tailored: ${(out.error || 'something went wrong').replace(/\.$/, '')}. INFILTRATE there tries again.`,
         );
       setItems((list) =>
-        (list || []).flatMap((i) => (i.id !== item.id ? [i] : status === 'later' ? [{ ...i, status }] : [])),
+        (list || []).flatMap((i) => (i.id !== item.id ? [i] : r.ok && status === 'later' ? [{ ...i, status }] : [])),
       );
     },
     [api],
@@ -143,17 +147,17 @@ export default function ReconInbox() {
       // Ctrl+L and Ctrl+N are the browser's, and a letter in a dropdown picks its option.
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (busy || !shown.length || (e.target as HTMLElement)?.closest('input, textarea, select')) return;
-      const item = shown[Math.min(at, shown.length - 1)];
+      const item = shown[cur];
       const k = e.key.toLowerCase();
       if (k === 'y') void decide(item, 'yes');
       else if (k === 'n') void decide(item, 'no');
       else if (k === 'l') void decide(item, 'later');
-      else if (k === 'j') setAt((i) => Math.min(i + 1, shown.length - 1));
-      else if (k === 'k') setAt((i) => Math.max(i - 1, 0));
+      else if (k === 'j') setAt(Math.min(cur + 1, shown.length - 1));
+      else if (k === 'k') setAt(Math.max(cur - 1, 0));
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [shown, at, busy, decide]);
+  }, [shown, cur, busy, decide]);
 
   const set = (change: Partial<typeof EMPTY>) => setForm((f) => ({ ...f, ...change }));
   const reset = () => {
@@ -263,7 +267,7 @@ export default function ReconInbox() {
                 <li
                   key={item.id}
                   onClick={() => setAt(i)}
-                  className={`border p-3 ${i === at ? 'border-phosphor/70' : 'border-phosphor/15'}`}
+                  className={`border p-3 ${i === cur ? 'border-phosphor/70' : 'border-phosphor/15'}`}
                 >
                   <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                     <span className="font-bold text-white [overflow-wrap:anywhere]">{job.title}</span>
@@ -415,7 +419,7 @@ export default function ReconInbox() {
                 <Field
                   id="maxYears"
                   label="MAX EXPERIENCE"
-                  help="Leaves out jobs that ask for more, and Senior, Lead, Manager and similar titles. A job that gives no years stays, tagged EXP NOT STATED. If Settings has a lower maximum, that one counts."
+                  help="Leaves out jobs that ask for more, and Senior, Lead, Manager and similar titles, unless you wrote that word in JOB TITLES. A job that gives no years stays, tagged EXP NOT STATED. If Settings has a lower maximum, that one counts."
                 >
                   <select {...box('maxYears')} value={form.years} onChange={(e) => set({ years: e.target.value })}>
                     <option value="">Any</option>

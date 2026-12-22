@@ -734,6 +734,40 @@ Migrations 035 to 044 are applied on the live database (owner, 2026-12-22); this
   choice moved the other's list. Playwright (own Chromium, mocked API) at 360 and 1366 px: 10 checks on Settings, the
   dashboard and Recon, and the 16 of phase 2 again.
 
+- Commit: `3b294c5`. CI and deploy: success; `/api/health` gave `"version":"3b294c5"`, `radar-scout` online.
+
+## Review · /code-review on c1a7f2e..3b294c5 · 2026-12-22
+
+15 findings, each reproduced before it was fixed. The test for each was seen failing first.
+
+- `45a4f9f`, sent ahead of the rest because the next scrape was two hours away: phase 2 had put the years of Keka and
+  Darwinbox boards into the job's text. A changed text counts as a re-post, so jobs RADAR had seen closed would have
+  opened again and the others lost their vectors. The years now go into the stored range only. No scrape ran in between.
+- The experience rule (`src/lib/experience.ts`) read many real asks as "not stated":
+  - "5+ years of experience with a Bachelor's degree", "B.Tech, 6-8 years of experience", "7+ years of program
+    management experience": a degree, a contract or a program near the number no longer cancels it.
+  - "5+ years in Python, Go preferred" and "MS preferred, 5+ years": a wish about something else no longer cancels it.
+  - "Preferred candidate profile" (Naukri), "Preferred Location" and "We'd love to hear from you if you have" (Figma) are
+    no wish lists.
+  - Old and new readers were compared on 1,024 public postings of 20 boards: 31 readings changed. The distinct ones that
+    were read were all corrections.
+- Recon:
+  - Every run judges the last 7 days of matches that are not in the inbox yet; until now only those since the last run. So a
+    job whose real score comes after its estimate is found, and an edit made while a run is going is not lost.
+    `last_run_at` is no longer used, and Recon needs no migration to look back.
+  - A search for "Product Manager" found nothing at 2 years, because Manager is a senior word. A word you wrote in JOB
+    TITLES is allowed now; "Senior Product Manager" still goes.
+  - The inbox leaves out jobs that closed, jobs you dismissed or applied to, and roles you applied to through another
+    listing. A YES on one from an old page saves and tailors nothing, and says why.
+  - A YES stopped by the AI limit said "Could not save that" although the job was saved.
+  - Y, N and L act on the highlighted card, also after HIDE THEM.
+  - Pay equal to the lowest pay you set is kept (820,000 came back as 819,999.99).
+  - The dashboard's count is read beside its lists: about 0.1 s for every 1,000 waiting jobs, measured with 5,000.
+- Auto-OVERCLOCK read the 50 best near misses only, so senior titles at the top could leave it nothing to tailor on any
+  run. It reads on until it has 50 worth trying.
+- Tests: 916 pass, extension e2e 32 pass, lint 0 errors, build OK, migrations OK. The fixes also ran on a throwaway
+  Postgres and PostgREST, and in Playwright at 360 and 1366 px (16 new checks, the 26 of phases 2 and 3 again).
+
 ## Server steps (batch 10)
 
 Nothing below has been done on the server. In this order:
@@ -752,6 +786,6 @@ Nothing below has been done on the server. In this order:
    account starts at any: choose "Up to 2 years" in Preferences, under EXPERIENCE.
 3. `/recon`: press EDIT on the saved search, move the titles from SEARCH NAME to JOB TITLES, and save it.
 4. `pm2 restart radar-scout`, then `pm2 logs radar-scout --lines 30 --nostream`: one line per search
-   (`[SCOUT] search 7684a16d: 1710 new matches, 1025 fit, left out: ...`) and one for the run
+   (`[SCOUT] search 7684a16d: looked at 1710 matches, 1025 fit, left out: ...`) and one for the run
    (`[SCOUT] <time> accounts 1, failed 0, new jobs N`).
 5. `curl -s https://radar-jobs.tech/api/health` shows `"scout":{"lastRunAt":"...","stale":false}`.

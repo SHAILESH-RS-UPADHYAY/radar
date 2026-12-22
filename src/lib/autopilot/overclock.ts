@@ -257,6 +257,9 @@ export async function overclockMatch(
 
 // One tailoring (AI call + projection) can take well over a minute; never start one that cannot finish.
 const TAILOR_BUDGET_MS = 110_000;
+// The best near misses worth a tailoring that a run tries for one user, and how many it reads at a time.
+const NEAR = 50;
+const NEAR_PAGE = 100;
 
 /**
  * Auto-OVERCLOCK for everyone who switched it on (migration 007): the best untailored Discovery matches from 50 up to
@@ -281,25 +284,6 @@ export async function autoOverclockAll(supabase: SupabaseClient, deadline: numbe
     let left = (user.overclock_daily_cap ?? 5) - (count ?? 0);
     if (left <= 0) continue;
 
-    const { data: near } = await supabase
-      .from('match_scores')
-      .select('id, job_id, jobs!inner(is_active, title, employer, experience_required, companies!inner(name))')
-      .eq('user_id', user.id)
-      .eq('status', 'new')
-      .gte('score', OVERCLOCK_MIN)
-      .lt('score', user.vault_min_score ?? 80)
-      .eq('jobs.is_active', true)
-      .order('score', { ascending: false })
-      .limit(50);
-    const { data: done } = await supabase
-      .from('tailored_resumes')
-      .select('job_id')
-      .eq('user_id', user.id)
-      .in(
-        'job_id',
-        (near || []).map((m) => m.job_id),
-      );
-    const tailoredJobs = new Set((done || []).map((d) => d.job_id));
     // Not worth a tailoring: a role you applied to already (Gmail finds and rejections too), which is never sent again,
     // and a job over your max experience, which Discovery hides.
     const applied = await loadApplied(supabase, user.id).catch(() => null);
@@ -319,10 +303,37 @@ export async function autoOverclockAll(supabase: SupabaseClient, deadline: numbe
       );
     };
 
-    for (const m of near || []) {
+    // Read on past the ones it skips: they stay at the top of the list, and would fill it on every run.
+    const near: { id: string }[] = [];
+    for (let from = 0; near.length < NEAR; from += NEAR_PAGE) {
+      const { data: page } = await supabase
+        .from('match_scores')
+        .select('id, job_id, jobs!inner(is_active, title, employer, experience_required, companies!inner(name))')
+        .eq('user_id', user.id)
+        .eq('status', 'new')
+        .gte('score', OVERCLOCK_MIN)
+        .lt('score', user.vault_min_score ?? 80)
+        .eq('jobs.is_active', true)
+        .order('score', { ascending: false })
+        .order('id')
+        .range(from, from + NEAR_PAGE - 1);
+      const open = (page || []).filter((m) => !skip(m));
+      const { data: done } = await supabase
+        .from('tailored_resumes')
+        .select('job_id')
+        .eq('user_id', user.id)
+        .in(
+          'job_id',
+          open.map((m) => m.job_id),
+        );
+      const tailoredJobs = new Set((done || []).map((d) => d.job_id));
+      near.push(...open.filter((m) => !tailoredJobs.has(m.job_id)));
+      if ((page?.length || 0) < NEAR_PAGE) break;
+    }
+
+    for (const m of near) {
       if (left <= 0) break;
       if (Date.now() > deadline - TAILOR_BUDGET_MS) return summary;
-      if (tailoredJobs.has(m.job_id) || skip(m)) continue;
       try {
         const { movedToVault } = await overclockMatch(supabase, user.id, m.id);
         summary.tailored += 1;

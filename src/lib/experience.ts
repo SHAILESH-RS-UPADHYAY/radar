@@ -22,24 +22,33 @@ const NUMBER_WORD = new RegExp(
 const ASK =
   /(?<![\d.,])\b(\d{1,2}(?:\.\d+)?)(\s*\+|\s*plus\b|\s*or more\b)?\s*(?:(?:-|–|—|to)\s*(\d{1,2}(?:\.\d+)?)\s*\+?\s*)?(?:years?|yrs?)\b/gi;
 
-// A number that is not your experience. After it: the company's age, vesting, a contract or bond, an age limit, a
-// degree's length, the company's history.
-const NOT_ASK_AFTER =
-  /^[^.\n]{0,24}?\b(?:old|older|of age|ago|vest\w*|cliff|contract|bond|warranty|anniversary|degree|bachelor\w*|course|program|history|legacy|heritage|excellence|innovation|combined|collective|in business|in the market|in operation)\b/i;
-// Before it: "over the past 5 years", "bond of 2 years", "age limit: 21 to 28 years", "B.Tech (4 years)", "we have
-// been building this for 8 years", "our 15 years of experience".
+// What the years count: the words after them, up to the next clause (" of hands-on Python experience", " degree", " old").
+const CLAUSE_END = /[.,;:()]|\s(?:with|and|or|plus|in|as|at|for|from|on|is|are|who|that|to)\b/i;
+const EXPERIENCE = /\bexp(?:erience)?\b/i;
+// A number that is not your experience, when those words end in one of these: an age, vesting, the length of a degree or
+// a contract, the company's history. "5+ years of program management" ends in management, so it is an ask.
+const OTHER_LENGTH =
+  /^\s*(?:of\s+(?:an?\s+|the\s+|your\s+)?)?(?:(?!(?:an?|the)\s)[\w.'’&/-]+\s+){0,3}(?:old|older|age|ago|vest\w*|cliff|contract|bond|agreement|commitment|warranty|anniversary|degree|diploma|bachelor(?:['’]?s)?|course|program(?:me)?|history|legacy|heritage|excellence|innovation)(?:\s+(?:period|term|role|position|basis|required))?\W*$/i;
+const COMPANY_AGE =
+  /\b(?:combined|collective)\b|^\s*(?:or|and) older\b|^\s*in (?:business|the market|operation)\s*(?:[^\w\s]|and\b|$)/i;
+// Before it: "over the past 5 years", "age limit: 21 to 28 years", "we have been building this for 8 years", "our 15
+// years of experience".
 const NOT_ASK_BEFORE = new RegExp(
   [
     String.raw`\b(?:last|past|next|every|founded|for more than|for over|vest\w*(?: \w+)? over)\s*$`,
-    String.raw`\b(?:bond|agreement|contract|commitment|duration|tenure|probation|notice period|validity|internship)(?: period)?(?: of| is| for)?\W{0,3}$`,
     String.raw`\bage(?:d| limit| group| range| criteria)?(?: of| is| between)?\W{0,3}$`,
-    String.raw`(?:\bb\.?\s?tech|\bm\.?\s?tech|\bb\.?e|\bbachelor(?:'|’)?s?|\bmaster(?:'|’)?s?|\bdegree|\bdiploma|\bmba|\bmca|\bbca|\bb\.?sc|\bm\.?sc)\W{0,4}$`,
     String.raw`\b(?:we|we(?:'|’)ve|company|team|firm|startup) (?:has |have )?been \w+(?: \w+){0,3} for(?: over| more than| nearly| almost)?\s*$`,
     String.raw`\b(?:our|we have|we(?:'|’)ve|we bring|(?:company|firm|team|organi[sz]ation) has)(?: over| more than| nearly| almost| about)?\s*$`,
     String.raw`\b(?:been around|in business|in the market|in operation) for(?: over| more than| nearly| almost)?\s*$`,
   ].join('|'),
   'i',
 );
+// "Bond of 2 years", "Contract: 1 year", "B.Tech (4 years)": the length of what comes right before. Never one with a
+// plus or the word experience, and never past a comma: "B.Tech, 6-8 years of experience" is an ask.
+const TERM_BEFORE =
+  /\b(?:bond|agreement|contract|commitment|duration|tenure|probation|notice period|validity|internship)(?: period)?(?: of| is| for)?\s*[([:–—-]?\s*$/i;
+const DEGREE_BEFORE =
+  /(?:\bb\.?\s?tech|\bm\.?\s?tech|\bb\.?e|\bbachelor(?:'|’)?s?|\bmaster(?:'|’)?s?|\bdegree|\bdiploma|\bmba|\bmca|\bbca|\bb\.?sc|\bm\.?sc)\s*[([:–—-]?\s*$/i;
 // "With over 15 years of experience, we build software for banks": the company's record, not an ask.
 const COMPANY_BEFORE = /\bwith(?: over| more than| nearly| almost| about)?\s*$/i;
 const COMPANY_AFTER = /^[^.\n]{0,40}?,\s*(?:we|our|the company|the firm)\b/i;
@@ -49,16 +58,35 @@ const FROM_ZERO =
 
 // Words that make an ask a wish. "Desired" is not one: "Desired Candidate Profile" heads the real requirements on
 // Indian boards.
-const WISH_WORDS = String.raw`prefer(?:red|ably|ence|s)?|ideally|nice[- ]to[- ]haves?|good[- ]to[- ]haves?|bonus|(?:a|big|huge|added|definite) plus|pluses|(?:an |added )?advantage(?:ous)?|desirable|would be (?:great|nice|good|helpful)|we(?:'|’)?d love|would love|even better|extra credit|stand out`;
-const WISH_BEFORE = new RegExp(String.raw`\b(?:${WISH_WORDS})\b`, 'i');
-// After the ask, "not required" counts too ("5+ years preferred but not required"). Before it, it does not: "a degree
-// is not required, but 3+ years of experience is".
-const WISH_AFTER = new RegExp(
+const WISH_WORDS = String.raw`prefer(?:red|ably|ence|s)?|ideally|nice[- ]to[- ]haves?|good[- ]to[- ]haves?|bonus|(?:a|big|huge|added|definite) plus|pluses|(?:an |added )?advantage(?:ous)?|desirable|would be (?:great|nice|good|helpful)|(?:we(?:'|’)?d|would) love(?! to hear)|even better|extra credit|stand out`;
+const WISH = new RegExp(
   String.raw`\b(?:${WISH_WORDS}|not (?:required|mandatory|necessary|a must|essential)|optional)\b`,
   'i',
 );
-// "preferably in fintech" names the domain, not the years.
-const WISH_FOR_DOMAIN = /\b(?:preferably|ideally)\s+(?:in|with|at|on|using|for|from|within|a|an|the)\b/gi;
+// Before the ask, a wish is about the years when it opens the sentence ("Nice to have: Go, 5+ years of Rust"), labels
+// a list in it, or stands in the ask's own clause ("we prefer 5+ years"). "MS preferred, 5+ years" wishes for the MS.
+const WISH_OPENS = new RegExp(String.raw`^\W*(?:${WISH_WORDS})\b`, 'i');
+const WISH_LABEL = new RegExp(String.raw`\b(?:${WISH_WORDS})\b[^:,;()]{0,30}:`, 'i');
+const WISH_BESIDE =
+  /(?:\b(?:prefers?|preference|preferably|ideally|nice[- ]to[- ]have|good[- ]to[- ]have|bonus|(?:plus|advantage) if|would be (?:great|nice|good|helpful)|(?:we(?:'|’)?d|would) love(?! to hear)|even better|extra credit|stand out)\b|[,;(]\s*(?:preferred|desirable)\b)[^,;()]*$/i;
+const LEAST = /\b(?:minimum|min|at least|must|required?)\b/i;
+// After it, a wish is about the years in the ask's own clause ("… with React preferred"), or when it opens the next one
+// ("…, preferred but not required"). "…, Go preferred" wishes for Go, and "preferably in fintech" for the domain.
+const WISH_AFTER = String.raw`(?:preferred(?!\s+(?!(?:but|and|or|in|with|for|not|on|as|though|although|if|when|over|to|from|by|at)\b)\w)|preferable|(?:preferably|ideally)(?!\s+[\w(])|nice[- ]to[- ]have|good[- ]to[- ]have|(?:a|big|huge|added|definite|strong) plus|pluses|a bonus|bonus points|(?:an |added )?advantage(?:ous)?|desirable|would be (?:great|nice|good|helpful)|not (?:\w+ )?(?:required|mandatory|necessary|a must|essential)|optional)\b`;
+const WISH_CLAUSE = new RegExp(String.raw`\b` + WISH_AFTER, 'i');
+const WISH_NEXT = new RegExp(String.raw`^\s*(?:(?:but|and|is|which is|though)\s+)*` + WISH_AFTER, 'i');
+const REQUIRED = /(?<!\bnot (?:\w+ )?)\b(?:required|mandatory|a must)\b/i;
+const NEXT_CLAUSE = /[,;(]|\s[-–—]\s|(?<=\bexperience)\s+and\s/i;
+
+/** Whether the words after an ask make it a wish. Pure. */
+function wishedAfter(after: string) {
+  const end = NEXT_CLAUSE.exec(after);
+  const own = end ? after.slice(0, end.index) : after;
+  if (WISH_CLAUSE.test(own)) return !REQUIRED.test(own);
+  // "… with AWS (preferred)" wishes for AWS.
+  if (!end || (end[0] === '(' && /\b(?:with|in|using|on)\b/i.test(own))) return false;
+  return WISH_NEXT.test(after.slice(end.index + end[0].length));
+}
 
 // Titles that say how early in a career a role is. An intern title wins over any years its JD states (those are
 // coursework); a junior one gives way to them.
@@ -74,21 +102,27 @@ const REFUSED_AFTER = /^\W*(?:\w+\W+){0,2}?(?:need not|not|don'?t|do not|cannot|
 const yrs = (lo: string, hi: string | null, plus: boolean) =>
   hi !== null ? `${lo}–${hi} yrs` : `${lo}${plus ? '+' : ''} ${lo === '1' && !plus ? 'yr' : 'yrs'}`;
 
-/** A line that can start a section: short, not a bullet, not a sentence, no years in it. */
+/** A line that can start a section: short, not a bullet, not a sentence, not "label: value", no years in it. */
 const isHeading = (line: string) =>
   !!line &&
   line.length <= 80 &&
   !/^(?:[•*·▪◦‣–-]|\d{1,2}[.)]\s)/.test(line) &&
-  !/[.!]$/.test(line) &&
+  !/[.!]$|:\s*\S/.test(line) &&
   // match(), not test(): test() on a /g regex moves lastIndex, and the next matchAll would start after the first ask.
   !line.match(ASK);
+// "Experience: 3-5 years" or "Requirements: Go" on a line of its own says what the job requires, whatever list it follows.
+const REQUIREMENT_LINE =
+  /^(?:[\w/]+ ){0,2}(?:experience|exp|requirements?|qualifications?|must[- ]haves?)\b[^:]{0,20}[:–-]\s*\S/i;
 
 /** A heading for wishes: "Nice to have", "Preferred qualifications:", "Bonus points". "Bachelor's degree preferred"
  * is a requirement line, so the wish has to open the heading unless the heading ends in a colon. */
 function isWishHeading(line: string) {
-  const m = WISH_AFTER.exec(line.replace(/^\W+/, ''));
+  const m = WISH.exec(line.replace(/^\W+/, ''));
   return !!m && (m.index <= 12 || /[:?]$/.test(line));
 }
+
+const PREFERRED_FIELD =
+  /\bprefer(?:red|able)\s+(?=(?:candidates?(?:'|’)?s?\s+)?(?:profile|locations?|city|cities|gender|shift|notice|joining|industry|time ?zone)\b)/gi;
 
 /** The fewest years a job requires, from its title and JD (HTML or plain text). Pure. */
 export function requiredYears(title: string, description = ''): Years {
@@ -98,6 +132,8 @@ export function requiredYears(title: string, description = ''): Years {
     .replace(/<br\s*\/?>|<\/?(?:p|div|li|ul|ol|h[1-6]|tr|section)\b[^>]*>/gi, '\n')
     .replace(/<[^>]+>/g, ' ')
     .replace(/&nbsp;/g, ' ')
+    // "Preferred candidate profile" heads the real requirements on Indian boards; a preferred place is no wish either.
+    .replace(PREFERRED_FIELD, '')
     .replace(NUMBER_WORD, (_, word: string) => String(NUMBER_WORDS.indexOf(word.toLowerCase())));
 
   let best: Years | null = null;
@@ -108,21 +144,30 @@ export function requiredYears(title: string, description = ''): Years {
       wishes = isWishHeading(line);
       continue;
     }
+    if (REQUIREMENT_LINE.test(line) && !WISH_OPENS.test(line)) wishes = false;
     if (wishes) continue;
-    for (const sentence of line.split(/(?<=[.;!?])\s+/)) {
+    for (const sentence of line.split(/(?<=[.;!?])\s+|\s*\|\s*|\s[•·▪◦●]\s/)) {
       const asks = [...sentence.matchAll(ASK)];
       asks.forEach((m, i) => {
         const end = m.index! + m[0].length;
         const before = sentence.slice(i ? asks[i - 1].index! + asks[i - 1][0].length : 0, m.index!).slice(-60);
         const rest = sentence.slice(end);
-        // Up to the next number: "3+ years (5+ preferred)" is a 3-year ask.
-        const after = sentence.slice(end, asks[i + 1]?.index).split(/\d/)[0];
+        // Up to the next number, without the clause that leads to it: "3+ years (5+ preferred)" and "3+ years
+        // (preferred 5 years)" are 3-year asks.
+        const [span, more] = sentence.slice(end, asks[i + 1]?.index).split(/\d/);
+        const after = asks[i + 1] || more !== undefined ? span.replace(/[,;(][^,;(]*$/, '') : span;
         const lo = Math.floor(parseFloat(m[1]));
         const hi = m[3] ? parseFloat(m[3]) : null;
         if (lo > 20 || (hi !== null && (hi > 20 || hi < lo))) return;
-        if (NOT_ASK_AFTER.test(rest) || NOT_ASK_BEFORE.test(before)) return;
+        const counted = rest.split(CLAUSE_END, 1)[0];
+        if (OTHER_LENGTH.test(counted) || COMPANY_AGE.test(counted) || COMPANY_AGE.test(rest.slice(0, 20))) return;
+        if (NOT_ASK_BEFORE.test(before)) return;
+        const bare = !m[2] && !EXPERIENCE.test(counted);
+        if (bare && (TERM_BEFORE.test(before) || (hi === null && DEGREE_BEFORE.test(before)))) return;
         if (COMPANY_BEFORE.test(before) && COMPANY_AFTER.test(rest)) return;
-        if (WISH_BEFORE.test(before) || WISH_AFTER.test(after.replace(WISH_FOR_DOMAIN, ''))) return;
+        const listed = WISH_OPENS.test(sentence) || WISH_LABEL.test(sentence.slice(0, m.index!));
+        // "Preferred 5 years, minimum 3 years": the second is asked for.
+        if ((listed && !(i && LEAST.test(before))) || WISH_BESIDE.test(before) || wishedAfter(after)) return;
         const fromZero = FROM_ZERO.test(before);
         const min = fromZero ? 0 : lo;
         if (best && best.min! >= min) return;

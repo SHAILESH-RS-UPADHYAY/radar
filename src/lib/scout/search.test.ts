@@ -8,7 +8,6 @@ const saved: SavedSearch = {
   terms: ['AI engineer', 'ML engineer'],
   places: ['India', 'remote'],
   min_score: 70,
-  last_run_at: null,
 };
 
 describe('the Recon form', () => {

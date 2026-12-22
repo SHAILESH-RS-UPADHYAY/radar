@@ -42,7 +42,6 @@ const search = (over: Partial<SavedSearch> = {}): SavedSearch => ({
   terms: [],
   places: [],
   min_score: 0,
-  last_run_at: null,
   ...over,
 });
 
@@ -95,6 +94,14 @@ describe('what a card alone rules out', () => {
     expect(drop({ max_years: null }, { title: 'Senior AI Engineer' })).toBeNull();
   });
 
+  it('takes a senior word you wrote in the job titles, and no other', () => {
+    expect(drop({ terms: ['Product Manager'] }, { title: 'Product Manager, Payments' })).toBeNull();
+    expect(drop({ terms: ['Product Manager'] }, { title: 'Senior Product Manager' })).toBe('senior');
+    expect(drop({ terms: ['Engineering Manager'] }, { title: 'Manager, Engineering' })).toBeNull();
+    expect(drop({ terms: ['AI engineer', 'Product Manager'] }, { title: 'AI Engineer Manager' })).toBe('senior');
+    expect(drop({ terms: ['technical'] }, { title: 'Member of Technical Staff' })).toBeNull();
+  });
+
   it('takes remote only, or remote from anywhere', () => {
     expect(drop({ remote: 'remote' })).toBe('notRemote');
     expect(drop({ remote: 'remote' }, { location: 'Remote - US', work_type: null })).toBeNull();
@@ -134,6 +141,8 @@ describe('what a card alone rules out', () => {
     expect(drop(inr)).toBeNull();
     expect(drop(inr, pay(600_000, 900_000, 'INR'))).toBe('pay');
     expect(drop(inr, pay(800_000, 1_200_000, 'INR'))).toBeNull();
+    // Exactly the floor: 8.2 lakh times 100,000 is 819,999.9999999999.
+    expect(drop({ pay_floor: 820_000, pay_currency: 'INR' }, pay(820_000, null, 'INR'))).toBeNull();
     // $20,000 a year is 18 lakh at 90; $10,000 is 9 lakh; $8 an hour is about 15 lakh a year.
     expect(drop(inr, pay(20_000, null, 'USD'))).toBeNull();
     expect(drop(inr, pay(10_000, null, 'USD'))).toBe('pay');
@@ -231,8 +240,9 @@ describe('a scout run', () => {
         const arg = (m: string, col: string) => q.calls.find((c) => c[0] === m && c[1] === col)?.[2] as string;
         const after = arg('gt', 'id');
         return {
-          data: (opts.rows ?? [cand('m1'), cand('m2', { status: 'applied' })])
-            .filter((r) => r.status === arg('eq', 'status') && r.first_seen_at >= arg('gte', 'first_seen_at'))
+          data: (opts.rows ?? [cand('m1'), cand('m2', { status: 'applied' }, { title: 'AI Tester' })])
+            .filter((r) => r.status === arg('eq', 'status'))
+            .filter((r) => r.first_seen_at >= (arg('gte', 'first_seen_at') ?? ''))
             .filter((r) => !after || r.id > after)
             .sort((a, b) => (a.id < b.id ? -1 : 1))
             .slice(0, 1000),
@@ -251,19 +261,17 @@ describe('a scout run', () => {
       log
         .filter((q) => q.table === 'scout_items')
         .flatMap((q) => q.calls.find((c) => c[0] === 'upsert')![1] as { match_id: string; flags: string[] }[]);
-    const moved = () => log.some((q) => q.table === 'saved_searches' && q.calls[0][0] === 'update');
-    return { go: () => runScout(db, NOW), log, added, moved };
+    return { go: () => runScout(db, NOW), log, added };
   };
 
   it('adds what fits, skips what you applied to, and writes one digest', async () => {
-    const { go, log, added, moved } = run();
+    const { go, log, added } = run();
     expect(await go()).toMatchObject({ users: 1, found: 1 });
     expect(added().map((r) => r.match_id)).toEqual(['m1']);
     const digests = log.filter((q) => q.table === 'ops_events');
     expect(digests).toHaveLength(1);
     expect(JSON.stringify(digests[0].calls)).toContain('scout:2026-12-21T10:00');
     expect(JSON.stringify(digests[0].calls)).toContain('Recon found 1 new job for your saved searches');
-    expect(moved()).toBe(true);
   });
 
   it('drops a 5+ years job, keeps a 0-2 years one, and counts what each filter dropped', async () => {
@@ -285,7 +293,7 @@ describe('a scout run', () => {
     ]);
     expect(r.searches).toEqual([{ id: 's1', looked: 6, fit: 2, dropped: { score: 1, title: 1, senior: 1, years: 1 } }]);
     expect(runLine(r.searches![0])).toBe(
-      'search s1: 6 new matches, 2 fit, left out: match score 1, other job titles 1, senior titles 1, asks more years 1',
+      'search s1: looked at 6 matches, 2 fit, left out: match score 1, other job titles 1, senior titles 1, asks more years 1',
     );
   });
 
@@ -319,12 +327,21 @@ describe('a scout run', () => {
     ]);
   });
 
-  it('looks again at the minutes before the last run, for a job that was being saved then', async () => {
-    const last_run_at = new Date(NOW - DAY).toISOString();
-    const at = (min: number) => ({ first_seen_at: new Date(NOW - DAY - min * 60_000).toISOString() });
-    const { go, added } = run({ searches: [{ last_run_at }], rows: [cand('m1', at(2)), cand('m2', at(60))] });
-    await go();
+  it('judges the last 7 days again on every run, except what is in the inbox already', async () => {
+    // A job without its own vector gets an estimated score first, days before the real one.
+    const seen = { first_seen_at: new Date(NOW - 6 * DAY).toISOString() };
+    const had = { ...cand('m2', seen, { title: 'AI Tester' }), scout_items: [{ id: 'i1' }] };
+    const { go, added } = run({ rows: [cand('m1', seen), had] });
+    expect((await go()).searches).toMatchObject([{ looked: 1, fit: 1 }]);
     expect(added().map((i) => i.match_id)).toEqual(['m1']);
+  });
+
+  it('leaves out a role you applied to through another listing', async () => {
+    const { go, added } = run({
+      rows: [cand('m1'), cand('m2', { status: 'applied' }), cand('m3', {}, { employer: 'Beta' })],
+    });
+    await go();
+    expect(added().map((i) => i.match_id)).toEqual(['m3']);
   });
 
   it('looks past the first 1,000 matches', async () => {
@@ -334,11 +351,9 @@ describe('a scout run', () => {
     expect(new Set(added().map((r) => r.match_id)).size).toBe(1500);
   });
 
-  it('keeps its place when a read or a write fails, so no job is lost', async () => {
+  it('counts an account whose read or write fails: the next run looks at the same days again', async () => {
     for (const fail of ['match_scores', 'jobs', 'scout_items']) {
-      const { go, moved } = run({ fail });
-      expect(await go(), fail).toMatchObject({ users: 0, found: 0, failed: 1 });
-      expect(moved(), fail).toBe(false);
+      expect(await run({ fail }).go(), fail).toMatchObject({ users: 0, found: 0, failed: 1 });
     }
   });
 
@@ -349,7 +364,7 @@ describe('a scout run', () => {
     expect(await run({ missing: true }).go()).toMatchObject({ users: 0, skipped: expect.any(String) });
   });
 
-  it('leaves out a job seen before the last run, and flags one you had under another id as a repost', async () => {
+  it('leaves out a job first seen over a week ago, and flags one you had under another id as a repost', async () => {
     const old = { first_seen_at: new Date(NOW - 9 * DAY).toISOString() };
     const { go, added } = run({
       rows: [cand('m1', { ...old, status: 'dismissed' }), cand('m2', old, { title: 'AI Tester' }), cand('m3')],
@@ -369,14 +384,19 @@ describe('the inbox', () => {
     match_scores: cand(id, { score }, j),
     ...over,
   });
-  const read = async (rows: unknown[], searches = [search()], max: number | null = null) => {
+  const read = async (rows: unknown[], searches = [search()], max: number | null = null, applied: unknown[] = []) => {
     const { db, log } = fakeDb((q) => {
       if (q.table === 'user_profiles') return { data: { max_exp_years: max } };
       if (q.table === 'saved_searches') return { data: searches };
+      if (q.table === 'match_scores') return { data: applied };
       const [, from, to] = q.calls.find((c) => c[0] === 'range') as [string, number, number];
       return { data: rows.slice(from, to + 1) };
     });
     const { items } = await waiting(db, 'ua');
+    // A posting that closed, and a match you dismissed or applied to, is on offer no more.
+    const list = log.find((q) => q.table === 'scout_items')!.calls;
+    expect(list).toContainEqual(['in', 'match_scores.status', ['new', 'saved']]);
+    expect(list).toContainEqual(['eq', 'match_scores.jobs.is_active', true]);
     for (const q of log) expect(q.calls).toContainEqual(['eq', q.table === 'user_profiles' ? 'id' : 'user_id', 'ua']);
     return items!.map((i) => [i.id, i.out]);
   };
@@ -426,6 +446,22 @@ describe('the inbox', () => {
     expect(await read(others, any, 2)).toEqual([
       ['d', 'senior'],
       ['e', null],
+    ]);
+  });
+
+  it('drops a role you applied to through another listing', async () => {
+    const applied = [cand('x', { status: 'applied' })];
+    expect(await read([item('a'), item('b', {}, { employer: 'Beta' })], undefined, null, applied)).toEqual([
+      ['b', null],
+    ]);
+  });
+
+  it('keeps a senior word its search asks for, whatever the maximum in Preferences', async () => {
+    const pm = [search({ terms: ['Product Manager'] })];
+    const rows = [item('a', {}, { title: 'Product Manager' }), item('b', {}, { title: 'Senior Product Manager' })];
+    expect(await read(rows, pm, 2)).toEqual([
+      ['a', null],
+      ['b', 'senior'],
     ]);
   });
 

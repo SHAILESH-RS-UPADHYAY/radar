@@ -150,7 +150,77 @@ const CASES: [string, string, string, number | null][] = [
   ['a minimum and a maximum', 'Engineer', 'Experience: minimum 1 year, maximum 3 years.', 1],
 ];
 
+// One line each: a degree, a contract or a wish beside the years, and whose it is.
+const LINES: [string, number | null][] = [
+  // The degree or contract is another ask, or names the work.
+  ["5+ years of experience with a Bachelor's degree in CS.", 5],
+  ['5+ years of experience and a degree in computer science', 5],
+  ['7+ years of program management experience', 7],
+  ['5+ years of program management', 5],
+  ['5+ years in a program manager role', 5],
+  ['5+ years in business development', 5],
+  ['3+ years of experience with contract testing (Pact)', 3],
+  ['B.Tech, 6-8 years of experience', 6],
+  ['B.Tech - 3-5 years', 3],
+  ["Bachelor's degree, 5+ years of experience in software", 5],
+  ["Bachelor's degree &amp; 5+ years of experience", 5],
+  ['Location: Remote, Contract, 5+ years of Java', 5],
+  // It is the degree's or the contract's own length.
+  ['4 year degree or equivalent experience', null],
+  ["4 years Bachelor's degree in CS", null],
+  ['Must have completed 3 years of a degree program', null],
+  ['B.Tech (4 years)', null],
+  ['MBA (2 years) from a known institute', null],
+  ['This is a 3 years contract role.', null],
+  ['Contract: 3 years', null],
+  ['3 years commitment required', null],
+  ['20 years of excellence in education', null],
+  ['Over 15 years in business.', null],
+  ['Must be 18+ years old', null],
+  // The wish is about something else.
+  ['5+ years of experience in Python, Go preferred', 5],
+  ['5+ years of software engineering experience, fintech experience is a plus', 5],
+  ['5+ years experience, AWS certification an advantage', 5],
+  ['5+ years of experience and AWS knowledge is a plus', 5],
+  ['5+ years of hands-on experience (AWS or GCP preferred)', 5],
+  ['5+ years of experience with AWS (preferred) and Docker', 5],
+  ['5+ years of experience - AWS preferred', 5],
+  ['5+ years experience required with AWS preferred', 5],
+  ['3+ years of experience, ideally building payment systems', 3],
+  ['3 years of relevant experience with a strong preference for fintech', 3],
+  ['BS/MS in Computer Science (MS preferred), 5+ years of industry experience', 5],
+  ["Master's degree preferred, 5+ years of software engineering experience", 5],
+  ['Joining bonus, 5+ years of experience', 5],
+  ['Role: SDE | Experience: 3-5 years | Preferred Location: Pune', 3],
+  ['Preferred Location - Bangalore, Experience - 4 to 8 years', 4],
+  // On Indian boards this heads the real requirements.
+  ['Role & responsibilities\nBuild APIs\nPreferred candidate profile\n• 5+ years of experience in Java', 5],
+  ['Preferred candidate profile: 5+ years of experience in Java', 5],
+  ['Preferred Location: Pune\n5+ years of Java', 5],
+  ['We’d love to hear from you if you have:\n• 5+ years of engineering experience', 5],
+  ['At least 5 years in sales, preferably (not mandatory) in fintech', 5],
+  ['We’d love 5+ years of experience', null],
+  ['Preferred Qualification: B.Tech/MCA\nExperience: 3-5 Years', 3],
+  ['Nice to have:\n• Docker\nExperience: 3-5 years', 3],
+  // The wish is about the years.
+  ['Ideally, you have 5+ years of experience', null],
+  ['We prefer candidates with 5+ years of experience', null],
+  ['Nice to have: AWS, 5+ years of Python', null],
+  ['Preferred: 3+ years of Go, 5+ years of Rust', null],
+  ['Preferred qualifications: at least 5 years of Java', null],
+  ['3+ years of experience with React preferred', null],
+  ['5+ years of experience (preferred)', null],
+  ['5+ years of experience, preferred but not required', null],
+  ['5+ years of experience is nice to have', null],
+  ['Preferred 5 years, minimum 3 years of Java', 3],
+  ['3+ years of Java (preferred 5 years)', 3],
+];
+
 describe('requiredYears', () => {
+  it.each(LINES)('tells whose the degree or the wish is: %s', (jd, min) => {
+    expect(requiredYears('Software Engineer', jd).min).toBe(min);
+  });
+
   it.each(CASES)('reads %s', (_, title, jd, min) => {
     expect(requiredYears(title, jd).min).toBe(min);
   });
