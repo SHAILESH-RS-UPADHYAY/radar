@@ -1,6 +1,7 @@
 // What a look of Recon's inbox changes in the page itself: its words and its drawings. Everything else about a look
 // (colours, type, shapes, motion) is in recon.css, and every feature is in ReconInbox.tsx, once for all looks.
 import type { ReactNode } from 'react';
+import { RadarDial } from '@/components/brand/RadarDial';
 import type { ReconLook } from '@/lib/scout/look';
 
 export interface Counts {
@@ -34,20 +35,6 @@ export interface Look {
   cover?: (search: string) => ReactNode;
 }
 
-const Radar = (
-  <svg className="rc-radar" viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">
-    <circle cx="32" cy="32" r="30.5" />
-    <circle cx="32" cy="32" r="20" />
-    <circle cx="32" cy="32" r="9.5" />
-    <path className="rc-cross" d="M32 1.5v61M1.5 32h61" />
-    <g className="rc-sweep">
-      <path className="rc-wedge" d="M32 32V1.5A30.5 30.5 0 0 0 5.6 16.8z" />
-      <path d="M32 32V1.5" />
-    </g>
-    <circle className="rc-blip" cx="45" cy="21" r="3" />
-  </svg>
-);
-
 const PaperClip = (
   <svg className="rc-clip" viewBox="0 0 24 62" width="24" height="62" aria-hidden="true">
     <path d="M18.5 17v30a6.5 6.5 0 0 1-13 0V12a4.5 4.5 0 0 1 9 0v31a2.2 2.2 0 0 1-4.4 0V18" />
@@ -69,7 +56,7 @@ export const LOOKS: Record<ReconLook, Look> = {
     missing: 'MISSING',
     gist: 'In short:',
     empty: 'Nothing on the scope. New jobs show up here after a run.',
-    emblem: Radar,
+    emblem: <RadarDial className="rc-dial" />,
   },
   dossier: {
     name: 'Classified Dossier',

@@ -544,29 +544,9 @@ body:has(.rc[data-recon='night']) {
     border-radius: 8px;
   }
 
-  & .rc-radar {
-    flex: none;
-    fill: none;
-    stroke: var(--rc-label);
-    stroke-width: 1.2;
-  }
-  & .rc-cross {
-    stroke: var(--rc-line);
-  }
-  & .rc-sweep {
-    stroke: var(--color-phosphor);
-    transform-origin: 32px 32px;
-    animation: rc-turn 3.2s linear infinite;
-  }
-  & .rc-wedge {
-    fill: rgb(var(--glow) / 0.28);
-    stroke: none;
-  }
-  & .rc-blip {
-    fill: var(--color-hud-amber);
-    stroke: none;
-    transform-origin: 45px 21px;
-    animation: rc-pulse 1.6s ease-in-out infinite;
+  & .rc-dial {
+    width: clamp(60px, 16vw, 72px);
+    box-shadow: 0 0 34px rgb(var(--glow) / 0.28);
   }
 
   & .rc-score {
@@ -673,17 +653,6 @@ body:has(.rc[data-recon='night']) {
     & .rc-match b {
       font-size: 21px;
     }
-  }
-}
-@keyframes rc-turn {
-  to {
-    transform: rotate(360deg);
-  }
-}
-@keyframes rc-pulse {
-  50% {
-    opacity: 0.35;
-    transform: scale(0.7);
   }
 }
 @keyframes rc-rise {

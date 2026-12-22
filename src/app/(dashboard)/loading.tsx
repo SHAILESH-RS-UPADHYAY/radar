@@ -1,3 +1,4 @@
+import { DialLoader } from '@/components/brand/RadarDial';
 import { RadarLogo } from '@/components/hud/RadarLogo';
 
 // Shown the instant you open the dashboard, Preferences or onboarding, while the page loads behind it. These pages are
@@ -9,13 +10,6 @@ export default function Loading() {
       <header className="sticky top-0 z-40 border-b border-phosphor/15 bg-black/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-10">
           <RadarLogo />
-          <p className="flex items-center gap-2 font-mono text-[10px] tracking-[0.3em] text-phosphor/80">
-            <span
-              aria-hidden="true"
-              className="h-3 w-3 animate-spin rounded-full border border-phosphor bg-[conic-gradient(from_0deg,rgb(var(--glow)/0.85),transparent_30%)]"
-            />
-            LOADING
-          </p>
         </div>
       </header>
       <main className="relative mx-auto max-w-[1440px] px-4 py-10 sm:px-6 lg:px-10">
@@ -30,6 +24,9 @@ export default function Loading() {
           </div>
         </div>
       </main>
+      <div className="fixed inset-0 grid place-items-center bg-[radial-gradient(circle,var(--color-void)_90px,transparent_300px)]">
+        <DialLoader />
+      </div>
     </div>
   );
 }

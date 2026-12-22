@@ -1,0 +1,77 @@
+// The dial wherever RADAR shows its logo: it turns, a screen reader does not meet it, and it stands still for someone
+// who asked for less motion.
+import type { Page } from '@playwright/test';
+import { expect, test } from './base';
+
+test.use({ api: { '/api/dashboard': { hasProfile: true, matches: [], recon: { waiting: 3 } } } });
+
+/** The angle of every beam on the page. */
+const beams = (page: Page) =>
+  page.locator('svg .gl-sweep').evaluateAll((all) =>
+    all.map((el) => {
+      const { a, b } = new DOMMatrix(getComputedStyle(el).transform);
+      return Math.round((Math.atan2(b, a) * 1800) / Math.PI) / 10;
+    }),
+  );
+
+for (const path of ['/dashboard', '/onboarding', '/settings', '/recon', '/sign-in', '/sign-up', '/install'])
+  test(`the dial turns on ${path}`, async ({ page }) => {
+    await page.goto(path);
+    const dials = page.locator('svg:has(.gl-sweep)');
+    await expect(dials.first()).toBeVisible();
+    const before = await beams(page);
+    await page.waitForTimeout(400);
+    const after = await beams(page);
+    expect(after).toHaveLength(before.length);
+    after.forEach((angle, i) => expect(angle).not.toBe(before[i]));
+    // Several dials on a page, each with gradients of its own.
+    const dial = await dials.evaluateAll((all) => ({
+      hidden: all.every((s) => s.getAttribute('aria-hidden') === 'true'),
+      ids: all.flatMap((s) => [...s.querySelectorAll('[id]')].map((e) => e.id)),
+    }));
+    expect(dial.hidden).toBe(true);
+    expect(new Set(dial.ids).size).toBe(4 * (await dials.count()));
+  });
+
+for (const width of [360, 1366])
+  test(`the dashboard header at ${width} px: the dial stands next to the word RADAR and nothing overlaps`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width, height: 760 });
+    await page.goto('/dashboard');
+    const home = page.locator('header').getByRole('link', { name: 'RADAR home' });
+    await expect(home.locator('svg')).toBeVisible();
+    // Real text, not a drawing.
+    await expect(home).toContainText('RADAR');
+    const [dial, word, header] = await Promise.all(
+      [home.locator('svg'), home.locator('svg + span'), page.locator('header')].map((l) => l.boundingBox()),
+    );
+    expect(dial!.width).toBe(36);
+    expect(dial!.height).toBe(36);
+    expect(word!.x).toBeGreaterThan(dial!.x + dial!.width);
+    expect(dial!.y).toBeGreaterThanOrEqual(header!.y);
+    const next = page.locator('header > div').first().locator('> :not(:first-child)').locator('visible=true').first();
+    expect((await next.boundingBox())!.x).toBeGreaterThanOrEqual(word!.x + word!.width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+    await info.attach(`header-${width}`, { body: await page.locator('header').screenshot(), contentType: 'image/png' });
+  });
+
+test('the loading screen shows the dial until the page is there', async ({ page }) => {
+  await page.goto('/recon', { waitUntil: 'commit' });
+  const loader = page.getByRole('status').filter({ hasText: /^LOADING$/ });
+  await expect(loader.locator('svg .gl-sweep')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Recon inbox' })).toBeVisible();
+  await expect(loader).toHaveCount(0);
+});
+
+test.describe('with reduced motion', () => {
+  test.use({ contextOptions: { reducedMotion: 'reduce' } });
+  test('the beam rests on the job', async ({ page }) => {
+    await page.goto('/install');
+    await expect(page.locator('svg:has(.gl-sweep)').first()).toBeVisible();
+    expect(new Set(await beams(page))).toEqual(new Set([38.4]));
+    await page.waitForTimeout(300);
+    expect(new Set(await beams(page))).toEqual(new Set([38.4]));
+    await expect(page.locator('svg .gl-blip').first()).toHaveCSS('opacity', '1');
+  });
+});

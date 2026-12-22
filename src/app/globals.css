@@ -107,7 +107,7 @@ body {
   animation: hud-flow 0.8s linear infinite;
 }
 
-/* The radar sweep turns around the scope centre once every 3.6s (the logo blip timing depends on it). */
+/* The scan console's sweep turns around the scope centre once every 3.6s. */
 .radar-sweep {
   transform-box: view-box;
   transform-origin: center;
@@ -132,64 +132,50 @@ body {
   }
 }
 
-/* ---- RADAR logo (components/hud/RadarLogo.tsx) ---- */
-.logo-orbit {
+/* ---- RADAR logo: the dial (components/brand/RadarDial.tsx) turns as on my portfolio, the wordmark is in hud ---- */
+.gl-sweep {
   transform-box: view-box;
-  transform-origin: center;
-  animation: radar-spin 7s linear infinite;
+  transform-origin: 12px 12px;
+  animation: radar-spin 3.2s linear infinite;
 }
-.logo-scan {
-  animation: logo-scan 4.2s linear infinite;
-}
-@keyframes logo-scan {
-  from {
-    transform: translateY(0);
-  }
-  to {
-    transform: translateY(34px);
-  }
-}
-/* The beam starts 60° past north and the blip sits at 46.6°: it is crossed 346.6/360 of a turn in. */
-.logo-blip {
+/* The job sits 38.4 degrees past north, where the beam is 0.34s into its turn. */
+.gl-blip {
   opacity: 0.35;
-  animation: logo-blip 3.6s linear 3.466s infinite;
+  animation: gl-blip 3.2s ease-out 0.34s infinite;
 }
-@keyframes logo-blip {
+@keyframes gl-blip {
   0% {
     opacity: 1;
   }
-  45%,
+  70%,
   100% {
     opacity: 0.35;
   }
 }
-.logo-ping {
-  opacity: 0;
+.gl-ping {
   transform-box: fill-box;
   transform-origin: center;
-  animation: logo-ping 3.6s ease-out 3.466s infinite;
+  opacity: 0;
+  animation: gl-ping 3.2s ease-out 0.34s infinite;
 }
-@keyframes logo-ping {
+@keyframes gl-ping {
   0% {
-    transform: scale(0.6);
     opacity: 0.9;
+    transform: scale(1);
   }
-  45% {
-    transform: scale(3.4);
-    opacity: 0;
-  }
+  40%,
   100% {
     opacity: 0;
+    transform: scale(3.2);
   }
 }
-.logo-draw {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  animation: logo-draw 1.4s cubic-bezier(0.6, 0, 0.2, 1) 0.15s forwards;
+.dial-loader {
+  animation: dial-in 0.45s ease-out 0.2s backwards;
 }
-@keyframes logo-draw {
-  to {
-    stroke-dashoffset: 0;
+@keyframes dial-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
   }
 }
 .group:hover .logo-mark {
@@ -326,10 +312,10 @@ body {
   .hacker-log-line,
   .radar-sweep,
   .hud-marquee,
-  .logo-orbit,
-  .logo-scan,
-  .logo-blip,
-  .logo-ping,
+  .gl-sweep,
+  .gl-blip,
+  .gl-ping,
+  .dial-loader,
   .logo-underline,
   .group:hover .logo-mark,
   .hud-flow,
@@ -337,9 +323,11 @@ body {
   .terminal-input-caret {
     animation: none;
   }
-  .logo-draw {
-    animation: none;
-    stroke-dashoffset: 0;
+  .gl-sweep {
+    transform: rotate(38.4deg);
+  }
+  .gl-blip {
+    opacity: 1;
   }
 }
 

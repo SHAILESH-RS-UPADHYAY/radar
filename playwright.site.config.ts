@@ -1,5 +1,5 @@
 import { defineConfig } from '@playwright/test';
-import { PORT, SITE_ENV } from './e2e/site/env.mjs';
+import { BACKEND_PORT, PORT, SITE_ENV } from './e2e/site/env.mjs';
 
 // RADAR's own pages on a production build with invented settings. `npm run test:site` builds it first.
 // localhost and not 127.0.0.1: Clerk's proxy step rewrites to localhost, and another host counts as another site.
@@ -12,5 +12,8 @@ export default defineConfig({
   reporter: 'list',
   // The full Chromium, as in the extension's tests: CI installs no other.
   use: { baseURL: url, channel: 'chromium' },
-  webServer: { command: `npx next start -H localhost -p ${PORT}`, url: url + '/manifest.webmanifest', env: SITE_ENV },
+  webServer: [
+    { command: 'node e2e/site/backend.mjs', url: `http://127.0.0.1:${BACKEND_PORT}/session` },
+    { command: `npx next start -H localhost -p ${PORT}`, url: url + '/manifest.webmanifest', env: SITE_ENV },
+  ],
 });

@@ -975,3 +975,28 @@ Plan: `docs/plans/2026-12-22-logo-keys-recon-yes.md`.
 - Tests: `whileWatched` (starts, pauses when hidden, never runs with reduced motion, leaves no timer behind) in 4 unit
   tests, 4 page tests (32 pictures in a turn, still icons on a hidden page, a click to another page, reduced motion).
   946 unit tests, 8 page tests, extension e2e 32 pass, lint 0 errors, build OK.
+- Commit: `19249d8`. CI and deploy: green, live version `19249d8`. The live page head links the four icons and
+  `/favicon.ico` answers 200.
+
+## Phase 3 · the dial turns inside RADAR · 2026-12-22
+
+- `src/components/brand/RadarDial.tsx` is the portfolio's dial as a React component, with the portfolio's motion
+  (`gl-sweep`, `gl-blip`, `gl-ping` in `globals.css`: a turn in 3.2 s, the ping 0.34 s in). Its gradient ids come from
+  `useId`, so several dials on a page do not clash. Checked against the live portfolio at eight moments of a turn: no
+  colour value differs.
+- `RadarLogo` (the dial and the wordmark) uses it, which covers the dashboard, onboarding, Preferences, ZERO-DAY, the
+  sign-in pages, the briefing, the public site and the error pages. The wordmark is still text. Its old copy of the dial
+  turned in 3.6 s; that copy and three unused logo animations are gone from the code.
+- New places: a large dial while a page of the dashboard loads and while Clerk's sign-in form is on its way (that page
+  was empty until then), the app icon on the install card of `/install`, and the header of Recon's Night Ops, in place
+  of the line drawing. Classified Dossier has no emblem and stays as it was.
+- The loader fades in after 0.2 s, so a page that opens at once does not flash it.
+- With reduced motion every dial stands still with the beam on the job, like the static icon. Every dial is hidden from
+  screen readers.
+- The glow is a `box-shadow` now. As a CSS filter it was drawn again on every frame (about 13 ms of main thread a second
+  against 10).
+- The page tests are signed in now: `e2e/site/backend.mjs` is a small Clerk (it signs the session cookie, and RADAR's
+  server checks it through `CLERK_API_URL`) and an empty database. So `/dashboard`, `/onboarding`, `/settings` and
+  `/recon` open in the tests as they do for an account, with no change to RADAR's code.
+- Tests: 11 page tests (`e2e/site/logo.spec.ts`): the dial turns on seven pages, its ids are unique, the header at 360
+  and 1366 px, the loading screen, reduced motion. Pictures in `docs/screenshots/logo/`.
