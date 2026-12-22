@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDescription, headerLines, jdLines, salaryFromText, sectionLine } from './jd';
+import { formatDescription, GIST_MAX, headerLines, jdLines, jobGist, salaryFromText, sectionLine } from './jd';
 
 describe('formatDescription', () => {
   it('turns the escaped HTML older scrapes stored into paragraphs, headings and bullets', () => {
@@ -159,5 +159,60 @@ describe('salaryFromText', () => {
     expect(salaryFromText('• ₹28L – ₹40L base plus equity')).toBe('₹28L – ₹40L');
     expect(salaryFromText('We raised a $25M Series B. Competitive salary.')).toBeNull();
     expect(salaryFromText('3+ years building payments at scale.')).toBeNull();
+  });
+});
+
+describe('jobGist: what the job is, in two or three lines', () => {
+  const ROLE =
+    'You will own the retrieval service behind our support agents. You will work with two backend engineers and ship every week.';
+
+  it('takes what the JD says about the role, whatever stands above it', () => {
+    expect(
+      jobGist(
+        `About us\nAcme was founded in 2019 and has raised money from great people.\n\nAbout the role\n${ROLE}\n\nBenefits\nLunch.`,
+      ),
+    ).toBe(ROLE);
+    expect(jobGist(`<h2>Who we are</h2><p>We are Acme, a company.</p><h2>The Role</h2><p>${ROLE}</p>`)).toBe(ROLE);
+  });
+
+  it('joins the first points when that part is a list', () => {
+    expect(
+      jobGist(
+        "About Acme\nAcme builds robots for warehouses all over the world.\n\nWhat you'll do\n• Build the picking planner\n• Own its tests;\n• Talk to customers.",
+      ),
+    ).toBe('Build the picking planner. Own its tests. Talk to customers.');
+  });
+
+  it('skips label lines, and without a role heading takes the first paragraph that is not about the company', () => {
+    expect(jobGist(`Job Title: AI Engineer\nLocation: Pune\nExperience: 1-2 years\n\n${ROLE}`)).toBe(ROLE);
+    expect(
+      jobGist(`Who we are\nAcme is a company that has been here for a while now.\n\nThe day to day\n${ROLE}`),
+    ).toBe(ROLE);
+  });
+
+  it('keeps to whole sentences within about three lines, and cuts a longer one between words', () => {
+    const long = jobGist('The role\n' + `${ROLE} `.repeat(4))!;
+    expect(long).toBe(`${ROLE} You will own the retrieval service behind our support agents.`);
+    const one = jobGist('The role\nYou will ' + 'design and build reliable services '.repeat(20) + '.')!;
+    expect(one.length).toBeLessThanOrEqual(GIST_MAX + 1);
+    expect(one).toMatch(/ (?:design|and|build|reliable|services)…$/);
+  });
+
+  it('starts at the sentence that speaks of the job, past the talk before it', () => {
+    expect(jobGist(`About the role\nAI is changing the world. Acme is part of that change. ${ROLE}`)).toBe(ROLE);
+    expect(jobGist('The role\nWork has changed. We are hiring an engineer for our search team in Pune.')).toBe(
+      'We are hiring an engineer for our search team in Pune.',
+    );
+    // An action is about the job already, and so is a list.
+    const act = 'Design and ship ranking models. We give you the data for it, and time.';
+    expect(jobGist('The role\n' + act)).toBe(act);
+    expect(jobGist("What you'll do\n• Ranking models: build and test them\n• Data your work needs")).toBe(
+      'Ranking models: build and test them. Data your work needs.',
+    );
+  });
+
+  it('says nothing when the posting has no text', () => {
+    expect(jobGist('')).toBeNull();
+    expect(jobGist('Location: Pune')).toBeNull();
   });
 });

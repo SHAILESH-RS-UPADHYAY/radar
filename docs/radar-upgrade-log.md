@@ -790,3 +790,39 @@ Nothing below has been done on the server. In this order:
    (`[SCOUT] search 7684a16d: looked at 1710 matches, 1025 fit, left out: ...`) and one for the run
    (`[SCOUT] <time> accounts 1, failed 0, new jobs N`).
 5. `curl -s https://radar-jobs.tech/api/health` shows `"scout":{"lastRunAt":"...","stale":false}`.
+
+# Batch 11 · two looks for the Recon inbox
+
+Plan: `docs/plans/2026-12-22-recon-looks.md`. Recon's data, filters, worker and API are not touched in this batch.
+
+## Phase 1 · the new layout and Night Ops · 2026-12-22
+
+- `/recon` is now a header, the list and the selected job beside it. Under 768 px it is the list, and a tapped job opens
+  over it as a full-screen sheet. One component tree for every look:
+  - `src/components/recon/ReconInbox.tsx`: every feature, once. `looks.tsx`: a look's words and drawings. `recon.css`:
+    the shared layout, then each look's colours, type and shapes. `Searches.tsx`: the searches form, moved out of the
+    page as it was.
+  - The colours are the variables RADAR's utilities already read (`--color-phosphor`, `--color-dim`…), set on the page's
+    root, so the searches form follows the look with no change of its own.
+- `src/app/(dashboard)/recon/page.tsx` is a server page now. It reads the header's last run (`source_state`) and the
+  tailored count: jobs you said yes to in Recon that have a resume of yours. There is no run number, so the header shows
+  the time alone. A read that fails shows a dash and the page still works.
+- New read-only route `GET /api/match/:id` (`src/lib/scout/view.ts`), one query on your own match. The inbox API has no
+  skills you have, no posting date and no JD, and it was not to change, so the detail comes from beside it. It is read for
+  the selected job and the one after it, so J shows the next one at once.
+- What the job is, in two or three lines: `jobGist` in `src/lib/apply/jd.ts` takes them from the posting itself, no AI. It
+  uses the part about the role and starts at the sentence that speaks of the job. Read on 270 public postings of 11
+  boards: every one gave a text.
+- Fonts come from npm (fontsource) like every other typeface here. The brief names `next/font/google`, which downloads
+  from Google during the build and stops the build when that fails. That broke CI and deploys before (`5df1338`). The
+  typefaces are the same, and served from our own domain either way.
+- The phone's sheet is the browser's own `<dialog>`: the page behind it is out of reach, Esc and the phone's Back close it,
+  and the focus goes back to the row. A history entry makes Back work on iPhones too.
+- The site-wide look (CONFIG://LOOK) is off while `/recon` is open. Its rules restyle every button and heading.
+- Selection is by job, not by place in the list: a job you read while another one is being tailored stays selected.
+- Skills and docs used: frontend-design (anthropics/skills), Context7 for Next.js, Tailwind and MDN (`<dialog>`, reduced
+  motion), webapp-testing. 21st.dev had no inbox with a job panel that fits.
+- Tests: 14 new unit tests (`jobGist`, `runLabel`, `reconHeader`, `jobDetail`), 930 pass. Both reads also ran on a
+  throwaway Postgres and PostgREST with two accounts: each one counts its own resumes only. Playwright (own Chromium,
+  invented jobs): 46 checks on keys, focus, one decision at a time, the sheet, Back, an empty, failed and switched-off
+  inbox; screenshots at 360, 768 and 1366 px. Extension e2e 32 pass, lint 0 errors, build OK.

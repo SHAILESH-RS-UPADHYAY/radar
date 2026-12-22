@@ -35,6 +35,11 @@
 @import '@fontsource/m-plus-rounded-1c/500.css';
 @import '@fontsource/m-plus-rounded-1c/700.css';
 @import '@fontsource/m-plus-rounded-1c/800.css';
+@import '@fontsource/space-grotesk/700.css';
+@import '@fontsource/fraunces/900.css';
+@import '@fontsource/special-elite/400.css';
+@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource/ibm-plex-mono/600.css';
 
 :root {
   --font-inter: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
@@ -61,4 +66,9 @@
   --font-mochiy: 'Mochiy Pop One', ui-sans-serif, sans-serif;
   --font-patrick: 'Patrick Hand', cursive;
   --font-mplus: 'M PLUS Rounded 1c', ui-sans-serif, sans-serif;
+  /* Recon's two looks (src/components/recon/recon.css). */
+  --font-space-grotesk: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+  --font-fraunces: 'Fraunces', Georgia, serif;
+  --font-special-elite: 'Special Elite', 'Courier New', monospace;
+  --font-plex-mono: 'IBM Plex Mono', ui-monospace, Consolas, monospace;
 }

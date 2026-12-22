@@ -193,6 +193,9 @@ export function readLook(): LookChoice {
   }
 }
 
+/** Recon's inbox has looks of its own (src/components/recon), so the site's look is off while it is open. */
+export const hasOwnLook = (path: string) => path.endsWith('/recon');
+
 /** Put a look on the page. RADAR is the absence of `data-look`, so its styles are exactly the ones it always had. */
 export function applyLook({ id, light }: LookChoice, root: HTMLElement = document.documentElement) {
   if (id === 'radar') root.removeAttribute('data-look');
@@ -234,7 +237,7 @@ export function switchLook(choice: LookChoice, x: number, y: number) {
 }
 
 /** Runs before the first paint of an app page, so a chosen look never flashes RADAR first. Mirrors readLook + applyLook. */
-export const LOOK_BOOT = `(function(){try{var d=document.documentElement,l=localStorage.getItem('${LOOK_KEY}')||'radar',ok=${JSON.stringify(
+export const LOOK_BOOT = `(function(){try{if(location.pathname.endsWith('/recon'))return;var d=document.documentElement,l=localStorage.getItem('${LOOK_KEY}')||'radar',ok=${JSON.stringify(
   [...IDS],
 )};if(ok.indexOf(l)<0)l='radar';if(l!=='radar')d.setAttribute('data-look',l);else if(localStorage.getItem('${MODE_KEY}')==='light')d.setAttribute('data-mode','light')}catch(e){}})()`;
 

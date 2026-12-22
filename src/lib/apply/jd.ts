@@ -430,3 +430,62 @@ export const sectionLine = (text: string, detail?: string, tone: Tone = 'plain')
   mark: null,
   segs: [{ text, tone }, ...(detail ? [{ text: ' ' + detail, tone: 'dim' as Tone }] : [])],
 });
+
+// ---- 4. The job in two or three lines, for the detail panel of Recon's inbox.
+
+/** About three lines there. */
+export const GIST_MAX = 240;
+const ROLE_PART =
+  /^(?:about (?:the|this|your) (?:role|job|position|opportunity)|(?:the|your|our) (?:role|job|position|opportunity|mission)\b|(?:role|job|position)(?: (?:overview|summary|description|purpose))?\b|overview|summary|in this role|what you(?:(?:'|’)ll| will) (?:be )?(?:do|doing|work|own|build)|(?:key |your |main |core |primary )?responsibilities)/i;
+const OTHER_PART =
+  /^(?:about\b|who (?:we|you) are|our\b|why\b|benefits|perks|compensation|equal|what we(?: offer|(?:'|’)re| are)|how to apply|(?:minimum |basic |preferred |key )?(?:requirements|qualifications)|nice|bonus|skills)/i;
+/** "Location: Pune", "Experience: 1-2 years": a fact with its name, no sentence. */
+const LABELLED = /^[A-Z][\w /&()-]{1,30}:\s*\S.{0,60}$/;
+/** A sentence that speaks to you or says who they want, after any talk about the company or the world. */
+const OF_THE_JOB = /\b(?:you|your|you(?:'|’)(?:ll|re)|this role|hiring|looking (?:for|to add)|seeking)\b/i;
+
+/**
+ * What the posting says the job is, in its own words: the part about the role, else the first paragraph that is not
+ * about the company, the pay or you. Whole sentences while they fit; one too long is cut between words. Pure.
+ */
+export function jobGist(raw: string): string | null {
+  const lines = formatDescription(raw)
+    .split('\n')
+    .map((l) => l.replace(/\s+/g, ' ').trim());
+  const parts = [{ head: '', prose: [] as string[], points: [] as string[] }];
+  lines.forEach((text, i) => {
+    if (!text) return;
+    const part = parts[parts.length - 1];
+    if (isHeading(text, i === 0 || !lines[i - 1], lines.slice(i + 1).find(Boolean)))
+      parts.push({ head: text, prose: [], points: [] });
+    else if (BULLET.test(text)) part.points.push(text.replace(BULLET, '').replace(/[.;,:\s]*$/, '.'));
+    else if (!LABELLED.test(text)) part.prose.push(text);
+  });
+  type Part = (typeof parts)[number];
+  const isProse = (p: Part) => p.prose.join(' ').length >= 40 || !p.points.length;
+  const textOf = (p: Part) => (isProse(p) ? p.prose : p.points).join(' ');
+  const role =
+    parts.find((p) => ROLE_PART.test(p.head) && textOf(p)) ??
+    parts.find((p) => !OTHER_PART.test(p.head) && textOf(p).length >= 40) ??
+    parts.find((p) => textOf(p));
+  const sentences = (role ? textOf(role) : '').split(/(?<=[.!?])\s+(?=[A-Z0-9“"(])/);
+  // "Design and build…" is about the job already, as every point of a list is.
+  const first = sentences.findIndex((s) => {
+    const [a, b = ''] = s.toLowerCase().split(' ');
+    return OF_THE_JOB.test(s) || (isVerb(a) && !/^(?:has|is|was|can|will)$/.test(b));
+  });
+  const from = sentences.slice(role && isProse(role) ? Math.max(0, first) : 0);
+  const text = from.join(' ');
+  let out = '';
+  for (const s of from) {
+    if ((out + ' ' + s).length > GIST_MAX) break;
+    out += (out && ' ') + s;
+  }
+  if (out.length === text.length || out.length >= GIST_MAX / 2) return out || null;
+  return (
+    text
+      .slice(0, GIST_MAX)
+      .replace(/\s+\S*$/, '')
+      .replace(/[,;:]$/, '') + '…'
+  );
+}
