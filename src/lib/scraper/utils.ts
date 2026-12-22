@@ -617,6 +617,14 @@ export function isRelevantTitle(title: string): boolean {
   return keywords !== DEFAULT_TITLE_KEYWORDS || !OTHER_FIELD.test(lower) || SOFTWARE_WORD.test(lower);
 }
 
+/** A location as it is stored and shown: a board's empty region ("Bangalore, , India") leaves no gap behind. */
+export const tidyLocation = (location: string) =>
+  location
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .join(', ');
+
 /** Fill the derived fields every adapter would otherwise compute by hand. */
 export function finalizeJob(
   job: Omit<ScrapedJob, 'skills' | 'experience_required' | 'work_type'> &

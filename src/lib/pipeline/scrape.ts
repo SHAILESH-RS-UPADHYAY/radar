@@ -8,7 +8,7 @@
 import { createHash } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { scrapeCompany, type ScrapedJob } from '@/lib/scraper/adapters';
-import { jobKey, mapLimit } from '@/lib/scraper/utils';
+import { jobKey, mapLimit, tidyLocation } from '@/lib/scraper/utils';
 import { ALERT_PROVIDERS, BOARD_PROVIDERS } from '@/types';
 import { ensureCompaniesSeeded } from '@/lib/scraper/seed';
 import { upsertJobVectors } from '@/lib/ai/embeddings';
@@ -315,7 +315,9 @@ async function scrapeOne(
           company_id: company.id,
           external_id: j.external_id,
           title: j.title.slice(0, 300),
-          location: j.location,
+          // Tidied here and not in the job itself: the hash above is of the board's own text, so a stored job keeps
+          // its hash and its vector, and gets the tidy location with its next read.
+          location: tidyLocation(j.location) || 'Not specified',
           work_type: j.work_type,
           salary_min: whole(j.salary_min),
           salary_max: whole(j.salary_max),

@@ -70,6 +70,15 @@ describe('placeFit: whole words, every segment', () => {
     expect(placeFit(['San Francisco'], 'San Francisco, SF', null).kind).toBe('city');
   });
 
+  it('reads NCR as Delhi, but never the NCR of the Philippines', () => {
+    expect(placeFit(['Delhi'], 'Gurugram, NCR', null).kind).toBe('city');
+    expect(locatedInIndia('Noida, NCR')).toBe(true);
+    for (const manila of ['Taguig, NCR, Philippines', 'Makati, NCR, PH', 'NCR, Metro Manila', 'Parañaque (NCR)']) {
+      expect(placeFit(['Delhi', 'Bangalore'], manila, null).kind).toBe('elsewhere');
+      expect(locatedInIndia(manila)).toBe(false);
+    }
+  });
+
   it('reads remote as a whole word too', () => {
     expect(placeFit(['Pune'], 'Remote, India', null)).toEqual({ kind: 'remote', wanted: false });
     expect(placeFit(['Pune', 'Remote'], 'Remote', null)).toEqual({ kind: 'remote', wanted: true });

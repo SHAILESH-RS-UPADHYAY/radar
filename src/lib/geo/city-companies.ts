@@ -49,6 +49,16 @@ const hasPlace = (location: string, alias: string) => {
   return re.test(location);
 };
 
+// "NCR" is Delhi's region and Metro Manila's too: "Taguig, NCR, Philippines" was read as Delhi, scored as one of your
+// cities and saved to the Vault (Dec 2026). A location that names the Philippines is read without its NCR.
+const MANILA =
+  /\b(philippines|manila|taguig|makati|quezon|pasig|mandaluyong|pasay|muntinlupa|para[nñ]aque|caloocan)\b|,\s*ph\s*$/;
+/** A job location in lower case, as placeFit and locatedInIndia read it. */
+const lowered = (location: string | null | undefined) => {
+  const loc = (location || '').toLowerCase();
+  return MANILA.test(loc) ? loc.replace(/(^|[^a-z])ncr($|[^a-z])/g, '$1$2') : loc;
+};
+
 export type PlaceFit =
   { kind: 'any' } | { kind: 'city'; city: string } | { kind: 'remote'; wanted: boolean } | { kind: 'elsewhere' };
 
@@ -78,7 +88,7 @@ export function tidyPlaces(places: string[]): string[] {
 export function placeFit(cities: string[], location: string | null | undefined, workType?: string | null): PlaceFit {
   const wanted = cities.map((c) => c.trim()).filter(Boolean);
   if (!wanted.length) return { kind: 'any' };
-  const loc = (location || '').toLowerCase();
+  const loc = lowered(location);
   const places = wanted.filter((c) => c.toLowerCase() !== 'remote' && !isAnywhere(c));
   const city = places.find((c) => {
     const region = regionOf(c);
@@ -165,7 +175,7 @@ const INDIAN_CITY = new RegExp(
  * "Anywhere", empty). Indian cities count by any alias; "IN" works as a trailing country code.
  */
 export function locatedInIndia(location: string | null | undefined): boolean | null {
-  const loc = (location || '').toLowerCase();
+  const loc = lowered(location);
   if (INDIA_PLACES.test(loc) || /,\s*in\s*$/.test(loc) || INDIAN_CITY.test(loc)) return true;
   const rest = loc
     .replace(/[()[\]]/g, ' ')

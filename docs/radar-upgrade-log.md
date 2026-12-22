@@ -1423,6 +1423,37 @@ A second page test depended on timing and is fixed here. "The loading screen sho
 looked for the dial from outside the page, and the dial is up for under half a second: it failed 5 times in 31
 local runs. It watches from inside the page now: 24 of 24 runs passed, and it fails when the dial is missing.
 
+Commit: `008ce5e`. CI and deploy: run 51192787197, success; `/api/health` answered with version `008ce5e`.
+
+## Phase 5 · a look at the live site
+
+Every page was opened on the live site in a desktop window (1366 px) and a phone-sized one (390 px): Discovery, the
+Vault, Overclock, C2 · OPS, Level Up, Zero-Day, Recon and Preferences. No button that changes anything was pressed.
+No page scrolled sideways and no card showed broken text; the console had no errors. Four faults were found and
+fixed:
+
+- A job in the Philippines sat in the Vault at 87% with "In Delhi" in its reasons. NCR is the name of Delhi's region
+  and of Metro Manila's, and RADAR read "Taguig, NCR, Philippines" as Delhi: five points for one of your cities, and
+  a job in India. A location that names the Philippines or a Metro Manila city is read without its NCR now
+  (`lowered` in `src/lib/geo/city-companies.ts`). The next scan scores that job as outside your cities, and it
+  leaves the Vault.
+- Cards showed "Bangalore, , India". SmartRecruiters sends a location with an empty region for some jobs. The
+  location is stored without the gap now (`tidyLocation`). It is tidied when the row is written, and the hash still
+  covers the board's own text, so no stored job gets a new vector. A changed hash would have sent every such job to
+  be embedded again, and a job waiting for its vector cannot enter the Vault. A stored job gets the tidy location
+  with its next read.
+- The reasons said "In bengaluru", the city as it was typed in Preferences. The line names the city as RADAR knows
+  it ("In Bangalore") and capitalises a place it does not know; "uk" and "usa" become UK and USA.
+- Every page logged a manifest warning in the console, because the share target had no `enctype`. It is set now.
+
+Looked at and left alone: on a phone, the first job of Discovery starts about two screens down, below ROUTING, LANES
+and the place filter. Moving those changes the layout, which is the owner's call. The small buttons on a card (OPEN
+BRIEFING, MARK APPLIED) already have a hit area of 24 px or more.
+
+Tests: `city-companies.test.ts` (1: NCR is Delhi, the NCR of the Philippines is not; it failed on the old code),
+`matcher.test.ts` (the place note for five spellings typed in Preferences), `utils.test.ts` (1: the gap closes and
+other locations stay as they are).
+
 ## Server steps (batch 14)
 
 - Migration 050, one command, no restart:

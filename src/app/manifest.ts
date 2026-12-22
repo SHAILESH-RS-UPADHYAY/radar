@@ -19,7 +19,13 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: '/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
     // Android's share sheet: share a job link from any app to RADAR, and its Assist view opens.
-    share_target: { action: '/share', method: 'GET', params: { title: 'title', text: 'text', url: 'url' } },
+    share_target: {
+      action: '/share',
+      method: 'GET',
+      // Chrome asks for it by name, GET included: without it every page logged a manifest warning.
+      enctype: 'application/x-www-form-urlencoded',
+      params: { title: 'title', text: 'text', url: 'url' },
+    },
     shortcuts: [
       { name: 'Dashboard', url: '/dashboard' },
       { name: 'Zero-Day', url: '/zero-day' },

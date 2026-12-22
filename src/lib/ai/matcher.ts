@@ -4,7 +4,7 @@
 // Composite: 60% vector similarity + 40% skill overlap, then role, seniority (both ways) and location adjustments.
 
 import { normalizeSkill } from '@/lib/scraper/utils';
-import { placeFit } from '@/lib/geo/city-companies';
+import { canonicalCity, placeFit, regionOf } from '@/lib/geo/city-companies';
 
 export interface MatchResult {
   score: number;
@@ -91,6 +91,14 @@ export function matchedRole(
   return targetRoles.find((role) => roleForms(role, levels).some((words) => words.every((w) => title.has(w)))) ?? null;
 }
 
+/** One of your places as a card names it, however it was typed: "bengaluru" is Bangalore, "india" India, "uk" UK. */
+const placeName = (place: string) => {
+  const name = canonicalCity(place);
+  return name.length <= 3 && regionOf(name)
+    ? name.toUpperCase()
+    : name.replace(/(^|[\s-])\p{Ll}/gu, (c) => c.toUpperCase());
+};
+
 /** +5 in one of your cities, -10 remote you did not ask for, -25 elsewhere. */
 function locationFit(input: MatchInput): { delta: number; note: string } {
   const fit = placeFit(input.userCities || [], input.jobLocation, input.jobWorkType);
@@ -98,7 +106,7 @@ function locationFit(input: MatchInput): { delta: number; note: string } {
     case 'any':
       return { delta: 0, note: '' };
     case 'city':
-      return { delta: 5, note: 'In ' + fit.city };
+      return { delta: 5, note: 'In ' + placeName(fit.city) };
     case 'remote':
       return fit.wanted ? { delta: 3, note: 'Remote' } : { delta: -10, note: 'Remote (not in your cities)' };
     case 'elsewhere':

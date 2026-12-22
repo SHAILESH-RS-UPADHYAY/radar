@@ -9,8 +9,20 @@ import {
   normalizeSkill,
   parseSalaryRange,
   skillMentions,
+  tidyLocation,
   toIso,
 } from './utils';
+
+describe('tidyLocation', () => {
+  it('closes the gap an empty region leaves, and changes nothing else', () => {
+    expect(tidyLocation('Bangalore, , India')).toBe('Bangalore, India');
+    expect(tidyLocation('bengaluru, ,India; Hyderabad, , India ')).toBe('bengaluru, India; Hyderabad, India');
+    expect(tidyLocation(' , Dubai,')).toBe('Dubai');
+    expect(tidyLocation(' , ')).toBe('');
+    for (const same of ['Bengaluru, Karnataka, India', 'Remote', 'Pune / Remote', 'Not specified'])
+      expect(tidyLocation(same)).toBe(same);
+  });
+});
 
 describe('htmlToText', () => {
   it('decodes Greenhouse double-escaped HTML and keeps paragraphs apart from lists', () => {

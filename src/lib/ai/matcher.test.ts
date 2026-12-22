@@ -57,6 +57,14 @@ describe('computeMatchScore', () => {
     const neutral = computeMatchScore(base).score;
     expect(inCity.score).toBe(neutral + 5);
     expect(inCity.reasoning).toContain('In Bangalore');
+    // The place is named properly however it was typed in Preferences ("In bengaluru" stood on a card).
+    const typed = (place: string, jobLocation: string) =>
+      computeMatchScore({ ...base, userCities: [place], jobLocation }).reasoning;
+    expect(typed('bengaluru', 'bengaluru, , India')).toContain('In Bangalore');
+    expect(typed('india', 'Pune, India')).toContain('In India');
+    expect(typed('uk', 'London, United Kingdom')).toContain('In UK');
+    expect(typed('navi mumbai', 'Navi Mumbai')).toContain('In Mumbai');
+    expect(typed('goa', 'Panaji, Goa')).toContain('In Goa');
     expect(remote.score).toBe(neutral - 10);
     expect(elsewhere.score).toBe(neutral - 25);
   });
