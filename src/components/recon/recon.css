@@ -177,9 +177,110 @@
   letter-spacing: 0.08em;
 }
 
-.rc-list {
+.rc-list,
+.rc-lists,
+.rc-yes {
   display: grid;
   gap: 8px;
+}
+.rc-lists {
+  gap: 18px;
+}
+.rc-yes-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 30px;
+}
+.rc .rc-yes-head h2 {
+  color: var(--rc-label);
+  font: 700 11px/1.5 var(--rc-type);
+  letter-spacing: 0.16em;
+}
+/* How far a job you said yes to is: its light, its words, and a thread that runs while it is tailored. */
+.rc [data-stage] {
+  --rc-tone: var(--color-hud-cyan);
+}
+.rc [data-stage='ready'] {
+  --rc-tone: var(--rc-have);
+}
+.rc [data-stage='failed'] {
+  --rc-tone: var(--color-hud-red);
+}
+.rc-stage {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--rc-tone);
+  font: 700 11px/1.6 var(--rc-type);
+  letter-spacing: 0.08em;
+}
+.rc-stage::before {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  content: '';
+}
+.rc [data-stage='running'] .rc-stage::before {
+  animation: rc-pulse 1.4s ease-in-out infinite;
+}
+.rc [data-stage='queued'] .rc-stage::before {
+  background: none;
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+.rc-yes li {
+  position: relative;
+}
+.rc-yes li:has(.rc-hack) .rc-who {
+  padding-right: 92px;
+}
+.rc-hack {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  min-height: 40px;
+  border: 1px solid var(--rc-tone);
+  background: var(--color-black);
+  padding: 0 12px;
+  color: var(--rc-tone);
+  font: 700 12px/1.2 var(--rc-type);
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+.rc-hack:hover {
+  background: var(--rc-tone);
+  color: var(--color-black);
+}
+.rc-chosen {
+  display: grid;
+  gap: 8px;
+  margin-top: auto;
+  border: 1px solid var(--rc-tone);
+  padding: 12px 14px;
+  overflow-wrap: anywhere;
+}
+.rc-chosen + .rc-actions {
+  margin-top: 0;
+}
+.rc-thread {
+  height: 2px;
+  margin-top: 2px;
+  background: repeating-linear-gradient(90deg, var(--rc-tone) 0 10px, transparent 10px 18px);
+  animation: rc-sew 0.7s linear infinite;
+}
+@keyframes rc-sew {
+  to {
+    background-position-x: 18px;
+  }
+}
+@keyframes rc-pulse {
+  50% {
+    opacity: 0.25;
+  }
 }
 .rc-list > li {
   content-visibility: auto;
@@ -421,7 +522,7 @@
     flex-direction: column;
     max-height: clamp(460px, 100dvh - 180px, 800px);
   }
-  .rc-list {
+  .rc-lists {
     overflow-y: auto;
     padding-right: 6px;
   }
@@ -489,6 +590,11 @@
     display: grid;
     grid-template-columns: 1.7fr 1fr 1fr;
     gap: 8px;
+  }
+  .rc-actions[data-stage] {
+    grid-template-columns: none;
+    grid-auto-columns: 1fr;
+    grid-auto-flow: column;
   }
   .rc-act {
     padding: 0 6px;
@@ -602,6 +708,16 @@ body:has(.rc[data-recon='night']) {
     font-weight: 700;
     font-size: 30px;
     letter-spacing: -0.02em;
+  }
+
+  & :is(.rc-hack, .rc-chosen) {
+    border-radius: 10px;
+  }
+  & .rc-chosen {
+    background: color-mix(in srgb, var(--rc-tone) 7%, transparent);
+  }
+  & li[data-stage='ready'] .rc-row {
+    border-color: color-mix(in srgb, var(--rc-tone) 45%, var(--rc-line));
   }
 
   & .rc-actions {
@@ -800,6 +916,38 @@ body:has(.rc[data-recon='dossier']) {
     order: 3;
     color: #a32219;
     font: 400 23px/1 var(--rc-type);
+  }
+
+  /* Accepted missions: a paper in the tray, sewn while the tailor is at it. */
+  & .rc-yes-head h2 {
+    font-weight: 400;
+    font-size: 13px;
+  }
+  & .rc-yes .rc-row {
+    background: #f3ead7;
+  }
+  & .rc-yes li {
+    --color-black: #fffaf0;
+    --color-hud-cyan: #1f5673;
+    --color-hud-red: #a32219;
+    --rc-have: #3e6b2e;
+  }
+  & .rc-chosen {
+    --color-hud-cyan: #1f5673;
+    border: 2px dashed var(--rc-tone);
+  }
+  & .rc-stage {
+    font-weight: 400;
+    font-size: 13px;
+    letter-spacing: 0.04em;
+  }
+  & .rc-hack {
+    right: 62px;
+    border-width: 2px;
+    border-radius: 4px;
+    padding-top: 0.45em;
+    font-weight: 400;
+    font-size: 13px;
   }
 
   /* The job: a paper file with a tab, a clip and a stamp. */

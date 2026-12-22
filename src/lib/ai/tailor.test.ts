@@ -15,6 +15,7 @@ import {
   cosine,
   parseJsonReply,
   planTailoring,
+  tailorInput,
   projectScore,
   resumeToText,
   TailorError,
@@ -102,7 +103,6 @@ describe('AI providers (Anthropic · Gemini · Grok)', () => {
     swaps: [{ id: 'E1.1', from: 'search', to: 'retrieval' }],
     gaps: [{ requirement: 'Kubernetes', advice: 'Add it only if you have used it.' }],
     cover_note: 'I build retrieval systems.',
-    cover_letter: 'Dear Northwind team, I build retrieval systems.',
   };
   const profile = {
     skills: ['python'],
@@ -167,7 +167,7 @@ describe('AI providers (Anthropic · Gemini · Grok)', () => {
       .mockResolvedValueOnce(reply(200, gemini(JSON.stringify({ swaps: 'not a list' }))))
       .mockResolvedValueOnce(reply(200, gemini(JSON.stringify(output))));
     vi.stubGlobal('fetch', fetchMock);
-    const { plan } = await planTailoring(r, profile, job);
+    const { plan } = await planTailoring(tailorInput(r, profile, job));
     expect(plan.swaps[0].to).toBe('retrieval');
     expect(plan.bullet_order).toEqual([]);
     expect(fetchMock).toHaveBeenCalledTimes(2);
@@ -184,7 +184,7 @@ describe('AI providers (Anthropic · Gemini · Grok)', () => {
       reply(200, gemini(JSON.stringify(output))),
     );
     vi.stubGlobal('fetch', fetchMock);
-    const first = await planTailoring(r, profile, job);
+    const first = await planTailoring(tailorInput(r, profile, job));
     expect(first.model).toBe('gemini:gemini-3.1-pro-preview');
     expect(String(fetchMock.mock.calls[0][0])).toContain('/models/gemini-3.1-pro-preview:generateContent');
 
@@ -194,14 +194,14 @@ describe('AI providers (Anthropic · Gemini · Grok)', () => {
         ? reply(404, { error: { message: 'model not found' } })
         : reply(200, gemini(JSON.stringify(output))),
     );
-    expect((await planTailoring(r, profile, job)).model).toBe('gemini:gemini-3.8-flash');
+    expect((await planTailoring(tailorInput(r, profile, job))).model).toBe('gemini:gemini-3.8-flash');
 
     fetchMock.mockImplementation(async (url: RequestInfo | URL) =>
       String(url).includes('googleapis')
         ? reply(429, { error: { message: 'quota' } })
         : reply(200, grok(JSON.stringify(output))),
     );
-    const second = await planTailoring(r, profile, job);
+    const second = await planTailoring(tailorInput(r, profile, job));
     expect(second.model).toBe('xai:grok-4.7');
     expect(second.plan.gaps[0].requirement).toBe('Kubernetes');
   });
@@ -219,12 +219,12 @@ describe('AI providers (Anthropic · Gemini · Grok)', () => {
       reply(200, gemini('', 'SAFETY')),
     );
     vi.stubGlobal('fetch', fetchMock);
-    await expect(planTailoring(r, profile, job)).rejects.toMatchObject({ status: 422 });
+    await expect(planTailoring(tailorInput(r, profile, job))).rejects.toMatchObject({ status: 422 });
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
     vi.stubEnv('GEMINI_API_KEY', '');
     vi.stubEnv('XAI_API_KEY', '');
-    await expect(planTailoring(r, profile, job)).rejects.toMatchObject({ status: 503 });
+    await expect(planTailoring(tailorInput(r, profile, job))).rejects.toMatchObject({ status: 503 });
   });
 
   it('falls back to Groq when every Gemini model is rate limited', async () => {
@@ -243,7 +243,7 @@ describe('AI providers (Anthropic · Gemini · Grok)', () => {
         : reply(200, grok(JSON.stringify(output))),
     );
     vi.stubGlobal('fetch', fetchMock);
-    const result = await planTailoring(r, profile, job);
+    const result = await planTailoring(tailorInput(r, profile, job));
     expect(result.model).toBe('groq:openai/gpt-oss-120b');
     const urls = fetchMock.mock.calls.slice(0, 6).map((c) => String(c[0]));
     // Flash, the next-best writers, then each Flash-Lite (its own free quota), then Groq.
@@ -273,18 +273,41 @@ describe('AI providers (Anthropic · Gemini · Grok)', () => {
     vi.stubGlobal('fetch', fetchMock);
     expect((await completeJson('s', 'u')).model).toBe('gemini:gemini-3.1-flash-lite');
     expect(fetchMock).toHaveBeenCalledTimes(5);
-    // The busy models rest for a minute, so the next call goes straight to the one that answered.
+    // The busy models rest for five minutes, so the next call goes straight to the one that answered.
     fetchMock.mockClear();
     await completeJson('s', 'u');
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
     // Every model busy: one more round after a short wait.
-    vi.setSystemTime(Date.now() + 120_000);
+    vi.setSystemTime(Date.now() + 360_000);
     let calls = 0;
     fetchMock.mockClear();
     fetchMock.mockImplementation(async () => (++calls > 5 ? reply(200, gemini('{"ok":true}')) : busy()));
     expect((await completeJson('s', 'u')).model).toBe('gemini:gemini-3.8-flash');
     expect(fetchMock).toHaveBeenCalledTimes(6);
+  });
+  it('starts the next Gemini model when one hangs and there is no other key', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(Date.now() + 14_400_000);
+    for (const k of ['ANTHROPIC_API_KEY', 'XAI_API_KEY', 'GROQ_API_KEY', 'GEMINI_MODEL', 'AI_PROVIDER'])
+      vi.stubEnv(k, '');
+    vi.stubEnv('GEMINI_API_KEY', 'g');
+    let hung: AbortSignal | undefined;
+    const fetchMock = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+      if (!String(url).includes('gemini-3.8-flash')) return reply(200, gemini('{"ok":true}'));
+      hung = init?.signal ?? undefined;
+      return new Promise<Response>((_, fail) => hung?.addEventListener('abort', () => fail(new Error('aborted'))));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const answer = completeJson('s', 'u');
+    await vi.advanceTimersByTimeAsync(44_000);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect((await answer).model).toBe('gemini:gemini-4-hydrogen');
+    expect(hung?.aborted).toBe(true);
+    // The silent one rests: the next call does not wait for it again.
+    expect((await completeJson('s', 'u')).model).toBe('gemini:gemini-4-hydrogen');
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
   it('starts the next provider when one hangs, and cancels the slower call', async () => {
     vi.useFakeTimers();

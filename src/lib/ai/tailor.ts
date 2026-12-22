@@ -98,7 +98,6 @@ export const PlanOutput = z.object({
   swaps: z.array(z.object({ id: z.string(), from: z.string(), to: z.string() })).default([]),
   gaps: z.array(z.object({ requirement: z.string(), advice: z.string() })).default([]),
   cover_note: z.string().default(''),
-  cover_letter: z.string().default(''),
 });
 export type PlanOutput = z.infer<typeof PlanOutput>;
 
@@ -113,7 +112,6 @@ Return:
 - swaps: {"id": "E1.2", "from": "...", "to": "..."}. from is copied character for character from that part, a few words at most; to says the same thing in the posting's words, for example "REST services" to "REST APIs" or "LLM agents" to "AI agents". Swap only when the posting uses that term for what the resume describes, and only to bring in one of the posting's skills or tools, in the posting's words, that the line lacks; a plain word like "built" or "scheduled" stays as it is. Every new word in to must appear in the posting. Never add a number, a tool, a company, a title or a claim, and never drop a tool the line names. Leave alone any clause that has a number in it and any text between ** markers. Keep the length about the same and the sentence grammatical: the page is full. Zero to six swaps; none is fine.
 - gaps: what the posting asks for that the resume does not show, each {"requirement", "advice"} with one honest line of advice.
 - cover_note: two or three sentences the candidate can paste into a "why this role" field, using only resume facts.
-- cover_letter: 180 to 260 words in three short paragraphs (why this company and role, the two strongest matching proofs from the resume, a plain close). No "Dear Hiring Manager" cliches, no flattery, no facts outside the resume.
 Plain text only: no markdown, no emojis.`;
 
 const STRUCTURE = `Copy this resume into JSON exactly as written. Do not fix, shorten, merge, reorder or reword anything: every line, bullet and skill keeps its exact words and characters. Split each skill group's list at the commas between items (commas inside brackets stay). Use an empty string or empty list where the resume has nothing. Plain text only: no markdown.`;
@@ -255,12 +253,14 @@ const GEMINI_FALLBACKS = [
  * nothing about another's.
  */
 const REST_MS = 60_000;
+/** A Gemini model Google has too much demand for: that lasts, and every call that asks it again waits seconds for a no. */
+const BUSY_REST_MS = 5 * 60_000;
 const resting = new Map<string, number>();
 const restId = (e: Engine, model = '*' + e.model) => [e.own ?? e.provider, e.key.slice(-6), model].join('|');
 const rests = (e: Engine, model?: string) => (resting.get(restId(e, model)) ?? 0) > Date.now();
-const rest = (e: Engine, model?: string) => {
+const rest = (e: Engine, model?: string, ms = REST_MS) => {
   if (resting.size > 5_000) resting.clear();
-  resting.set(restId(e, model), Date.now() + REST_MS);
+  resting.set(restId(e, model), Date.now() + ms);
 };
 /** A model you picked for your own key is the only one it uses; otherwise every model that is not resting. */
 const geminiModels = (e: Engine) => {
@@ -373,6 +373,54 @@ async function claudeText(e: Engine, system: string, user: string, timeout: numb
 
 type Reply = { text: string; model: string };
 
+/** A Gemini model silent for this long gets company: the next one starts too, and the first reply wins. */
+const MODEL_HEDGE_MS = 45_000;
+
+/**
+ * Gemini's models in order, one try each. Google leaves a call hanging at times: on 2026-12-22 one model held a single
+ * request for 162 s, and with no other key there was nobody else to ask.
+ */
+async function geminiReply(
+  e: Engine,
+  [model, ...others]: string[],
+  system: string,
+  user: string,
+  left: () => number,
+  cancel?: AbortSignal,
+): Promise<Reply> {
+  const stop = new AbortController();
+  const signal = cancel ? AbortSignal.any([cancel, stop.signal]) : stop.signal;
+  const more = () => others.length > 0 && left() >= 5_000;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let overdue = false;
+  const call = geminiText({ ...e, model }, system, user, left(), signal).then((text) => ({
+    text,
+    model: 'gemini:' + model,
+  }));
+  const slow = new Promise<null>((ok) => (timer = setTimeout(ok, MODEL_HEDGE_MS, null)));
+  try {
+    const first = await Promise.race(others.length ? [call, slow] : [call]);
+    if (first) return first;
+    if (!more()) return await call;
+    overdue = true;
+    rest(e, model, BUSY_REST_MS);
+    return await Promise.any([call, geminiReply(e, others, system, user, left, signal)]).catch((all) => {
+      throw (all as AggregateError).errors.at(-1);
+    });
+  } catch (err) {
+    // Cancelled because another engine or model answered first: this one did nothing wrong.
+    if (signal.aborted || !(err instanceof TailorError) || err.status === 422 || err.status === 503) throw err;
+    // Overdue, and the ones after it were asked already.
+    if (overdue) throw err;
+    rest(e, model, err.status === 502 ? BUSY_REST_MS : REST_MS);
+    if (!more()) throw err;
+    return geminiReply(e, others, system, user, left, cancel);
+  } finally {
+    clearTimeout(timer);
+    stop.abort();
+  }
+}
+
 /** One reply from one engine; for Gemini, each model that is not resting gets one try. `cancel` stops it. */
 async function replyFrom(
   e: Engine,
@@ -383,22 +431,13 @@ async function replyFrom(
 ): Promise<Reply> {
   const left = () => Math.max(1, Math.min(e.base ? CUSTOM_TIMEOUT_MS : TIMEOUT_MS, deadline - Date.now()));
   if (e.provider === 'gemini') {
-    let last: TailorError | null = null;
-    for (const model of geminiModels(e)) {
-      if (left() < 5_000) break;
-      try {
-        return { text: await geminiText({ ...e, model }, system, user, left(), cancel), model: 'gemini:' + model };
-      } catch (err) {
-        // Cancelled because another engine answered first: the model did nothing wrong.
-        if (cancel?.aborted || !(err instanceof TailorError) || err.status === 422 || err.status === 503) throw err;
-        last = err;
-        rest(e, model);
-      }
-    }
-    // The admin's free Gemini quota is spent: the paid key gets one more pass over the models.
-    const paid = last?.status === 429 && paidGemini(e);
-    if (paid) return replyFrom(paid, system, user, deadline, cancel);
-    throw last ?? new TailorError(`${e.name} is busy. Try again shortly.`, 502);
+    if (left() < 5_000) throw new TailorError(`${e.name} is busy. Try again shortly.`, 502);
+    return geminiReply(e, geminiModels(e), system, user, left, cancel).catch((err) => {
+      // The admin's free Gemini quota is spent: the paid key gets one more pass over the models.
+      const paid = err instanceof TailorError && err.status === 429 && !cancel?.aborted && paidGemini(e);
+      if (paid) return replyFrom(paid, system, user, deadline, cancel);
+      throw err;
+    });
   }
   if (e.provider === 'anthropic') return claudeText(e, system, user, left(), cancel);
   return { text: await chatJson(e, system, user, left, cancel), model: e.provider + ':' + modelOf(e) };
@@ -563,16 +602,13 @@ async function askJson<T extends z.ZodType>(system: string, schema: T, user: str
   }
 }
 
-/**
- * The model's plan for one posting: what goes first and which few words to swap. Throws TailorError with an HTTP
- * status for the route to return. `model` ("gemini:gemini-3.8-flash") is stored with the result.
- */
-export async function planTailoring(
+/** The posting, the profile and the numbered resume, as the plan and the letter read them. Pure. */
+export function tailorInput(
   master: TailoredResume,
   profile: ScoringProfile,
   job: TailorJob,
   portfolio?: Portfolio | null,
-): Promise<{ plan: PlanOutput; model: string }> {
+): string {
   const posting = [
     'JOB: ' + job.title + ' at ' + job.company,
     job.location ? 'LOCATION: ' + job.location : '',
@@ -591,8 +627,15 @@ export async function planTailoring(
   ]
     .filter(Boolean)
     .join('\n');
-  const user = `<posting>\n${posting}\n</posting>\n\n<profile>\n${candidate}\n</profile>\n\n<resume>\n${numbered(master)}\n</resume>`;
-  const { value, model } = await askJson(PLAN, PlanOutput, user);
+  return `<posting>\n${posting}\n</posting>\n\n<profile>\n${candidate}\n</profile>\n\n<resume>\n${numbered(master)}\n</resume>`;
+}
+
+/**
+ * The model's plan for one posting (tailorInput): what goes first and which few words to swap. Throws TailorError with
+ * an HTTP status for the route to return. `model` ("gemini:gemini-3.8-flash") is stored with the result.
+ */
+export async function planTailoring(input: string): Promise<{ plan: PlanOutput; model: string }> {
+  const { value, model } = await askJson(PLAN, PlanOutput, input);
   return { plan: value, model };
 }
 

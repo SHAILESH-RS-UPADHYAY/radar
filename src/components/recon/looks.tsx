@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import { RadarDial } from '@/components/brand/RadarDial';
 import type { ReconLook } from '@/lib/scout/look';
+import type { TailorState } from '@/lib/scout/yes';
 
 export interface Counts {
   waiting: number;
@@ -22,6 +23,12 @@ export interface Look {
   move: string;
   have: string;
   missing: string;
+  /** Over the jobs you said yes to, and what each stage of their tailoring is called. */
+  chosen: string;
+  stage: Record<TailorState, string>;
+  hack: string;
+  again: string;
+  off: string;
   /** Said before what the job is. */
   gist: string;
   empty: string;
@@ -54,6 +61,11 @@ export const LOOKS: Record<ReconLook, Look> = {
     move: 'move',
     have: 'SKILLS YOU HAVE',
     missing: 'MISSING',
+    chosen: 'LOCKED ON',
+    stage: { queued: 'TAILORING… · IN LINE', running: 'TAILORING…', ready: 'READY TO APPLY', failed: 'NOT TAILORED' },
+    hack: '↯ HACK',
+    again: 'TRY AGAIN',
+    off: 'CLEAR',
     gist: 'In short:',
     empty: 'Nothing on the scope. New jobs show up here after a run.',
     emblem: <RadarDial className="rc-dial" />,
@@ -72,9 +84,20 @@ export const LOOKS: Record<ReconLook, Look> = {
     move: 'to flip files',
     have: 'AGENT ALREADY TRAINED IN',
     missing: 'GAPS IN THE COVER STORY',
+    chosen: 'Missions accepted',
+    stage: {
+      queued: 'Tailoring… · in the tray',
+      running: 'Tailoring…',
+      ready: 'Ready to apply',
+      failed: 'Not tailored',
+    },
+    hack: '↯ HACK',
+    again: 'Try again',
+    off: 'File away',
     gist: 'Intel says:',
     empty: 'Your desk is clear, agent. New files land here after a run.',
-    file: (no) => '#' + String(no).padStart(3, '0'),
+    // A file accepted on an earlier visit has no number on today's desk.
+    file: (no) => (no ? '#' + String(no).padStart(3, '0') : '✓'),
     subject: (file, years) => (
       <>
         SUBJECT FILE {file} · CLEARANCE LEVEL: <span className="whitespace-nowrap">{years}</span>

@@ -1,8 +1,9 @@
 // OVERCLOCK: tailor the resume for one near-miss job, project its new score, and move it to the Vault when
 // the projection clears the bar. One tailored resume per user and job (table tailored_resumes, migration 005).
 // The model only plans (order and a few word swaps); applyPlan carries the plan out on the master resume with a
-// fact check, so the tailored resume keeps the original's facts, entries, lines and look.
-// Used by the OVERCLOCK button (POST /api/overclock) and by auto-OVERCLOCK in the daily autopilot.
+// fact check, so the tailored resume keeps the original's facts, entries, lines and look. The cover letter is written at
+// the same time (letter.ts).
+// Used by the OVERCLOCK button (POST /api/overclock), by auto-OVERCLOCK in the daily autopilot and by a Yes in Recon.
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -17,6 +18,7 @@ import {
   resumeToText,
   structureResume,
   TailorError,
+  tailorInput,
   type TailoredResume,
   type TailorOutput,
 } from '@/lib/ai/tailor';
@@ -29,6 +31,8 @@ import { OVERCLOCK_MIN } from '@/components/dashboard/types';
 import { appliedTo, loadApplied } from '@/lib/apply/applied';
 import { maxYears } from '@/lib/discovery/max-years';
 import { overMaxStored } from '@/lib/experience';
+import { log } from '@/lib/log';
+import { writeLetter } from './letter';
 
 const TAILORED_COLUMNS = 'id, job_id, content, base_score, projected_score, model, created_at';
 
@@ -118,14 +122,25 @@ export async function masterResume(
 
 /**
  * Tailor the resume for one of the user's matches. Returns the cached version unless `force`.
+ * With `scoreLater` it returns as soon as the resume and the letter are saved and adds the projected score afterwards:
+ * the free embedding quota can hold that number back for a minute or more.
  * Throws OverclockError / TailorError (both carry an HTTP status).
  */
 export async function overclockMatch(
   supabase: SupabaseClient,
   userId: string,
   matchId: string,
-  { force = false } = {},
+  { force = false, scoreLater = false } = {},
 ): Promise<{ view: TailoredView; movedToVault: boolean }> {
+  // What each step took, for the log.
+  const started = performance.now();
+  const ms: Record<string, number> = {};
+  const timed = async <T>(step: string, work: Promise<T>) => {
+    const from = performance.now();
+    const done = await work;
+    ms[step] = Math.round(performance.now() - from);
+    return done;
+  };
   const { data: match, error: matchErr } = await supabase
     .from('match_scores')
     .select(
@@ -166,23 +181,29 @@ export async function overclockMatch(
     name: string;
     category: string;
   };
-  const { data: dream } = await supabase
-    .from('user_dream_companies')
-    .select('company_id')
-    .eq('user_id', userId)
-    .eq('company_id', job.company_id)
-    .maybeSingle();
-
-  // Portfolio arrives with migration 008; before it the read fails quietly and tailoring goes on without it.
-  const { data: extra } = await supabase.from('user_profiles').select('portfolio').eq('id', userId).maybeSingle();
   const employer = job.employer || company.name;
-  const master = await masterResume(supabase, userId, profile.resume_text);
-  const { plan, model } = await planTailoring(
+  const [{ data: dream }, { data: extra }, master] = await Promise.all([
+    supabase
+      .from('user_dream_companies')
+      .select('company_id')
+      .eq('user_id', userId)
+      .eq('company_id', job.company_id)
+      .maybeSingle(),
+    // Portfolio arrives with migration 008; before it the read fails quietly and tailoring goes on without it.
+    supabase.from('user_profiles').select('portfolio').eq('id', userId).maybeSingle(),
+    timed('resume', masterResume(supabase, userId, profile.resume_text)),
+  ]);
+  const input = tailorInput(
     master,
     profile,
     { ...job, company: employer },
     extra?.portfolio ? toPortfolio(extra.portfolio) : null,
   );
+  // Neither needs the other, so neither waits for the other.
+  const [{ plan, model }, letter] = await Promise.all([
+    timed('plan', planTailoring(input)),
+    timed('letter', writeLetter(input, employer)),
+  ]);
   // A swap or an added skill may not push a line onto a new one: the page is full.
   const count = await lineCounter(master);
   const done = applyPlan(master, plan, {
@@ -199,24 +220,28 @@ export async function overclockMatch(
     moves: done.moves,
     skipped: done.skipped,
     cover_note: plan.cover_note,
-    cover_letter: plan.cover_letter,
+    cover_letter: letter,
   };
-  // A failed projection must not throw away a tailoring that has already been paid for.
-  const projected = await projectScore({
-    currentScore: match.score,
-    originalText: profile.resume_text,
-    tailoredText: resumeToText(output.resume),
-    profile,
-    job,
-    jobId: job.id,
-    isDreamCompany: !!dream,
-    companyCategory: company.category,
-  }).catch((err) => {
-    console.warn('[OVERCLOCK] projection failed:', err instanceof Error ? err.message : err);
-    return null;
-  });
-
   const tailoredText = resumeToText(output.resume);
+  // A failed projection must not throw away a tailoring that has already been paid for.
+  const project = () =>
+    timed(
+      'score',
+      projectScore({
+        currentScore: match.score,
+        originalText: profile.resume_text,
+        tailoredText,
+        profile,
+        job,
+        jobId: job.id,
+        isDreamCompany: !!dream,
+        companyCategory: company.category,
+      }).catch((err) => {
+        console.warn('[OVERCLOCK] projection failed:', err instanceof Error ? err.message : err);
+        return null;
+      }),
+    );
+  const projected = scoreLater ? null : await project();
   const checks: TailorChecks = {
     ats: atsCoverage(tailoredText, [...(job.skills || []), ...extractSkills(job.description || '')]),
     flagged: guardPosting(job.description).flagged,
@@ -240,6 +265,19 @@ export async function overclockMatch(
     .single();
   if (isSchemaMissing(error)) throw new OverclockError(MIGRATION_HINT, 503);
   if (error) throw new OverclockError(error.message, 500);
+  log('info', 'OVERCLOCK', 'tailored', { model, ms: { ...ms, total: Math.round(performance.now() - started) } });
+  if (scoreLater)
+    void project()
+      .then(async (score) => {
+        if (score === null) return;
+        await supabase
+          .from('tailored_resumes')
+          .update({ projected_score: score })
+          .eq('user_id', userId)
+          .eq('id', saved.id);
+        log('info', 'OVERCLOCK', 'score added', { ms: ms.score });
+      })
+      .catch((err) => console.warn('[OVERCLOCK] score not added:', (err as Error).message));
 
   // A tailored version that clears the Vault bar moves a still-new match into the Vault.
   let movedToVault = false;

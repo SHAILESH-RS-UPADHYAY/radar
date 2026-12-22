@@ -8,7 +8,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { createServerClient } from '@/lib/supabase/client';
 import { isSchemaMissing } from '@/lib/supabase/errors';
 import type { OpsEvent } from '@/components/dashboard/types';
-import { applicationFormUrl, atsFromUrl } from '@/lib/apply/form';
+import { formUrlOf } from '@/lib/apply/form';
 import { ALERT_SOURCE_KEYS, capCompany, parseCursor, type Cursor } from '@/lib/vault/filters';
 import { every, newPage, NOTHING, TIERS } from '@/lib/discovery/reads';
 import { alertOwnership } from '@/lib/integrations/alert-owner';
@@ -31,8 +31,6 @@ const aiJob = (j: any) =>
     identifier: j.companies?.ats_identifier,
     name: j.employer || j.companies?.name,
   }) || isAiRole(j.title || '');
-
-const NO_ATS = { provider: null, identifier: null, externalId: '' };
 
 // Applications per ops_events read: their ids go in the request URL.
 const OPS_IDS = 100;
@@ -259,14 +257,7 @@ export async function GET(req: NextRequest) {
       skills: m.jobs.skills || [],
       apply_url: m.jobs.apply_url,
       // A board job whose employer page RADAR learned opens there directly (and as that ATS's form when it is one).
-      form_url: m.jobs.resolved_url
-        ? applicationFormUrl(atsFromUrl(m.jobs.resolved_url) ?? { ...NO_ATS, applyUrl: m.jobs.resolved_url })
-        : applicationFormUrl({
-            provider: m.jobs.companies.ats_provider,
-            identifier: m.jobs.companies.ats_identifier,
-            externalId: m.jobs.external_id,
-            applyUrl: m.jobs.apply_url,
-          }),
+      form_url: formUrlOf(m.jobs),
       resolved_url: m.jobs.resolved_url ?? null,
       department: m.jobs.department,
       posted_at: m.jobs.posted_at,

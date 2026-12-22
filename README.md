@@ -195,10 +195,13 @@ Recon (internal name: scout) runs your saved searches by itself every few hours 
 score, at most so many years of experience (2 unless you change it), remote, a visa or relocation for jobs abroad, a
 lowest yearly pay and AI companies only. Every run looks at the last 7 days of matches that are not in the inbox yet.
 When you edit a search, the inbox hides what it now leaves out and says how many. The list is on the left and the
-selected job on the right (on a phone it opens over the list). Y says yes (the job goes to your Vault, and its resume and
-cover letter are tailored), N no, L later, J and K move. It has two looks, Night Ops and Classified Dossier, chosen on
+selected job on the right (on a phone it opens over the list). Y says yes, N no, L later, J and K move.
+A yes answers at once: the job goes to your Vault and to the top of the list, the Recon worker tailors its resume and
+writes its cover letter while you go on, and when it is ready ↯ HACK opens the form from there. A try that fails is
+repeated up to three times, and then the card says why. It has two looks, Night Ops and Classified Dossier, chosen on
 the page or in Preferences: `src/components/recon`, pictures in `docs/screenshots/recon`. It sits behind the
-`scout` flag. → `src/lib/scout/scout.ts` · `scripts/scout.ts` (pm2 app `radar-scout`)
+`scout` flag. → `src/lib/scout/scout.ts` · `src/lib/scout/yes.ts` · `scripts/scout.ts` (pm2 app
+`radar-scout`)
 
 ---
 

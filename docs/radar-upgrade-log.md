@@ -1047,3 +1047,40 @@ Plan: `docs/plans/2026-12-22-logo-keys-recon-yes.md`.
 - An older fault, fixed for every step: on a laptop a new step opened scrolled down as far as the one before it, which
   cut off its heading.
 - Tests: 4 new page tests (a key checked and saved, Skip at 360 and at 1366 px, seven steps without the flag), 31 in all.
+- Commit: `5425bc8`. CI and deploy: success (live with phase 4).
+
+## Phase 6 · a fast Yes in Recon · 2026-12-22
+
+- Measured first, on a local database with an invented account and the free Gemini key. One Yes took 108 s, a second one
+  245 s, and the button waited for all of it.
+- Root cause: the longest part was the projected score. It needs two embeddings, the free quota refuses them (429), and
+  the code waited 65 s before each new try: 66 s of the first Yes, 196 s of the second. The rest was AI: 11 s to read the
+  resume (first time only), 30 to 49 s for the plan and the letter in one long call. The database took 0.1 s. No PDF is
+  made on a Yes, and the fact check is code that takes no time worth measuring.
+- A second cause turned up in the "after" runs: a Gemini model that never answers. With no other key there was nobody
+  else to ask, and one call held a job for 162 s.
+- Now:
+  - Yes saves the job and puts it in a queue (four columns of `scout_items`, migration 049). The worker `radar-scout`
+    tailors three jobs side by side (`src/lib/scout/yes.ts`). A busy AI is tried again after 20, 60 and 180 s, then the
+    card shows the reason and Try again. A restart of the worker puts its open jobs back.
+  - The plan and the cover letter are written at the same time. The projected score comes afterwards, in the background.
+  - The next Gemini model starts when one has been silent for 45 s, and a model Google calls busy rests for 5 minutes
+    instead of one. This helps every AI call.
+  - Recon lists your yes jobs on top (Tailoring, Ready to apply, Not tailored) in both looks. A toast says when one is
+    ready, and ↯ HACK works from the toast, the card and the job. HACK's code moved out of the dashboard page into
+    `src/components/dashboard/use-hack.ts`, so both pages answer the extension the same way. The extension is unchanged.
+- After, same setup: the server answers a Yes in 24 to 69 ms. Ready to apply came after 41 s in one run and after 191 s in
+  another, when Google refused or stalled nearly every model. Three at once took 198 s, 207 s and over 280 s, before the
+  Gemini change. An own Groq or Gemini key does not share that queue.
+- The cover letter is its own call now and goes through the HUMANIZE loop (two rounds of review and rewrite at most) and
+  the fact check. Before, the plan wrote it and nothing reviewed it. This also holds for the OVERCLOCK button and
+  auto-OVERCLOCK, which use a few more AI calls per job.
+- Yes counts against 30 AI starts a minute instead of 6, so several in a row are fine. The daily limits are the same, and
+  a Yes over the limit stays saved with the reason on its card.
+- Before migration 049 a Yes waits for the tailoring as it did, without the wait for the score.
+- The onboarding page has a main landmark now (found by axe). Recon has no axe finding in either look.
+- Claude Opus 5.6 as an own model needs an Anthropic account that allows 30-day data retention.
+- Tests: queue, API, letter and model race (unit); a Yes from Tailoring to Ready to apply to HACK in both looks at 360 and
+  1366 px, four in a row, a failure and Try again (page tests); all migrations with rollback and RLS. Pictures in
+  `docs/screenshots/recon/`.
+- Server step for the owner: migration 049 (command in the report of batch 12).

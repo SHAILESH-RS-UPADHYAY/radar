@@ -229,3 +229,21 @@ export async function readApplicationForm(job: {
   }
   return { source: 'standard', fields: STANDARD_FIELDS };
 }
+
+/** Where ↯ HACK opens a job: its form, on the employer's own page when a board's job is known to live there. Pure. */
+export const formUrlOf = (j: {
+  external_id: string;
+  apply_url: string;
+  resolved_url?: string | null;
+  companies: { ats_provider?: string | null; ats_identifier?: string | null } | null;
+}) =>
+  j.resolved_url
+    ? applicationFormUrl(
+        atsFromUrl(j.resolved_url) ?? { provider: null, identifier: null, externalId: '', applyUrl: j.resolved_url },
+      )
+    : applicationFormUrl({
+        provider: j.companies?.ats_provider ?? null,
+        identifier: j.companies?.ats_identifier ?? null,
+        externalId: j.external_id,
+        applyUrl: j.apply_url,
+      });

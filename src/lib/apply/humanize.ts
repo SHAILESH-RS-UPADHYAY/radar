@@ -208,14 +208,14 @@ export interface HumanizeReport {
 /** Validate → fix → validate… until the validator finds nothing AI-like. Returns the final answers by field name. */
 export async function humanize(
   drafts: Draft[],
-  opts: { context: string; deadline: number; company?: string; complete?: typeof completeJson },
+  opts: { context: string; deadline: number; company?: string; rounds?: number; complete?: typeof completeJson },
 ): Promise<{ values: Map<string, string>; report: HumanizeReport }> {
   const complete = opts.complete ?? completeJson;
   const values = new Map(drafts.map((d) => [d.name, d.value]));
   const question = new Map(drafts.map((d) => [d.name, d.label]));
   const report: HumanizeReport = { rounds: 0, clean: false, fixed: 0 };
 
-  while (values.size && report.rounds < MAX_ROUNDS && Date.now() + ROUND_MS < opts.deadline) {
+  while (values.size && report.rounds < (opts.rounds ?? MAX_ROUNDS) && Date.now() + ROUND_MS < opts.deadline) {
     report.rounds++;
     const answers = [...values].map(([name, answer]) => ({ name, question: question.get(name), answer }));
 

@@ -2,7 +2,9 @@
 
 // RECON://INBOX (internal name scout: the flag, the tables and /api/scout keep it): what your saved searches found.
 // The list on the left, the selected job on the right; on a phone the list, and a tapped job opens over it as a sheet.
-// Y = yes (tailors and readies it for HACK), N = no, L = later, J / K = move. The searches are below (Searches.tsx).
+// Y = yes, N = no, L = later, J / K = move. The searches are below (Searches.tsx).
+// A Yes answers at once: the job moves to the top of the list and the Recon worker tailors for it (lib/scout/yes.ts)
+// while you go on; when it is ready it can be HACKed from here. Before migration 049 the page waits for the tailoring.
 // One tree for every look: looks.tsx has a look's words and drawings, recon.css its colours, type and shapes.
 import {
   memo,
@@ -18,10 +20,13 @@ import {
 } from 'react';
 import Link from 'next/link';
 import { timeAgo } from '@/components/dashboard/types';
+import { tellOtherTabs, useHack } from '@/components/dashboard/use-hack';
+import { Toast, type Notice } from '@/components/hud/Toast';
 import { useApi } from '@/lib/hooks/use-api';
 import { DROPS, dropWords, type Drop } from '@/lib/scout/search';
 import { RECON_LOOKS, type SavedLook } from '@/lib/scout/look';
 import type { JobDetail } from '@/lib/scout/view';
+import type { TailorState } from '@/lib/scout/yes';
 import { LOOKS, type Look } from './looks';
 import { Searches } from './Searches';
 import { useReconLook } from './use-recon-look';
@@ -46,12 +51,28 @@ interface Item {
       employer: string | null;
       experience_required: string | null;
       companies: { name: string } | null;
+      /** Where HACK opens it. Only on a job you said yes to. */
+      form_url?: string;
+      apply_url?: string;
+      resolved_url?: string | null;
     };
   };
+  /** Set once you said yes. */
+  tailor_state?: TailorState;
+  tailor_at?: string;
+  tailor_tries?: number;
+  tailor_error?: string | null;
+  sent?: number;
   /** Its number in the list as it was loaded, so it stays the same while you decide. */
   no: number;
 }
 type Answer = 'yes' | 'later' | 'no';
+const inWork = (i: Item) => i.tailor_state === 'queued' || i.tailor_state === 'running';
+const company = (i: Item) => i.match_scores.jobs.employer || i.match_scores.jobs.companies?.name || 'this company';
+/** The yes list opens with this many; a button shows the rest. */
+const YES_FIRST = 3;
+/** How often the page looks at jobs that are being tailored. */
+const WATCH_MS = 3_000;
 
 const WARN: Record<string, string> = {
   ghost: 'GHOST? listed over 30 days',
@@ -88,17 +109,20 @@ const Row = memo(function Row({
   on,
   look,
   onPick,
+  onHack,
 }: {
   item: Item;
   i: number;
   on: boolean;
   look: Look;
   onPick: (id: string, i: number) => void;
+  onHack?: (matchId: string) => void;
 }) {
   const { score, jobs: job } = item.match_scores;
+  const stage = item.tailor_state;
   return (
     // --i: the rows come in one after another where a look has them do so.
-    <li style={{ '--i': Math.min(i, 12) } as CSSProperties}>
+    <li data-stage={stage} style={{ '--i': Math.min(i, 12) } as CSSProperties}>
       <button type="button" className="rc-row" aria-current={on || undefined} onClick={() => onPick(item.id, i)}>
         {look.file && (
           <span className="rc-file" aria-hidden="true">
@@ -112,7 +136,8 @@ const Row = memo(function Row({
         <span className="rc-who">
           <span className="rc-row-title">{job.title}</span>
           <span className="rc-row-place">{place(job)}</span>
-          <span className="rc-tags">
+          {stage && <span className="rc-stage">{look.stage[stage]}</span>}
+          <span className="rc-tags" hidden={!!stage}>
             <span className="rc-tag">
               <span className="sr-only">Experience: </span>
               {years(job.experience_required)}
@@ -130,6 +155,16 @@ const Row = memo(function Row({
           </span>
         </span>
       </button>
+      {stage === 'ready' && onHack && (
+        <button
+          type="button"
+          className="rc-hack"
+          aria-label={`HACK: open the form of ${job.title}`}
+          onClick={() => onHack(item.match_id)}
+        >
+          {look.hack}
+        </button>
+      )}
     </li>
   );
 });
@@ -265,28 +300,99 @@ export function ReconInbox({
   const [sheet, setSheet] = useState(false);
   /** Resumes tailored from here since the page was opened. */
   const [added, setAdded] = useState(0);
+  /** The jobs you said yes to. Null before migration 049: then a Yes waits for its tailoring. */
+  const [yes, setYes] = useState<Item[] | null>(null);
+  const [allYes, setAllYes] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const closeNotice = useCallback(() => setNotice(null), []);
+  /** Yeses on their way to the server: a list read meanwhile does not know them yet. */
+  const sending = useRef(new Set<string>());
+  /** Counts your changes to the yes list, so a read that began before one is not taken for news. */
+  const moves = useRef(0);
   const [details, setDetails] = useState<Record<string, JobDetail | null>>({});
   const asked = useRef(new Set<string>());
-  const list = useRef<HTMLUListElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const panel = useRef<HTMLElement>(null);
+
+  // What the server says of the yes list, put in; a job that just became ready or failed is announced.
+  const yesNow = useRef<Item[]>([]);
+  useEffect(() => {
+    yesNow.current = yes ?? [];
+  }, [yes]);
+  const hackRef = useRef<((matchId: string) => void) | null>(null);
+  const takeYes = useCallback((list: Item[] | null) => {
+    if (!list) return setYes(null);
+    const before = new Map(yesNow.current.map((i) => [i.id, i]));
+    const known = new Set(list.map((i) => i.id));
+    for (const item of list) {
+      const was = before.get(item.id);
+      if (!was || !inWork(was) || inWork(item)) continue;
+      const what = `${item.match_scores.jobs.title} at ${company(item)}`;
+      const hack = hackRef.current;
+      const ready = item.tailor_state === 'ready';
+      if (ready) setAdded((n) => n + 1);
+      const text = ready ? `Ready to apply: ${what}.` : `Not tailored: ${what}. ${item.tailor_error || ''}`;
+      // A phone's open sheet lies over the toast: its own line says it there.
+      const covered = dialog.current?.open;
+      setNote(covered ? text : '');
+      if (!covered)
+        setNotice({
+          tone: ready ? 'ok' : 'alert',
+          text,
+          action: ready && hack ? { label: '↯ HACK', run: () => hack(item.match_id) } : undefined,
+        });
+    }
+    setYes([
+      ...yesNow.current.filter((i) => sending.current.has(i.id) && !known.has(i.id)),
+      ...list.map((i) => ({ ...i, no: before.get(i.id)?.no ?? 0 })),
+    ]);
+  }, []);
+  const watch = useCallback(async () => {
+    const since = moves.current;
+    const r = await api('/api/scout/inbox?yes=1').catch(() => null);
+    const inbox = r?.ok ? await r.json().catch(() => null) : null;
+    // A read that failed changes nothing: the next one comes in a moment.
+    if (inbox?.available && since === moves.current) takeYes(inbox.yes);
+  }, [api, takeYes]);
 
   const load = useCallback(async () => {
     const r = await api('/api/scout/inbox').catch(() => null);
     const inbox = r?.ok ? await r.json().catch(() => null) : null;
     if (inbox && !inbox.available) return setTrouble('off');
     setTrouble(inbox ? null : 'failed');
-    if (inbox) setItems((inbox.items as Item[]).map((item, n) => ({ ...item, no: n + 1 })));
-  }, [api]);
+    if (!inbox) return;
+    takeYes(inbox.yes ?? null);
+    setItems(
+      (inbox.items as Item[]).filter((i) => !sending.current.has(i.id)).map((item, n) => ({ ...item, no: n + 1 })),
+    );
+  }, [api, takeYes]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- initial data load from the API
     void load();
   }, [load]);
 
-  const shown = useMemo(() => (items || []).filter((i) => all || !i.out), [items, all]);
+  // While something is being tailored the page looks again every few seconds, and on every return to its tab.
+  const working = (yes || []).some(inWork);
+  const queue = !!yes;
+  useEffect(() => {
+    if (!queue) return;
+    const look = () => document.visibilityState === 'visible' && void watch();
+    const t = working ? setInterval(look, WATCH_MS) : undefined;
+    document.addEventListener('visibilitychange', look);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener('visibilitychange', look);
+    };
+  }, [queue, working, watch]);
+
+  const yesShown = useMemo(() => (allYes ? yes || [] : (yes || []).slice(0, YES_FIRST)), [yes, allYes]);
+  const undecided = useMemo(() => (items || []).filter((i) => all || !i.out), [items, all]);
+  const shown = useMemo(() => [...yesShown, ...undecided], [yesShown, undecided]);
   // The selected job by its id; when it left the list, the one that took its place.
   const found = shown.findIndex((i) => i.id === at.id);
-  const cur = found >= 0 ? found : Math.max(0, Math.min(at.i, shown.length - 1));
+  // On opening the page that is the first one to decide on, not one you said yes to.
+  const cur = found >= 0 ? found : Math.max(0, Math.min(at.id ? at.i : yesShown.length, shown.length - 1));
   const job = shown[cur] as Item | undefined;
   const next = shown[cur + 1] as Item | undefined;
   // Kept by its id, also when nobody picked it, so it stays the selected one when the list around it changes.
@@ -330,17 +436,106 @@ export function ReconInbox({
     if (matchMedia(PHONE).matches) setSheet(true);
   }, []);
 
+  const patch = useCallback(
+    async (body: Record<string, unknown>, url = '/api/scout/inbox') => {
+      const r = await api(url, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      }).catch(() => null);
+      return { r, out: await r?.json().catch(() => null) };
+    },
+    [api],
+  );
+
+  /** Yes with the queue: the job moves up at once, the next one is shown, and the server hears of it meanwhile. */
+  const sayYes = useCallback(
+    async (item: Item) => {
+      if (sending.current.has(item.id)) return;
+      const retry = !!item.tailor_state;
+      const { title } = item.match_scores.jobs;
+      const queued: Item = {
+        ...item,
+        status: 'yes',
+        out: null,
+        tailor_state: 'queued',
+        tailor_at: new Date().toISOString(),
+        tailor_tries: 0,
+        tailor_error: null,
+      };
+      sending.current.add(item.id);
+      moves.current++;
+      setNote(`Tailoring your resume and cover letter for ${title}. You can go on meanwhile.`);
+      setYes((list) => (retry ? (list || []).map((i) => (i.id === item.id ? queued : i)) : [queued, ...(list || [])]));
+      if (!retry) {
+        const k = undecided.findIndex((i) => i.id === item.id);
+        const after = undecided[k + 1] ?? undecided[k - 1];
+        if (after) setAt({ id: after.id, i: 0 });
+        setItems((list) => (list || []).filter((i) => i.id !== item.id));
+      }
+      const { r, out } = await patch({ id: item.id, status: 'yes' });
+      sending.current.delete(item.id);
+      moves.current++;
+      if (r?.ok) return void watch();
+      setYes((list) =>
+        retry ? (list || []).map((i) => (i.id === item.id ? item : i)) : (list || []).filter((i) => i.id !== item.id),
+      );
+      if (r?.status === 409) return setNote(`${title}: ${out?.error}`);
+      setNote(`Could not save your yes for ${title}. Try again.`);
+      if (!retry) setItems((list) => [...(list || []), item].sort((a, b) => a.no - b.no));
+    },
+    [patch, undecided, watch],
+  );
+  const takeOff = async (item: Item) => {
+    const { r } = await patch({ id: item.id, status: 'off' });
+    if (!r?.ok) return setNote('Could not save that. Try again.');
+    moves.current++;
+    setYes((list) => (list || []).filter((i) => i.id !== item.id));
+    setNote(`${item.match_scores.jobs.title} is off this list. It stays in the Vault.`);
+  };
+
+  const { extension, hack, notes } = useHack({
+    find: (id) => {
+      const i = (yes || []).find((y) => y.match_id === id);
+      const j = i?.match_scores.jobs;
+      if (!i || !j) return undefined;
+      return {
+        id,
+        status: 'saved',
+        job: {
+          title: j.title,
+          apply_url: j.apply_url || '',
+          form_url: j.form_url || '',
+          resolved_url: j.resolved_url,
+          company: { name: company(i) },
+        },
+      };
+    },
+    // The server leaves a role you applied to out of the yes list, so there is none to find here.
+    twin: () => undefined,
+    sentTo: (name) => (yes || []).find((i) => company(i) === name)?.sent ?? 0,
+    setStatus: async (ids, to, tailoredId = null) => {
+      const { r } = await patch({ ids, status: to, resumeVersionId: tailoredId }, '/api/vault');
+      if (!r?.ok) setNotice({ tone: 'alert', text: 'Could not save that change. Check your connection.' });
+      else tellOtherTabs();
+      void watch();
+    },
+    remove: (id) => setYes((list) => (list || []).filter((i) => i.match_id !== id)),
+    reload: watch,
+    notify: setNotice,
+  });
+  const onHack = useCallback((matchId: string) => hackRef.current?.(matchId), []);
+  useEffect(() => {
+    hackRef.current = extension ? (id) => void hack(id) : null;
+  });
+
   const decide = useCallback(
     async (item: Item, i: number, status: Answer) => {
+      if (status === 'yes' && queue) return sayYes(item);
       setAt({ id: item.id, i });
       setBusy(true);
       setNote(status === 'yes' ? 'Tailoring your resume and cover letter…' : '');
-      const r = await api('/api/scout/inbox', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: item.id, status }),
-      }).catch(() => null);
-      const out = await r?.json().catch(() => null);
+      const { r, out } = await patch({ id: item.id, status });
       setBusy(false);
       const { title } = item.match_scores.jobs;
       // 409: closed or decided since the page was opened. Its card goes, and the note says why.
@@ -359,7 +554,7 @@ export function ReconInbox({
       const kept = r.ok && status === 'later' ? [{ ...item, status, out: null }] : [];
       setItems((list) => (list || []).flatMap((i) => (i.id === item.id ? kept : [i])));
     },
-    [api],
+    [patch, queue, sayYes],
   );
 
   useEffect(() => {
@@ -371,10 +566,10 @@ export function ReconInbox({
       if (k === 'j' || k === 'k') {
         const i = Math.max(0, Math.min(cur + (k === 'j' ? 1 : -1), shown.length - 1));
         setAt({ id: shown[i].id, i });
-        const row = list.current?.children[i]?.querySelector('button');
+        const row = list.current?.querySelectorAll<HTMLElement>('.rc-row')[i];
         row?.scrollIntoView({ block: 'nearest' });
         if (document.activeElement?.classList.contains('rc-row')) row?.focus({ preventScroll: true });
-      } else if (busy) return;
+      } else if (busy || job.tailor_state) return;
       else if (k === 'y') void decide(job, cur, 'yes');
       else if (k === 'n') void decide(job, cur, 'no');
       else if (k === 'l') void decide(job, cur, 'later');
@@ -383,8 +578,8 @@ export function ReconInbox({
     return () => window.removeEventListener('keydown', key);
   }, [shown, cur, job, busy, decide]);
 
-  // Another job in the same panel: its entrance plays again, and the phone's sheet goes back to the top. A new `key` would do that too, and drop the keyboard
-  // focus from the button you just pressed.
+  // Another job in the same panel: its entrance plays again, and the phone's sheet goes back to the top. A new `key`
+  // would do that too, and drop the keyboard focus from the button you just pressed.
   useLayoutEffect(() => {
     for (const a of panel.current?.getAnimations({ subtree: true }) || []) {
       a.cancel();
@@ -448,6 +643,29 @@ export function ReconInbox({
       <kbd aria-hidden="true">{key}</kbd>
     </button>
   );
+  const stage = job?.tailor_state;
+  const again = (job?.tailor_tries ?? 0) > 0 && stage === 'queued';
+  const why = job?.tailor_error?.replace(/\.$/, '');
+  /** Under a job you said yes to, in place of the three answers: how far it is and what you can do. */
+  const chosen = job && stage && (
+    <div className="rc-chosen" data-stage={stage}>
+      <p className="rc-stage">{look.stage[stage]}</p>
+      <p>
+        {stage === 'ready'
+          ? 'Your tailored resume and cover letter are in the Vault. ' +
+            (extension
+              ? 'HACK opens the form in a new tab and fills it. You check it before it goes out.'
+              : 'Apply from a computer with the RADAR extension, or open the job in the Vault.')
+          : stage === 'failed'
+            ? `${why || 'Something went wrong'}. The job is safe in your Vault.`
+            : again
+              ? `${why}. RADAR tries again by itself.`
+              : 'RADAR is fitting your resume to this job and writing the cover letter. You can go on with the next one.'}
+      </p>
+      {inWork(job) && <span className="rc-thread" aria-hidden="true" />}
+      {notes[job.match_id] && <p>{notes[job.match_id]}</p>}
+    </div>
+  );
   const side: ReactNode = job && (
     <>
       {phone && (
@@ -458,10 +676,42 @@ export function ReconInbox({
       {status}
       <article ref={panel} className="rc-job" aria-labelledby="rc-title">
         <Job item={job} detail={details[job.match_id]} look={look} retry={() => retry(job.match_id)} />
-        <div className="rc-actions">
-          {answer('yes', look.yes, 'Y')}
-          {answer('later', look.later, 'L')}
-          {answer('no', look.no, 'N')}
+        {chosen}
+        <div className="rc-actions" data-stage={stage}>
+          {!stage ? (
+            <>
+              {answer('yes', look.yes, 'Y')}
+              {answer('later', look.later, 'L')}
+              {answer('no', look.no, 'N')}
+            </>
+          ) : (
+            <>
+              {stage === 'ready' && extension && (
+                <button type="button" className="rc-act" data-kind="yes" onClick={() => onHack(job.match_id)}>
+                  {look.hack}
+                </button>
+              )}
+              {stage === 'failed' && (
+                <button type="button" className="rc-act" data-kind="yes" onClick={() => void sayYes(job)}>
+                  {look.again}
+                </button>
+              )}
+              <Link href="/dashboard" className="rc-act" data-kind="later">
+                VAULT
+              </Link>
+              {!inWork(job) && (
+                <button
+                  type="button"
+                  className="rc-act"
+                  data-kind="no"
+                  title="Takes this job off the list. It stays in the Vault."
+                  onClick={() => void takeOff(job)}
+                >
+                  {look.off}
+                </button>
+              )}
+            </>
+          )}
           <span className="rc-move">
             <kbd>J</kbd> <kbd>K</kbd> {look.move}
           </span>
@@ -534,11 +784,47 @@ export function ReconInbox({
                   <a href="#rc-title" className="rc-skip">
                     Skip to the selected job
                   </a>
-                  <ul ref={list} className="rc-list" aria-label="Jobs in the inbox">
-                    {shown.map((item, i) => (
-                      <Row key={item.id} item={item} i={i} on={i === cur} look={look} onPick={pick} />
-                    ))}
-                  </ul>
+                  <div ref={list} className="rc-lists">
+                    {!!yes?.length && (
+                      <section aria-labelledby="rc-chosen" className="rc-yes">
+                        <div className="rc-yes-head">
+                          <h2 id="rc-chosen">
+                            {look.chosen} <span>· {yes.length}</span>
+                          </h2>
+                          {yes.length > YES_FIRST && (
+                            <button
+                              type="button"
+                              aria-expanded={allYes}
+                              onClick={() => setAllYes(!allYes)}
+                              className="rc-small"
+                            >
+                              {allYes ? 'SHOW FEWER' : 'SHOW ALL'}
+                            </button>
+                          )}
+                        </div>
+                        <ul className="rc-list">
+                          {yesShown.map((item, i) => (
+                            <Row
+                              key={item.id}
+                              item={item}
+                              i={i}
+                              on={i === cur}
+                              look={look}
+                              onPick={pick}
+                              onHack={extension ? onHack : undefined}
+                            />
+                          ))}
+                        </ul>
+                      </section>
+                    )}
+                    <ul className="rc-list" aria-label="Jobs in the inbox">
+                      {undecided.map((item, n) => {
+                        const i = yesShown.length + n;
+                        return <Row key={item.id} item={item} i={i} on={i === cur} look={look} onPick={pick} />;
+                      })}
+                    </ul>
+                    {!undecided.length && <p className="rc-card">{look.empty}</p>}
+                  </div>
                 </>
               ) : (
                 <p className="rc-card">
@@ -561,6 +847,7 @@ export function ReconInbox({
 
         <Searches onChange={load} />
       </div>
+      <Toast notice={notice} onClose={closeNotice} raised={phone} />
     </main>
   );
 }

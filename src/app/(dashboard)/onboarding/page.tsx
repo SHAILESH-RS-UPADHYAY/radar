@@ -291,7 +291,7 @@ export default function OnboardingPage() {
   const minDream = Math.min(5, displayedCompanies.length);
 
   return (
-    <div className="ob min-h-screen font-mono uppercase flex items-start md:items-center justify-center px-4 pt-24 pb-0 md:py-24 relative overflow-clip md:overflow-hidden bg-void">
+    <main className="ob min-h-screen font-mono uppercase flex items-start md:items-center justify-center px-4 pt-24 pb-0 md:py-24 relative overflow-clip md:overflow-hidden bg-void">
       <div className="hud-grid pointer-events-none absolute inset-0" aria-hidden="true" />
       <header className="absolute inset-x-0 top-0 z-20 flex items-center justify-between px-4 py-4 normal-case sm:px-8">
         <Link href="/" aria-label="RADAR home" className="transition-opacity hover:opacity-85">
@@ -1213,6 +1213,6 @@ export default function OnboardingPage() {
       <div className="normal-case">
         <Toast notice={notice} onClose={closeNotice} raised={step === 8} />
       </div>
-    </div>
+    </main>
   );
 }

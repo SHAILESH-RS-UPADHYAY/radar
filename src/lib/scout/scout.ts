@@ -18,7 +18,7 @@ import { abroadPlace } from '@/lib/discovery/filters';
 import { maxYears } from '@/lib/discovery/max-years';
 import { every } from '@/lib/discovery/reads';
 import { isAiCompany } from '@/lib/scraper/ai-companies';
-import { mapLimit } from '@/lib/scraper/utils';
+import { companyKey, mapLimit } from '@/lib/scraper/utils';
 import { convert, yearlyPay } from '@/lib/apply/pay';
 import { usdRates, type Rates } from '@/lib/apply/fx';
 import { dropWords, withDefaults, type Drop, type SavedSearch } from './search';
@@ -225,6 +225,52 @@ export async function waiting(supabase: SupabaseClient, userId: string) {
     })
     .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.match_scores.score - a.match_scores.score);
   return { items };
+}
+
+const YES =
+  'id, status, coverage, flags, created_at, match_id, tailor_state, tailor_at, tailor_tries, tailor_error, saved_searches(name), match_scores!inner(score, status, missing_skills, jobs!inner(id, external_id, is_active, title, location, work_type, employer, experience_required, apply_url, resolved_url, companies(name, ats_provider, ats_identifier)))';
+/** An item you said Yes to, with how far its tailoring is and what ↯ HACK needs to open its form. */
+export interface YesItem extends Omit<Item, 'match_scores' | 'search_id'> {
+  tailor_state: 'queued' | 'running' | 'ready' | 'failed';
+  tailor_at: string;
+  tailor_tries: number;
+  tailor_error: string | null;
+  /** Applications this company has from you. */
+  sent?: number;
+  match_scores: Card & { jobs: { external_id: string; apply_url: string; resolved_url: string | null } };
+}
+/**
+ * The jobs you said Yes to that still wait for your HACK, newest first, each with how many applications its company
+ * has from you. One you applied to (through any listing), took out of the Vault or took off the list is not here, nor is
+ * one whose posting closed. `items` is null before migration 049.
+ */
+export async function saidYes(supabase: SupabaseClient, userId: string) {
+  const reading = loadApplied(supabase, userId).catch((e: Error) => e);
+  const rows: YesItem[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase
+      .from('scout_items')
+      .select(YES)
+      .eq('user_id', userId)
+      .eq('status', 'yes')
+      .not('tailor_state', 'is', null)
+      .eq('match_scores.status', 'saved')
+      .eq('match_scores.jobs.is_active', true)
+      .order('decided_at', { ascending: false })
+      .order('id')
+      .range(from, from + PAGE - 1);
+    if (error) return isSchemaMissing(error) ? { items: null } : { items: null, error };
+    rows.push(...((data || []) as unknown as YesItem[]));
+    if ((data?.length || 0) < PAGE) break;
+  }
+  const applied = await reading;
+  if (applied instanceof Error) return { items: null, error: applied };
+  const firm = (c: Card) => companyKey(c.jobs.employer || c.jobs.companies?.name || '');
+  return {
+    items: rows
+      .filter((i) => !repeats(applied, i.match_scores))
+      .map((i) => ({ ...i, sent: applied.filter((a) => companyKey(a.company) === firm(i.match_scores)).length })),
+  };
 }
 
 /** The dashboard's Recon link: null hides it (flag off for this account, or migration 042 missing); `waiting` is how

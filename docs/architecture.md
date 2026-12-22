@@ -91,6 +91,20 @@ new ──save/auto-vault──▶ saved ──apply──▶ applied
 - **auto-vault gate**: a role the seniority rule marks down (5+ yrs below 4, 3–5 yrs below 2) never enters the Vault
   by itself, however high it scores
 
+## A Yes in Recon
+
+```
+Yes ──PATCH /api/scout/inbox──▶ queued ──radar-scout──▶ running ──▶ ready ──↯ HACK──▶ applied
+                                  ▲                       │
+                                  └── 20 s, 60 s, 180 s ──┴── failed (with the reason; Try again queues it)
+```
+
+The queue is four columns of `scout_items` (`tailor_state`, `tailor_at`, `tailor_tries`, `tailor_error`, migration 049).
+The worker (`src/lib/scout/yes.ts`) looks every 2 seconds and tailors three jobs side by side. In each, the resume plan and
+the cover letter are written at the same time, and the projected score is added afterwards. A job whose worker stopped
+goes back in the queue when it starts again. The page asks for its yes list every 3 seconds while one is in work. Each
+job logs `OVERCLOCK tailored` with the time of every step and `RECON ready`, `again` or `failed`.
+
 ## AI calls
 
 Every call that writes (form answers, OVERCLOCK, coach notes, Recon, cover letters, the HUMANIZE passes) goes through
@@ -101,7 +115,8 @@ Every call that writes (form answers, OVERCLOCK, coach notes, Recon, cover lette
    an account, the server's whole chain for the admin.
 3. The first engine starts. The next one starts when it fails, or when it has said nothing for 20 seconds (60 for an own
    key writing a resume or a letter). The first reply that fits the schema wins. A key that just failed goes last for a
-   minute.
+   minute. Inside Gemini the models follow each other the same way: the next one starts after a failure or 45 silent
+   seconds, and a model Google calls busy rests for five minutes.
 4. Each result is written under its key in Settings ("last used", "last error") and logged as `AI served` or `AI failed`
    with provider, model and time, never the key.
 
