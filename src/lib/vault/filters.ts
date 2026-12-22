@@ -8,6 +8,7 @@
 
 import type { MatchedJob } from '@/components/dashboard/types';
 import { SOURCE_NAMES } from '@/lib/scraper/catalog';
+import { bucketMin, requiredYears } from '@/lib/experience';
 import { ALERT_PROVIDERS, BOARD_PROVIDERS, PER_COMPANY } from '@/types';
 
 export type VaultLane = 'all' | 'dream' | 'startup' | 'growth' | 'mnc' | 'board';
@@ -193,53 +194,21 @@ export function arrivalDay(m: MatchedJob, now = Date.now()): Day {
   return Math.min(7, Math.max(0, Math.round((midnight(now) - midnight(at)) / 86_400_000))) as Day;
 }
 
-const YEARS_RE = /\b(\d{1,2})\s*\+?\s*(?:(?:-|–|—|to)\s*(\d{1,2})\s*\+?\s*)?(?:years?|yrs?)\b/i;
-
 /**
- * The years a JD states, exactly as written but tidied ("3 to 5 years" → "3–5 yrs", "2+ years" → "2+ yrs").
- * Falls back to the title (intern, fresher, junior) and then to the bucket stored at scrape time.
- * Numbers above 20 are ignored: "25 years of history" is about the company, not you.
+ * The years a JD states, tidied ("3 to 5 years" → "3–5 yrs"), read the one shared way (src/lib/experience.ts), with
+ * the bucket stored at scrape time as the fallback when the JD and title say nothing.
  */
 export function statedExperience(title: string, description: string, bucket: string | null): StatedExperience {
-  const text = description.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ');
-  // The most years any line asks for: "1+ year with LLMs" beside "10-15 years overall" is a 10-year role (Capgemini
-  // showed 77% MATCH with "Up to 1 year" on). The company's age, a contract or vesting term is not experience.
-  let best: StatedExperience | null = null;
-  for (const m of text.matchAll(new RegExp(YEARS_RE, 'gi'))) {
-    const min = parseInt(m[1], 10);
-    const max = m[2] ? parseInt(m[2], 10) : null;
-    if (min > 20 || (max !== null && (max > 20 || max < min))) continue;
-    const after = text.slice(m.index! + m[0].length, m.index! + m[0].length + 24).toLowerCase();
-    const before = text.slice(Math.max(0, m.index! - 28), m.index!).toLowerCase();
-    if (/\b(old|older|of age|ago|vest|contract|warranty|anniversary)/.test(after)) continue;
-    // "over 5 years of experience" counts; "over the past 5 years" stops at "past".
-    if (/\b(last|past|next|every)\s*$/.test(before.trimEnd() + ' ')) continue;
-    const plus = /\+/.test(m[0]) && max === null;
-    if (best && best.min! >= min) continue;
-    best = {
-      text: max !== null ? `${min}–${max} yrs` : `${min}${plus ? '+' : ''} ${min === 1 && !plus ? 'yr' : 'yrs'}`,
-      min,
-    };
-  }
-  if (best) return best;
-  if (/\b(intern|internship|trainee|apprentice|new grad|graduate|fresher|entry[- ]level)\b/i.test(title)) {
-    return { text: 'Fresher', min: 0 };
-  }
+  const read = requiredYears(title, description);
+  if (read.min !== null) return read;
   if (bucket === 'fresher') return { text: 'Fresher', min: 0 };
   if (bucket === '0-1') return { text: '0–1 yrs', min: 0 };
   return { text: null, min: null };
 }
 
 /** Lower bound in years, from the JD when RADAR read it, else from the stored bucket. */
-export function minYears(m: MatchedJob, stated?: StatedExperience): number | null {
-  if (stated) return stated.min;
-  const b = m.job.experience_required;
-  if (b === 'fresher' || b === '0-1') return 0;
-  if (b === '1-3') return 1;
-  if (b === '3-5') return 3;
-  if (b === '5+') return 5;
-  return null;
-}
+export const minYears = (m: MatchedJob, stated?: StatedExperience): number | null =>
+  stated ? stated.min : bucketMin(m.job.experience_required);
 
 export function expBucket(m: MatchedJob, stated?: StatedExperience): ExpBucket {
   const y = minYears(m, stated);

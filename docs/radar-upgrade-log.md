@@ -633,3 +633,28 @@ Migrations 035 to 044 are applied on the live database (owner, 2026-12-22); this
      runs `pm2 save`, so the entry that was checked is the one that runs.
 - Checked in the `node:24-slim` container with pm2 7.1.4: never started, left alone; running, started again from
   the file and `online`; tsx removed (the rollback case), `stopped` with the warning.
+
+# Batch 10 · 0 to 2 years only, and the missing Recon filters
+
+## Phase 1 · one experience rule · 2026-12-22
+
+- Root cause: two parsers read the years a job asks for. `inferExperience` (stored at scrape time, behind the EXP chip)
+  and `statedExperience` (the Vault) had different skip lists, and neither knew a preferred ask from a required one, so
+  "5+ years preferred but not required" was stored as a 5+ job. Recon used neither.
+- Built `src/lib/experience.ts`, and both old functions now call it:
+  - `requiredYears(title, jd)`: the low end of a range; the highest ask when a JD lists several; asks marked preferred,
+    ideal, a bonus or a plus are left out, in the sentence or under a "Nice to have" style heading. Number words,
+    "up to 2 years", "Fresher to 2 years" and Indian forms ("0-1 yr exp") are read. Company age, vesting, bonds,
+    contracts, age limits and degree lengths are not.
+  - `seniorTitle(title)` and `overMax(title, min, max)`: out when the job asks more than the maximum, or its title is
+    Senior, Sr., Lead, Staff, Principal, Manager, Head, Director or Architect.
+  - `bucketMin` and `bucketOf`: the stored bucket and its lowest years.
+- Decisions:
+  - A senior title is out even when its JD says "1+ years". The title rule applies below a 5-year maximum only.
+  - Snr, Leader, Mgr, Chief, VP, III, IV and L4 to L9 count as senior too.
+  - The JD's years beat a junior title. An intern title beats the JD's years.
+  - No new column on `jobs`: the bucket separates 2 from 3 years exactly, and each scrape writes it again for every
+    job still listed, so stored jobs pick up the new reading by themselves.
+- Tests: 65 in `experience.test.ts` (55 JD snippets), written first and seen failing. 792 pass, lint 0 errors, build
+  OK, extension e2e 32 pass. One run had `cross-account.test.ts` time out under load; it passed alone twice and in the
+  next full run.
