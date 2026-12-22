@@ -29,7 +29,7 @@ export interface Look {
   /** A number for each job, on its row and over its panel. */
   file?: (no: number) => string;
   /** The line over the selected job. */
-  subject?: (file: string, years: string) => string;
+  subject?: (file: string, years: string) => ReactNode;
   /** Drawn on the job's panel; it gets the name of the search that found the job. */
   cover?: (search: string) => ReactNode;
 }
@@ -88,7 +88,11 @@ export const LOOKS: Record<ReconLook, Look> = {
     gist: 'Intel says:',
     empty: 'Your desk is clear, agent. New files land here after a run.',
     file: (no) => '#' + String(no).padStart(3, '0'),
-    subject: (file, years) => `SUBJECT FILE ${file} · CLEARANCE LEVEL: ${years}`,
+    subject: (file, years) => (
+      <>
+        SUBJECT FILE {file} · CLEARANCE LEVEL: <span className="whitespace-nowrap">{years}</span>
+      </>
+    ),
     cover: (search) => (
       <>
         <span className="rc-tab" aria-hidden="true">

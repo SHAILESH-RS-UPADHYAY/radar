@@ -853,3 +853,46 @@ Plan: `docs/plans/2026-12-22-recon-looks.md`. Recon's data, filters, worker and 
   Docker. Playwright: the 46 checks of phase 1 in this look too, and 17 on the choice (Preferences, the toggle, before
   and after 047, a failed save, Recon off); screenshots of both looks at 360, 768 and 1366 px. Extension e2e 32 pass,
   lint 0 errors, build OK.
+- Commit: `654a750`. CI and deploy: success; `/api/health` gave `"version":"654a750"`, `radar-scout` online. Signed out,
+  `/recon` goes to the sign-in page and `/api/settings` answers 401.
+
+## Phase 3 · motion, accessibility and the last details · 2026-12-22
+
+- Motion in Classified Dossier: the stamp comes down each time a job is selected (scale 1.8, 0.95, 1 with a fade, 0.6 s)
+  and the folder tabs flip in one after another (fade, 8 px down). Night Ops has its panel, sweep and dot since phase 1.
+- With reduced motion nothing moves in either look. The pictures with and without motion are the same once it has
+  played, apart from the smoothing at the edges of letters.
+- A missing skill has a minus in front of it. It had a plus, which RADAR's other pages put before a skill you have.
+- The years stay in one piece in the subject line. The tiles in Preferences are plain buttons with a pressed state; they
+  were announced as radio buttons, and the arrow keys did not move between them.
+- `src/components/recon/recon-css.test.ts` reads the shades from the style sheet. It fails when a text falls under 4.5:1,
+  or the border of a field or a focus ring under 3:1. Tried with `#7A6A4E`: it fails.
+- Pictures: `docs/screenshots/recon`, both looks at 360, 768 and 1366 px, a job opened on a phone, and the empty inbox.
+  They come from the production build with invented jobs.
+- Checks on the production build, with Playwright's own Chromium:
+  - axe (WCAG 2.0 to 2.2, A and AA, and its best practices) finds nothing in 12 states of the page in each look, nor on
+    the panel in Preferences. It was installed for the check only and is not in `package.json`.
+  - axe cannot judge text over a gradient or in the phone's sheet, so the contrast of every text was also measured on
+    the pixels behind it. The lowest is 7.1 in Night Ops and 4.67 in Classified Dossier.
+  - The stamp and the ring touch no title, tag, line or box at ten widths from 360 to 1920 px, with a title of 117
+    letters, a single word of 49 letters, and matches of 100 % and 7 %. Nothing is pushed sideways while they come in.
+  - 46 checks of the page in each look and 19 of the choice pass.
+- The choice on a real Postgres and PostgREST with two accounts: saved for one account only; without the column the page
+  and Settings still answer and a save names the migration; it works again once 047 is applied again.
+- 939 unit tests, extension e2e 32 pass, lint 0 errors, build OK.
+
+## Server steps (batch 11)
+
+Nothing below has been done on the server. Until then Night Ops is the default and a choice is kept in the browser.
+
+1. Batch 10's steps first, if they are still open: 045, then 046.
+2. `047_recon_look.sql`, in the SQL editor or from the project folder in Git Bash:
+
+   ```bash
+   ssh radar 'docker exec -i supabase-db psql -U postgres -d postgres -v ON_ERROR_STOP=1' < supabase/migrations/047_recon_look.sql
+   ```
+
+   It adds one empty column and can run while the site is up. The file ends with its own ROLLBACK block. Nothing needs a
+   restart.
+
+3. Open `/recon` and choose Classified Dossier, then open it on another device: it has the same look.

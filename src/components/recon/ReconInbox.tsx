@@ -65,7 +65,7 @@ const MEANS: Record<Answer, string> = {
 };
 /** The years a job asks for: "0–1 YRS", "5+ YRS". */
 const years = (exp: string | null) =>
-  !exp ? 'NOT STATED' : exp === 'fresher' ? 'FRESHER' : exp.replace('-', '–') + '\u00a0YRS';
+  !exp ? 'NOT STATED' : exp === 'fresher' ? 'FRESHER' : exp.replace('-', '–') + ' YRS';
 const place = (job: Item['match_scores']['jobs']) =>
   `${job.employer || job.companies?.name || 'Company not given'} · ${job.location || 'place not given'}`;
 const high = (score: number) => score >= 75 || undefined;
@@ -97,7 +97,8 @@ const Row = memo(function Row({
 }) {
   const { score, jobs: job } = item.match_scores;
   return (
-    <li>
+    // --i: the rows come in one after another where a look has them do so.
+    <li style={{ '--i': Math.min(i, 12) } as CSSProperties}>
       <button type="button" className="rc-row" aria-current={on || undefined} onClick={() => onPick(item.id, i)}>
         {look.file && (
           <span className="rc-file" aria-hidden="true">

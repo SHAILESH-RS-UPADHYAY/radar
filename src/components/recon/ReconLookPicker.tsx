@@ -47,7 +47,7 @@ export function ReconLookPicker({ saved }: { saved: SavedLook }) {
         Pick how your Recon inbox looks. The jobs and the keys stay the same.{' '}
         {saved.ready ? 'It is saved with your account.' : 'For now it is kept in this browser.'}
       </p>
-      <div role="radiogroup" aria-label="Recon look" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div role="group" aria-label="Recon look" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {RECON_LOOKS.map((id) => {
           const t = TILE[id];
           const on = id === look;
@@ -55,8 +55,7 @@ export function ReconLookPicker({ saved }: { saved: SavedLook }) {
             <button
               key={id}
               type="button"
-              role="radio"
-              aria-checked={on}
+              aria-pressed={on}
               onClick={async () => setFailed(!(await choose(id)))}
               className={
                 'border p-2 text-left transition-colors ' +

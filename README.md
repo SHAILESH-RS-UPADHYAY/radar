@@ -191,7 +191,7 @@ lowest yearly pay and AI companies only. Every run looks at the last 7 days of m
 When you edit a search, the inbox hides what it now leaves out and says how many. The list is on the left and the
 selected job on the right (on a phone it opens over the list). Y says yes (the job goes to your Vault, and its resume and
 cover letter are tailored), N no, L later, J and K move. It has two looks, Night Ops and Classified Dossier, chosen on
-the page or in Preferences: `src/components/recon`. It sits behind the
+the page or in Preferences: `src/components/recon`, pictures in `docs/screenshots/recon`. It sits behind the
 `scout` flag. → `src/lib/scout/scout.ts` · `scripts/scout.ts` (pm2 app `radar-scout`)
 
 ---
