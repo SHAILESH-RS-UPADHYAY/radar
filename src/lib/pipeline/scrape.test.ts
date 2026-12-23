@@ -6,6 +6,8 @@ import {
   closeLongGone,
   closurePolicy,
   dueForScrape,
+  failedReadAt,
+  keepStoredIds,
   pruneClosedJobs,
   runScrape,
   staysClosed,
@@ -38,6 +40,85 @@ describe('dueForScrape', () => {
     // Jobs by Workable is about a hundred requests a read: twice a day.
     expect(dueForScrape({ ats_provider: 'workablejobs', last_scraped_at: ago(6) }, now)).toBe(false);
     expect(dueForScrape({ ats_provider: 'workablejobs', last_scraped_at: ago(12) }, now)).toBe(true);
+  });
+
+  it('tries a failed read of Jobs by Workable again two hours later, and a quota API after its full interval', () => {
+    const due = (provider: string, hoursLater: number) =>
+      dueForScrape(
+        { ats_provider: provider, last_scraped_at: failedReadAt(provider, now) },
+        now + hoursLater * 3600_000,
+      );
+    expect(due('workablejobs', 1)).toBe(false);
+    expect(due('workablejobs', 2)).toBe(true);
+    // A failed call to a search API spent its quota all the same.
+    expect(failedReadAt('jooble', now)).toBe(new Date(now).toISOString());
+    expect(due('jooble', 10)).toBe(false);
+    expect(failedReadAt('greenhouse', now)).toBe(new Date(now).toISOString());
+  });
+});
+
+describe('keepStoredIds', () => {
+  const job = (external_id: string, description: string, more: object = {}) =>
+    ({
+      external_id,
+      title: 'FBS Scrum Master III',
+      employer: 'Capgemini',
+      work_type: 'in-office',
+      description,
+      ...more,
+    }) as Parameters<typeof keepStoredIds>[2][number];
+  // What the board's table holds: one open job per line, with its text.
+  const table = (rows: (ReturnType<typeof job> & { is_active?: boolean })[]) =>
+    fakeDb((q) =>
+      called(q, 'select', 'external_id, description')
+        ? { data: rows.map((r) => ({ external_id: r.external_id, description: r.description })) }
+        : { data: rows },
+    );
+  const known = (...ids: string[]) => new Map(ids.map((id) => [id, {}]));
+
+  it('keeps a role under the id it is stored with when the board lists it under a later one', async () => {
+    // The first listing (old-1) is older than a month now: the read holds the re-post only.
+    const { db, log } = table([
+      job('old-1', 'Run the  sprints.\nIn Pune.'),
+      job('here-1', 'Run the sprints. In Pune.'),
+    ]);
+    const arrived = [job('new-1', 'Run the sprints. In Pune.'), job('here-1', 'Run the sprints. In Pune.')];
+    expect(await keepStoredIds(db, 'board', arrived, known('old-1', 'here-1'))).toBe(1);
+    expect(arrived.map((j) => j.external_id)).toEqual(['old-1', 'here-1']);
+    expect(called(log[0], 'eq', 'is_active', true)).toBe(true);
+    expect(called(log[1], 'in', 'external_id', ['old-1'])).toBe(true);
+  });
+
+  it('leaves another role alone: other text, another employer, another way of working', async () => {
+    const { db } = table([job('old-1', 'Run the sprints.')]);
+    const arrived = [
+      job('new-1', 'Run the releases.'),
+      job('new-2', 'Run the sprints.', { employer: 'Weekday AI' }),
+      job('new-3', 'Run the sprints.', { work_type: 'remote' }),
+    ];
+    expect(await keepStoredIds(db, 'board', arrived, known('old-1'))).toBe(0);
+    expect(arrived.map((j) => j.external_id)).toEqual(['new-1', 'new-2', 'new-3']);
+  });
+
+  it('gives one stored job to one arriving job, so no two rows of a write share an id', async () => {
+    const { db } = table([job('old-1', 'Run the sprints.')]);
+    const arrived = [job('new-1', 'Run the sprints.'), job('new-2', 'Run the sprints.')];
+    expect(await keepStoredIds(db, 'board', arrived, known('old-1'))).toBe(1);
+    expect(arrived.map((j) => j.external_id)).toEqual(['old-1', 'new-2']);
+  });
+
+  it('asks nothing when every job is known or the board is new, and changes nothing when the read fails', async () => {
+    const none = fakeDb();
+    expect(await keepStoredIds(none.db, 'board', [job('a', 'x')], known('a'))).toBe(0);
+    expect(await keepStoredIds(none.db, 'board', [job('a', 'x')], known())).toBe(0);
+    expect(none.log).toEqual([]);
+    const broken = fakeDb(() => ({ error: { message: 'down' } }));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const arrived = [job('new-1', 'x')];
+    expect(await keepStoredIds(broken.db, 'board', arrived, known('old-1'))).toBe(0);
+    expect(arrived[0].external_id).toBe('new-1');
+    expect(warn).toHaveBeenCalledWith('[SCRAPE] stored ids not checked:', 'down');
+    warn.mockRestore();
   });
 });
 

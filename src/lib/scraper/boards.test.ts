@@ -152,6 +152,30 @@ describe('Jobs by Workable', () => {
     expect(jove([...listings].reverse())).toEqual(jove(listings));
   });
 
+  it('names every place of a role, however many: the city match reads the location', () => {
+    const cities = ['Pune', 'Mumbai', 'Hyderabad', 'Delhi', 'Chennai', 'Bengaluru', 'Ahmedabad'];
+    const listings = cities.map((city, i) => ({
+      id: 'id-' + i,
+      url: 'https://jobs.workable.com/view/' + i,
+      title: 'Backend Engineer',
+      state: 'published',
+      workplace: 'on_site',
+      description: 'One role, seven cities.',
+      created: '2026-12-20T10:00:00.000Z',
+      company: { id: 'c1', title: 'Acme' },
+      locations: [city + ', India'],
+    }));
+    const [job, ...rest] = workableJobs(listings);
+    expect(rest).toEqual([]);
+    expect(job.location).toBe(
+      [...cities]
+        .sort()
+        .map((c) => c + ', India')
+        .join(' · '),
+    );
+    expect(job.location).toContain('Pune, India');
+  });
+
   it("gives nothing when a page fails: two of a role's three cities would be another job", async () => {
     vi.stubEnv('RADAR_WORKABLE_LOCATIONS', 'India');
     const { answers, page2 } = await pages();

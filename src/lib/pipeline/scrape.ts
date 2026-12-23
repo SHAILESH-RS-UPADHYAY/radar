@@ -192,6 +192,18 @@ const QUOTA_INTERVAL: Record<string, number> = {
   workablejobs: 11 * HOUR,
 };
 
+/**
+ * A failed read of Jobs by Workable is due again two hours later: its interval is manners, no quota was spent, and
+ * one failed page of a hundred cost half a day of its jobs.
+ */
+const RETRY_FAILED_AFTER: Record<string, number> = { workablejobs: 2 * HOUR };
+
+/** The time a failed read is recorded with: now, or early enough for dueForScrape to let the next try through. Pure. */
+export function failedReadAt(provider: string, now = Date.now()): string {
+  const retry = RETRY_FAILED_AFTER[provider];
+  return new Date(retry ? now - (QUOTA_INTERVAL[provider] - retry) : now).toISOString();
+}
+
 /** Whether a company's feed is due this run: always, except quota-limited APIs inside their interval. Pure. */
 export function dueForScrape(company: Pick<CompanyRow, 'ats_provider' | 'last_scraped_at'>, now = Date.now()) {
   const every = QUOTA_INTERVAL[company.ats_provider];
@@ -238,6 +250,69 @@ async function existingJobs(supabase: SupabaseClient, companyId: string): Promis
     if (!data || data.length < 1000) break;
   }
   return map;
+}
+
+/**
+ * Boards that list one role under another id later. Jobs by Workable is read a month back: once a role's first
+ * listing is older than that and a later one (a re-post, another city) is not, the role arrives under the later id.
+ */
+const REKEYS = new Set(['workablejobs']);
+
+const roleOf = (j: { employer: string | null; title: string; work_type: string | null }) =>
+  [j.employer, j.title.slice(0, 300), j.work_type].join('\u0001');
+
+/**
+ * Gives a job that arrives under a new id the id its open job is stored under: the same employer, title, way of
+ * working and text, on a job this read does not hold. Without it the role is stored twice, and the first one stays
+ * open for as long as its page does. One stored job goes to one arriving job. Returns how many ids were kept. A read
+ * that fails ends the check, and the jobs still to check arrive as new.
+ */
+export async function keepStoredIds(
+  supabase: SupabaseClient,
+  companyId: string,
+  jobs: ScrapedJob[],
+  known: Map<string, unknown>,
+): Promise<number> {
+  const arriving = new Map<string, ScrapedJob[]>();
+  for (const j of jobs) if (!known.has(j.external_id)) arriving.set(roleOf(j), [...(arriving.get(roleOf(j)) || []), j]);
+  if (!arriving.size || !known.size) return 0;
+  const seen = new Set(jobs.map((j) => j.external_id));
+  let kept = 0;
+  const failed = (message: string) => (console.warn('[SCRAPE] stored ids not checked:', message), kept);
+
+  // Open jobs of this board that the read does not hold, with a role that arrives under a new id.
+  const stored = new Map<string, string>();
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase
+      .from('jobs')
+      .select('external_id, title, employer, work_type')
+      .eq('company_id', companyId)
+      .eq('is_active', true)
+      .order('external_id')
+      .range(from, from + 999);
+    if (error) return failed(error.message);
+    for (const row of data || [])
+      if (!seen.has(row.external_id) && arriving.has(roleOf(row))) stored.set(row.external_id, roleOf(row));
+    if (!data || data.length < 1000) break;
+  }
+
+  const ids = [...stored.keys()];
+  for (let i = 0; i < ids.length; i += 100) {
+    const { data, error } = await supabase
+      .from('jobs')
+      .select('external_id, description')
+      .eq('company_id', companyId)
+      .in('external_id', ids.slice(i, i + 100));
+    if (error) return failed(error.message);
+    for (const row of data || []) {
+      const waiting = arriving.get(stored.get(row.external_id) || '') || [];
+      const at = waiting.findIndex((j) => squash(j.description) === squash(row.description));
+      if (at < 0) continue;
+      waiting.splice(at, 1)[0].external_id = row.external_id;
+      kept++;
+    }
+  }
+  return kept;
 }
 
 /**
@@ -306,6 +381,10 @@ async function scrapeOne(
 
     if (unique.length > 0) {
       const known = await existingJobs(supabase, company.id);
+      if (REKEYS.has(company.ats_provider)) {
+        const kept = await keepStoredIds(supabase, company.id, unique, known);
+        if (kept) console.log('[SCRAPE]', company.name, '→', kept, 'jobs kept the id they are stored under');
+      }
       const rows = unique.map((j) => {
         const hash = hashJob(j);
         const unchanged = known.get(j.external_id)?.hash === hash;
@@ -447,7 +526,10 @@ async function scrapeOne(
       duration_ms: durationMs,
     });
     // Still bump last_scraped_at so a permanently broken source doesn't block the queue.
-    await supabase.from('companies').update({ last_scraped_at: new Date().toISOString() }).eq('id', company.id);
+    await supabase
+      .from('companies')
+      .update({ last_scraped_at: failedReadAt(company.ats_provider) })
+      .eq('id', company.id);
     console.error('[SCRAPE]', company.name, 'FAILED:', message);
     return { ...base, jobs: 0, embedded: 0, deactivated: 0, durationMs, status: 'failed', error: message };
   }
@@ -475,7 +557,10 @@ async function scrapeWithin(
         error_message: error,
         duration_ms: limit,
       });
-      await supabase.from('companies').update({ last_scraped_at: new Date().toISOString() }).eq('id', company.id);
+      await supabase
+        .from('companies')
+        .update({ last_scraped_at: failedReadAt(company.ats_provider) })
+        .eq('id', company.id);
       resolve({
         company: company.name,
         provider: company.ats_provider,

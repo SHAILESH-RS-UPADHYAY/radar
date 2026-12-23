@@ -171,8 +171,9 @@ export const workableLocations = () =>
 /**
  * The board's listings → jobs. An employer posts one role once per city (JoVE's "AI Engineer": Bengaluru, Delhi and
  * India, three listings within a second; 168 roles of 2,053 listings on 2026-12-23): those are one job that names
- * every place. It is kept under its first listing, so it stays the same job when a city is added later. Pure, for
- * tests.
+ * every place. It is kept under its first listing, so it stays the same job when a city is added later. Once that
+ * listing is older than the read goes back, the role comes under a later one: keepStoredIds in scrape.ts gives it the
+ * id it is stored with. Pure, for tests.
  */
 export function workableJobs(listings: any[]): ScrapedJob[] {
   const roles = new Map<string, { kept: any; places: Set<string> }>();
@@ -191,8 +192,9 @@ export function workableJobs(listings: any[]): ScrapedJob[] {
   };
   return [...roles.values()].map(({ kept: job, places }) => {
     // Sorted: the board's order changes between reads, and a job whose location text changes is embedded again.
-    const all = [...places].sort();
-    const place = all.slice(0, 4).join(' · ') + (all.length > 4 ? ` · +${all.length - 4} more` : '');
+    // Every place is named (six at most on 2026-12-23): the city match reads this text, and a place left out of it
+    // made the job one outside your city.
+    const place = [...places].sort().join(' · ');
     const remote = job.workplace === 'remote';
     return finalizeJob({
       external_id: String(job.id),
