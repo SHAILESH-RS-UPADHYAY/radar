@@ -250,7 +250,13 @@ export async function oneClickApply(
   const { matchId, company } = job;
   launchInExtension({ url: job.url, matchId, tailoredId: null, tabId: job.tabId });
   try {
-    const facts = await prepareForm(api, matchId, { draft: false });
+    // Your facts take about a second. A server that hangs must not leave the form tab waiting with nothing said:
+    // the answer memory once held this call for minutes (2026-12-23).
+    const facts = await withRetry(
+      (signal) => prepareForm(api, matchId, { draft: false, signal }),
+      45_000,
+      'reading the form',
+    );
     const readAhead = facts.source !== 'standard';
     armInExtension({
       matchId,

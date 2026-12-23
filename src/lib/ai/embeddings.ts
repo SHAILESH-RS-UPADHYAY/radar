@@ -111,11 +111,12 @@ export class EmbedQuotaError extends Error {}
 /**
  * Gemini vectors for texts, in order. `wait: false` (the scrape) gives up at once when the minute's budget is spent or
  * Google answers 429, leaving those jobs to the backfill; `wait: true` paces and retries a 429 up to three times.
+ * `paced: false` skips the minute's budget: a few short texts fit in the room it leaves under Google's own limit.
  */
 export async function embedGemini(
   texts: string[],
   taskType: 'RETRIEVAL_DOCUMENT' | 'RETRIEVAL_QUERY',
-  { wait = true } = {},
+  { wait = true, paced = true, signal }: { wait?: boolean; paced?: boolean; signal?: AbortSignal } = {},
 ): Promise<number[][]> {
   const key = readEnv('GEMINI_API_KEY');
   if (!key) throw new Error('GEMINI_API_KEY is not set');
@@ -129,7 +130,7 @@ export async function embedGemini(
       group.push(texts[i++]);
     }
     for (let attempt = 0; ; attempt++) {
-      const delay = paceDelay(tokens);
+      const delay = paced ? paceDelay(tokens) : 0;
       if (delay && !wait) throw new EmbedQuotaError('Gemini embedding budget for this minute is spent');
       if (delay) await new Promise((r) => setTimeout(r, delay));
       sent.push({ at: Date.now(), tokens });
@@ -137,6 +138,7 @@ export async function embedGemini(
         `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_EMBED_MODEL}:batchEmbedContents`,
         {
           method: 'POST',
+          signal,
           headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
           body: JSON.stringify({
             requests: group.map((text) => ({
@@ -158,18 +160,38 @@ export async function embedGemini(
         if (res.status === 429) throw new EmbedQuotaError('Gemini embedding quota: ' + text.slice(0, 200));
         throw new Error(`Gemini embedding failed (HTTP ${res.status}): ${text.slice(0, 200)}`);
       }
-      // Google says how long to wait ("retryDelay": "23s").
+      // Google says how long to wait: seconds when the minute's tokens are used ("retryDelay": "23s"), hours when the
+      // free tier's 1,000 requests of the day are ("60017s", 2026-12-23). Asking again in a minute gains nothing then,
+      // and three such waits held every caller for 195 s.
       const seconds = Number(/"retryDelay":\s*"(\d+)/.exec(text)?.[1] || 30);
-      await new Promise((r) => setTimeout(r, Math.min(seconds + 1, 65) * 1_000));
+      if (seconds > 60)
+        throw new EmbedQuotaError(
+          `Gemini embedding quota for today is spent: Google asks to wait ${Math.ceil(seconds / 3600)} h`,
+        );
+      await new Promise((r) => setTimeout(r, (seconds + 1) * 1_000));
     }
   }
   return out;
 }
 
+const queryText = (text: string) => text.replace(/\s+/g, ' ').trim().substring(0, 8000);
+
 /** A resume's (or any query text's) vector. */
 export async function embedText(text: string): Promise<number[]> {
-  const clean = text.replace(/\s+/g, ' ').trim().substring(0, 8000);
-  return (await embedGemini([clean], 'RETRIEVAL_QUERY'))[0];
+  return (await embedGemini([queryText(text)], 'RETRIEVAL_QUERY'))[0];
+}
+
+/**
+ * Vectors for the short texts a page is waiting on (a form's questions), in order: one request for all of them, no
+ * wait for any quota, and `ms` at most (a first connection took 3.4 s, later ones 0.5 to 1.2 s, 2026-12-23). It throws
+ * when Google says no or is slow, and the caller goes on without.
+ */
+export function embedQueries(texts: string[], ms = 5_000): Promise<number[][]> {
+  return embedGemini(texts.map(queryText), 'RETRIEVAL_QUERY', {
+    wait: false,
+    paced: false,
+    signal: AbortSignal.timeout(ms),
+  });
 }
 
 /** A job's stored vector, or null if it has none yet. */

@@ -17,7 +17,7 @@ import { historyOf } from '@/lib/apply/history';
 import { serverError } from '@/lib/api';
 import { guard } from '@/lib/guard';
 import { withAccount } from '@/lib/ai/route';
-import { recallAnswer, usedAnswer } from '@/lib/apply/answer-bank';
+import { recallAnswers, usedAnswer } from '@/lib/apply/answer-bank';
 import { keepOpenQuestions } from '@/lib/apply/open-questions';
 import { notNow } from '@/lib/apply/start';
 
@@ -204,14 +204,13 @@ async function handlePost(req: NextRequest) {
   // NEEDS YOU, from memory (answer_memory flag): an empty field you answered before on another form, by meaning.
   // 0.90 and up fills it; 0.78 to 0.90 is offered for a one-tap confirm and the field stays yours.
   const yours = result.fields.filter((x) => x.by === 'you' && !x.value && x.type !== 'file');
-  for (const f of yours.slice(0, 15)) {
-    const hit = await recallAnswer(supabase, userId, f);
-    if (!hit) continue;
+  (await recallAnswers(supabase, userId, yours.slice(0, 15))).forEach((hit, i) => {
+    if (!hit) return;
     if (hit.mode === 'fill') {
-      Object.assign(f, { value: hit.answer, by: 'profile', note: 'from memory' });
+      Object.assign(yours[i], { value: hit.answer, by: 'profile', note: 'from memory' });
       void usedAnswer(supabase, hit.id, userId);
-    } else Object.assign(f, { suggest: hit.answer, note: 'from memory: confirm it' });
-  }
+    } else Object.assign(yours[i], { suggest: hit.answer, note: 'from memory: confirm it' });
+  });
 
   // What is still yours on this form goes to Preferences > Open questions (migration 051), where one answer fills
   // every later form. Not from the instant first fill, whose written answers are still to come, nor when the AI

@@ -2319,3 +2319,145 @@ Gates: `npm run check` passed with 104 test files and 1196 tests, `npm run test:
 - `src/components/dashboard/Tour.tsx`, `src/components/hud/Toast.tsx`, `src/components/hud/RadarLogo.tsx`: the More
   stop, a toast above the bar, a logo that can drop its wordmark.
 - `e2e/site/nav.spec.ts` (new) and `e2e/site/base.ts`.
+
+Commit: `e033032`. CI and deploy: run 51340772486, success; `/api/health` answered version `e033032` at 13:20 UTC on
+23 December. The phone was unplugged by then, so the installed app is looked at when it is back on the cable.
+
+## Phase 2d · a form that waits for answers that do not come
+
+The owner wrote on 23 December that the extension fills no form at present, and that they do not know why: "extension
+abhi koi bhi form nhi fill kr pa rha pta nhi q". The same message says that a posting they open themselves and hand
+to the extension's icon is filled "proper way me". It can be read two ways: only ↯ HACK from RADAR fails, or the
+icon on a page opened by hand fails as well. The owner has not said yet which one they meant.
+
+### What was checked first: the dashboard and the extension together
+
+No test ran RADAR's page and the extension in one browser. `hack.spec.ts` makes up the extension and
+`extension-power.spec.ts` makes up RADAR's page, so a fault where the two meet passes both. The new
+`e2e/site/hack-extension.spec.ts` loads the unpacked extension into Playwright's Chromium, serves the built site
+under `https://radar-jobs.tech` (the only address the extension talks to besides localhost), answers RADAR's API from
+the invented account, and shows one invented form for every employer address. No request leaves the computer.
+
+| Road                                                               | Result |
+| ------------------------------------------------------------------ | ------ |
+| ↯ HACK on a Discovery card opens the form in a new tab             | filled |
+| The icon on a posting opened by hand, with the dashboard open      | filled |
+| The icon with no RADAR tab open: the extension opens the dashboard | filled |
+
+In each the form gets the two facts RADAR sends first and then the answer to a third question that only the page
+knows of, which travels from the form's tab through the dashboard to the API and back.
+
+Each test was seen to fail on a fault put in on purpose. With the bridge no longer passing answers to the worker, all
+three fail with an empty name box. With the worker no longer handing a waiting page to the dashboard, the third fails
+and the first two pass.
+
+One limit of the test is written in it. A tab the extension opens starts to load before Playwright can answer for it,
+so the test reads the tab's address from the worker and loads it once more. `extension-power.spec.ts` does the same.
+
+The page and the extension pass work to each other correctly on today's build in a clean browser, so the search
+moved to the server.
+
+### What was found on the server
+
+`/api/apply/prepare` answers a form in passes: your facts at once, the written answers after that, and then each
+batch of questions the form's tab reads from the page. At the end of every pass, the first one included, it looked up
+the questions still open in the answer memory (flag `answer_memory`), up to 15 of them, one after another. Each lookup
+made its own embedding request to Google, and that request waited when Google refused it: three times, for the wait
+Google names, capped at 65 s.
+
+Google's reply to the key in `.env.local` at about 20:50 IST on 23 December:
+
+```
+429  Embed content requests per day limit exceeded on Free Tier
+     quotaId     EmbedContentRequestsPerDayPerProjectPerModel-FreeTier
+     quotaValue  1000
+     retryDelay  60017s
+```
+
+The limit is 1,000 embedding requests a day for a Google project and model, and the count starts again at midnight
+Pacific time, 13:30 in India. 60,017 s is the 16.7 hours left until then. Waiting 65 s three times gains nothing
+against a wait of that length, and that is what the code did for every question:
+
+| One pass with the day's requests used up | Before                        | Now         |
+| ---------------------------------------- | ----------------------------- | ----------- |
+| 1 open question (the standard form)      | 195 s                         | 5 s at most |
+| 15 open questions                        | 49 min, had the request lived | 5 s at most |
+
+The form's tab shows PREPARING and "reading the form and your profile…" for about 285 s. Then it shows NO ANSWERS and "the
+answers did not arrive. Press the RADAR icon to try again." It never says why.
+
+With requests left the same code was only slow. Three requests from this laptop took 3.37 s (the first on a new
+connection), 1.24 s and 0.46 s, so 15 lookups in a row added several seconds to a pass that is meant to take about
+one. The memory also spent the day's requests itself: up to 15 for a pass, and a form has two passes or more.
+
+### What is not proven
+
+- That this is what the owner saw. It needs the answer memory to be on for their account, and the flag is read from
+  the server's `RADAR_FLAGS` or from the account's row. Neither can be read from here.
+- That the server's Google project is the one behind the local key. About sixteen requests went out from this laptop for
+  these checks. Some were answered and some refused in between, so the count sits at the limit.
+- How Google counts a request that holds many texts. If it counts each text, the change below saves round trips and
+  time but no part of the daily count.
+
+The owner is still asked what they see: whether ↯ HACK opens a tab, what the dashboard's note says, what the panel in
+the form's tab says, the extension's version and switch, and whether the icon on a page opened by hand fills.
+
+### What changed
+
+1. `embedGemini` stops at once when Google's wait is over a minute, with "Gemini embedding quota for today is spent:
+   Google asks to wait 17 h". A wait of seconds is still waited out, as before. This holds for every caller: the job
+   vectors, a scan's first resume vector, the projected score and the answer memory.
+2. `embedQueries` is new, for texts a page is waiting on: one request for all of them, no wait for any quota, and 5 s
+   at most. It is not held back by RADAR's own count of the minute's tokens, which keeps 3,000 of Google's 30,000
+   free, and a form's questions are a few hundred.
+3. `recallAnswers` replaces `recallAnswer`. A pass asks for all its open questions in that one request and looks the
+   answers up side by side. When the request is refused or slow the pass goes on without memory, and the server log
+   gets one line, `[MEMORY] not asked:` and the reason.
+4. The page gives the first pass 45 s and one more try, then tells the form's tab: "RADAR could not prepare the
+   answers: reading the form took over 45 s". Before, that call had no limit of its own. The written answers already
+   had 90 s and a batch of page questions 45 s.
+
+`extension/` is unchanged, so its version stays 1.61.0 and the extension is not reloaded for this. The page's own
+code changed: an open RADAR tab gets the 45 s limit after a reload, and a reload waits until no form is answering.
+
+### Tests
+
+- `src/lib/ai/embeddings.test.ts`, four new: a minute's wait is waited out, the day's is not, one request carries all
+  the texts and waits for no quota, and a request that hangs gets its time and no more. Before the change the second
+  one was still waiting when the test looked.
+- `src/lib/apply/answer-bank.test.ts`, three new: one request for a form's questions with the answers in their order,
+  a refused request leaves every question open and asks the database nothing, and a form with nothing to remember
+  asks nothing.
+- `e2e/site/hack.spec.ts`, one new, on the page's clock: a facts call that never answers is tried twice and then
+  named in the form's tab. On the build from before the change the page had asked once after 45 s and went on
+  waiting.
+- `e2e/site/hack-extension.spec.ts`, the three above.
+
+Gates: `npm run check` passed with 104 test files and 1203 tests, `npm run test:site` with 82 page tests, and
+`npm run test:extension` with 35.
+
+### Decisions taken without asking
+
+1. 5 s for the memory's request. The slowest one measured took 3.4 s, and a miss only costs a pass its remembered
+   answers.
+2. 45 s and a second try for the first pass. It reads the form from the employer's site, which can be slow, and
+   nothing in it waits for a model.
+3. A pass still looks up 15 questions at most.
+
+### Not done here
+
+- An answer taught while the day's requests are used up is kept without its vector, and nothing adds the vector
+  later, so the memory cannot find it by meaning. Batch 16 moves these embeddings to each account's own key and is
+  the place for it.
+- The first open of Preferences > My answers still makes one request for each learned answer, up to 300.
+- A request for job vectors still has no time limit.
+- SCAN://LIVE still shows the provider's own words for other refusals. Batch 16 rewrites those.
+- Two messages still name Vercel, where RADAR ran before.
+
+### Files
+
+- `src/lib/ai/embeddings.ts`, `src/lib/apply/answer-bank.ts`, `src/app/api/apply/prepare/route.ts`,
+  `src/lib/apply/client.ts`, and the two test files beside them.
+- `e2e/site/hack-extension.spec.ts` (new), `e2e/site/hack.spec.ts`, `e2e/site/extension.ts` (the made-up extension
+  now keeps what a form's tab is armed with), `e2e/site/base.ts` (the sign-in cookies and the stand-in sign-in as two
+  exports, so a second kind of browser can use them).

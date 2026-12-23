@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeDb, type Recorded } from '@/lib/supabase/fake';
 
+const { embedQueries } = vi.hoisted(() => ({ embedQueries: vi.fn() }));
 vi.mock('@/lib/ai/embeddings', async (orig) => ({
   ...(await orig<typeof import('@/lib/ai/embeddings')>()),
   embedText: vi.fn(async () => [0.1, 0.2]),
+  embedQueries,
 }));
 import {
   CONFIRM_AT,
@@ -11,9 +13,10 @@ import {
   importLearned,
   mayRemember,
   optionsHash,
-  recallAnswer,
+  recallAnswers,
   rememberAnswer,
 } from './answer-bank';
+import type { FormField } from './form';
 
 let similarity = 0.95;
 let answer = '30 days';
@@ -29,7 +32,16 @@ const db = () => {
   log = f.log;
   return f.db;
 };
-beforeEach(() => vi.stubEnv('RADAR_FLAGS', 'answer_memory'));
+/** Memory's answer for one field. */
+const recallAnswer = async (
+  d: ReturnType<typeof db>,
+  uid: string,
+  field: Pick<FormField, 'label' | 'type' | 'options'>,
+) => (await recallAnswers(d, uid, [field]))[0];
+beforeEach(() => {
+  vi.stubEnv('RADAR_FLAGS', 'answer_memory');
+  embedQueries.mockReset().mockImplementation(async (texts: string[]) => texts.map(() => [0.1, 0.2]));
+});
 afterEach(() => vi.unstubAllEnvs());
 
 describe('the answer bank', () => {
@@ -67,6 +79,37 @@ describe('the answer bank', () => {
     expect(await recallAnswer(db(), 'ua', { label: 'Expected salary', type: 'text' })).toBeNull();
     answer = 'Yes';
     expect(await recallAnswer(db(), 'ua', { label: 'Tell us about a project you led', type: 'textarea' })).toBeNull();
+  });
+
+  it('looks up all of a form\u2019s questions with one embedding request, and gives the answers in their order', async () => {
+    similarity = 0.95;
+    answer = '30 days';
+    const fields = [
+      { label: 'Notice period', type: 'text' as const },
+      { label: 'Expected salary', type: 'text' as const },
+      { label: 'I agree to the privacy policy', type: 'text' as const },
+      { label: 'How soon can you join?', type: 'text' as const },
+    ];
+    const found = await recallAnswers(db(), 'ua', fields);
+    expect(embedQueries.mock.calls).toEqual([[['Notice period', 'How soon can you join?']]]);
+    expect(found.map((hit) => hit?.answer ?? null)).toEqual(['30 days', null, null, '30 days']);
+    expect(log.filter((q) => q.rpc === 'recall_answers')).toHaveLength(2);
+  });
+
+  it('goes on without memory when the embedding is refused or slow: the form does not wait for it', async () => {
+    embedQueries.mockRejectedValue(new Error('Gemini embedding quota for today is spent'));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(await recallAnswers(db(), 'ua', [{ label: 'Notice period', type: 'text' }])).toEqual([null]);
+    expect(log.filter((q) => q.rpc === 'recall_answers')).toHaveLength(0);
+    expect(warn).toHaveBeenCalledWith('[MEMORY] not asked:', 'Gemini embedding quota for today is spent');
+    warn.mockRestore();
+  });
+
+  it('asks nothing when no question may be remembered, or with the flag off', async () => {
+    expect(await recallAnswers(db(), 'ua', [{ label: 'Expected salary', type: 'text' }])).toEqual([null]);
+    vi.stubEnv('RADAR_FLAGS', '');
+    expect(await recallAnswers(db(), 'ua', [{ label: 'Notice period', type: 'text' }])).toEqual([null]);
+    expect(embedQueries).not.toHaveBeenCalled();
   });
 
   it('knows a box of digits as a text box: a page sends it as text, a form read ahead as a number', async () => {

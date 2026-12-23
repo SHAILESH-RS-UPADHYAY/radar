@@ -4,8 +4,7 @@
 // declarations, YOUR_CALL), never for pay, and only into the same kind of field with the same choices.
 import { createHash } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { embedText } from '@/lib/ai/embeddings';
-import { toVectorLiteral } from '@/lib/ai/embeddings';
+import { embedQueries, embedText, toVectorLiteral } from '@/lib/ai/embeddings';
 import { isSchemaMissing } from '@/lib/supabase/errors';
 import { flagFor } from '@/lib/user-flags';
 import { learnKey } from '@/lib/validate';
@@ -84,15 +83,10 @@ export async function rememberAnswer(
 
 export type Recall = { answer: string; similarity: number; mode: 'fill' | 'confirm'; id: string };
 
-/** The best remembered answer for one empty field, or null. */
-export async function recallAnswer(
-  supabase: SupabaseClient,
-  userId: string,
-  field: Pick<FormField, 'label' | 'type' | 'options'>,
-): Promise<Recall | null> {
-  if (!mayRemember(field.label) || !(await flagFor(supabase, userId, 'answer_memory'))) return null;
-  const q = await embedText(field.label).catch(() => null);
-  if (!q) return null;
+type Asked = Pick<FormField, 'label' | 'type' | 'options'>;
+
+/** The closest remembered answer to one question's vector, when it is close enough and fits the field. */
+async function closest(supabase: SupabaseClient, userId: string, field: Asked, q: number[]): Promise<Recall | null> {
   const { data, error } = await supabase.rpc('recall_answers', {
     uid: userId,
     q: toVectorLiteral(q),
@@ -112,6 +106,33 @@ export async function recallAnswer(
     similarity: best.similarity,
     mode: best.similarity >= FILL_AT ? 'fill' : 'confirm',
   };
+}
+
+/**
+ * The best remembered answer for each empty field, in the fields' order, null where there is none. The form tab waits
+ * for this, so the questions go to Google in one request that waits for no quota (embedQueries), and a form whose
+ * request is refused or slow goes on without memory. Until 2026-12-23 each field made its own request and waited out
+ * a spent quota: 195 s a question once the day's free requests were used.
+ */
+export async function recallAnswers(
+  supabase: SupabaseClient,
+  userId: string,
+  fields: Asked[],
+): Promise<(Recall | null)[]> {
+  const none = fields.map(() => null);
+  const asked = fields.filter((f) => mayRemember(f.label));
+  if (!asked.length || !(await flagFor(supabase, userId, 'answer_memory'))) return none;
+  const vectors = await embedQueries(asked.map((f) => f.label)).catch((e: Error) => {
+    console.warn('[MEMORY] not asked:', e.message);
+    return null;
+  });
+  if (!vectors) return none;
+  return Promise.all(
+    fields.map((f) => {
+      const i = asked.indexOf(f);
+      return i < 0 ? null : closest(supabase, userId, f, vectors[i]);
+    }),
+  );
 }
 
 /** Count a use of a remembered answer. */

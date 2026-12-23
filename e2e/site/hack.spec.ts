@@ -93,6 +93,27 @@ test('opens nothing the server says no to, and shows why', async ({ page }) => {
   expect(saved).toEqual([]);
 });
 
+test('a form whose answers do not come is told so after two tries, and is not left waiting', async ({ page }) => {
+  await page.clock.install();
+  const { extension } = await dashboard(page);
+  // A server that hangs: the question whether the form may start is answered, the facts never are.
+  const asked: unknown[] = [];
+  await page.route('**/api/apply/prepare', (route) => {
+    const body = route.request().postDataJSON();
+    if (body.check) return route.fulfill({ json: { ok: true } });
+    asked.push(body);
+  });
+  await hack(page, 'AI Engineer');
+  await expect.poll(() => asked).toEqual([{ matchId: id(1), draft: false }]);
+  await page.clock.fastForward(45_000);
+  await expect.poll(() => asked.length).toBe(2);
+  expect(await extension.armed()).toEqual([]);
+  await page.clock.fastForward(45_000);
+  await expect
+    .poll(extension.armed)
+    .toEqual([{ matchId: id(1), error: 'RADAR could not prepare the answers: reading the form took over 45 s' }]);
+});
+
 test('a form tab you close is applied when it was filled and dismissed when not, and an application stays one', async ({
   page,
 }) => {
