@@ -1266,6 +1266,8 @@ Built:
   The countries are read side by side.
 - One role posted once per city is one job that names every city. 168 roles of the 2,053 listings were posted that way
   on 2026-12-23. The job is kept under the role's first listing, so it stays the same job when a city is added later.
+  Once that listing is older than the 30 days of the read, the role keeps the id it is stored under (the review
+  below, finding 1).
 - A read that fails on a page, or does not fit in 140 s, brings nothing. The board lists in no order RADAR can rely on
   (the answer for India holds two runs of dates, each newest first), so half a read can hold some of a role's cities,
   and that role would be another job at the next read.
@@ -1513,7 +1515,55 @@ and without an open question), `posting-guard.test.ts` (1 more: 21 lines of real
 not). `scripts/test-migrations.sh` applied all 51 files, each rollback, and each file again.
 
 Commit: `1681af8`. CI and deploy: run 51203797115, success; `/api/health` answered with version `1681af8`. The line
-under NEEDS YOU went out in the commit after it.
+under NEEDS YOU went out in the commit after it, `d3b9cd3`: run 51205784464, success; `/api/health` answered with
+version `d3b9cd3`. On the live `/zero-day` page at 390 px the NEEDS YOU panel has no such line before migration 051,
+as meant, and the console is clean.
+
+## Code review of batch 14 · 2026-12-23
+
+Ten findings, all fixed.
+
+1. A role on Jobs by Workable could be stored twice. It is kept under its first listing, and a listing older than 30
+   days is no longer in the read, so the role came back under a later listing as a new job. A role that arrives under
+   an id RADAR does not hold now takes the id of the open job it already has for the same employer, title, work type
+   and text (`keepStoredIds` in `src/lib/pipeline/scrape.ts`). You would not have applied twice: `repeatOf` knows an
+   application by company and title as well. Merging only listings posted together was measured first and dropped:
+   of the 93 roles in India's 1,161 listings that have more than one listing, 85 were posted within a minute and 8
+   minutes to days apart. Those 8 are the same role posted again in the same cities, and would have stayed two jobs.
+2. A read of the board that failed waited 11 hours for its next try. It waits 2 hours now (`failedReadAt`).
+3. A seed company was never added when a row RADAR had retired held its board. RADAR takes the retired row over and
+   switches it on again. A seed for one part of a board is added when the row for the whole board is retired, and a
+   row that is read wins over a retired one.
+4. A Workable question that takes only a number was read as text, so pay went out as "32 LPA (INR 32,00,000 a
+   year)". A box that keeps the digits of what is typed makes 323200000 of that. The question is a number now, and
+   pay and years come as the figure alone ("32"; rupees in full when the question names them). Three paths that no
+   form had reached until now are fixed with it. A salary typed for one company as "USD 40,000 a year" or "40k" goes
+   in as 40000, where it would have gone in as 40, and your current pay goes in without its unit. A job abroad with
+   no pay in the posting and no dollar or euro figure of yours leaves the box to you, where it would have got your
+   lakhs. Answer memory files a box of digits as a text box, because the same question comes as text from an open
+   page.
+5. A job open in more than four cities named four and "+N more". The city match reads that text, so a job in your
+   city could count as outside it. Every city is named (six at most that day).
+6. A question you answered under NEEDS YOU while the form was still being drafted landed on the open questions list.
+   The list leaves out what the Application Kit already answers.
+7. The title rule for other fields dropped "Firmware Engineer, Electrical Systems" and "Embedded Systems Engineer
+   (Mechanical Integration)". "Firmware" and "embedded" beside a field now say software. Alone they are no keywords:
+   "Embedded Finance Sales Manager" stays out.
+8. The list kept questions that Preferences could not save: a note to the hiring team whose hint asks for a cover
+   letter, and "Do you accept the expected salary range for this role?". The list and the learn route now use one
+   test (`forOneJob`), and pay stays off the list, because a salary is kept per company.
+9. On a long form, the questions past the fifteenth empty one were listed without a look in memory. They are not
+   listed until a form asks them sooner.
+10. Discovery and the public list could add Delivery Hero's whole board beside the UAE part RADAR reads, and store
+    those jobs twice. Discovery asks first whether RADAR holds the board, whole or in part (`boardHolder`), and the
+    seed step tells the public list that a board read in part is held.
+
+- Tests: 1164 unit tests, 17 of them new here. Bringing the faults back made 18 tests fail.
+- Not checked: `keepStoredIds` on stored rows of the live database. The board has none there before migration 050.
+- Looked at live on `d3d358c`: the dashboard at 390 px does not scroll sideways, and its console is clean.
+- Commits: `882a092` (1, 2, 5), `901145b` (3, 10), `9d49204` (6, 8, 9), `1b4a87d` (7), `d3d358c` (4). CI and deploy:
+  runs 51211288781, 51212138512, 51213548416 and 51216012883, all success. The run for `9d49204` was cancelled when the
+  next push arrived, and its changes went out with that one. `/api/health` answered with version `d3d358c`.
 
 ## Server steps (batch 14)
 
