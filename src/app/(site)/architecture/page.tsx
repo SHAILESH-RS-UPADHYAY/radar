@@ -21,8 +21,8 @@ const TOC = [
 function Node({ title, sub, tone = 'text-phosphor' }: { title: string; sub: ReactNode; tone?: string }) {
   return (
     <div className="border border-phosphor/20 bg-black/70 p-4">
-      <p className={'font-mono text-xs font-bold tracking-[0.2em] ' + tone}>{title}</p>
-      <p className="mt-1.5 text-xs leading-relaxed text-dim">{sub}</p>
+      <p className={'font-mono text-xs font-bold tracking-label ' + tone}>{title}</p>
+      <p className="mt-1.5 text-sm leading-relaxed text-dim">{sub}</p>
     </div>
   );
 }
@@ -31,7 +31,7 @@ function Node({ title, sub, tone = 'text-phosphor' }: { title: string; sub: Reac
 function Flow({ label }: { label: string }) {
   return (
     <div className="flex items-center justify-center py-1 lg:py-0" aria-hidden="true">
-      <div className="flex flex-col items-center gap-1.5 font-mono text-[9px] tracking-[0.3em] text-phosphor/60">
+      <div className="flex flex-col items-center gap-1.5 font-mono text-label tracking-label text-phosphor-mid">
         <span className="hud-flow hidden h-px w-12 lg:block" />
         <span className="text-phosphor lg:hidden">▼</span>
         {label}
@@ -71,31 +71,31 @@ export default function ArchitecturePage() {
 
       <DocLayout toc={TOC}>
         <DocSection id="topology" index="01" kicker="TOPOLOGY" title="How the pieces connect">
-          <HudPanel label="WRITE PATH · /api/cron/*" status="SCHEDULED" bodyClassName="p-4 sm:p-6">
+          <HudPanel label="WRITE PATH · /api/cron/*" status="SCHEDULED" bodyClassName="px-inset py-4 sm:py-6">
             <div className="grid items-center gap-3 lg:grid-cols-[1fr_auto_1.35fr_auto_1fr] lg:gap-4">
               <div className="space-y-3">
-                <p className="font-mono text-[10px] tracking-[0.3em] text-dim">TRIGGERS</p>
+                <p className="font-mono text-label tracking-label text-dim">TRIGGERS</p>
                 <Node title="VERCEL CRON" sub="every 6h · pipeline 02:30 · 08:30 · 14:30 · 20:30, autopilot +1h" />
                 <Node title="GITHUB ACTIONS" sub="on demand · the same three routes" />
               </div>
               <Flow label="BEARER" />
               <div>
-                <p className="mb-3 font-mono text-[10px] tracking-[0.3em] text-dim">PIPELINE · NEXT.JS ROUTE · 300s</p>
+                <p className="mb-3 font-mono text-label tracking-label text-dim">PIPELINE · NEXT.JS ROUTE · 300s</p>
                 <ol className="border border-phosphor/30 bg-phosphor/[0.03]">
                   {PIPELINE.map(([step, sub]) => (
                     <li
                       key={step}
                       className="flex flex-col gap-0.5 border-b border-phosphor/15 px-4 py-2.5 last:border-b-0 sm:flex-row sm:justify-between sm:gap-4"
                     >
-                      <span className="font-mono text-xs font-bold tracking-[0.2em] text-phosphor">{step}</span>
-                      <span className="text-xs text-dim">{sub}</span>
+                      <span className="font-mono text-xs font-bold tracking-label text-phosphor">{step}</span>
+                      <span className="text-sm text-dim">{sub}</span>
                     </li>
                   ))}
                 </ol>
               </div>
               <Flow label="SERVICE ROLE" />
               <div className="space-y-3">
-                <p className="font-mono text-[10px] tracking-[0.3em] text-dim">STATE</p>
+                <p className="font-mono text-label tracking-label text-dim">STATE</p>
                 <Node
                   title="SUPABASE POSTGRES"
                   sub="companies · jobs · match_scores · discovery queue · ops events"
@@ -105,12 +105,12 @@ export default function ArchitecturePage() {
               </div>
             </div>
             <div className="mt-6 border-t border-dashed border-phosphor/15 pt-5">
-              <p className="font-mono text-[10px] tracking-[0.3em] text-dim">UPSTREAM SOURCES</p>
+              <p className="font-mono text-label tracking-label text-dim">UPSTREAM SOURCES</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {Object.values(SOURCE_NAMES).map((name) => (
                   <span
                     key={name}
-                    className="border border-phosphor/20 px-2.5 py-1 font-mono text-[10px] tracking-wider text-phosphor/75"
+                    className="border border-phosphor/20 px-2.5 py-1 font-mono text-label tracking-wider text-phosphor-low"
                   >
                     {name}
                   </span>
@@ -119,7 +119,7 @@ export default function ArchitecturePage() {
             </div>
           </HudPanel>
 
-          <HudPanel label="READ PATH · DASHBOARD" status="ON DEMAND" tone="info" bodyClassName="p-4 sm:p-6">
+          <HudPanel label="READ PATH · DASHBOARD" status="ON DEMAND" tone="info" bodyClassName="px-inset py-4 sm:py-6">
             <div className="grid items-center gap-3 lg:grid-cols-[1fr_auto_1.35fr_auto_1fr] lg:gap-4">
               <Node title="BROWSER" sub="Discovery · Vault · Battlefield · Preferences" tone="text-hud-amber" />
               <Flow label="CLERK JWT" />
@@ -200,7 +200,7 @@ export default function ArchitecturePage() {
         </DocSection>
 
         <DocSection id="stack" index="04" kicker="STACK" title="Built with">
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-panel sm:grid-cols-2 xl:grid-cols-3">
             {[
               ['NEXT.JS 16', 'App Router pages and route handlers; after() for background work'],
               ['REACT 19', 'Client islands for the dashboard, settings and hero'],

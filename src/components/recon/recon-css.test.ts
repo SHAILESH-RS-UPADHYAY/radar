@@ -1,6 +1,7 @@
 // The shades of Recon's looks: text needs 4.5:1 on what it stands on, the border of a field and a focus ring 3:1.
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
+import { contrast } from '@/test/contrast';
 
 const css = readFileSync('src/components/recon/recon.css', 'utf8');
 
@@ -10,15 +11,6 @@ function shades(rule: string): Record<string, string> {
   const own = after.split(/[{}]/)[0];
   return Object.fromEntries([...own.matchAll(/--(?:color|rc)-([\w-]+): (#[0-9a-f]{6});/g)].map((m) => [m[1], m[2]]));
 }
-const light = (hex: string) =>
-  [0.2126, 0.7152, 0.0722].reduce((sum, weight, i) => {
-    const v = parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) / 255;
-    return sum + weight * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
-  }, 0);
-const contrast = (a: string, b: string) => {
-  const [dark, bright] = [light(a), light(b)].sort((x, y) => x - y);
-  return (bright + 0.05) / (dark + 0.05);
-};
 
 const night = shades(".rc[data-recon='night'] {");
 const desk = shades(".rc[data-recon='dossier'] {");

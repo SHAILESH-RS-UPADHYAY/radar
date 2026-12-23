@@ -28,7 +28,7 @@ export function ModeBanner({ dryRun }: { dryRun: boolean }) {
     <div className="mt-4 flex flex-wrap items-center gap-3" aria-label={dryRun ? 'Dry run mode' : 'Live fire mode'}>
       <span
         className={
-          'inline-flex items-center gap-2 border px-3 py-1.5 font-mono text-[11px] font-bold tracking-[0.25em] ' + badge
+          'inline-flex items-center gap-2 border px-3 py-1.5 font-mono text-label font-bold tracking-label ' + badge
         }
       >
         <span className="relative flex h-2 w-2" aria-hidden="true">
@@ -39,7 +39,7 @@ export function ModeBanner({ dryRun }: { dryRun: boolean }) {
         </span>
         {dryRun ? 'DRY RUN' : 'LIVE FIRE'}
       </span>
-      <ol className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] tracking-[0.18em]">
+      <ol className="flex flex-wrap items-center gap-1.5 font-mono text-label tracking-label">
         {steps.map((step, i) => {
           const on = reduce || i === at;
           return (
@@ -50,7 +50,7 @@ export function ModeBanner({ dryRun }: { dryRun: boolean }) {
                   (on ? 'border-phosphor/60 text-phosphor' : 'border-phosphor/15 text-dim')
                 }
               >
-                <span className="text-phosphor/50">{String(i + 1).padStart(2, '0')}</span> {step}
+                <span className="text-phosphor-mid">{String(i + 1).padStart(2, '0')}</span> {step}
                 {!reduce && i === at && (
                   <motion.span
                     layoutId="zero-day-step"
@@ -61,7 +61,7 @@ export function ModeBanner({ dryRun }: { dryRun: boolean }) {
                 )}
               </span>
               {i < steps.length - 1 && (
-                <span aria-hidden="true" className="text-phosphor/40">
+                <span aria-hidden="true" className="text-phosphor-mid">
                   ›
                 </span>
               )}

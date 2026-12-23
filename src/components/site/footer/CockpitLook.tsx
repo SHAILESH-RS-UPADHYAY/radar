@@ -24,7 +24,7 @@ const TARGETS = [
 const SHORT: Record<string, string> = { ARCHITECTURE: 'ARCH', PREFERENCES: 'PREFS' };
 const KEYS = [...SITE_LINKS, ...ACCESS_LINKS, ...LEGAL_LINKS, { href: '/', label: 'HOME' }];
 
-const mono = 'font-mono tracking-[0.3em]';
+const mono = 'font-mono tracking-label';
 
 /** Footer look 2: a fighter-jet HUD with a compass tape, live systems, a target scope and hardware keys. */
 export function CockpitLook() {
@@ -34,16 +34,16 @@ export function CockpitLook() {
         className="relative h-10 overflow-hidden border-b border-phosphor/20 bg-[rgb(0_10_3/0.8)]"
         aria-hidden="true"
       >
-        <div className="ft-tape absolute left-0 top-0 flex h-10 w-max bg-[repeating-linear-gradient(90deg,rgb(var(--glow)/0.5)_0_1px,transparent_1px_24px)] bg-[length:100%_8px] bg-bottom bg-repeat-x font-mono text-[10px] tracking-[0.15em] text-phosphor/75">
+        <div className="ft-tape absolute left-0 top-0 flex h-10 w-max bg-[repeating-linear-gradient(90deg,rgb(var(--glow)/0.5)_0_1px,transparent_1px_24px)] bg-[length:100%_8px] bg-bottom bg-repeat-x font-mono text-label tracking-label text-phosphor-low">
           {TAPE.map((h, i) => (
-            <span key={i} className={'w-[72px] pt-2 ' + (h.length === 1 ? 'font-extrabold text-phosphor-soft' : '')}>
+            <span key={i} className={'w-[72px] pt-2 ' + (h.length === 1 ? 'font-bold text-phosphor-soft' : '')}>
               {h}
             </span>
           ))}
         </div>
         <div className="absolute inset-y-0 left-0 w-40 bg-gradient-to-r from-black to-transparent" />
         <div className="absolute inset-y-0 right-0 w-40 bg-gradient-to-l from-black to-transparent" />
-        <div className="absolute left-1/2 top-1.5 -translate-x-1/2 border border-phosphor bg-black px-2.5 py-0.5 font-mono text-[11px] font-extrabold tracking-[0.2em] text-phosphor shadow-[0_0_14px_rgb(var(--glow)/0.4)]">
+        <div className="absolute left-1/2 top-1.5 -translate-x-1/2 border border-phosphor bg-black px-2.5 py-0.5 font-mono text-label font-bold tracking-label text-phosphor shadow-[0_0_14px_rgb(var(--glow)/0.4)]">
           HDG ▼ TRACK
         </div>
       </div>
@@ -52,17 +52,17 @@ export function CockpitLook() {
         <div className="ft-cut-l bg-phosphor/35 p-px">
           <div className="ft-cut-l flex flex-col gap-5 bg-[linear-gradient(160deg,#07130a_0%,#020603_100%)] p-6">
             <div>
-              <p className="font-mono text-2xl font-extrabold tracking-[0.3em] text-white">
+              <p className="font-mono text-2xl font-bold tracking-[0.3em] text-white">
                 RAD<span className="text-phosphor">AR</span>
                 <span className="caret-blink text-phosphor">_</span>
               </p>
-              <p className="mt-1.5 font-mono text-[9px] tracking-[0.4em] text-phosphor/70">JOB INTELLIGENCE ENGINE</p>
+              <p className="mt-1.5 font-mono text-label tracking-label text-phosphor-mid">JOB INTELLIGENCE ENGINE</p>
             </div>
-            <p className="text-[13px] leading-relaxed text-dim">
+            <p className="text-sm leading-relaxed text-dim">
               Watches the careers pages you care about, reads every opening, and drops the ones that fit you into your
               Vault.
             </p>
-            <ul className="space-y-3 font-mono text-[10px] tracking-[0.22em]">
+            <ul className="space-y-3 font-mono text-label tracking-label">
               {SYSTEMS.map(([name, state, seconds, amber]) => {
                 const tone = amber ? 'var(--color-hud-amber)' : 'var(--color-phosphor)';
                 const seg = (c: string) => `repeating-linear-gradient(90deg, ${c} 0 14px, transparent 14px 18px)`;
@@ -113,7 +113,7 @@ export function CockpitLook() {
           </div>
           <p
             className={
-              'absolute bottom-0 left-1/2 -translate-x-1/2 whitespace-nowrap text-[10px] text-hud-amber ' + mono
+              'absolute bottom-0 left-1/2 -translate-x-1/2 whitespace-nowrap text-label text-hud-amber ' + mono
             }
           >
             ◆ {TARGETS.length} TARGETS · <span className="ft-blink">TRACKING</span>
@@ -122,7 +122,7 @@ export function CockpitLook() {
 
         <div className="ft-cut-r bg-phosphor/35 p-px">
           <div className="ft-cut-r flex flex-col gap-4 bg-[linear-gradient(200deg,#07130a_0%,#020603_100%)] p-5 sm:p-6">
-            <p className={'flex justify-between text-[10px] text-dim ' + mono}>
+            <p className={'flex justify-between text-label text-dim ' + mono}>
               <span>COMMAND KEYS</span>
               <span className="text-phosphor">READY</span>
             </p>
@@ -130,8 +130,8 @@ export function CockpitLook() {
               {KEYS.map((k, i) => (
                 <Link key={k.href} href={k.href} className={'ft-key' + (k.href === '/sign-up' ? ' ft-key-amber' : '')}>
                   <span className="ft-key-led" />
-                  <span className="text-[9px] tracking-[0.25em] text-dim">F{i + 1}</span>
-                  <span className="text-[11px] font-bold tracking-[0.16em]">{SHORT[k.label] ?? k.label}</span>
+                  <span className="text-label tracking-label text-dim">F{i + 1}</span>
+                  <span className="text-label font-bold tracking-label">{SHORT[k.label] ?? k.label}</span>
                 </Link>
               ))}
             </nav>
@@ -141,23 +141,23 @@ export function CockpitLook() {
 
       <div className="mx-auto flex max-w-[1280px] items-center px-4 sm:px-6">
         <div aria-hidden="true" className="ft-hazard h-2.5 flex-1 opacity-85" />
-        <span className={'px-4 text-center text-[10px] font-extrabold text-hud-amber sm:text-[11px] ' + mono}>
+        <span className={'px-4 text-center text-label font-bold text-hud-amber ' + mono}>
           YOU PRESS SUBMIT · ALWAYS
         </span>
         <div aria-hidden="true" className="ft-hazard h-2.5 flex-1 opacity-85" />
       </div>
 
       <div className="mt-6 border-t border-phosphor/10">
-        <div className="mx-auto flex max-w-[1280px] flex-col gap-2 px-4 py-4 font-mono text-[10px] tracking-[0.2em] text-dim sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div className="mx-auto flex max-w-[1280px] flex-col gap-2 px-4 py-4 font-mono text-label tracking-label text-dim sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <span>
-            © {new Date().getFullYear()} RADAR <span className="text-phosphor/60">::</span> AI JOB INTELLIGENCE ENGINE
+            © {new Date().getFullYear()} RADAR <span className="text-phosphor-mid">::</span> AI JOB INTELLIGENCE ENGINE
           </span>
           <span className="flex items-center gap-2 text-phosphor">
             <span className="ft-blink size-1.5 rounded-full bg-phosphor shadow-[0_0_8px_var(--color-phosphor)]" />
             ALL SYSTEMS NOMINAL
           </span>
           <span>
-            BUILT ON <span className="text-phosphor/70">NEXT.JS · SUPABASE · CLERK</span>
+            BUILT ON <span className="text-phosphor-mid">NEXT.JS · SUPABASE · CLERK</span>
           </span>
         </div>
       </div>

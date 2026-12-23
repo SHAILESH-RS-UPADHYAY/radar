@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { ACCESS_LINKS, LEGAL_LINKS, SITE_LINKS } from '../links';
 import { FooterChip } from './FooterChip';
 
-// The board, on a 1280×480 grid that scales with the page from 1024px up. The chip is drawn at 4/3 scale
+// The board, on a 1280×480 grid, shown from 1280px up: there it is drawn at 96% and its 12.5-unit labels come out at
+// 12 px. A narrower screen gets the stacked list below, whose text does not shrink. The chip is drawn at 4/3 scale
 // (320px) from (480, 63.33): its body spans x 507..773, y 90..357, and its side leads land on y = 110 + 20k,
 // so the left traces leave from 150..310 and the right ones from 130..330.
 const LEFT = [
@@ -43,7 +44,7 @@ const pads = [
 ];
 const vias = [...LEFT.map((t) => [300, t.y]), ...RIGHT.map((t) => [980, t.y])];
 
-const tag = 'font-mono text-[10px] tracking-[0.35em] text-dim';
+const tag = 'font-mono text-label tracking-label text-dim';
 
 /** Footer look 3: a circuit board. RADAR is a windowed EPROM; signal runs along the traces to every link. */
 export function CircuitLook() {
@@ -56,21 +57,21 @@ export function CircuitLook() {
       <div className="relative mx-auto max-w-[1280px] px-4 pt-10 sm:px-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-md">
-            <p className="font-mono text-[10px] tracking-[0.35em] text-phosphor/75">
+            <p className="font-mono text-label tracking-label text-phosphor-low">
               RADAR_ <span className="text-dim">· JOB INTELLIGENCE ENGINE</span>
             </p>
-            <p className="mt-2 text-[13px] leading-relaxed text-dim">
+            <p className="mt-2 text-sm leading-relaxed text-dim">
               Watches the careers pages you care about, reads every opening, and drops the ones that fit you into your
               Vault.
             </p>
           </div>
-          <p className="flex items-center gap-2.5 font-mono text-[11px] font-bold tracking-[0.3em] text-phosphor">
+          <p className="flex items-center gap-2.5 font-mono text-label font-bold tracking-label text-phosphor">
             <span className="ft-blink size-2 rounded-full bg-phosphor shadow-[0_0_10px_var(--color-phosphor)]" />
             ALL SYSTEMS NOMINAL
           </p>
         </div>
 
-        <svg viewBox="0 0 1280 480" className="mt-2 hidden h-auto w-full lg:block">
+        <svg viewBox="0 0 1280 480" className="mt-2 hidden h-auto w-full xl:block">
           {[...LEFT, ...RIGHT].map((t) => (
             <path key={t.d} className="ft-trace" d={t.d} />
           ))}
@@ -97,9 +98,9 @@ export function CircuitLook() {
 
           <g
             style={{ fontFamily: 'var(--font-jetbrains), monospace' }}
-            fontSize="10"
-            letterSpacing="3.5"
-            fill="#7b9481"
+            fontSize="12.5"
+            letterSpacing="0.75"
+            fill="var(--color-dim)"
           >
             <text x="98" y="62">
               {'// SITEMAP · BUS A'}
@@ -110,13 +111,13 @@ export function CircuitLook() {
             <text x="992" y="304">
               {'// LEGAL · BUS C'}
             </text>
-            <text x="470" y="84" letterSpacing="2" fill="rgba(220,255,227,0.45)">
+            <text x="466" y="84">
               U1
             </text>
-            <text x="98" y="440" letterSpacing="2" fill="rgba(220,255,227,0.42)">
+            <text x="98" y="438">
               RADAR-01 · JOB INTELLIGENCE ENGINE
             </text>
-            <text x="98" y="456" letterSpacing="2" fill="rgba(220,255,227,0.28)">
+            <text x="98" y="457">
               MADE TO FIND YOU WORK
             </text>
           </g>
@@ -136,7 +137,7 @@ export function CircuitLook() {
           <FooterChip p="cd" className="ft-chip" x={480} y={63.33} width={320} height={320} />
         </svg>
 
-        <div className="py-8 lg:hidden">
+        <div className="py-8 xl:hidden">
           <FooterChip p="cm" className="ft-chip mx-auto block h-auto w-64 max-w-full" />
           <div className="mt-10 grid gap-8 sm:grid-cols-3">
             {GROUPS.map((g) => (
@@ -147,10 +148,10 @@ export function CircuitLook() {
                     <li key={l.href}>
                       <Link
                         href={l.href}
-                        className="group flex h-[34px] items-center justify-between border border-phosphor/35 bg-[rgb(0_10_4/0.85)] px-3 font-mono text-xs font-bold tracking-[0.2em] text-phosphor transition-colors hover:bg-phosphor hover:text-black"
+                        className="group flex h-[34px] items-center justify-between border border-phosphor/35 bg-[rgb(0_10_4/0.85)] px-3 font-mono text-xs font-bold tracking-label text-phosphor transition-colors hover:bg-phosphor hover:text-black"
                       >
                         {l.label}
-                        <span className="text-[9px] font-normal tracking-[0.1em] text-dim group-hover:text-black">
+                        <span className="text-label font-normal tracking-label text-dim group-hover:text-black">
                           {'0x' + g.bus + (i + 1)}
                         </span>
                       </Link>
@@ -164,15 +165,15 @@ export function CircuitLook() {
       </div>
 
       <div className="relative border-t border-phosphor/15 bg-black/85">
-        <div className="mx-auto flex max-w-[1280px] flex-col gap-2 px-4 py-4 font-mono text-[10px] tracking-[0.2em] text-dim sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div className="mx-auto flex max-w-[1280px] flex-col gap-2 px-4 py-4 font-mono text-label tracking-label text-dim sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <span>
-            © {new Date().getFullYear()} RADAR <span className="text-phosphor/60">::</span> AI JOB INTELLIGENCE ENGINE
+            © {new Date().getFullYear()} RADAR <span className="text-phosphor-mid">::</span> AI JOB INTELLIGENCE ENGINE
           </span>
           <span>
             SIGNAL <span className="text-phosphor">FLOWING</span> · YOU PRESS SUBMIT
           </span>
           <span>
-            BUILT ON <span className="text-phosphor/70">NEXT.JS · SUPABASE · CLERK</span>
+            BUILT ON <span className="text-phosphor-mid">NEXT.JS · SUPABASE · CLERK</span>
           </span>
         </div>
       </div>

@@ -42,7 +42,7 @@ export function JobTitle({
       {SALES.test(title) && (
         <span
           title="A sales-track role: quota, deals or account work more than building"
-          className="ml-2 inline-block border border-hud-amber/50 px-1.5 align-middle font-mono text-[9px] tracking-[0.2em] text-hud-amber"
+          className="ml-2 inline-block border border-hud-amber/50 px-1.5 align-middle font-mono text-label tracking-label text-hud-amber"
         >
           SALES TRACK
         </span>
@@ -50,7 +50,7 @@ export function JobTitle({
       {login && (
         <span
           title="This site wants an account before you can apply: RADAR never signs up for you, so it stays out of GHOST"
-          className="ml-2 inline-block border border-dim/50 px-1.5 align-middle font-mono text-[9px] tracking-[0.2em] text-dim"
+          className="ml-2 inline-block border border-dim/50 px-1.5 align-middle font-mono text-label tracking-label text-dim"
         >
           LOGIN NEEDED
         </span>
@@ -64,14 +64,14 @@ export function BriefingButton({ onOpen }: { onOpen: () => void }) {
     <button
       type="button"
       onClick={onOpen}
-      className="mt-4 font-mono text-[10px] font-bold tracking-[0.25em] text-phosphor/80 transition-colors relative hover:text-phosphor after:absolute after:-inset-3 after:content-['']"
+      className="mt-4 font-mono text-label font-bold tracking-label text-phosphor-low transition-colors relative hover:text-phosphor after:absolute after:-inset-3 after:content-['']"
     >
       [&gt;_] OPEN BRIEFING
     </button>
   );
 }
 
-const base = 'border px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.15em]';
+const base = 'border px-2 py-0.5 font-mono text-label uppercase tracking-label';
 
 export function SkillChips({
   matching,
@@ -93,7 +93,7 @@ export function SkillChips({
         </span>
       ))}
       {missing.slice(0, maxMissing).map((s) => (
-        <span key={'x-' + s} className={base + ' border-hud-red/30 bg-hud-red/[0.06] text-hud-red/90'}>
+        <span key={'x-' + s} className={base + ' border-hud-red/30 bg-hud-red/[0.06] text-hud-red'}>
           - {s}
         </span>
       ))}
@@ -102,7 +102,7 @@ export function SkillChips({
 }
 
 /** Big match percentage with a glowing bar, coloured by strength. */
-const FACT = 'inline-flex max-w-full items-center gap-1.5 border px-2 py-0.5 font-mono text-[10px] tracking-[0.12em]';
+const FACT = 'inline-flex max-w-full items-center gap-1.5 border px-2 py-0.5 font-mono text-label tracking-label';
 
 /**
  * A job's facts, each in its own colour so none melts into the green: where (cyan), pay (amber), experience (violet),
@@ -139,7 +139,7 @@ export function JobFacts({
         ? 'border-phosphor/60 text-phosphor'
         : days > 30
           ? 'border-hud-red/60 text-hud-red'
-          : 'border-white/30 text-white/80',
+          : 'border-white/30 text-ink-soft',
     ],
     ['SRC', sourceLabel(job), 'border-hud-rose/50 text-hud-pink'],
   ];
@@ -149,7 +149,7 @@ export function JobFacts({
         .filter(([, v]) => v)
         .map(([k, v, tone]) => (
           <span key={k} className={FACT + ' ' + tone}>
-            <span className="opacity-60">{k}</span>
+            <span className="ink-quiet">{k}</span>
             <span className="truncate">{v}</span>
           </span>
         ))}
@@ -162,10 +162,10 @@ export function ScoreMeter({ score }: { score: number }) {
   return (
     <div className="font-mono">
       <div className="flex items-baseline justify-between gap-3">
-        <span className="text-[10px] tracking-[0.3em] text-dim">MATCH</span>
+        <span className="text-label tracking-label text-dim">MATCH</span>
         <span
           data-score={scoreBand(score)}
-          className="text-3xl font-extrabold leading-none"
+          className="text-3xl font-bold leading-none"
           style={{ color, textShadow: `0 0 16px ${color}55` }}
         >
           {score}

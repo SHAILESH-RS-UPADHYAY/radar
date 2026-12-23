@@ -90,7 +90,7 @@ export function EngineFlow() {
           label="ENGINE://LIVE"
           status={`STAGE ${active + 1}/${FLOW.length}`}
           tone="ok"
-          bodyClassName="p-5 sm:p-6"
+          bodyClassName="px-inset py-5 sm:py-6"
         >
           <ol className="relative">
             <span className="absolute bottom-4 left-[19px] top-4 w-px bg-phosphor/15" aria-hidden="true" />
@@ -110,7 +110,7 @@ export function EngineFlow() {
                   <motion.span
                     animate={{ scale: on ? 1.12 : 1 }}
                     className={
-                      'relative z-10 flex h-10 w-10 shrink-0 items-center justify-center border font-mono text-[10px] font-bold tracking-widest transition-colors duration-300 ' +
+                      'relative z-10 flex h-10 w-10 shrink-0 items-center justify-center border font-mono text-label font-bold tracking-label transition-colors duration-300 ' +
                       (on
                         ? 'border-phosphor bg-phosphor text-black shadow-[0_0_18px_rgb(var(--glow)/0.6)]'
                         : done
@@ -132,13 +132,13 @@ export function EngineFlow() {
                   <span className="min-w-0">
                     <span
                       className={
-                        'block font-mono text-sm font-bold tracking-[0.15em] transition-colors ' +
-                        (on ? 'text-white' : done ? 'text-phosphor/80' : 'text-dim')
+                        'block font-mono text-sm font-bold tracking-label transition-colors ' +
+                        (on ? 'text-white' : done ? 'text-phosphor-low' : 'text-dim')
                       }
                     >
                       {f.title.toUpperCase()}
                     </span>
-                    <span className="block truncate text-[11px] text-dim">{f.where}</span>
+                    <span className="block truncate text-label text-dim">{f.where}</span>
                   </span>
                 </li>
               );
@@ -165,11 +165,11 @@ export function EngineFlow() {
               label={`STAGE ${String(i + 1).padStart(2, '0')} · ${f.code}`}
               status={f.where.split(' · ')[0].toUpperCase()}
               tone={i === active ? 'ok' : 'idle'}
-              bodyClassName="p-6"
+              bodyClassName="px-inset py-6"
             >
-              <h3 className="font-mono text-2xl font-extrabold tracking-tight text-white">{f.title}</h3>
+              <h3 className="font-mono text-2xl font-bold tracking-tight text-white">{f.title}</h3>
               <p className="mt-3 text-sm leading-relaxed text-dim">{f.body}</p>
-              <div className="mt-5 border border-phosphor/15 bg-black/60 p-4 font-mono text-[11.5px] leading-6">
+              <div className="mt-5 border border-phosphor/15 bg-black/60 p-4 font-mono text-label leading-6">
                 {f.log.map((line, j) => (
                   <motion.p
                     key={line}
@@ -177,7 +177,7 @@ export function EngineFlow() {
                     whileInView={{ opacity: 1, x: 0 }}
                     viewport={{ once: true }}
                     transition={{ delay: 0.25 + j * 0.25, duration: 0.4 }}
-                    className="truncate text-phosphor/85"
+                    className="truncate text-phosphor-low"
                   >
                     <span className="text-dim">$ </span>
                     {line}

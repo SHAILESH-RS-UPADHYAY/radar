@@ -11,8 +11,8 @@
   --color-void: #f3f8f3;
   --color-black: #ffffff;
   --color-white: #04140a;
-  --color-phosphor: #007a33;
-  --color-phosphor-hi: #00953f;
+  --color-phosphor: #067230;
+  --color-phosphor-hi: #08883a;
   --color-phosphor-low: #00652a;
   --color-phosphor-soft: #0b5a2b;
   --color-phosphor-mid: #2c6b43;
@@ -21,13 +21,13 @@
   --color-phosphor-dull: #54846a;
   --color-phosphor-mute: #c3d6c8;
   --color-ink: #10301b;
-  --color-dim: #56705f;
-  --color-hud-cyan: #0e7490;
-  --color-hud-amber: #9a5b00;
+  --color-dim: #4f6858;
+  --color-hud-cyan: #006b87;
+  --color-hud-amber: #8e5402;
   --color-hud-red: #b91c1c;
   --color-hud-violet: #6d28d9;
-  --color-hud-pink: #be185d;
-  --color-hud-rose: #be123c;
+  --color-hud-pink: #ba0f59;
+  --color-hud-rose: #bd0f3b;
   --glow: 0 122 51;
   color-scheme: light;
 }
@@ -50,13 +50,13 @@
   --color-phosphor-dull: #7a6f60;
   --color-phosphor-mute: #bdb199;
   --color-ink: #26221c;
-  --color-dim: #6c6254;
+  --color-dim: #5c5244;
   --color-hud-cyan: #1f4e79;
-  --color-hud-amber: #8a5a00;
-  --color-hud-red: #b3261e;
+  --color-hud-amber: #744b01;
+  --color-hud-red: #a71511;
   --color-hud-violet: #5b3a7a;
-  --color-hud-pink: #9c2f52;
-  --color-hud-rose: #b3261e;
+  --color-hud-pink: #972a4e;
+  --color-hud-rose: #a71511;
   --glow: 29 26 21;
   --look-body: var(--font-newsreader), Georgia, serif;
   --look-mono: var(--font-newsreader), Georgia, serif;
@@ -71,23 +71,23 @@
   --color-void: #fff4f7;
   --color-black: #ffffff;
   --color-white: #3d1f33;
-  --color-phosphor: #c2336d;
-  --color-phosphor-hi: #d94a84;
+  --color-phosphor: #b42462;
+  --color-phosphor-hi: #cd3f7a;
   --color-phosphor-low: #a8265b;
   --color-phosphor-soft: #8a2c55;
-  --color-phosphor-mid: #96647f;
+  --color-phosphor-mid: #83526d;
   --color-phosphor-deep: #f6cfe0;
   --color-phosphor-dark: #fde6ef;
   --color-phosphor-dull: #b68aa2;
   --color-phosphor-mute: #ecd3df;
   --color-ink: #4a2a3f;
-  --color-dim: #8f6f85;
-  --color-hud-cyan: #4f63c9;
-  --color-hud-amber: #b86a12;
-  --color-hud-red: #d23b52;
-  --color-hud-violet: #8250df;
-  --color-hud-pink: #c2336d;
-  --color-hud-rose: #d23b52;
+  --color-dim: #76586e;
+  --color-hud-cyan: #4658bd;
+  --color-hud-amber: #915001;
+  --color-hud-red: #ba1f3e;
+  --color-hud-violet: #7440ce;
+  --color-hud-pink: #b42462;
+  --color-hud-rose: #ba1f3e;
   --glow: 214 69 127;
   --look-body: var(--font-quicksand), system-ui, sans-serif;
   --look-mono: var(--font-quicksand), system-ui, sans-serif;
@@ -96,7 +96,7 @@
   --look-card-bg: rgb(255 255 255 / 0.82);
   --look-card-border: #f6cfe0;
   --look-card-shadow: 0 14px 34px -16px rgb(194 51 109 / 0.35), 0 2px 6px rgb(194 51 109 / 0.06);
-  --look-solid: linear-gradient(135deg, #f0629d, #c2336d);
+  --look-solid: linear-gradient(135deg, #cb407e, #c2336d);
   color-scheme: light;
 }
 [data-look='atelier'] {
@@ -113,13 +113,13 @@
   --color-phosphor-dull: #7d6f52;
   --color-phosphor-mute: #40382a;
   --color-ink: #ece4d2;
-  --color-dim: #8f8672;
+  --color-dim: #9b927e;
   --color-hud-cyan: #9fbdb6;
   --color-hud-amber: #e0a84e;
-  --color-hud-red: #cf7a66;
+  --color-hud-red: #d27c68;
   --color-hud-violet: #bda6cc;
   --color-hud-pink: #d9a5a0;
-  --color-hud-rose: #cf7a66;
+  --color-hud-rose: #d27c68;
   --glow: 212 175 106;
   --look-body: var(--font-jost), system-ui, sans-serif;
   --look-mono: var(--font-jost), system-ui, sans-serif;
@@ -143,13 +143,13 @@
   --color-phosphor-dull: #7ea6d6;
   --color-phosphor-mute: #2a4f8c;
   --color-ink: #dcecff;
-  --color-dim: #8fb3df;
+  --color-dim: #9bc0ec;
   --color-hud-cyan: #7fe3ff;
   --color-hud-amber: #ffd166;
-  --color-hud-red: #ff9b9b;
+  --color-hud-red: #fea5a5;
   --color-hud-violet: #cfc0ff;
   --color-hud-pink: #ffb8d2;
-  --color-hud-rose: #ff9b9b;
+  --color-hud-rose: #fea5a5;
   --glow: 213 233 255;
   --look-body: var(--font-inter), system-ui, sans-serif;
   --look-mono: var(--font-jetbrains), monospace;
@@ -174,13 +174,13 @@
   --color-phosphor-dull: #8c75b8;
   --color-phosphor-mute: #44306f;
   --color-ink: #f3e9ff;
-  --color-dim: #a08cc6;
+  --color-dim: #a692cc;
   --color-hud-cyan: #3cf0ff;
   --color-hud-amber: #ff9f1c;
-  --color-hud-red: #ff4d6d;
-  --color-hud-violet: #b47cff;
+  --color-hud-red: #fe6b7f;
+  --color-hud-violet: #b682fd;
   --color-hud-pink: #ff5fc8;
-  --color-hud-rose: #ff4d6d;
+  --color-hud-rose: #fe6b7f;
   --glow: 255 225 77;
   --look-body: var(--font-pixelify), monospace;
   --look-mono: var(--font-pixelify), monospace;
@@ -195,23 +195,23 @@
   --color-void: #e9edf7;
   --color-black: #f4f6fc;
   --color-white: #20243f;
-  --color-phosphor: #5350d6;
-  --color-phosphor-hi: #6a67e6;
+  --color-phosphor: #4d49ce;
+  --color-phosphor-hi: #6460df;
   --color-phosphor-low: #4340bd;
   --color-phosphor-soft: #3a38a3;
-  --color-phosphor-mid: #7378a2;
+  --color-phosphor-mid: #565a82;
   --color-phosphor-deep: #d4d9ea;
   --color-phosphor-dark: #dfe3f1;
   --color-phosphor-dull: #9398bb;
   --color-phosphor-mute: #cfd4e6;
   --color-ink: #2b2f4a;
-  --color-dim: #7e83a4;
-  --color-hud-cyan: #1f8fb0;
-  --color-hud-amber: #c9731a;
-  --color-hud-red: #d93f45;
-  --color-hud-violet: #8442c2;
-  --color-hud-pink: #cf3f86;
-  --color-hud-rose: #d93f45;
+  --color-dim: #575b7a;
+  --color-hud-cyan: #03657f;
+  --color-hud-amber: #8d4b00;
+  --color-hud-red: #b30f25;
+  --color-hud-violet: #7c39b9;
+  --color-hud-pink: #ab1668;
+  --color-hud-rose: #b30f25;
   --glow: 83 80 214;
   --look-body: var(--font-baloo), system-ui, sans-serif;
   --look-mono: var(--font-baloo), system-ui, sans-serif;
@@ -221,7 +221,7 @@
   --look-card-border: transparent;
   --look-card-shadow:
     9px 9px 22px rgb(163 170 200 / 0.6), -9px -9px 22px rgb(255 255 255 / 0.95), inset 0 1px 0 rgb(255 255 255 / 0.9);
-  --look-solid: linear-gradient(180deg, #6f6cf0, #5350d6);
+  --look-solid: linear-gradient(180deg, #645fe2, #5350d6);
   color-scheme: light;
 }
 
@@ -229,23 +229,23 @@
   --color-void: #faf6f2;
   --color-black: #ffffff;
   --color-white: #1b1512;
-  --color-phosphor: #d6002a;
-  --color-phosphor-hi: #f0193f;
+  --color-phosphor: #bf0024;
+  --color-phosphor-hi: #ea073a;
   --color-phosphor-low: #b00022;
   --color-phosphor-soft: #7a1024;
-  --color-phosphor-mid: #7c6f68;
+  --color-phosphor-mid: #685b55;
   --color-phosphor-deep: #e9ddd3;
   --color-phosphor-dark: #f3ebe4;
   --color-phosphor-dull: #a2948b;
   --color-phosphor-mute: #ddd0c5;
   --color-ink: #2b2420;
-  --color-dim: #7a6d65;
-  --color-hud-cyan: #0f6e8c;
-  --color-hud-amber: #a8650a;
-  --color-hud-red: #d6002a;
+  --color-dim: #695c55;
+  --color-hud-cyan: #036683;
+  --color-hud-amber: #8a5000;
+  --color-hud-red: #bf0024;
   --color-hud-violet: #6b3fa0;
-  --color-hud-pink: #c2256c;
-  --color-hud-rose: #d6002a;
+  --color-hud-pink: #b51262;
+  --color-hud-rose: #bf0024;
   --glow: 214 0 42;
   --look-body: var(--font-dmsans), system-ui, sans-serif;
   --look-mono: var(--font-dmsans), system-ui, sans-serif;
@@ -260,23 +260,23 @@
   --color-void: #f4eedd;
   --color-black: #fbf7ea;
   --color-white: #2a3324;
-  --color-phosphor: #4f6f43;
-  --color-phosphor-hi: #64875a;
+  --color-phosphor: #46663a;
+  --color-phosphor-hi: #587a4e;
   --color-phosphor-low: #3f5a35;
   --color-phosphor-soft: #35492d;
-  --color-phosphor-mid: #7b7a5e;
+  --color-phosphor-mid: #615f44;
   --color-phosphor-deep: #d8cfb2;
   --color-phosphor-dark: #ebe3cb;
   --color-phosphor-dull: #9a9777;
   --color-phosphor-mute: #cfc6a8;
   --color-ink: #34402c;
-  --color-dim: #77765c;
-  --color-hud-cyan: #3d6f78;
-  --color-hud-amber: #a86a1c;
-  --color-hud-red: #b4503c;
-  --color-hud-violet: #7a5a86;
-  --color-hud-pink: #b0607a;
-  --color-hud-rose: #b4503c;
+  --color-dim: #605f46;
+  --color-hud-cyan: #33656e;
+  --color-hud-amber: #885100;
+  --color-hud-red: #9f3d29;
+  --color-hud-violet: #72527d;
+  --color-hud-pink: #91445e;
+  --color-hud-rose: #9f3d29;
   --glow: 79 111 67;
   --look-body: var(--font-lora), Georgia, serif;
   --look-mono: var(--font-lora), Georgia, serif;
@@ -291,23 +291,23 @@
   --color-void: #d9f0ff;
   --color-black: #ffffff;
   --color-white: #14324a;
-  --color-phosphor: #1f8a4c;
-  --color-phosphor-hi: #2aa55d;
-  --color-phosphor-low: #18723e;
+  --color-phosphor: #016b36;
+  --color-phosphor-hi: #068847;
+  --color-phosphor-low: #096a37;
   --color-phosphor-soft: #145c33;
-  --color-phosphor-mid: #55788d;
+  --color-phosphor-mid: #3e6074;
   --color-phosphor-deep: #c4e2f2;
   --color-phosphor-dark: #e4f4fb;
   --color-phosphor-dull: #7fa0b2;
   --color-phosphor-mute: #c3dcea;
   --color-ink: #1d3f58;
-  --color-dim: #5f8198;
-  --color-hud-cyan: #1576a8;
-  --color-hud-amber: #b9770e;
-  --color-hud-red: #d2503f;
-  --color-hud-violet: #7a55c4;
-  --color-hud-pink: #c94f8a;
-  --color-hud-rose: #d2503f;
+  --color-dim: #406077;
+  --color-hud-cyan: #01628e;
+  --color-hud-amber: #825100;
+  --color-hud-red: #ab291c;
+  --color-hud-violet: #6b45b3;
+  --color-hud-pink: #a32a69;
+  --color-hud-rose: #ab291c;
   --glow: 31 138 76;
   --look-body: var(--font-nunito), system-ui, sans-serif;
   --look-mono: var(--font-nunito), system-ui, sans-serif;
@@ -317,7 +317,7 @@
   --look-card-border: rgb(255 255 255 / 0.9);
   --look-card-shadow: 0 16px 34px -18px rgb(30 90 130 / 0.45);
   --look-card-blur: blur(6px);
-  --look-solid: linear-gradient(180deg, #35b869, #1f8a4c);
+  --look-solid: linear-gradient(180deg, #088846, #1b874a);
   color-scheme: light;
 }
 [data-look='neoncity'] {
@@ -326,7 +326,7 @@
   --color-white: #ffffff;
   --color-phosphor: #ff3fd0;
   --color-phosphor-hi: #ff7ae0;
-  --color-phosphor-low: #e01bb4;
+  --color-phosphor-low: #f235c4;
   --color-phosphor-soft: #ffc2f1;
   --color-phosphor-mid: #a58fd8;
   --color-phosphor-deep: #3a2470;
@@ -367,11 +367,11 @@
   --color-ink: #1a1a1a;
   --color-dim: #5c5c5c;
   --color-hud-cyan: #0b5cad;
-  --color-hud-amber: #a15c00;
-  --color-hud-red: #d90429;
+  --color-hud-amber: #8f5100;
+  --color-hud-red: #c20223;
   --color-hud-violet: #5a2ca0;
-  --color-hud-pink: #c2185b;
-  --color-hud-rose: #d90429;
+  --color-hud-pink: #bc0b56;
+  --color-hud-rose: #c20223;
   --glow: 17 17 17;
   --look-body: var(--font-comic), 'Comic Sans MS', sans-serif;
   --look-mono: var(--font-comic), 'Comic Sans MS', sans-serif;
@@ -397,7 +397,7 @@
   --color-phosphor-dull: #807fb5;
   --color-phosphor-mute: #3a3f7a;
   --color-ink: #e9e6ff;
-  --color-dim: #9896c6;
+  --color-dim: #9b99c9;
   --color-hud-cyan: #8fd8ff;
   --color-hud-amber: #ffd27d;
   --color-hud-red: #ff8a9a;
@@ -423,13 +423,13 @@
   --color-phosphor-hi: #ffe0b0;
   --color-phosphor-low: #f0b565;
   --color-phosphor-soft: #ffe9c9;
-  --color-phosphor-mid: #b7a3c9;
+  --color-phosphor-mid: #bca8ce;
   --color-phosphor-deep: #4a3a63;
   --color-phosphor-dark: #352948;
   --color-phosphor-dull: #8c7aa3;
   --color-phosphor-mute: #4d3e66;
   --color-ink: #efe3f7;
-  --color-dim: #a593b8;
+  --color-dim: #baa8ce;
   --color-hud-cyan: #9ad7d4;
   --color-hud-amber: #ffcf8a;
   --color-hud-red: #f29aa2;
@@ -454,19 +454,19 @@
   --color-phosphor-hi: #333333;
   --color-phosphor-low: #000000;
   --color-phosphor-soft: #1f1f1f;
-  --color-phosphor-mid: #6b6b6b;
+  --color-phosphor-mid: #5f5f5f;
   --color-phosphor-deep: #e5e5e5;
   --color-phosphor-dark: #f5f5f5;
   --color-phosphor-dull: #8f8f8f;
   --color-phosphor-mute: #dcdcdc;
   --color-ink: #171717;
-  --color-dim: #6b6b6b;
+  --color-dim: #5f5f5f;
   --color-hud-cyan: #0057b8;
-  --color-hud-amber: #9a5b00;
-  --color-hud-red: #c8102e;
+  --color-hud-amber: #8b5204;
+  --color-hud-red: #bf072a;
   --color-hud-violet: #5b3cc4;
-  --color-hud-pink: #b4236b;
-  --color-hud-rose: #c8102e;
+  --color-hud-pink: #b12069;
+  --color-hud-rose: #bf072a;
   --glow: 10 10 10;
   --look-body: var(--font-inter), system-ui, sans-serif;
   --look-mono: var(--font-inter), system-ui, sans-serif;
@@ -481,23 +481,23 @@
   --color-void: #f6f8fc;
   --color-black: #ffffff;
   --color-white: #0b1f3a;
-  --color-phosphor: #1a5fe0;
-  --color-phosphor-hi: #3b7bf0;
+  --color-phosphor: #1359d9;
+  --color-phosphor-hi: #3170e4;
   --color-phosphor-low: #134bb8;
   --color-phosphor-soft: #0f3c94;
-  --color-phosphor-mid: #5b6b82;
+  --color-phosphor-mid: #53637a;
   --color-phosphor-deep: #dbe3f0;
   --color-phosphor-dark: #edf2fa;
   --color-phosphor-dull: #8492a8;
   --color-phosphor-mute: #d5deec;
   --color-ink: #1c2b44;
-  --color-dim: #5b6b82;
-  --color-hud-cyan: #0b7fa8;
-  --color-hud-amber: #a86200;
-  --color-hud-red: #d43a3a;
-  --color-hud-violet: #6a4fd8;
-  --color-hud-pink: #c2327a;
-  --color-hud-rose: #d43a3a;
+  --color-dim: #53637a;
+  --color-hud-cyan: #006a8e;
+  --color-hud-amber: #915300;
+  --color-hud-red: #bd2026;
+  --color-hud-violet: #6549d2;
+  --color-hud-pink: #b4226e;
+  --color-hud-rose: #bd2026;
   --glow: 26 95 224;
   --look-body: var(--font-dmsans), system-ui, sans-serif;
   --look-mono: var(--font-dmsans), system-ui, sans-serif;
@@ -514,18 +514,18 @@
   --color-black: #fffefb;
   --color-white: #10233f;
   --color-phosphor: #0f6b4f;
-  --color-phosphor-hi: #16876a;
+  --color-phosphor-hi: #128568;
   --color-phosphor-low: #0b5640;
   --color-phosphor-soft: #0a4433;
-  --color-phosphor-mid: #6f6a5e;
+  --color-phosphor-mid: #676256;
   --color-phosphor-deep: #e4dfd2;
   --color-phosphor-dark: #f1eee5;
   --color-phosphor-dull: #958f80;
   --color-phosphor-mute: #dcd6c7;
   --color-ink: #1a2d48;
-  --color-dim: #6f6a5e;
+  --color-dim: #676256;
   --color-hud-cyan: #1d5f8a;
-  --color-hud-amber: #93601a;
+  --color-hud-amber: #8a570d;
   --color-hud-red: #a8402f;
   --color-hud-violet: #5c4a8f;
   --color-hud-pink: #9b3d63;
@@ -545,23 +545,23 @@
   --color-void: #fff1f4;
   --color-black: #fffafb;
   --color-white: #4a2b35;
-  --color-phosphor: #ef5d8a;
-  --color-phosphor-hi: #f77ea2;
-  --color-phosphor-low: #d9406f;
-  --color-phosphor-soft: #b83361;
-  --color-phosphor-mid: #a47f8a;
+  --color-phosphor: #b32259;
+  --color-phosphor-hi: #be4b71;
+  --color-phosphor-low: #b71a54;
+  --color-phosphor-soft: #af2a5a;
+  --color-phosphor-mid: #795661;
   --color-phosphor-deep: #fbd3df;
   --color-phosphor-dark: #ffe6ed;
   --color-phosphor-dull: #c9a2ae;
   --color-phosphor-mute: #f6cad7;
   --color-ink: #5a3441;
-  --color-dim: #9a7480;
-  --color-hud-cyan: #3f9fb8;
-  --color-hud-amber: #d98a1f;
-  --color-hud-red: #e0475f;
-  --color-hud-violet: #9b6fd6;
-  --color-hud-pink: #ef5d8a;
-  --color-hud-rose: #e0475f;
+  --color-dim: #795561;
+  --color-hud-cyan: #01687d;
+  --color-hud-amber: #8a5300;
+  --color-hud-red: #b91b40;
+  --color-hud-violet: #7548ac;
+  --color-hud-pink: #b32259;
+  --color-hud-rose: #b91b40;
   --glow: 239 93 138;
   --look-body: var(--font-fredoka), system-ui, sans-serif;
   --look-mono: var(--font-fredoka), system-ui, sans-serif;
@@ -570,30 +570,30 @@
   --look-card-bg: #fffafb;
   --look-card-border: #fbd3df;
   --look-card-shadow: 0 3px 0 #f6c3d2, 0 16px 30px -16px rgb(239 93 138 / 0.45);
-  --look-solid: linear-gradient(180deg, #f87fa5, #ef5d8a);
+  --look-solid: linear-gradient(180deg, #be4b72, #cc3c6d);
   color-scheme: light;
 }
 [data-look='sticker'] {
   --color-void: #eee9ff;
   --color-black: #ffffff;
   --color-white: #24203a;
-  --color-phosphor: #6b4eff;
-  --color-phosphor-hi: #8a73ff;
+  --color-phosphor: #5a34e7;
+  --color-phosphor-hi: #785ee8;
   --color-phosphor-low: #5538e6;
   --color-phosphor-soft: #4228c4;
-  --color-phosphor-mid: #7d76a3;
+  --color-phosphor-mid: #5c5580;
   --color-phosphor-deep: #d9d1ff;
   --color-phosphor-dark: #f1edff;
   --color-phosphor-dull: #a59ec9;
   --color-phosphor-mute: #d4ccf5;
   --color-ink: #2e2950;
-  --color-dim: #6e6896;
-  --color-hud-cyan: #0f8fb5;
-  --color-hud-amber: #e08a00;
-  --color-hud-red: #ec3d5c;
-  --color-hud-violet: #6b4eff;
-  --color-hud-pink: #e0449a;
-  --color-hud-rose: #ec3d5c;
+  --color-dim: #5b5582;
+  --color-hud-cyan: #04637e;
+  --color-hud-amber: #824f03;
+  --color-hud-red: #b20237;
+  --color-hud-violet: #5a34e7;
+  --color-hud-pink: #ac026f;
+  --color-hud-rose: #b20237;
   --glow: 107 78 255;
   --look-body: var(--font-patrick), system-ui, sans-serif;
   --look-mono: var(--font-patrick), system-ui, sans-serif;
@@ -609,23 +609,23 @@
   --color-void: #eef0e2;
   --color-black: #fbfbf3;
   --color-white: #28331f;
-  --color-phosphor: #5b7f3a;
-  --color-phosphor-hi: #729a4b;
-  --color-phosphor-low: #4a6b2e;
+  --color-phosphor: #466823;
+  --color-phosphor-hi: #587e2f;
+  --color-phosphor-low: #46672a;
   --color-phosphor-soft: #3b5524;
-  --color-phosphor-mid: #7e8268;
+  --color-phosphor-mid: #5c6047;
   --color-phosphor-deep: #d6dcbf;
   --color-phosphor-dark: #e8ecd6;
   --color-phosphor-dull: #a1a689;
   --color-phosphor-mute: #ccd2b3;
   --color-ink: #33402a;
-  --color-dim: #71765c;
-  --color-hud-cyan: #3c7a7a;
-  --color-hud-amber: #b0761f;
-  --color-hud-red: #b9533f;
-  --color-hud-violet: #7c6496;
-  --color-hud-pink: #b45f7f;
-  --color-hud-rose: #b9533f;
+  --color-dim: #5c6148;
+  --color-hud-cyan: #286767;
+  --color-hud-amber: #845402;
+  --color-hud-red: #a03c29;
+  --color-hud-violet: #6b5485;
+  --color-hud-pink: #944262;
+  --color-hud-rose: #a03c29;
   --glow: 91 127 58;
   --look-body: var(--font-mplus), system-ui, sans-serif;
   --look-mono: var(--font-mplus), system-ui, sans-serif;
@@ -640,23 +640,23 @@
   --color-void: #dff7ff;
   --color-black: #ffffff;
   --color-white: #0d2f4a;
-  --color-phosphor: #ff4f9a;
-  --color-phosphor-hi: #ff78b4;
-  --color-phosphor-low: #e8347f;
-  --color-phosphor-soft: #c4206a;
-  --color-phosphor-mid: #5d8aa6;
+  --color-phosphor: #b50763;
+  --color-phosphor-hi: #c74483;
+  --color-phosphor-low: #b6025c;
+  --color-phosphor-soft: #b5045e;
+  --color-phosphor-mid: #35617b;
   --color-phosphor-deep: #bfeaf8;
   --color-phosphor-dark: #e6f9ff;
   --color-phosphor-dull: #86b4cc;
   --color-phosphor-mute: #bce4f2;
   --color-ink: #163b58;
-  --color-dim: #5a85a0;
-  --color-hud-cyan: #00a8d6;
-  --color-hud-amber: #e89a00;
-  --color-hud-red: #ff4f6e;
-  --color-hud-violet: #7b5cff;
-  --color-hud-pink: #ff4f9a;
-  --color-hud-rose: #ff4f6e;
+  --color-dim: #36617a;
+  --color-hud-cyan: #016481;
+  --color-hud-amber: #815300;
+  --color-hud-red: #b8013d;
+  --color-hud-violet: #6139dd;
+  --color-hud-pink: #b50763;
+  --color-hud-rose: #b8013d;
   --glow: 255 79 154;
   --look-body: var(--font-fredoka), system-ui, sans-serif;
   --look-mono: var(--font-fredoka), system-ui, sans-serif;
@@ -665,7 +665,7 @@
   --look-card-bg: linear-gradient(170deg, #ffffff 0%, #f1fbff 100%);
   --look-card-border: #bfeaf8;
   --look-card-shadow: inset 0 2px 0 #fff, 0 14px 28px -16px rgb(0 120 170 / 0.45);
-  --look-solid: linear-gradient(180deg, #ff86bf 0%, #ff4f9a 55%, #ec2f83 100%);
+  --look-solid: linear-gradient(180deg, #bf4c85 0%, #db277c 55%, #df1d78 100%);
   color-scheme: light;
 }
 
@@ -703,6 +703,7 @@
   --look-card-style: initial;
   --look-card-width: initial;
   --look-solid: initial;
+  --quiet: 78%;
   color-scheme: dark;
 }
 
@@ -778,6 +779,15 @@
 :is([data-look], [data-mode='light']) [data-score-bar='low'] {
   background: var(--color-dim) !important;
 }
+/* A look's colours sit close to the contrast minimum, so nothing in it is dimmed further (globals.css, .ink-quiet).
+   The two stage colours RADAR keeps for itself become the look's red and amber. */
+[data-look],
+[data-mode='light']:not([data-look]) {
+  --quiet: 100%;
+  --lane-red: var(--color-hud-red);
+  --lane-alert: var(--color-hud-amber);
+}
+[data-look] .hud-trace,
 [data-look] .hud-bracket:where(:not(.radar-native *)) {
   display: none;
 }
@@ -953,8 +963,9 @@
     color 0.3s ease,
     border-color 0.3s ease;
 }
+/* A button opens up a little under the pointer and stays one word. */
 [data-look='atelier'] button:hover {
-  letter-spacing: 0.34em;
+  letter-spacing: 0.12em;
 }
 @media (prefers-reduced-motion: no-preference) {
   [data-look='atelier'] .hud-grid {
@@ -2105,7 +2116,8 @@
 }
 [data-look] [class*='text-[#9CA3AF]'],
 [data-mode='light']:not([data-look]) [class*='text-[#9CA3AF]'],
-[data-look] [class*='text-[#8a9a8e]'] {
+[data-look] [class*='text-[#8a9a8e]'],
+[data-mode='light']:not([data-look]) [class*='text-[#8a9a8e]'] {
   color: var(--color-dim);
 }
 .look-fab {
@@ -2311,6 +2323,10 @@
 }
 .ob .font-bold {
   font-weight: 500;
+}
+/* A step's title, a card's title and a choice's title are headings, and the type scale sets a heading at 600 to 700. */
+.ob :is(h1, h2, h3).font-bold {
+  font-weight: 600;
 }
 .ob h1 {
   letter-spacing: -0.01em;

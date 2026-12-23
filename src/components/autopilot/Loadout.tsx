@@ -98,12 +98,12 @@ function MagazinePile({ pile, settings, rows, bar, onChange }: Props & { pile: P
   return (
     <section className="space-y-2">
       <div className="flex items-baseline justify-between gap-3">
-        <label htmlFor={id} className={`font-mono text-[10px] font-bold tracking-[0.22em] ${t.text}`}>
+        <label htmlFor={id} className={`font-mono text-label font-bold tracking-label ${t.text}`}>
           {NAME[pile]} <span className="font-normal text-dim">{range}</span>
         </label>
-        <span className="shrink-0 whitespace-nowrap font-mono text-lg font-extrabold text-white">
+        <span className="shrink-0 whitespace-nowrap font-mono text-lg font-bold text-white">
           {qty}
-          <span className="text-[10px] font-normal text-dim"> / {MAX}</span>
+          <span className="text-label font-normal text-dim"> / {MAX}</span>
         </span>
       </div>
       <div className="relative h-[52px]">
@@ -138,7 +138,7 @@ function MagazinePile({ pile, settings, rows, bar, onChange }: Props & { pile: P
           className="loadout-range absolute inset-x-0 -top-1 h-[60px] w-full cursor-ew-resize"
         />
       </div>
-      <div className="flex flex-wrap gap-x-3.5 gap-y-1 font-mono text-[10px] tracking-[0.12em] text-dim">
+      <div className="flex flex-wrap gap-x-3.5 gap-y-1 font-mono text-label tracking-label text-dim">
         {legend
           .filter(([, n]) => n > 0)
           .map(([text, n, swatch]) => (
@@ -148,7 +148,7 @@ function MagazinePile({ pile, settings, rows, bar, onChange }: Props & { pile: P
             </span>
           ))}
       </div>
-      <p className="text-xs leading-snug text-dim">{note}</p>
+      <p className="text-sm text-dim">{note}</p>
     </section>
   );
 }
@@ -168,7 +168,7 @@ function OdometerPile({ pile, settings, bar, onChange }: Props & { pile: Pile })
   return (
     <section className={`relative border ${t.rim} bg-black/65 p-3.5`}>
       <Corners edge={t.edge} />
-      <div className="flex items-baseline justify-between font-mono text-[10px] tracking-[0.22em]">
+      <div className="flex items-baseline justify-between font-mono text-label tracking-label">
         <span className={`font-bold ${t.text}`}>{NAME[pile]}</span>
         <span className="text-dim">{range}</span>
       </div>
@@ -178,7 +178,7 @@ function OdometerPile({ pile, settings, bar, onChange }: Props & { pile: Pile })
             type="button"
             aria-label={`${NAME[pile]}: 5 fewer`}
             onClick={() => step(-5)}
-            className={`${button} ${t.rim} text-[11px] text-dim hover:text-ink`}
+            className={`${button} ${t.rim} text-label text-dim hover:text-ink`}
           >
             −5
           </button>
@@ -204,7 +204,7 @@ function OdometerPile({ pile, settings, bar, onChange }: Props & { pile: Pile })
               <span
                 key={i}
                 aria-hidden
-                className={`inline-block h-[1em] overflow-hidden ${i === 0 && qty < 10 ? 'text-phosphor-mute' : ''}`}
+                className={`inline-block h-[1em] overflow-hidden ${i === 0 && qty < 10 ? 'text-phosphor-mid' : ''}`}
               >
                 <span className="loadout-reel block" style={{ transform: `translateY(-${d}em)` }}>
                   {'0123456789'.split('').map((n) => (
@@ -229,7 +229,7 @@ function OdometerPile({ pile, settings, bar, onChange }: Props & { pile: Pile })
             type="button"
             aria-label={`${NAME[pile]}: 5 more`}
             onClick={() => step(5)}
-            className={`${button} ${t.rim} text-[11px] text-dim hover:text-ink`}
+            className={`${button} ${t.rim} text-label text-dim hover:text-ink`}
           >
             +5
           </button>
@@ -238,7 +238,7 @@ function OdometerPile({ pile, settings, bar, onChange }: Props & { pile: Pile })
       <div className="mt-3 h-[3px] bg-dim/20">
         <div className={`loadout-bar h-[3px] ${t.bar}`} style={{ width: `${(qty / MAX) * 100}%` }} />
       </div>
-      <p className="mt-2.5 text-xs leading-snug text-dim">{note}</p>
+      <p className="mt-2.5 text-sm text-dim">{note}</p>
     </section>
   );
 }
@@ -290,11 +290,11 @@ export function Loadout(props: Props) {
         )}
       </div>
       <div className="mt-3.5 flex items-center justify-between border border-dashed border-phosphor/25 px-3.5 py-2.5 font-mono">
-        <span className="text-[10px] tracking-[0.25em] text-dim">PAYLOAD / DAY</span>
-        <span className="text-[22px] font-extrabold text-phosphor">{total}</span>
+        <span className="text-label tracking-label text-dim">PAYLOAD / DAY</span>
+        <span className="text-[22px] font-bold text-phosphor">{total}</span>
       </div>
       {look === 'magazine' && (
-        <p className="mt-2 font-mono text-[10px] tracking-[0.2em] text-dim">DRAG ACROSS A MAGAZINE TO LOAD IT</p>
+        <p className="mt-2 font-mono text-label tracking-label text-dim">DRAG ACROSS A MAGAZINE TO LOAD IT</p>
       )}
     </div>
   );

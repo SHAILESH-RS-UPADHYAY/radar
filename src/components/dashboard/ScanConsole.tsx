@@ -336,12 +336,12 @@ export function ScanConsole({
               ['VAULT', got.vault ? '+' + got.vault.vaulted : done ? '+' + done.vaulted : '—'],
             ].map(([k, v]) => (
               <div key={k} className="border-r border-phosphor/10 px-3 py-2 last:border-r-0">
-                <dt className="text-[9px] tracking-[0.25em] text-dim">{k}</dt>
+                <dt className="text-label tracking-label text-dim">{k}</dt>
                 <motion.dd
                   key={String(v)}
                   initial={still ? false : { opacity: 0, y: -6 }}
                   animate={{ opacity: 1, y: 0 }}
-                  className="mt-0.5 text-xl font-extrabold text-phosphor"
+                  className="mt-0.5 text-xl font-bold text-phosphor"
                 >
                   {v}
                 </motion.dd>
@@ -349,7 +349,7 @@ export function ScanConsole({
             ))}
           </dl>
           {score && (
-            <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[10px] tracking-wider text-dim">
+            <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-mono text-label tracking-wider text-dim">
               <span>
                 <span className="text-phosphor">●</span> {score.bar}+ VAULT
               </span>
@@ -357,7 +357,7 @@ export function ScanConsole({
                 <span className="text-hud-amber">●</span> 50–{score.bar - 1} NEAR
               </span>
               <span>
-                <span className="text-phosphor-mute">●</span> LOW
+                <span className="text-phosphor-mid">●</span> LOW
               </span>
             </p>
           )}
@@ -378,19 +378,19 @@ export function ScanConsole({
                     (isActive ? 'bg-phosphor/[0.06]' : '')
                   }
                 >
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] tracking-[0.15em]">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-label tracking-label">
                     <span
                       className={
                         'w-3 shrink-0 text-center ' +
-                        (isDone ? 'text-phosphor' : isActive ? 'text-hud-amber' : 'text-dim/60')
+                        (isDone ? 'text-phosphor' : isActive ? 'text-hud-amber' : 'text-dim')
                       }
                     >
                       {isDone ? '■' : isActive ? SPIN[tick % 4] : skipped ? '–' : '○'}
                     </span>
                     <span className={isDone ? 'text-phosphor' : isActive ? 'text-white' : 'text-dim'}>{label}</span>
-                    <span className="min-w-0 basis-full truncate pl-6 text-[10px] tracking-wider sm:ml-auto sm:basis-auto sm:pl-0 sm:text-right">
+                    <span className="min-w-0 basis-full truncate pl-6 text-label tracking-wider sm:ml-auto sm:basis-auto sm:pl-0 sm:text-right">
                       {isDone ? (
-                        <Decrypt text={metric(got, stage)} className="text-white/85" />
+                        <Decrypt text={metric(got, stage)} className="text-ink-soft" />
                       ) : isActive ? (
                         <span className="text-hud-amber">{word}…</span>
                       ) : skipped ? (
@@ -398,7 +398,7 @@ export function ScanConsole({
                       ) : null}
                     </span>
                   </div>
-                  {isActive && <p className="mt-1 truncate pl-6 font-mono text-[10px] text-dim">{call}</p>}
+                  {isActive && <p className="mt-1 truncate pl-6 font-mono text-label text-dim">{call}</p>}
                 </li>
               );
             })}
@@ -406,7 +406,7 @@ export function ScanConsole({
 
           {score && score.top.length > 0 && (
             <div className="mt-4">
-              <p className="mb-2 font-mono text-[10px] tracking-[0.35em] text-dim">LOCKED TARGETS</p>
+              <p className="mb-2 font-mono text-label tracking-label text-dim">LOCKED TARGETS</p>
               <ul className="space-y-1.5">
                 {score.top.map((t, i) => (
                   <li key={i} className="hacker-log-line flex items-center gap-3 font-mono text-xs">
@@ -414,7 +414,7 @@ export function ScanConsole({
                     <span className="min-w-0 flex-1 truncate">
                       <Decrypt text={`${t.company} · ${t.title}`} className="text-white" />
                     </span>
-                    <span className="font-extrabold text-phosphor">{t.score}</span>
+                    <span className="font-bold text-phosphor">{t.score}</span>
                   </li>
                 ))}
               </ul>
@@ -423,7 +423,7 @@ export function ScanConsole({
 
           {applied && applied.roles.length > 0 && (
             <div className="mt-4">
-              <p className="mb-2 font-mono text-[10px] tracking-[0.35em] text-dim">
+              <p className="mb-2 font-mono text-label tracking-label text-dim">
                 HELD BACK · APPLIED BEFORE{applied.held > applied.roles.length ? ` · ${applied.held}` : ''}
               </p>
               <ul className="space-y-1.5">
@@ -432,11 +432,11 @@ export function ScanConsole({
                     <span className="text-dim line-through decoration-hud-red/70">
                       {String(i + 1).padStart(2, '0')}
                     </span>
-                    <span className="min-w-0 flex-1 truncate text-white/60">
+                    <span className="min-w-0 flex-1 truncate text-dim">
                       {t.company} · {t.title}
                     </span>
                     <span
-                      className={'shrink-0 text-[10px] tracking-[0.15em] ' + (t.gmail ? 'text-hud-cyan' : 'text-dim')}
+                      className={'shrink-0 text-label tracking-label ' + (t.gmail ? 'text-hud-cyan' : 'text-dim')}
                       title={t.gmail ? 'You applied on another site; RADAR read it in Gmail' : 'RADAR sent this one'}
                     >
                       {t.gmail ? 'GMAIL' : 'RADAR'}
@@ -457,12 +457,12 @@ export function ScanConsole({
       </div>
 
       {/* Log */}
-      <div className="mt-6 border border-phosphor/15 bg-black/70 px-4 py-3 font-mono text-[11px] leading-6">
+      <div className="mt-6 border border-phosphor/15 bg-black/70 px-4 py-3 font-mono text-label leading-6">
         {log.length === 0 && running && <p className="text-dim">λ connecting to the pipeline…</p>}
         {log.map((l) => (
           <p key={l.id} className="hacker-log-line truncate">
             <span className="text-hud-rose">λ </span>
-            <span className="text-white/70">{l.text}</span>
+            <span className="text-ink-soft">{l.text}</span>
             <span className="text-dim"> ⟶ </span>
             <span className="text-phosphor">{l.value}</span>
           </p>
@@ -480,7 +480,7 @@ export function ScanConsole({
             {done ? (
               done.total ? (
                 <>
-                  <span className="font-extrabold text-phosphor">SCAN COMPLETE</span>
+                  <span className="font-bold text-phosphor">SCAN COMPLETE</span>
                   <span className="text-dim">
                     {' '}
                     · {done.total} scored · +{done.vaulted} in the Vault
@@ -497,7 +497,7 @@ export function ScanConsole({
           <button
             type="button"
             onClick={onClose}
-            className="bg-phosphor px-6 py-2.5 font-mono text-[11px] font-bold tracking-[0.25em] text-black transition-colors hover:bg-phosphor-hi"
+            className="bg-phosphor px-6 py-2.5 font-mono text-label font-bold tracking-label text-black transition-colors hover:bg-phosphor-hi"
           >
             {done && done.vaulted ? 'OPEN THE VAULT ▸' : 'CLOSE'}
           </button>

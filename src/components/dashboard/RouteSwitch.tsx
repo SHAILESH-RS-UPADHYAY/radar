@@ -66,18 +66,16 @@ export function RouteSwitch({
                   )}
                   <span
                     className={
-                      'block font-mono text-[11px] font-bold tracking-[0.25em] max-sm:tracking-[0.04em]! ' +
-                      (on ? t.text : 'text-ink/70')
+                      'block font-mono text-label font-bold tracking-label max-sm:tracking-[0.04em] ' +
+                      (on ? t.text : 'text-ink-soft')
                     }
                   >
                     {m.label}
                   </span>
                 </span>
-                <span className="hidden text-[11px] text-dim lg:block">{m.hint}</span>
+                <span className="hidden text-label text-dim lg:block">{m.hint}</span>
               </span>
-              <span
-                className={'relative font-mono text-xl font-extrabold tabular-nums ' + (on ? t.text : 'text-white/60')}
-              >
+              <span className={'relative font-mono text-xl font-bold tabular-nums ' + (on ? t.text : 'text-dim')}>
                 {n[m.key]}
               </span>
             </button>

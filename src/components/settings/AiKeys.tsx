@@ -86,7 +86,7 @@ export function AiKeys({ desk, onNotice }: { desk: Desk; onNotice: (n: Notice) =
   );
 }
 
-const label = 'font-mono text-[10px] tracking-[0.25em] text-dim';
+const label = 'font-mono text-label tracking-label text-dim';
 const field =
   'w-full border border-phosphor/25 bg-black/60 px-3.5 py-3 font-mono text-sm text-phosphor placeholder:text-dim focus:border-phosphor focus:outline-none';
 const tool =
@@ -191,7 +191,7 @@ export function AiKeyDesk({ desk, onNotice }: { desk: Desk; onNotice: (n: Notice
             {!keys.length && (
               <div className={PLACE}>
                 <Node>+</Node>
-                <p className="border border-dashed border-phosphor/25 p-3 pl-9 text-xs leading-relaxed text-dim @md:p-3.5">
+                <p className="border border-dashed border-phosphor/25 p-3 pl-9 text-sm leading-relaxed text-dim @md:p-3.5">
                   <span className="block text-sm font-semibold text-ink">Your first key goes here</span>
                   It answers before RADAR&apos;s free AI does.
                 </p>
@@ -202,7 +202,7 @@ export function AiKeyDesk({ desk, onNotice }: { desk: Desk; onNotice: (n: Notice
                 <Node>{rank.size + 1}</Node>
                 <div className="flex min-w-0 items-center gap-3 border border-dashed border-phosphor/35 p-3 @md:p-3.5">
                   <RadarDial className="h-10 w-10" />
-                  <p className="min-w-0 text-xs leading-relaxed text-dim">
+                  <p className="min-w-0 text-sm leading-relaxed text-dim">
                     <span className="block text-sm font-semibold text-white">RADAR&apos;s free AI</span>
                     {rank.size ? 'Answers when none of your keys can.' : 'Answers everything until you add a key.'}
                   </p>
@@ -251,7 +251,7 @@ function Node({ children }: { children?: ReactNode }) {
   return (
     <span
       className={
-        'absolute left-1.5 top-1.5 z-10 grid h-5 w-5 place-items-center border bg-void font-mono text-[10px] @md:static @md:mt-5 @md:h-7 @md:w-7 @md:text-[11px] ' +
+        'absolute left-1.5 top-1.5 z-10 grid h-5 w-5 place-items-center border bg-void font-mono text-label @md:static @md:mt-5 @md:h-7 @md:w-7 ' +
         (children ? 'border-phosphor/60 text-phosphor' : 'border-phosphor/25 text-dim')
       }
     >
@@ -384,7 +384,7 @@ function KeyCard({
         {k.last_error && (
           <p
             className={
-              'mt-2 text-xs leading-relaxed break-words [grid-area:error] @md:mt-1 ' +
+              'mt-2 text-sm leading-relaxed break-words [grid-area:error] @md:mt-1 ' +
               (failing ? 'text-hud-amber' : 'text-dim')
             }
           >
@@ -397,7 +397,7 @@ function KeyCard({
             aria-label={`Delete the ${title}?`}
             className="mt-3 flex flex-wrap items-center gap-2 [grid-column:1/-1] @md:mt-3.5"
           >
-            <p className="basis-full text-xs text-ink @md:flex-1 @md:basis-auto">Delete this key for good?</p>
+            <p className="basis-full text-sm text-ink @md:flex-1 @md:basis-auto">Delete this key for good?</p>
             <button
               type="button"
               autoFocus
@@ -425,7 +425,7 @@ function KeyCard({
               >
                 <span className="sr-only">Model of the {title}:</span>
                 <span className="truncate font-mono text-xs tracking-normal text-phosphor">{model}</span>
-                {!k.model && <span className="shrink-0 font-mono text-[9px] tracking-[0.15em] text-dim">AUTO</span>}
+                {!k.model && <span className="shrink-0 font-mono text-label tracking-label text-dim">AUTO</span>}
                 <span className="ml-auto text-dim">
                   <Icon d="M4 6.5 8 10.5 12 6.5" />
                 </span>
@@ -485,11 +485,11 @@ function Pin({
 }) {
   return (
     <label className="block min-w-0">
-      <span className="mb-1.5 block text-xs text-dim">{title}</span>
+      <span className="mb-1.5 block text-sm text-dim">{title}</span>
       <select
         value={value}
         onChange={(e) => set(e.target.value)}
-        className="h-11 w-full border border-phosphor/25 bg-black px-3 font-mono text-xs text-phosphor"
+        className="h-11 w-full border border-phosphor/25 bg-black px-3 font-mono text-sm text-phosphor"
       >
         <option value="">The order above</option>
         {keys
@@ -576,14 +576,14 @@ function AddKey({
                 >
                   {mark(p)}
                   <span className="min-w-0 tracking-normal">
-                    <span className="block text-xs font-medium leading-tight text-ink group-hover:text-white @4xl:text-[13px]">
+                    <span className="block text-xs font-medium leading-tight text-ink group-hover:text-white">
                       {p === 'custom' ? 'Your own server' : PROVIDERS[p].name}
                     </span>
                     {p === 'custom' ? (
-                      <span className="mt-1 block text-[11px] leading-tight text-dim">Any OpenAI-style API</span>
+                      <span className="mt-1 block text-label leading-tight text-dim">Any OpenAI-style API</span>
                     ) : (
                       'free' in PROVIDERS[p] && (
-                        <span className="mt-1 block font-mono text-[9px] tracking-[0.15em] text-phosphor">FREE</span>
+                        <span className="mt-1 block font-mono text-label tracking-label text-phosphor">FREE</span>
                       )
                     )}
                   </span>
@@ -694,7 +694,7 @@ function KeyForm({
         minLength={p ? 20 : 8}
         maxLength={500}
       />
-      {replaces && <p className="text-xs text-dim">It takes the place of the key ending in {replaces}.</p>}
+      {replaces && <p className="text-sm text-dim">It takes the place of the key ending in {replaces}.</p>}
       {error && (
         <p role="alert" className="border-l-2 border-hud-red pl-3 text-sm leading-relaxed text-hud-red">
           {error}
@@ -703,12 +703,12 @@ function KeyForm({
       <button
         type="submit"
         disabled={busy}
-        className="flex h-12 w-full items-center justify-center gap-3 border border-phosphor bg-phosphor font-mono text-xs font-bold tracking-[0.2em] text-black transition-colors hover:bg-phosphor-hi disabled:cursor-wait"
+        className="flex h-12 w-full items-center justify-center gap-3 border border-phosphor bg-phosphor font-mono text-xs font-bold tracking-label text-black transition-colors hover:bg-phosphor-hi disabled:cursor-wait"
       >
         {busy && <RadarDial className="h-6 w-6" />}
         {busy ? 'CHECKING…' : 'CHECK AND SAVE'}
       </button>
-      <p className="text-xs leading-relaxed text-dim">
+      <p className="text-sm leading-relaxed text-dim">
         {p ? 'RADAR checks it with one free call first.' : 'RADAR asks it one tiny question first.'} A key that fails is
         not saved.
       </p>

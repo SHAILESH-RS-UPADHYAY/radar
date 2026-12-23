@@ -60,7 +60,7 @@ export function SiteNav({ overlay = false }: { overlay?: boolean }) {
                   href={l.href}
                   aria-current={active ? 'page' : undefined}
                   className={
-                    'py-2 font-mono text-[11px] tracking-[0.3em] transition-colors ' +
+                    'py-2 font-mono text-label tracking-label transition-colors ' +
                     (active ? 'text-phosphor' : 'text-[#8a9a8e] hover:text-phosphor')
                   }
                 >
@@ -76,7 +76,7 @@ export function SiteNav({ overlay = false }: { overlay?: boolean }) {
               <>
                 <Link
                   href="/dashboard"
-                  className="hidden py-2 font-mono text-xs font-bold tracking-[0.25em] text-phosphor transition-opacity hover:opacity-80 sm:inline"
+                  className="hidden py-2 font-mono text-xs font-bold tracking-label text-phosphor transition-opacity hover:opacity-80 sm:inline"
                 >
                   DASHBOARD
                 </Link>
@@ -88,13 +88,13 @@ export function SiteNav({ overlay = false }: { overlay?: boolean }) {
               <>
                 <Link
                   href="/sign-in"
-                  className="hidden py-2 font-mono text-xs tracking-[0.2em] text-[#8a9a8e] transition-colors hover:text-phosphor sm:inline"
+                  className="hidden py-2 font-mono text-xs tracking-label text-[#8a9a8e] transition-colors hover:text-phosphor sm:inline"
                 >
                   LOG IN
                 </Link>
                 <Link
                   href="/sign-up"
-                  className="whitespace-nowrap border border-phosphor/60 px-3 py-2 font-mono text-[11px] font-bold tracking-[0.25em] text-phosphor transition-colors hover:bg-phosphor/10 sm:px-4"
+                  className="whitespace-nowrap border border-phosphor/60 px-3 py-2 font-mono text-label font-bold tracking-label text-phosphor transition-colors hover:bg-phosphor/10 sm:px-4"
                 >
                   [ SIGN UP ]
                 </Link>
@@ -122,7 +122,7 @@ export function SiteNav({ overlay = false }: { overlay?: boolean }) {
                 key={l.href}
                 href={l.href}
                 onClick={() => setOpen(false)}
-                className="block border-b border-phosphor/10 px-4 py-3 text-xs tracking-[0.3em] text-phosphor/80 last:border-b-0 hover:bg-phosphor/5"
+                className="block border-b border-phosphor/10 px-4 py-3 text-xs tracking-label text-phosphor-low last:border-b-0 hover:bg-phosphor/5"
               >
                 <span className="text-dim">$ cd </span>
                 {l.label.toLowerCase()}

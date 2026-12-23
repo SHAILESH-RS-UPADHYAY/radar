@@ -23,6 +23,45 @@
   --color-hud-violet: #c792ea;
   --color-hud-pink: #ff8fb1;
   --color-hud-rose: #ff2a6d;
+
+  /* Type: one scale for every page. text-label is the smallest text there is, for the small capital labels.
+     text-xs (captions) and text-sm (body) grow with the screen, from a 390 px phone to a 1024 px laptop: 12 to 13 px
+     and 14 to 15 px. The rem part keeps the reader's own font size and browser zoom working. */
+  --text-label: 0.75rem;
+  --text-xs: clamp(0.75rem, 0.7116rem + 0.1577vw, 0.8125rem);
+  --text-xs--line-height: 1.5;
+  --text-sm: clamp(0.875rem, 0.8366rem + 0.1577vw, 0.9375rem);
+  --text-sm--line-height: 1.5;
+  /* Letter spacing: small labels read as words. Only the wordmark and a few large headings are set wide. */
+  --tracking-label: 0.06em;
+  --tracking-wordmark: 0.3em;
+  /* Space, in steps of 4 px: gap-panel between two panels, px-inset from a panel's border to its title and content. */
+  --spacing-panel: 1rem;
+  --spacing-inset: 1rem;
+}
+
+/* Quieter body text. Mixed where it is used, so it follows whichever palette is in force there (a look, Recon,
+   a radar-native block). Text is never dimmed with opacity: a dimmed colour that passes on black fails on paper. */
+@theme inline {
+  --color-ink-soft: color-mix(in srgb, var(--color-ink) 82%, var(--color-void));
+  /* font-sans and font-mono are the faces RADAR loads itself: the body font in force (a look's, or Inter) and the data
+     font. Tailwind's own are the device's fonts, and a phone can swap those for a script face. */
+  --font-sans: var(--look-body, var(--font-inter));
+  --font-mono: var(--look-mono, var(--font-jetbrains));
+}
+
+/* A quieter part inside a piece of coloured text, like a chip's key beside its value: the same colour, mixed toward the
+   page by --quiet. RADAR's own colours have the room for it. A look whose colours sit near the contrast minimum sets
+   --quiet to 100% (looks.css), and there the two parts differ by their words alone. Only for text of 7.5:1 or more. */
+:root {
+  --quiet: 78%;
+  /* Two stage colours of C2 · OPS that are RADAR's own and no token: rejected or closed, and needs attention. A look
+     trades them for its red and amber (looks.css). */
+  --lane-red: #ff5555;
+  --lane-alert: #ff9f1c;
+}
+.ink-quiet {
+  color: color-mix(in srgb, currentColor var(--quiet), var(--color-void));
 }
 
 /* The glow colour as bare channels, for shadows at any strength: rgb(var(--glow) / 0.3). */
@@ -61,8 +100,10 @@ body {
 .font-display {
   font-family: var(--font-outfit), sans-serif;
 }
+/* Figures in the data face are all one width, in every look: a look swaps the family, and its digits still line up. */
 .font-mono {
   font-family: var(--font-jetbrains), monospace;
+  font-variant-numeric: tabular-nums;
 }
 .tracking-display {
   letter-spacing: -0.04em;
@@ -95,6 +136,91 @@ body {
 }
 .caret-blink {
   animation: blink 1s step-end infinite;
+}
+/* A busy word (SCANNING, FILLING) breathes: it dims to the look's quiet level and no further, so it can be read through
+   the whole cycle. In a look, where --quiet is 100%, it holds still. */
+.pulse-quiet {
+  animation: pulse-quiet 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+@keyframes pulse-quiet {
+  50% {
+    opacity: var(--quiet);
+  }
+}
+/* The glitch characters, kept to one quiet line beside a page heading (hud/Hud: SignalTrace). A short run of glyphs
+   rolls through a few variants inside its own clipped box. The box takes only the room the heading leaves free, so the
+   run never sits over text or a button and never moves anything. CSS draws it: a screen reader, a search and a copy
+   see no text there. Off with reduced motion, and in the looks that drop RADAR's HUD decorations (looks.css). */
+.hud-trace {
+  --trace-line: 1.5em;
+  flex: 1 1 0%;
+  min-width: 0;
+  max-width: 14ch;
+  height: var(--trace-line);
+  overflow: hidden;
+  font-family: var(--font-jetbrains), monospace;
+  font-size: var(--text-label);
+  font-weight: 500;
+  line-height: var(--trace-line);
+  letter-spacing: 0.1em;
+  white-space: pre;
+  color: var(--color-phosphor);
+  opacity: 0.4;
+  pointer-events: none;
+  user-select: none;
+  /* A long heading on a narrow phone leaves the block less room than its ten characters need. Its end then fades
+     out, so no character is cut in half. With room to spare the fade falls on the empty end of the block. */
+  mask-image: linear-gradient(to right, #000 calc(100% - 2ch), transparent);
+}
+.hud-trace::before {
+  content: '!#[> E#*|>\A %C|F] $8\\F\A 0x3F \2591\2592\B7\A <|/ #7E:;';
+  display: block;
+  animation: hud-trace 7s steps(1, end) infinite;
+}
+@keyframes hud-trace {
+  0% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  18% {
+    opacity: 0.3;
+  }
+  20% {
+    transform: translateY(calc(var(--trace-line) * -1));
+    opacity: 1;
+  }
+  46% {
+    opacity: 0.3;
+  }
+  48% {
+    transform: translateY(calc(var(--trace-line) * -2));
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+  52% {
+    opacity: 1;
+  }
+  74% {
+    opacity: 0.3;
+  }
+  76% {
+    transform: translateY(calc(var(--trace-line) * -3));
+    opacity: 1;
+  }
+  98% {
+    opacity: 0.3;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hud-trace {
+    display: none;
+  }
 }
 @keyframes hud-flow {
   to {
@@ -345,6 +471,7 @@ body {
   .hud-flow,
   .relay-flow,
   .caret-blink,
+  .pulse-quiet,
   .terminal-input-caret {
     animation: none;
   }
@@ -721,16 +848,16 @@ body {
 .ft-pad text {
   fill: var(--color-phosphor);
   font-family: var(--font-jetbrains), monospace;
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 700;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.06em;
   transition: fill 0.2s;
 }
 .ft-pad .ft-hx {
   fill: var(--color-dim);
-  font-size: 9px;
+  font-size: 12.5px;
   font-weight: 400;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.06em;
 }
 .ft-pad:hover rect,
 .ft-pad:focus-visible rect {
@@ -850,38 +977,6 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .btn-shine::after {
     animation: none;
-  }
-}
-
-/* ---- Phone type scale (below 640px) ----
-   The HUD is drawn for a desk: 9 to 11px labels with wide tracking beside 30px numbers. On a phone those labels are
-   too small to read and the tracking eats the width. Below 640px the three small sizes come up one step and their
-   tracking comes in, so a label takes about the room it took before. From 640px up nothing here applies.
-   A class that has to differ on a phone sets it with the important flag (max-sm:tracking-[0.04em]!). */
-@media (max-width: 639.98px) {
-  .text-\[9px\] {
-    font-size: 10.5px;
-  }
-  .text-\[10px\] {
-    font-size: 11px;
-  }
-  .text-\[11px\] {
-    font-size: 12px;
-  }
-  :is(.text-\[9px\], .text-\[10px\], .text-\[11px\]).tracking-\[0\.15em\] {
-    letter-spacing: 0.1em;
-  }
-  :is(.text-\[9px\], .text-\[10px\], .text-\[11px\]).tracking-\[0\.2em\] {
-    letter-spacing: 0.12em;
-  }
-  :is(.text-\[9px\], .text-\[10px\], .text-\[11px\]).tracking-\[0\.25em\] {
-    letter-spacing: 0.14em;
-  }
-  :is(.text-\[9px\], .text-\[10px\], .text-\[11px\]).tracking-\[0\.3em\] {
-    letter-spacing: 0.16em;
-  }
-  :is(.text-\[9px\], .text-\[10px\], .text-\[11px\]).tracking-\[0\.35em\] {
-    letter-spacing: 0.18em;
   }
 }
 

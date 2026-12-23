@@ -119,13 +119,13 @@ export function FormIntercept({ form }: { form: ReturnType<typeof useFormInterce
   return (
     <div className="mb-4 border border-phosphor/25 bg-black/60">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-phosphor/15 px-4 py-2.5">
-        <p className="font-mono text-[10px] tracking-[0.35em] text-phosphor/80">FORM://INTERCEPT</p>
+        <p className="font-mono text-label tracking-label text-phosphor-low">FORM://INTERCEPT</p>
         <div className="flex flex-wrap gap-2">
           {phase === 'done' && (
             <button
               type="button"
               onClick={() => void copyPacket()}
-              className="bg-phosphor px-3 py-1.5 font-mono text-[10px] font-bold tracking-[0.2em] text-black transition-colors hover:bg-phosphor-hi"
+              className="bg-phosphor px-3 py-1.5 font-mono text-label font-bold tracking-label text-black transition-colors hover:bg-phosphor-hi"
             >
               COPY FILL PACKET
             </button>
@@ -134,7 +134,7 @@ export function FormIntercept({ form }: { form: ReturnType<typeof useFormInterce
             type="button"
             onClick={() => void intercept()}
             disabled={phase === 'running'}
-            className="border border-phosphor/50 px-3 py-1.5 font-mono text-[10px] font-bold tracking-[0.2em] text-phosphor transition-colors hover:bg-phosphor/10 disabled:cursor-wait disabled:opacity-60"
+            className="border border-phosphor/50 px-3 py-1.5 font-mono text-label font-bold tracking-label text-phosphor transition-colors hover:bg-phosphor/10 disabled:cursor-wait disabled:opacity-60"
           >
             {phase === 'running' ? 'INTERCEPTING…' : phase === 'idle' ? '↯ INTERCEPT FORM' : 'RE-INTERCEPT'}
           </button>
@@ -150,7 +150,7 @@ export function FormIntercept({ form }: { form: ReturnType<typeof useFormInterce
       )}
 
       {log.length > 0 && (
-        <div className="border-b border-phosphor/10 px-4 py-3 font-mono text-[11px] leading-6">
+        <div className="border-b border-phosphor/10 px-4 py-3 font-mono text-label leading-6">
           {log.map((l, i) => (
             <p key={i} className="hacker-log-line">
               <span className="text-dim">[{l.tag}]</span> <span className={l.tone}>{l.text}</span>
@@ -170,10 +170,10 @@ export function FormIntercept({ form }: { form: ReturnType<typeof useFormInterce
               return (
                 <li key={f.name} className="border-b border-phosphor/10 py-2.5 last:border-b-0">
                   <div className="flex items-start justify-between gap-3">
-                    <p className="min-w-0 text-[13px] leading-snug text-white/90">
+                    <p className="min-w-0 text-sm leading-snug text-ink-soft">
                       <span
                         className={
-                          'mr-2 inline-block border px-1.5 font-mono text-[9px] tracking-[0.15em] ' + BY[f.by].tone
+                          'mr-2 inline-block border px-1.5 font-mono text-label tracking-label ' + BY[f.by].tone
                         }
                       >
                         {BY[f.by].tag}

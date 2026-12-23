@@ -67,8 +67,8 @@ const GROUPS: { title: string; fields: [TextKey, string, string][] }[] = [
 ];
 
 const field =
-  'w-full border border-phosphor/25 bg-black/60 px-3 py-2 font-mono text-sm text-phosphor placeholder:text-phosphor/30 focus:border-phosphor/70 focus:outline-none';
-const label = 'mb-2 block font-mono text-[10px] tracking-[0.3em] text-dim';
+  'w-full border border-phosphor/25 bg-black/60 px-3 py-2 font-mono text-sm text-phosphor placeholder:text-dim focus:border-phosphor/70 focus:outline-none';
+const label = 'mb-2 block font-mono text-label tracking-label text-dim';
 
 /** The switch for an extension that is off. It goes once the extension says it is on. */
 function TurnItOn() {
@@ -81,7 +81,7 @@ function TurnItOn() {
           turnOnExtension();
           setTimeout(() => setSilent(true), 2000);
         }}
-        className="border border-phosphor bg-phosphor px-4 py-2.5 font-mono text-[11px] font-bold tracking-[0.2em] text-black transition-colors hover:bg-phosphor-hi"
+        className="border border-phosphor bg-phosphor px-4 py-2.5 font-mono text-label font-bold tracking-label text-black transition-colors hover:bg-phosphor-hi"
       >
         TURN IT ON
       </button>
@@ -144,14 +144,14 @@ export function ApplicationKitSection({
       </p>
 
       {!kit ? (
-        <p className="break-words font-mono text-xs text-hud-amber">
+        <p className="break-words font-mono text-sm text-hud-amber">
           Run supabase/migrations/009_sources_apply_kit.sql once, then the kit can be saved here.
         </p>
       ) : (
         <div className="space-y-6">
           {GROUPS.map((g) => (
             <fieldset key={g.title}>
-              <legend className="mb-3 font-mono text-[10px] tracking-[0.35em] text-phosphor/80">{g.title}</legend>
+              <legend className="mb-3 font-mono text-label tracking-label text-phosphor-low">{g.title}</legend>
               <div className="grid items-end gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 {g.fields.map(([k, name, placeholder]) => (
                   <label key={k}>
@@ -171,7 +171,7 @@ export function ApplicationKitSection({
           ))}
 
           <fieldset>
-            <legend className="mb-3 font-mono text-[10px] tracking-[0.35em] text-phosphor/80">WORK</legend>
+            <legend className="mb-3 font-mono text-label tracking-label text-phosphor-low">WORK</legend>
             <div className="grid items-end gap-4 sm:grid-cols-2 xl:grid-cols-4">
               {(
                 [
@@ -249,7 +249,7 @@ export function ApplicationKitSection({
               (extension ? 'border-phosphor/50 bg-phosphor/[0.04]' : 'border-dashed border-hud-amber/40')
             }
           >
-            <p className="font-mono text-[10px] tracking-[0.35em] text-phosphor/80">
+            <p className="font-mono text-label tracking-label text-phosphor-low">
               EXTENSION://RADAR-AUTO-FILL ·{' '}
               <span className={extension ? 'text-phosphor' : 'text-hud-amber'}>
                 {extension ? 'CONNECTED v' + extension : 'NOT INSTALLED'}
@@ -268,7 +268,7 @@ export function ApplicationKitSection({
                 : 'Chrome → chrome://extensions → turn on Developer mode → Load unpacked → pick the extension folder of this repo. Then every card gets ↯ HACK.'}
             </p>
             {resumeFile !== undefined && (
-              <p className="mt-2 font-mono text-[11px] tracking-[0.15em]">
+              <p className="mt-2 font-mono text-label tracking-label">
                 <span className="text-dim">RESUME PDF IN THIS BROWSER · </span>
                 {resumeFile ? (
                   <span className="text-phosphor">{resumeFile}</span>
@@ -281,7 +281,7 @@ export function ApplicationKitSection({
 
           <div className="flex flex-col gap-3 border border-dashed border-phosphor/30 p-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="font-mono text-[10px] tracking-[0.35em] text-phosphor/80">
+              <p className="font-mono text-label tracking-label text-phosphor-low">
                 BRIDGE://RADAR-FILL · NO EXTENSION NEEDED
               </p>
               <p className="mt-1 text-sm leading-relaxed text-dim">
@@ -294,7 +294,7 @@ export function ApplicationKitSection({
               onClick={(e) => e.preventDefault()}
               draggable
               title="Drag me to your bookmarks bar"
-              className="shrink-0 cursor-grab border border-phosphor bg-phosphor/10 px-5 py-2.5 text-center font-mono text-xs font-bold tracking-[0.25em] text-phosphor shadow-[0_0_20px_rgb(var(--glow)/0.25)] active:cursor-grabbing"
+              className="shrink-0 cursor-grab border border-phosphor bg-phosphor/10 px-5 py-2.5 text-center font-mono text-xs font-bold tracking-label text-phosphor shadow-[0_0_20px_rgb(var(--glow)/0.25)] active:cursor-grabbing"
             >
               ↯ RADAR FILL
             </a>

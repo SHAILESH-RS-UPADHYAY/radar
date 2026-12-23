@@ -111,8 +111,8 @@ export function Modal({
             }
           >
             <Brackets />
-            <div className="flex shrink-0 items-center justify-between gap-4 border-b border-phosphor/20 px-5 py-3 font-mono text-[10px] tracking-[0.25em]">
-              <span className="truncate text-phosphor/80">{label}</span>
+            <div className="flex shrink-0 items-center justify-between gap-4 border-b border-phosphor/20 px-5 py-3 font-mono text-label tracking-label">
+              <span className="truncate text-phosphor-low">{label}</span>
               <span className="flex items-center gap-4">
                 {status}
                 <button

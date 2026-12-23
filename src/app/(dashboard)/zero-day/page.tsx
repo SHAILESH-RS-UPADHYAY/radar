@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { UserButton } from '@clerk/nextjs';
 import { RadarLogo } from '@/components/hud/RadarLogo';
-import { HudPanel, StatusLight } from '@/components/hud/Hud';
+import { HudPanel, SignalTrace, StatusLight } from '@/components/hud/Hud';
 import { Toast, type Notice } from '@/components/hud/Toast';
 import { NeedsYou, QueueBoard } from '@/components/autopilot/Board';
 import { Loadout } from '@/components/autopilot/Loadout';
@@ -32,8 +32,8 @@ const CONSENT_LABEL: Record<(typeof CONSENTS)[number], string> = {
   other: 'Any other consent ("I agree", "I acknowledge")',
 };
 const field =
-  'w-full border border-phosphor/25 bg-black px-3 py-2 font-mono text-xs text-phosphor outline-none focus:border-phosphor';
-const label = 'mb-1 block font-mono text-[10px] tracking-[0.25em] text-dim';
+  'w-full border border-phosphor/25 bg-black px-3 py-2 font-mono text-sm text-phosphor outline-none focus:border-phosphor';
+const label = 'mb-1 block font-mono text-label tracking-label text-dim';
 
 export default function AutopilotPage() {
   const api = useApi();
@@ -130,7 +130,7 @@ export default function AutopilotPage() {
           <div className="flex items-center gap-3">
             <Link
               href="/dashboard"
-              className="border border-phosphor/30 px-3 py-2 font-mono text-[11px] font-bold tracking-[0.2em] text-phosphor hover:bg-phosphor/10"
+              className="border border-phosphor/30 px-3 py-2 font-mono text-label font-bold tracking-label text-phosphor hover:bg-phosphor/10"
             >
               DASHBOARD
             </Link>
@@ -142,10 +142,13 @@ export default function AutopilotPage() {
       </header>
 
       <main className="relative mx-auto max-w-[1440px] px-4 py-10 sm:px-6 lg:px-10">
-        <p className="font-mono text-[11px] tracking-[0.35em] text-phosphor/70">{'// ZERO-DAY'}</p>
-        <h1 className="mt-2 font-mono text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-          ZERO-DAY<span className="caret-blink text-phosphor">_</span>
-        </h1>
+        <p className="font-mono text-label tracking-label text-phosphor-mid">{'// ZERO-DAY'}</p>
+        <div className="mt-2 flex items-baseline gap-4">
+          <h1 className="font-mono text-3xl font-bold tracking-tight text-white sm:text-4xl">
+            ZERO-DAY<span className="caret-blink text-phosphor">_</span>
+          </h1>
+          <SignalTrace />
+        </div>
         {s && <ModeBanner dryRun={s.dryRun} />}
 
         {error ? (
@@ -157,15 +160,15 @@ export default function AutopilotPage() {
         ) : !today || !s ? (
           <div className="mt-8 h-64 animate-pulse border border-phosphor/10 bg-phosphor/[0.03]" aria-busy="true" />
         ) : (
-          <div className="mt-8 grid items-start gap-6 lg:grid-cols-[340px_minmax(0,1fr)] xl:gap-8">
-            <aside className="custom-scrollbar min-w-0 space-y-5 lg:sticky lg:top-21 lg:-m-3 lg:max-h-[calc(100dvh-5.5rem)] lg:overflow-y-auto lg:overscroll-contain lg:p-3">
+          <div className="mt-8 grid items-start gap-panel lg:grid-cols-[340px_minmax(0,1fr)]">
+            <aside className="custom-scrollbar min-w-0 space-y-panel lg:sticky lg:top-21 lg:-m-3 lg:max-h-[calc(100dvh-5.5rem)] lg:overflow-y-auto lg:overscroll-contain lg:p-3">
               <HudPanel
                 label="ZERO-DAY://CONTROL"
                 status={runner.running ? 'RUNNING' : 'IDLE'}
                 tone={runner.running ? 'ok' : 'idle'}
               >
                 {!extension && (
-                  <p className="mb-4 text-xs text-hud-amber">
+                  <p className="mb-4 text-sm text-hud-amber">
                     The RADAR extension is not connected: install or reload it.
                   </p>
                 )}
@@ -174,7 +177,7 @@ export default function AutopilotPage() {
                     type="button"
                     onClick={() => void start()}
                     disabled={runner.running}
-                    className="bg-phosphor py-2.5 font-mono text-[11px] font-bold tracking-[0.2em] text-black hover:bg-phosphor-hi disabled:opacity-40"
+                    className="bg-phosphor py-2.5 font-mono text-label font-bold tracking-label text-black hover:bg-phosphor-hi disabled:opacity-40"
                   >
                     START
                   </button>
@@ -182,14 +185,14 @@ export default function AutopilotPage() {
                     type="button"
                     onClick={runner.pause}
                     disabled={!runner.running}
-                    className="border border-phosphor/40 py-2.5 font-mono text-[11px] font-bold tracking-[0.2em] text-phosphor disabled:opacity-40"
+                    className="border border-phosphor/40 py-2.5 font-mono text-label font-bold tracking-label text-phosphor disabled:opacity-40"
                   >
                     PAUSE
                   </button>
                   <button
                     type="button"
                     onClick={runner.kill}
-                    className="border border-hud-red/60 py-2.5 font-mono text-[11px] font-bold tracking-[0.2em] text-hud-red hover:bg-hud-red/10"
+                    className="border border-hud-red/60 py-2.5 font-mono text-label font-bold tracking-label text-hud-red hover:bg-hud-red/10"
                   >
                     KILL
                   </button>
@@ -204,7 +207,7 @@ export default function AutopilotPage() {
                     if (d) setNotice({ tone: 'ok', text: `Queue refreshed · ${d.queue.length} jobs for today.` });
                   }}
                   title="Pick again from what is eligible now. Jobs already started today keep their place."
-                  className="mt-2 w-full border border-phosphor/30 py-2 font-mono text-[10px] font-bold tracking-[0.2em] text-phosphor/80 transition-colors hover:bg-phosphor/10 disabled:opacity-40"
+                  className="mt-2 w-full border border-phosphor/30 py-2 font-mono text-label font-bold tracking-label text-phosphor-low transition-colors hover:bg-phosphor/10 disabled:opacity-40"
                 >
                   {refreshing ? 'REFRESHING' : '↻ REFRESH QUEUE'}
                 </button>
@@ -212,7 +215,7 @@ export default function AutopilotPage() {
                   type="button"
                   onClick={() => void save({ dryRun: !s.dryRun })}
                   className={
-                    'mt-4 flex w-full items-center justify-between border px-3 py-2 font-mono text-[10px] tracking-[0.2em] transition-colors ' +
+                    'mt-4 flex w-full items-center justify-between border px-3 py-2 font-mono text-label tracking-label transition-colors ' +
                     (s.dryRun
                       ? 'border-hud-amber/40 text-hud-amber hover:bg-hud-amber/10'
                       : 'border-hud-red/60 text-hud-red hover:bg-hud-red/10')
@@ -287,8 +290,8 @@ export default function AutopilotPage() {
                       key={k}
                       title={moot ? 'ANYWHERE is in your cities, so every place already counts' : undefined}
                       className={
-                        'mt-2 flex items-center gap-2 py-1 font-mono text-[11px] ' +
-                        (moot ? 'cursor-not-allowed text-dim/60' : 'cursor-pointer text-phosphor/80')
+                        'mt-2 flex items-center gap-2 py-1 font-mono text-label ' +
+                        (moot ? 'cursor-not-allowed text-dim' : 'cursor-pointer text-phosphor-low')
                       }
                     >
                       <input
@@ -303,7 +306,7 @@ export default function AutopilotPage() {
                   );
                 })}
                 {anywhere && (
-                  <p className="mt-2 font-mono text-[10px] leading-relaxed text-hud-cyan/80">
+                  <p className="mt-2 font-mono text-label leading-relaxed text-hud-cyan">
                     ANYWHERE is in your cities: every place counts, remote and India-only roles included. Name cities
                     above to narrow it.
                   </p>
@@ -312,7 +315,7 @@ export default function AutopilotPage() {
                 {CONSENTS.map((c) => (
                   <label
                     key={c}
-                    className="mt-1 flex cursor-pointer items-center gap-2 py-1 font-mono text-[11px] text-phosphor/80"
+                    className="mt-1 flex cursor-pointer items-center gap-2 py-1 font-mono text-sm text-phosphor-low"
                   >
                     <input
                       type="checkbox"
@@ -331,7 +334,7 @@ export default function AutopilotPage() {
 
               <HudPanel label="SUPPLY://CITIES" status={today.day}>
                 {Object.keys(today.supply).length ? (
-                  <ul className="space-y-1.5 font-mono text-[11px]">
+                  <ul className="space-y-1.5 font-mono text-label">
                     {Object.entries(today.supply).map(([city, n]) => (
                       <li key={city} className="flex justify-between gap-3">
                         <span className="text-phosphor">{city.toUpperCase()}</span>
@@ -342,13 +345,14 @@ export default function AutopilotPage() {
                     ))}
                   </ul>
                 ) : (
-                  <p className="font-mono text-xs text-dim">No eligible jobs in your cities right now.</p>
+                  <p className="font-mono text-sm text-dim">No eligible jobs in your cities right now.</p>
                 )}
               </HudPanel>
             </aside>
 
-            <div className="min-w-0 space-y-5">
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+            <div className="min-w-0 space-y-panel">
+              {/* On a phone the five boxes sit two above three, so none is left alone in a row of its own. */}
+              <div className="grid grid-cols-6 gap-3 sm:grid-cols-5">
                 {(
                   [
                     ['READY · DRY', count('ready'), 'text-phosphor'],
@@ -357,10 +361,16 @@ export default function AutopilotPage() {
                     ['QUEUED', count('queued'), 'text-dim'],
                     ['SENT', count('submitted'), 'text-phosphor'],
                   ] as const
-                ).map(([k, v, tone]) => (
-                  <div key={k} className="border border-phosphor/20 bg-black/70 px-3 py-2.5">
-                    <p className="font-mono text-[9px] tracking-[0.25em] text-dim">{k}</p>
-                    <p className={'font-mono text-2xl font-extrabold ' + tone}>{v}</p>
+                ).map(([k, v, tone], i) => (
+                  <div
+                    key={k}
+                    className={
+                      'border border-phosphor/20 bg-black/70 px-3 py-2.5 sm:col-span-1 ' +
+                      (i < 2 ? 'col-span-3' : 'col-span-2')
+                    }
+                  >
+                    <p className="font-mono text-label tracking-label text-dim">{k}</p>
+                    <p className={'font-mono text-2xl font-bold ' + tone}>{v}</p>
                   </div>
                 ))}
               </div>

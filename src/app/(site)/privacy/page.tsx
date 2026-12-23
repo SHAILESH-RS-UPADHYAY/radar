@@ -105,11 +105,11 @@ export default function PrivacyPage() {
               </>
             )}
           </p>
-          <p className="font-mono text-[11px] tracking-[0.2em] text-dim">LAST UPDATED {UPDATED.toUpperCase()}</p>
+          <p className="font-mono text-label tracking-label text-dim">LAST UPDATED {UPDATED.toUpperCase()}</p>
         </DocSection>
 
         <DocSection id="draft" index="07" kicker="NEW_FEATURES_DRAFT" title="Newer features (draft, owner to review)">
-          <p className="font-mono text-[11px] tracking-[0.2em] text-hud-amber">
+          <p className="font-mono text-label tracking-label text-hud-amber">
             DRAFT · NOT YET REVIEWED BY THE OWNER · THESE FEATURES ARE OFF UNTIL SWITCHED ON
           </p>
           <Points

@@ -96,7 +96,7 @@ function Models({ k, onPick }: { k: SavedKey; onPick: (model: string | null) => 
               <RadarDial className="h-7 w-7" />
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-semibold text-white">Let RADAR choose</span>
-                <span className="block truncate font-mono text-[11px] text-dim">
+                <span className="block truncate font-mono text-label text-dim">
                   {PROVIDERS[k.provider].model}
                   {k.provider === 'gemini' && ', or another free one when it is busy'}
                 </span>
@@ -114,7 +114,7 @@ function Models({ k, onPick }: { k: SavedKey; onPick: (model: string | null) => 
             >
               <span className="min-w-0 flex-1 truncate font-mono text-xs tracking-normal text-ink">{m}</span>
               {/:free$|^openrouter\/free$/.test(m) && (
-                <span className="shrink-0 font-mono text-[9px] tracking-[0.15em] text-phosphor">FREE</span>
+                <span className="shrink-0 font-mono text-label tracking-label text-phosphor">FREE</span>
               )}
             </button>
           </li>
@@ -129,7 +129,7 @@ function Models({ k, onPick }: { k: SavedKey; onPick: (model: string | null) => 
           </li>
         )}
       </ul>
-      <p role="status" className="flex items-center gap-3 text-xs leading-relaxed text-dim">
+      <p role="status" className="flex items-center gap-3 text-sm leading-relaxed text-dim">
         {!list ? (
           <>
             <RadarDial className="h-6 w-6" /> Asking {name} for its models…

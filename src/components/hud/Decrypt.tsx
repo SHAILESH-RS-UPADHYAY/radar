@@ -15,7 +15,7 @@ export function Decrypt({ text, className }: { text: string; className?: string 
   return (
     <span aria-label={text} className={className}>
       <span aria-hidden>{text.slice(0, shown)}</span>
-      <span aria-hidden className="text-phosphor/40">
+      <span aria-hidden className="text-phosphor-mid">
         {rest.join('')}
       </span>
     </span>

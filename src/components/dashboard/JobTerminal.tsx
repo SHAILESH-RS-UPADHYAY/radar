@@ -243,7 +243,7 @@ const Row = memo(function Row({
     <div className="flex">
       <span className="w-[2.5ch] shrink-0" />
       <div className={'flex min-w-0 flex-1 ' + (mark ? BAND[mark] : '')}>
-        <span className={'w-[4.5ch] shrink-0 select-none text-right ' + (mark ? NUMBER[mark] : 'text-[#6e6e6e]')}>
+        <span className={'w-[4.5ch] shrink-0 select-none text-right ' + (mark ? NUMBER[mark] : 'text-[#7c7c7c]')}>
           {n}
         </span>
         <span className={'w-[2.5ch] shrink-0 select-none text-center ' + (mark ? NUMBER[mark] : '')}>
@@ -517,7 +517,7 @@ function TerminalView({
   const key = 'mr-1.5 text-[#8a8a8a]';
 
   return (
-    <div className="flex h-full min-h-0 flex-col font-mono text-[12.5px] leading-[1.7] sm:text-[13.5px] 2xl:text-[14.5px]">
+    <div className="flex h-full min-h-0 flex-col font-mono text-sm leading-[1.7]">
       {/* The prompt that opened this, as the reference terminal shows the last command. */}
       <div className="flex shrink-0 items-center gap-3 bg-[#2b2b2b] px-3 py-1.5 text-[#a3a3a3]">
         <p className="min-w-0 flex-1 truncate">
@@ -527,7 +527,7 @@ function TerminalView({
           type="button"
           onClick={onClose}
           aria-label="Close (Esc)"
-          className="-my-0.5 shrink-0 px-1 py-0.5 text-[#8a8a8a] transition-colors hover:text-white"
+          className="-my-0.5 shrink-0 px-1 py-0.5 text-[#a3a3a3] transition-colors hover:text-white"
         >
           esc ✕
         </button>
@@ -616,7 +616,7 @@ function TerminalView({
                   {cps} c/s
                 </span>
               </span>
-              <span className="ml-auto hidden text-[#6e6e6e] sm:inline">[any key] skip</span>
+              <span className="ml-auto hidden text-[#7c7c7c] sm:inline">[any key] skip</span>
             </p>
           )
         ) : (

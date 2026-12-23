@@ -115,22 +115,22 @@ export function Tour({ hold = false }: { hold?: boolean }) {
         className="hud-panel absolute border border-phosphor/60 bg-black p-5 transition-all duration-300"
         style={{ left, top: rect.bottom + pad + 14, width: cardW }}
       >
-        <p className="font-mono text-[10px] tracking-[0.3em] text-phosphor/70">
+        <p className="font-mono text-label tracking-label text-phosphor-mid">
           TOUR {at + 1}/{STOPS.length}
         </p>
-        <h2 className="mt-2 font-mono text-lg font-extrabold text-white">{stop.title}</h2>
+        <h2 className="mt-2 font-mono text-lg font-bold text-white">{stop.title}</h2>
         <p className="mt-2 text-sm leading-relaxed text-dim">{stop.text}</p>
         <div className="mt-4 flex items-center justify-between">
           <button
             onClick={() => setAt(-1)}
-            className="font-mono text-[11px] tracking-[0.2em] text-dim transition-colors hover:text-phosphor"
+            className="font-mono text-label tracking-label text-dim transition-colors hover:text-phosphor"
           >
             SKIP
           </button>
           <button
             autoFocus
             onClick={() => go(at + 1)}
-            className="bg-phosphor px-5 py-2 font-mono text-[11px] font-bold tracking-[0.2em] text-black transition-colors hover:bg-phosphor-hi"
+            className="bg-phosphor px-5 py-2 font-mono text-label font-bold tracking-label text-black transition-colors hover:bg-phosphor-hi"
           >
             {last ? 'DONE' : 'NEXT →'}
           </button>

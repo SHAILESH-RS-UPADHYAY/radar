@@ -17,11 +17,11 @@ import type {
 } from '@/lib/autopilot/coach';
 import type { z } from 'zod';
 
-const button = 'border px-2.5 py-1.5 font-mono text-[10px] font-bold tracking-[0.18em] transition-colors';
+const button = 'border px-2.5 py-1.5 font-mono text-label font-bold tracking-label transition-colors';
 const primary = button + ' border-phosphor/50 text-phosphor hover:bg-phosphor/10 disabled:opacity-50';
-const head = (tone = 'text-phosphor/70') => 'mb-1.5 font-mono text-[10px] tracking-[0.3em] ' + tone;
+const head = (tone = 'text-phosphor-mid') => 'mb-1.5 font-mono text-label tracking-label ' + tone;
 const input =
-  'mt-1 w-full resize-y border border-phosphor/30 bg-black px-2 py-1.5 font-mono text-xs text-ink placeholder:text-phosphor/30 focus:border-phosphor/70 focus:outline-none';
+  'mt-1 w-full resize-y border border-phosphor/30 bg-black px-2 py-1.5 font-mono text-sm text-ink placeholder:text-dim focus:border-phosphor/70 focus:outline-none';
 
 /** Which COACH tools fit an application at this stage. */
 export function kindsFor(stage: string): CoachKind[] {
@@ -78,12 +78,12 @@ function useCoach<T>() {
 /** Same look as OVERCLOCK's running state: amber spinner and a label. */
 const Status = ({ busy, error, label }: { busy: boolean; error: string | null; label: string }) =>
   busy ? (
-    <p className="flex items-center gap-2 font-mono text-[10px] font-bold tracking-[0.2em] text-hud-amber">
+    <p className="flex items-center gap-2 font-mono text-label font-bold tracking-label text-hud-amber">
       <span className="h-3 w-3 animate-spin rounded-full border-2 border-hud-amber/30 border-t-hud-amber" />
       {label}
     </p>
   ) : error ? (
-    <p className="font-mono text-[11px] text-hud-red">✕ {error}</p>
+    <p className="font-mono text-label text-hud-red">✕ {error}</p>
   ) : null;
 
 /** A text to paste somewhere, with a copy button and, where the site caps it, a live length. */
@@ -100,7 +100,7 @@ function Copyable({ title, text, limit }: { title: string; text: string; limit?:
       </div>
       <p
         className={
-          'whitespace-pre-line border-l-2 pl-3 text-[13px] leading-relaxed text-ink/90 ' +
+          'whitespace-pre-line border-l-2 pl-3 text-sm leading-relaxed text-ink-soft ' +
           (over ? 'border-hud-red' : 'border-phosphor/40')
         }
       >
@@ -114,7 +114,7 @@ const List = ({ title, items, tone }: { title: string; items: string[]; tone?: s
   items.length ? (
     <div>
       <p className={head(tone)}>{title}</p>
-      <ul className="list-inside list-disc space-y-0.5 text-[12px] text-ink/80">
+      <ul className="list-inside list-disc space-y-0.5 text-sm text-ink-soft">
         {items.map((a, i) => (
           <li key={i}>{a}</li>
         ))}
@@ -125,20 +125,20 @@ const List = ({ title, items, tone }: { title: string; items: string[]; tone?: s
 function PrepView({ prep }: { prep: z.infer<typeof Prep> }) {
   return (
     <div className="space-y-4 text-sm">
-      <p className="text-ink/90">{prep.company_brief}</p>
+      <p className="text-ink-soft">{prep.company_brief}</p>
       <div>
         <p className={head()}>THEY WILL TEST</p>
-        <p className="font-mono text-[11px] text-hud-cyan">{prep.role_focus.join(' · ')}</p>
+        <p className="font-mono text-label text-hud-cyan">{prep.role_focus.join(' · ')}</p>
       </div>
       <ol className="space-y-3">
         {prep.questions.map((q, i) => (
           <li key={i} className="border-l-2 border-phosphor/30 pl-3">
-            <p className="font-mono text-xs font-bold text-phosphor">
+            <p className="font-mono text-sm font-bold text-phosphor">
               Q{i + 1}. {q.question}
             </p>
-            <p className="text-[12px] text-dim">{q.why_they_ask}</p>
+            <p className="text-sm text-dim">{q.why_they_ask}</p>
             {q.story.action && (
-              <p className="mt-1 text-[12px] text-ink/80">
+              <p className="mt-1 text-sm text-ink-soft">
                 <span className="text-hud-amber">S</span> {q.story.situation} <span className="text-hud-amber">T</span>{' '}
                 {q.story.task} <span className="text-hud-amber">A</span> {q.story.action}{' '}
                 <span className="text-hud-amber">R</span> {q.story.result}
@@ -169,7 +169,7 @@ function ReferralView({ r }: { r: z.infer<typeof Referral> }) {
               >
                 ↗ {p.who}
               </a>
-              <p className="text-[12px] text-dim">{p.why}</p>
+              <p className="text-sm text-dim">{p.why}</p>
             </li>
           ))}
         </ul>
@@ -207,11 +207,11 @@ function Mock({ matchId }: { matchId: string }) {
   return (
     <div className="space-y-3">
       {log.map((l, i) => (
-        <div key={i} className="text-[12px]">
+        <div key={i} className="text-sm">
           <p className="font-mono text-phosphor">
             Q{i + 1}. {l.question}
           </p>
-          <p className="text-ink/70">› {l.answer}</p>
+          <p className="text-ink-soft">› {l.answer}</p>
           {l.feedback && (
             <p className="text-hud-cyan">
               [{l.score}/10] {l.feedback}
@@ -231,7 +231,7 @@ function Mock({ matchId }: { matchId: string }) {
             send(next.map(({ question: q, answer: a }) => ({ question: q, answer: a })));
           }}
         >
-          <p className="font-mono text-xs font-bold text-phosphor">
+          <p className="font-mono text-sm font-bold text-phosphor">
             Q{log.length + 1}. {question}
           </p>
           <textarea
@@ -293,25 +293,25 @@ function NegotiateView({ matchId, stage }: { matchId: string; stage: string }) {
       <Status busy={neg.busy} error={neg.error} label="READING THE MARKET" />
       {neg.data && (
         <div className="space-y-4 text-sm">
-          <p className="text-ink/90">{neg.data.read}</p>
+          <p className="text-ink-soft">{neg.data.read}</p>
           <div className="grid gap-2 sm:grid-cols-2">
             <div className="border border-phosphor/40 p-2.5">
               <p className={head()}>ASK FOR</p>
-              <p className="font-mono text-xs font-bold text-phosphor">{neg.data.counter}</p>
+              <p className="font-mono text-sm font-bold text-phosphor">{neg.data.counter}</p>
             </div>
             <div className="border border-hud-amber/40 p-2.5">
               <p className={head('text-hud-amber')}>WALK AWAY BELOW</p>
-              <p className="font-mono text-xs text-hud-amber">{neg.data.walk_away}</p>
+              <p className="font-mono text-sm text-hud-amber">{neg.data.walk_away}</p>
             </div>
           </div>
           <div>
             <p className={head()}>IF THE BASE IS FIXED, TRADE FOR</p>
-            <p className="font-mono text-[11px] text-hud-cyan">{neg.data.levers.join(' · ')}</p>
+            <p className="font-mono text-label text-hud-cyan">{neg.data.levers.join(' · ')}</p>
           </div>
           <Copyable title="EMAIL" text={neg.data.email.subject + '\n\n' + neg.data.email.body} />
           <div>
             <p className={head()}>ON THE CALL</p>
-            <ol className="list-inside list-decimal space-y-0.5 text-[12px] text-ink/80">
+            <ol className="list-inside list-decimal space-y-0.5 text-sm text-ink-soft">
               {neg.data.call_script.map((l, i) => (
                 <li key={i}>{l}</li>
               ))}
@@ -384,7 +384,7 @@ export function CoachPanel({ matchId, stage, kinds }: { matchId: string; stage: 
                 button +
                 (open === kind
                   ? ' border-phosphor bg-phosphor/10 text-phosphor'
-                  : ' border-phosphor/25 text-phosphor/80 hover:bg-phosphor/10')
+                  : ' border-phosphor/25 text-phosphor-low hover:bg-phosphor/10')
               }
             >
               {TAB[kind]}
@@ -428,13 +428,13 @@ export function UpskillPanel() {
       {plan.data && (
         <ol className="grid gap-3 md:grid-cols-2">
           {plan.data.plan.map((p, i) => (
-            <li key={i} className="border border-phosphor/20 p-3 text-[12px]">
-              <p className="font-mono text-xs font-bold text-phosphor">
+            <li key={i} className="border border-phosphor/20 p-3 text-sm">
+              <p className="font-mono text-sm font-bold text-phosphor">
                 {String(i + 1).padStart(2, '0')} · {p.skill.toUpperCase()}{' '}
                 <span className="font-normal text-dim">~{p.hours}h</span>
               </p>
               <p className="mt-1 text-dim">{p.why}</p>
-              <ul className="mt-2 list-inside list-disc text-ink/80">
+              <ul className="mt-2 list-inside list-disc text-ink-soft">
                 {p.steps.map((s, k) => (
                   <li key={k}>{s}</li>
                 ))}
@@ -471,12 +471,12 @@ export function LinkedInPanel() {
           <div className="space-y-4">
             <div>
               <p className={head()}>PIN THESE 5 SKILLS</p>
-              <p className="font-mono text-[11px] text-hud-cyan">{li.data.skills.join(' · ')}</p>
+              <p className="font-mono text-label text-hud-cyan">{li.data.skills.join(' · ')}</p>
             </div>
             <List title="PUT IN FEATURED" items={li.data.featured} />
             <div>
               <p className={head()}>OPEN TO WORK · JOB TITLES</p>
-              <p className="font-mono text-[11px] text-phosphor">{li.data.open_to_work.join(' · ')}</p>
+              <p className="font-mono text-label text-phosphor">{li.data.open_to_work.join(' · ')}</p>
             </div>
           </div>
         </div>

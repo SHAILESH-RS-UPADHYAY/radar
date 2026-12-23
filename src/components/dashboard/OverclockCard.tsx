@@ -5,7 +5,7 @@ import { Brackets } from '@/components/hud/Hud';
 import { JobTitle, openOnClick, ScoreMeter, JobFacts } from './SkillChips';
 import { scoreBand, scoreColor, type MatchedJob, type TailoredSummary } from './types';
 
-const button = 'border px-3 py-2 font-mono text-[10px] font-bold tracking-[0.2em] transition-colors';
+const button = 'border px-3 py-2 font-mono text-label font-bold tracking-label transition-colors';
 
 /** A near-miss job in OVERCLOCK: current score, the tailored projection once it exists, and the gaps. */
 export function OverclockCard({
@@ -50,7 +50,7 @@ export function OverclockCard({
       <Brackets className="border-hud-amber opacity-0 transition-opacity group-hover:opacity-100" />
       <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0 flex-1">
-          <div className="mb-3 flex flex-wrap items-center gap-2 font-mono text-[10px] tracking-[0.2em]">
+          <div className="mb-3 flex flex-wrap items-center gap-2 font-mono text-label tracking-label">
             <span className="border border-phosphor/40 bg-phosphor/10 px-2 py-1 font-bold text-phosphor">
               {job.company.name.toUpperCase()}
             </span>
@@ -61,12 +61,12 @@ export function OverclockCard({
           <JobFacts job={job} />
           {match.missing_skills.length > 0 && (
             <div className="mt-4">
-              <p className="mb-2 font-mono text-[10px] tracking-[0.25em] text-dim">THE POSTING ASKS FOR</p>
+              <p className="mb-2 font-mono text-label tracking-label text-dim">THE POSTING ASKS FOR</p>
               <div className="flex flex-wrap gap-1.5">
                 {match.missing_skills.slice(0, 8).map((s) => (
                   <span
                     key={s}
-                    className="border border-hud-red/30 bg-hud-red/[0.06] px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.15em] text-hud-red/90"
+                    className="border border-hud-red/30 bg-hud-red/[0.06] px-2 py-0.5 font-mono text-label uppercase tracking-label text-hud-red"
                   >
                     - {s}
                   </span>
@@ -81,9 +81,9 @@ export function OverclockCard({
           {projected !== null && (
             <div className="font-mono">
               <div className="flex items-baseline justify-between gap-3">
-                <span className="text-[10px] tracking-[0.3em] text-dim">TAILORED</span>
+                <span className="text-label tracking-label text-dim">TAILORED</span>
                 <span
-                  className="text-2xl font-extrabold leading-none"
+                  className="text-2xl font-bold leading-none"
                   data-score={scoreBand(projected)}
                   style={{ color: scoreColor(projected) }}
                 >
@@ -100,7 +100,7 @@ export function OverclockCard({
             </div>
           )}
           {tailored && projected === null && (
-            <p className="font-mono text-[10px] tracking-[0.2em] text-dim">TAILORED · PROJECTION UNAVAILABLE</p>
+            <p className="font-mono text-label tracking-label text-dim">TAILORED · PROJECTION UNAVAILABLE</p>
           )}
 
           {onHack && !busy && (
@@ -118,12 +118,12 @@ export function OverclockCard({
             </button>
           )}
           {hackNote && (
-            <p role="alert" className="font-mono text-[10px] leading-snug text-hud-red">
+            <p role="alert" className="font-mono text-label leading-snug text-hud-red">
               {hackNote}
             </p>
           )}
           {busy ? (
-            <div className="flex items-center justify-center gap-2 border border-hud-amber/40 py-2.5 font-mono text-[10px] font-bold tracking-[0.2em] text-hud-amber">
+            <div className="flex items-center justify-center gap-2 border border-hud-amber/40 py-2.5 font-mono text-label font-bold tracking-label text-hud-amber">
               <span className="h-3 w-3 animate-spin rounded-full border-2 border-hud-amber/30 border-t-hud-amber" />
               TAILORING · ~1 MIN
             </div>

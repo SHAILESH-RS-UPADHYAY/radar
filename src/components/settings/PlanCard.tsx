@@ -52,7 +52,7 @@ export function PlanCard({ onNotice }: { onNotice: (n: Notice) => void }) {
               <p className="font-mono text-lg font-bold leading-none text-phosphor">
                 {limit == null ? 'NO LIMIT' : `${used} / ${limit}`}
               </p>
-              <p className="mt-1 font-mono text-[9px] tracking-[0.25em] text-dim">{label}</p>
+              <p className="mt-1 font-mono text-label tracking-label text-dim">{label}</p>
               {limit != null && (
                 <div className="mt-2 h-1 bg-phosphor/10" aria-hidden>
                   <div className="h-1 bg-phosphor" style={{ width: `${Math.min(100, (used / limit) * 100)}%` }} />
@@ -68,11 +68,11 @@ export function PlanCard({ onNotice }: { onNotice: (n: Notice) => void }) {
             type="button"
             disabled={asked}
             onClick={ask}
-            className="border border-phosphor bg-phosphor px-4 py-2.5 font-mono text-[11px] font-bold tracking-[0.2em] text-black hover:bg-phosphor-hi disabled:opacity-40"
+            className="border border-phosphor bg-phosphor px-4 py-2.5 font-mono text-label font-bold tracking-label text-black hover:bg-phosphor-hi disabled:opacity-40"
           >
             {asked ? 'REQUEST SENT' : 'REQUEST OVERCLOCK'}
           </button>
-          <p className="text-xs text-dim">More fills and AI calls a day, and OVERCLOCK resume tailoring.</p>
+          <p className="text-sm text-dim">More fills and AI calls a day, and OVERCLOCK resume tailoring.</p>
         </div>
       )}
     </HudPanel>

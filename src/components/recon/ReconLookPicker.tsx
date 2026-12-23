@@ -85,16 +85,16 @@ export function ReconLookPicker({ saved }: { saved: SavedLook }) {
                   <span className="mt-1 block shrink-0" style={t.mark} />
                 </span>
               </span>
-              <span className="mt-2 block font-mono text-[11px] font-bold tracking-[0.18em] text-phosphor">
+              <span className="mt-2 block font-mono text-label font-bold tracking-label text-phosphor">
                 {on ? '● ' : ''}
                 {LOOKS[id].name.toUpperCase()}
               </span>
-              <span className="mt-0.5 block text-[11px] leading-snug text-dim">{t.line}</span>
+              <span className="mt-0.5 block text-label leading-snug text-dim">{t.line}</span>
             </button>
           );
         })}
       </div>
-      <p role="status" className="mt-3 text-xs text-hud-red empty:hidden">
+      <p role="status" className="mt-3 text-sm text-hud-red empty:hidden">
         {failed && 'Could not save the look. It lasts until you reload the page.'}
       </p>
     </HudPanel>

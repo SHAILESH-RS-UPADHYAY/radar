@@ -11,8 +11,8 @@ export function ResumeAuditView({ audit }: { audit: ResumeAudit }) {
   return (
     <MotionConfig reducedMotion="user">
       <div className="mb-4 border border-phosphor/25 bg-black/50 p-4">
-        <div className="mb-3 flex items-baseline justify-between gap-3 font-mono text-[10px] tracking-[0.3em]">
-          <span className="text-phosphor/80">AUDIT://RESUME · WHAT A RECRUITER AND AN ATS SEE</span>
+        <div className="mb-3 flex items-baseline justify-between gap-3 font-mono text-label tracking-label">
+          <span className="text-phosphor-low">AUDIT://RESUME · WHAT A RECRUITER AND AN ATS SEE</span>
           <span className={'text-xl font-bold tracking-normal ' + tone}>
             <CountUp value={audit.score} suffix="/100" />
           </span>
@@ -25,7 +25,7 @@ export function ResumeAuditView({ audit }: { audit: ResumeAudit }) {
               whileInView={{ opacity: 1, x: 0 }}
               viewport={{ once: true }}
               transition={{ delay: i * 0.06, duration: 0.3 }}
-              className="text-[12px] leading-relaxed"
+              className="text-sm leading-relaxed"
             >
               <p className={'font-mono font-bold ' + (c.ok ? 'text-phosphor' : 'text-hud-amber')}>
                 {c.ok ? '✓' : '✕'} {c.label}

@@ -46,21 +46,21 @@ export default function SourceHealth() {
   );
   return (
     <main className="mx-auto max-w-6xl px-4 py-8 font-mono text-phosphor sm:px-6">
-      <Link href="/dashboard" className="text-[11px] tracking-[0.2em] text-phosphor/60 hover:text-phosphor">
+      <Link href="/dashboard" className="text-label tracking-label text-phosphor-mid hover:text-phosphor">
         ← DASHBOARD
       </Link>
       <h1 className="mt-4 text-2xl font-bold text-white">Source health</h1>
-      <p className="mt-1 text-sm text-white/60">Reads, failures and jobs found per source over the last 7 days.</p>
+      <p className="mt-1 text-sm text-dim">Reads, failures and jobs found per source over the last 7 days.</p>
       <HudPanel label="ADMIN://SOURCES" className="mt-6" bodyClassName="p-0">
-        {!state && <p className="p-5 text-xs text-phosphor/60">Loading…</p>}
-        {state?.error && <p className="p-5 text-xs text-hud-red">{state.error}</p>}
+        {!state && <p className="p-5 text-sm text-phosphor-mid">Loading…</p>}
+        {state?.error && <p className="p-5 text-sm text-hud-red">{state.error}</p>}
         {state?.ready === false && (
-          <p className="p-5 text-xs text-hud-amber">Apply migration 037 to see source health.</p>
+          <p className="p-5 text-sm text-hud-amber">Apply migration 037 to see source health.</p>
         )}
         {!!rows.length && (
           <div className="custom-scrollbar overflow-x-auto">
             <table className="w-full min-w-[720px] text-left text-xs">
-              <thead className="text-[10px] tracking-[0.2em] text-phosphor/60">
+              <thead className="text-label tracking-label text-phosphor-mid">
                 <tr className="border-b border-phosphor/20">
                   <th className="px-4 py-3">SOURCE</th>
                   <th className="px-3 py-3 text-right">BOARDS</th>
@@ -80,7 +80,7 @@ export default function SourceHealth() {
                     </td>
                     <td className="px-3 py-2.5 text-right tabular-nums">
                       {s.active}
-                      <span className="text-phosphor/40">/{s.boards}</span>
+                      <span className="text-phosphor-mid">/{s.boards}</span>
                     </td>
                     <td className="px-3 py-2.5 text-right tabular-nums">{s.reads}</td>
                     <td className={'px-3 py-2.5 text-right tabular-nums ' + (s.failed ? 'text-hud-red' : '')}>
@@ -88,7 +88,7 @@ export default function SourceHealth() {
                     </td>
                     <td className="px-3 py-2.5 text-right tabular-nums">{s.jobs_found}</td>
                     <td className="px-3 py-2.5 whitespace-nowrap">{ago(s.last_ok)}</td>
-                    <td className="max-w-[280px] px-4 py-2.5 break-words text-white/60">
+                    <td className="max-w-[280px] px-4 py-2.5 break-words text-dim">
                       {s.last_error ? ago(s.last_failed) + ' · ' + s.last_error : ''}
                     </td>
                   </tr>

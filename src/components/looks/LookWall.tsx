@@ -71,7 +71,7 @@ export function LookWall() {
                 <span className="block h-1.5 w-2/5" style={{ background: ink, opacity: 0.25 }} />
               </span>
               <span className="flex items-end justify-between">
-                <span className="text-2xl font-black leading-none" style={{ color: accent }}>
+                <span className="text-2xl font-bold leading-none" style={{ color: accent }}>
                   92
                 </span>
                 <span className="h-4 w-12" style={{ background: accent, borderRadius: 3 }} />
@@ -83,13 +83,13 @@ export function LookWall() {
             >
               {l.name}
             </span>
-            <span className="mt-1.5 block text-[11px] leading-snug" style={{ opacity: 0.75 }}>
+            <span className="mt-1.5 block text-label leading-snug" style={{ opacity: 0.8 }}>
               {l.line}
             </span>
             {on && (
               <span
-                className="absolute right-3 top-9 px-1.5 py-0.5 text-[9px] font-bold tracking-widest"
-                style={{ background: accent, color: page, borderRadius: 3, rotate: '6deg' }}
+                className="absolute right-3 top-9 px-1.5 py-0.5 text-label font-bold tracking-label"
+                style={{ background: accent, color: card, borderRadius: 3, rotate: '6deg' }}
               >
                 WORN NOW
               </span>

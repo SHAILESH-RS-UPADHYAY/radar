@@ -5,6 +5,12 @@ import type { ReactNode } from 'react';
 
 export type Tone = 'ok' | 'info' | 'warn' | 'alert' | 'idle';
 
+/** The glitch characters as one quiet line: put it after a page's h1, inside a `flex items-baseline` row. CSS draws
+ *  it (globals.css, .hud-trace). */
+export function SignalTrace() {
+  return <span aria-hidden="true" className="hud-trace" />;
+}
+
 const TONE: Record<Tone, string> = {
   ok: 'text-phosphor',
   info: 'text-hud-cyan',
@@ -43,7 +49,7 @@ export function StatusLight({
   children: ReactNode;
 }) {
   return (
-    <span className={'inline-flex items-center gap-2 font-mono text-[10px] tracking-[0.25em] ' + TONE[tone]}>
+    <span className={'inline-flex items-center gap-2 font-mono text-label tracking-label ' + TONE[tone]}>
       <span className={'h-1.5 w-1.5 rounded-full ' + DOT[tone] + (pulse ? ' animate-pulse' : '')} />
       {children}
     </span>
@@ -57,7 +63,7 @@ export function HudPanel({
   tone = 'ok',
   id,
   className = '',
-  bodyClassName = 'p-5 sm:p-6',
+  bodyClassName = 'px-inset py-5 sm:py-6',
   children,
 }: {
   label?: ReactNode;
@@ -75,9 +81,9 @@ export function HudPanel({
     >
       <Brackets />
       {(label || status) && (
-        <div className="flex items-center justify-between gap-4 border-b border-phosphor/20 px-4 py-2.5 font-mono text-[10px] tracking-[0.25em]">
+        <div className="flex items-center justify-between gap-4 border-b border-phosphor/20 px-inset py-2.5 font-mono text-label tracking-label">
           {/* On a phone a long label wraps under itself; the status beside it always stays on one line. */}
-          <span className="min-w-0 text-phosphor/80 sm:truncate">{label}</span>
+          <span className="min-w-0 text-phosphor-low sm:truncate">{label}</span>
           {status && (
             <span className="shrink-0 whitespace-nowrap">
               <StatusLight tone={tone}>{status}</StatusLight>
@@ -107,7 +113,7 @@ export function SectionHeader({
   const center = align === 'center';
   return (
     <div className={'font-mono ' + (center ? 'mx-auto text-center' : '')}>
-      <p className="text-[11px] tracking-[0.35em] text-phosphor/70">
+      <p className="text-label tracking-label text-phosphor-mid">
         {index && <span className="text-phosphor">[{index}] </span>}
         {kicker}
       </p>
@@ -124,7 +130,7 @@ export function SectionHeader({
 /** Inline terminal prompt: root@radar:~# <command> */
 export function Prompt({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
-    <p className={'font-mono text-xs tracking-wider text-phosphor/80 ' + className}>
+    <p className={'font-mono text-xs tracking-wider text-phosphor-low ' + className}>
       <span className="text-phosphor">root@radar</span>
       <span className="text-dim">:~#</span> {children}
     </p>

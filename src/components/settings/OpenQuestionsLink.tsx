@@ -30,7 +30,7 @@ export function OpenQuestionsLink() {
   return (
     <Link
       href="/settings#open-questions"
-      className="flex min-h-10 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-phosphor/10 px-4 py-2 font-mono text-[10px] tracking-[0.18em] text-hud-amber transition-colors hover:bg-hud-amber/5"
+      className="flex min-h-10 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-phosphor/10 px-4 py-2 font-mono text-label tracking-label text-hud-amber transition-colors hover:bg-hud-amber/5"
     >
       <span>
         {open} OPEN {open === 1 ? 'QUESTION' : 'QUESTIONS'} FROM YOUR FORMS

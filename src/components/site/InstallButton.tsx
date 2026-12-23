@@ -37,12 +37,12 @@ export function InstallButton() {
         <RadarDial className="size-[58px]" />
       </span>
       <p className="font-mono">
-        <span className="block text-base font-bold tracking-[0.25em] text-white">RADAR</span>
-        <span className="mt-1 block text-[11px] text-dim">radar-jobs.tech</span>
+        <span className="block text-base font-bold tracking-label text-white">RADAR</span>
+        <span className="mt-1 block text-label text-dim">radar-jobs.tech</span>
       </p>
       <div className="min-w-0 flex-1 basis-60 border-phosphor/15 sm:ml-1 sm:border-l sm:py-1 sm:pl-6">
         {state === 'installed' ? (
-          <p className="font-mono text-xs font-bold tracking-[0.2em] text-phosphor">
+          <p className="font-mono text-xs font-bold tracking-label text-phosphor">
             ● RADAR IS INSTALLED ON THIS DEVICE
           </p>
         ) : state === 'ios' ? (
@@ -57,7 +57,7 @@ export function InstallButton() {
               if ((await prompt.userChoice).outcome === 'accepted') setState('installed');
               setPrompt(null);
             }}
-            className="w-full bg-phosphor px-6 py-3 font-mono text-xs font-bold tracking-[0.25em] whitespace-nowrap text-black transition-colors hover:bg-phosphor-hi sm:w-auto"
+            className="w-full bg-phosphor px-6 py-3 font-mono text-xs font-bold tracking-label whitespace-nowrap text-black transition-colors hover:bg-phosphor-hi sm:w-auto"
           >
             ⤓ INSTALL RADAR
           </button>

@@ -30,9 +30,9 @@ function useDecrypt(text: string, run: number) {
 }
 
 const SIZES = {
-  sm: { mark: 'h-8 w-8', text: 'text-[15px]', tag: 'text-[8px]' },
-  md: { mark: 'h-9 w-9', text: 'text-[17px]', tag: 'text-[9px]' },
-  lg: { mark: 'h-16 w-16', text: 'text-3xl', tag: 'text-[11px]' },
+  sm: { mark: 'h-8 w-8', text: 'text-[15px]' },
+  md: { mark: 'h-9 w-9', text: 'text-[17px]' },
+  lg: { mark: 'h-16 w-16', text: 'text-3xl' },
 };
 
 /** `tagline` adds the descriptor underneath (auth pages). */
@@ -44,16 +44,14 @@ export function RadarLogo({ size = 'md', tagline = false }: { size?: keyof typeo
     <span className="group inline-flex items-center gap-3" onMouseEnter={() => setRun((n) => n + 1)}>
       <RadarDial className={'logo-mark shadow-[0_0_20px_rgb(var(--glow)/0.45)] ' + s.mark} />
       <span className="flex flex-col font-mono leading-none">
-        <span className={s.text + ' font-extrabold tracking-[0.3em]'}>
+        <span className={s.text + ' font-extrabold tracking-wordmark'}>
           <span className="bg-[linear-gradient(90deg,var(--color-white),var(--color-phosphor-soft)_55%,var(--color-phosphor))] bg-clip-text text-transparent">
             {word}
           </span>
           <span className="caret-blink text-phosphor">_</span>
         </span>
         <span className="logo-underline mt-1.5 block h-px w-full" aria-hidden="true" />
-        {tagline && (
-          <span className={s.tag + ' mt-1.5 tracking-[0.32em] text-phosphor/60'}>JOB INTELLIGENCE ENGINE</span>
-        )}
+        {tagline && <span className="mt-1.5 text-label tracking-label text-phosphor-mid">JOB INTELLIGENCE ENGINE</span>}
       </span>
     </span>
   );

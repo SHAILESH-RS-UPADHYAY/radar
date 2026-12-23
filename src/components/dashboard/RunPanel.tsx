@@ -11,22 +11,22 @@ import { launchInExtension, onExtension, useExtension } from '@/lib/integrations
 import { oneClickApply } from '@/lib/apply/client';
 
 const primary =
-  'inline-flex items-center justify-center gap-2 bg-phosphor px-5 py-3 font-mono text-xs font-bold tracking-[0.22em] text-black shadow-[0_0_22px_rgb(var(--glow)/0.35)] transition-colors hover:bg-phosphor-hi disabled:cursor-not-allowed disabled:bg-phosphor/30';
+  'inline-flex items-center justify-center gap-2 bg-phosphor px-5 py-3 font-mono text-xs font-bold tracking-label text-black shadow-[0_0_22px_rgb(var(--glow)/0.35)] transition-colors hover:bg-phosphor-hi disabled:cursor-not-allowed disabled:bg-phosphor/30';
 const secondary =
-  'inline-flex items-center justify-center gap-2 border border-phosphor/40 px-5 py-3 font-mono text-xs font-bold tracking-[0.22em] text-phosphor transition-colors hover:bg-phosphor/10';
+  'inline-flex items-center justify-center gap-2 border border-phosphor/40 px-5 py-3 font-mono text-xs font-bold tracking-label text-phosphor transition-colors hover:bg-phosphor/10';
 
 function Step({ n, title, done, children }: { n: string; title: string; done?: boolean; children: ReactNode }) {
   return (
     <section className="relative border-l border-phosphor/20 pb-7 pl-6 last:pb-0">
       <span
         className={
-          'absolute -left-[9px] top-0 flex h-[18px] w-[18px] items-center justify-center border font-mono text-[9px] ' +
+          'absolute -left-[9px] top-0 flex h-[18px] w-[18px] items-center justify-center border font-mono text-label ' +
           (done ? 'border-phosphor bg-phosphor text-black' : 'border-phosphor/50 bg-void text-phosphor')
         }
       >
         {done ? '✓' : n}
       </span>
-      <p className="font-mono text-[11px] tracking-[0.3em] text-phosphor">{title}</p>
+      <p className="font-mono text-label tracking-label text-phosphor">{title}</p>
       <div className="mt-3">{children}</div>
     </section>
   );
@@ -37,7 +37,7 @@ function Field({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-start justify-between gap-3 border-b border-phosphor/10 py-2 last:border-b-0">
       <div className="min-w-0">
-        <p className="font-mono text-[10px] tracking-[0.25em] text-dim">{label}</p>
+        <p className="font-mono text-label tracking-label text-dim">{label}</p>
         <p className="mt-0.5 break-words text-sm text-ink">{value}</p>
       </div>
       <CopyButton value={value} />
@@ -146,14 +146,14 @@ export function RunPanel({
     <div>
       <div className="mb-7 flex flex-col gap-3 border-b border-phosphor/15 pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
-          <p className="font-mono text-[10px] tracking-[0.3em] text-dim">
+          <p className="font-mono text-label tracking-label text-dim">
             TARGET {position}/{total} · {job.company.name.toUpperCase()}
           </p>
           <h2 className="mt-1 text-xl font-bold leading-snug text-white">{job.title}</h2>
-          <p className="mt-1 font-mono text-[11px] text-dim">{job.location}</p>
+          <p className="mt-1 font-mono text-label text-dim">{job.location}</p>
         </div>
         <p
-          className="font-mono text-3xl font-extrabold"
+          className="font-mono text-3xl font-bold"
           data-score={scoreBand(projected ?? match.score)}
           style={{ color: scoreColor(projected ?? match.score) }}
         >
@@ -172,7 +172,7 @@ export function RunPanel({
               REVIEW
             </button>
             {projected !== null && (
-              <span className="font-mono text-[11px] text-dim">
+              <span className="font-mono text-label text-dim">
                 projected {projected}% (was {match.score}%)
               </span>
             )}
@@ -212,7 +212,7 @@ export function RunPanel({
           ))}
         </div>
         {!tailored && (
-          <p className="mt-2 text-xs text-dim">Overclock the job to add a tailored headline and cover note here.</p>
+          <p className="mt-2 text-sm text-dim">Overclock the job to add a tailored headline and cover note here.</p>
         )}
       </Step>
 
@@ -227,7 +227,7 @@ export function RunPanel({
             >
               ↯ HACK
             </button>
-            <p className={'mt-2 font-mono text-[11px] ' + (launch ? LAUNCH_TONE[launch.tone] : 'text-dim')}>
+            <p className={'mt-2 font-mono text-label ' + (launch ? LAUNCH_TONE[launch.tone] : 'text-dim')}>
               {launch?.text ||
                 `RADAR extension v${extension} connected: the form opens filled with the answers above and your PDF. You review and press Submit; RADAR logs it.`}
             </p>
@@ -244,7 +244,7 @@ export function RunPanel({
             >
               OPEN FORM ↗
             </button>
-            <p className="mt-2 text-xs text-dim">
+            <p className="mt-2 text-sm text-dim">
               Opens the employer’s own form in a new tab. Click RADAR FILL there (or paste), check it, submit. With the
               RADAR extension (repo folder extension/) this is ↯ HACK: the form opens already filled.
             </p>
@@ -266,7 +266,7 @@ export function RunPanel({
             {position < total ? 'SKIP →' : 'CLOSE'}
           </button>
         </div>
-        <p className="mt-2 text-xs text-dim">
+        <p className="mt-2 text-sm text-dim">
           Moves the job to C2 · OPS{tailored ? ' with this tailored resume attached' : ''}. RADAR keeps watch from
           there.
         </p>

@@ -21,20 +21,20 @@ export default function Page() {
         appearance={{
           elements: {
             formButtonPrimary:
-              'bg-phosphor hover:bg-phosphor-low text-black font-bold font-mono uppercase tracking-widest rounded-none border-none transition-colors',
+              'bg-phosphor hover:bg-phosphor-low text-black font-bold font-mono uppercase tracking-label rounded-none border-none transition-colors',
             card: 'bg-black border border-phosphor/50 rounded-none shadow-[0_0_20px_rgb(var(--glow)/0.15)] font-mono p-8 relative z-20',
             headerTitle: 'text-phosphor font-mono uppercase tracking-wider text-xl',
-            headerSubtitle: 'text-phosphor/70 font-mono text-sm',
+            headerSubtitle: 'text-phosphor-mid font-mono text-sm',
             formFieldLabel: 'text-phosphor font-mono uppercase text-xs tracking-wider',
             formFieldInput:
               'bg-black border border-phosphor/30 text-phosphor font-mono rounded-none focus:ring-1 focus:ring-phosphor focus:border-phosphor transition-colors',
-            footerActionText: 'text-phosphor/70 font-mono text-sm',
+            footerActionText: 'text-phosphor-mid font-mono text-sm',
             footerActionLink:
               'text-phosphor hover:text-phosphor-low hover:underline font-mono text-sm transition-colors',
             identityPreviewText: 'text-phosphor font-mono',
-            identityPreviewEditButton: 'text-phosphor/70 hover:text-phosphor font-mono',
+            identityPreviewEditButton: 'text-phosphor-mid hover:text-phosphor font-mono',
             dividerLine: 'bg-phosphor/20',
-            dividerText: 'text-phosphor/50 font-mono text-xs',
+            dividerText: 'text-phosphor-mid font-mono text-xs',
             socialButtonsBlockButton:
               'border border-phosphor/30 text-phosphor font-mono rounded-none hover:bg-phosphor/10 transition-colors bg-black',
             socialButtonsBlockButtonText: 'text-phosphor font-mono font-normal',

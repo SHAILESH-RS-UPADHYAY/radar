@@ -15,18 +15,22 @@ import { PER_COMPANY, isOpenApplication, type MatchStatus, type Stage } from '@/
 
 type OpsLane = Stage | 'closed' | 'attention';
 /** Each lane's colour: APPLIED is cyan, the pipeline warms up towards OFFER. */
+// A stage takes its colour from the look, so its count and title read on a light page too. Rejected and attention keep
+// RADAR's own red and orange (--lane-red, --lane-alert in globals.css), which a look trades for its red and amber.
 const LANE_COLOR: Record<OpsLane, string> = {
-  applied: '#22D3EE',
-  screening: '#FACC15',
-  interview: '#00FF41',
-  offer: '#c792ea',
-  rejected: '#FF5555',
-  withdrawn: '#7B9481',
-  closed: '#FF5555',
-  attention: '#FF9F1C',
+  applied: 'var(--color-hud-cyan)',
+  screening: 'var(--color-hud-amber)',
+  interview: 'var(--color-phosphor)',
+  offer: 'var(--color-hud-violet)',
+  rejected: 'var(--lane-red)',
+  withdrawn: 'var(--color-dim)',
+  closed: 'var(--lane-red)',
+  attention: 'var(--lane-alert)',
 };
+/** A stage's colour at part strength, for its border, glow and wash. */
+const wash = (color: string, percent: number) => `color-mix(in srgb, ${color} ${percent}%, transparent)`;
 import { RadarLogo } from '@/components/hud/RadarLogo';
-import { HudPanel, StatusLight } from '@/components/hud/Hud';
+import { HudPanel, SignalTrace, StatusLight } from '@/components/hud/Hud';
 import { RouteSwitch, type Route } from '@/components/dashboard/RouteSwitch';
 import { applyLane, postingKey, postingKeys } from '@/lib/apply/lane';
 import { Toast, type Notice } from '@/components/hud/Toast';
@@ -135,7 +139,7 @@ function ShowMore({
       type="button"
       onClick={fetch ? () => more?.() : onMore}
       disabled={busy}
-      className="w-full border border-phosphor/30 py-3 font-mono text-[11px] font-bold tracking-[0.3em] text-phosphor transition-colors hover:bg-phosphor/10 active:scale-[0.99] disabled:opacity-60"
+      className="w-full border border-phosphor/30 py-3 font-mono text-label font-bold tracking-label text-phosphor transition-colors hover:bg-phosphor/10 active:scale-[0.99] disabled:opacity-60"
     >
       {fetch
         ? busy
@@ -187,7 +191,7 @@ function EmptyState({
 }) {
   return (
     <HudPanel label={label} status="IDLE" tone="idle" bodyClassName="px-6 py-16 text-center sm:py-20">
-      <p className="font-mono text-4xl text-phosphor/25">[ ∅ ]</p>
+      <p className="font-mono text-4xl text-phosphor-mid">[ ∅ ]</p>
       <p className="mt-5 font-mono text-lg font-bold tracking-wide text-white">{title}</p>
       <p className="mx-auto mt-2 max-w-md text-sm text-dim">{body}</p>
       {children}
@@ -209,9 +213,12 @@ function PageTitle({
 }) {
   return (
     <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div className="min-w-0">
-        {kicker && <p className="font-mono text-[11px] tracking-[0.35em] text-phosphor/70">{kicker}</p>}
-        <h1 className="mt-2 font-mono text-3xl font-extrabold tracking-tight text-white sm:text-4xl">{title}</h1>
+      <div className="min-w-0 flex-1">
+        {kicker && <p className="font-mono text-label tracking-label text-phosphor-mid">{kicker}</p>}
+        <div className="mt-2 flex items-baseline gap-4">
+          <h1 className="font-mono text-3xl font-bold tracking-tight text-white sm:text-4xl">{title}</h1>
+          <SignalTrace />
+        </div>
         {children && <p className="mt-2 text-sm text-dim">{children}</p>}
       </div>
       {action}
@@ -226,7 +233,7 @@ const TAB_FRESH_MS = 10 * 60_000;
 // Below lg its panels join the page's own column (contents), so the ones marked AFTER_LIST can follow the list there
 // instead of pushing it two screens down a phone. Until xl the header has a second row of tabs, so it sits lower.
 const SIDEBAR =
-  'space-y-5 max-lg:contents max-lg:space-y-0 lg:sticky lg:top-32 lg:max-h-[calc(100dvh-9rem)] lg:overflow-y-auto lg:overscroll-contain lg:p-px xl:top-24 xl:max-h-[calc(100dvh-7rem)]';
+  'space-y-panel max-lg:contents max-lg:space-y-0 lg:sticky lg:top-32 lg:max-h-[calc(100dvh-9rem)] lg:-mx-px lg:overflow-y-auto lg:overscroll-contain lg:p-px xl:top-24 xl:max-h-[calc(100dvh-7rem)]';
 /** A sidebar panel that reads after the list on phones and tablets. */
 const AFTER_LIST = 'max-lg:order-1';
 
@@ -998,7 +1005,7 @@ export default function DashboardPage() {
       onClick={handleScan}
       disabled={scanning}
       aria-label={scanning ? 'Scanning' : 'Scan now'}
-      className="flex shrink-0 items-center gap-2 bg-phosphor px-4 py-2 font-mono text-[11px] font-bold tracking-[0.2em] whitespace-nowrap text-black shadow-[0_0_18px_rgb(var(--glow)/0.3)] transition-colors hover:bg-phosphor-hi disabled:cursor-wait disabled:bg-phosphor/40 max-sm:px-3"
+      className="flex shrink-0 items-center gap-2 bg-phosphor px-4 py-2 font-mono text-label font-bold tracking-label whitespace-nowrap text-black shadow-[0_0_18px_rgb(var(--glow)/0.3)] transition-colors hover:bg-phosphor-hi disabled:cursor-wait disabled:bg-phosphor/40 max-sm:px-3"
     >
       {scanning && <span className="h-3 w-3 animate-spin rounded-full border-2 border-black/30 border-t-black" />}
       {/* A phone's header has room for one word: there the button reads SCAN in both states. */}
@@ -1035,13 +1042,13 @@ export default function DashboardPage() {
   ];
 
   const tunePanel = (
-    <HudPanel label="TUNE://MATCHES" tone="idle" bodyClassName="p-5">
+    <HudPanel label="TUNE://MATCHES" tone="idle" bodyClassName="px-inset py-5">
       <p className="text-sm leading-relaxed text-dim">
         Target roles and confirmed skills sharpen every score. Change them any time; the next scan uses them.
       </p>
       <Link
         href="/settings"
-        className="mt-4 block border border-phosphor/40 py-2.5 text-center font-mono text-[11px] font-bold tracking-[0.2em] text-phosphor transition-colors hover:bg-phosphor/10"
+        className="mt-4 block border border-phosphor/40 py-2.5 text-center font-mono text-label font-bold tracking-label text-phosphor transition-colors hover:bg-phosphor/10"
       >
         OPEN PREFERENCES →
       </Link>
@@ -1075,11 +1082,11 @@ export default function DashboardPage() {
                 onClick={() => openTab(t.key)}
                 aria-current={primaryTab === t.key ? 'page' : undefined}
                 className={
-                  'px-4 py-2 font-mono text-[11px] font-bold tracking-[0.2em] whitespace-nowrap transition-colors ' +
+                  'px-4 py-2 font-mono text-label font-bold tracking-label whitespace-nowrap transition-colors ' +
                   (primaryTab === t.key ? 'bg-phosphor text-black' : 'text-dim hover:text-phosphor')
                 }
               >
-                {t.label} {t.count !== null && <span className="opacity-60">{t.count}</span>}
+                {t.label} {t.count !== null && <span className="font-normal">{t.count}</span>}
               </button>
             ))}
           </nav>
@@ -1089,7 +1096,7 @@ export default function DashboardPage() {
               data-tour="zeroday"
               href="/zero-day"
               title="ZERO-DAY: today's jobs filled and checked one after another"
-              className="hidden border border-phosphor/20 px-3 py-2 font-mono text-[11px] tracking-[0.2em] whitespace-nowrap text-dim transition-colors hover:border-phosphor/60 hover:text-phosphor md:inline-block"
+              className="hidden border border-phosphor/20 px-3 py-2 font-mono text-label tracking-label whitespace-nowrap text-dim transition-colors hover:border-phosphor/60 hover:text-phosphor md:inline-block"
             >
               ◈ ZERO-DAY
             </Link>
@@ -1099,11 +1106,11 @@ export default function DashboardPage() {
                 href="/recon"
                 title="RECON: jobs your saved searches found, waiting for your yes or no"
                 aria-label={recon.waiting ? `Recon, ${recon.waiting} new` : 'Recon'}
-                className="hidden items-center gap-2 border border-phosphor/20 px-3 py-2 font-mono text-[11px] tracking-[0.2em] whitespace-nowrap text-dim transition-colors hover:border-phosphor/60 hover:text-phosphor md:inline-flex"
+                className="hidden items-center gap-2 border border-phosphor/20 px-3 py-2 font-mono text-label tracking-label whitespace-nowrap text-dim transition-colors hover:border-phosphor/60 hover:text-phosphor md:inline-flex"
               >
                 ◎ RECON
                 {!!recon.waiting && (
-                  <span className="bg-phosphor px-1.5 text-[10px] font-bold tracking-normal text-black tabular-nums">
+                  <span className="bg-phosphor px-1.5 text-label font-bold tracking-normal text-black tabular-nums">
                     {recon.waiting}
                   </span>
                 )}
@@ -1114,7 +1121,7 @@ export default function DashboardPage() {
               data-tour="prefs"
               href="/settings"
               aria-label="Preferences"
-              className="group flex items-center gap-2 border border-phosphor/20 px-3 py-2 font-mono text-[11px] tracking-[0.2em] whitespace-nowrap text-dim transition-colors hover:border-phosphor/60 hover:text-phosphor"
+              className="group flex items-center gap-2 border border-phosphor/20 px-3 py-2 font-mono text-label tracking-label whitespace-nowrap text-dim transition-colors hover:border-phosphor/60 hover:text-phosphor"
             >
               <GearHint />
               <span className="hidden sm:inline xl:max-2xl:hidden">PREFERENCES</span>
@@ -1126,37 +1133,33 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {/* Five sections (six with Recon below md) in one row: the name over its count, so every tab is the same height on a phone. */}
-        <nav
-          data-tour="tabs"
-          className={
-            'grid border-t border-phosphor/10 xl:hidden ' + (recon ? 'grid-cols-6 md:grid-cols-5' : 'grid-cols-5')
-          }
-          aria-label="Dashboard sections"
-        >
+        {/* Five sections (six with Recon below md) in one row: the name over its count, so every tab is the same height
+            on a phone. Each tab is as wide as its word plus an equal share of the room left, so the longest word
+            (DISCOVER) keeps the same space at its sides as the shortest. */}
+        <nav data-tour="tabs" className="flex border-t border-phosphor/10 xl:hidden" aria-label="Dashboard sections">
           {TABS.map((t) => (
             <button
               key={t.key}
               onClick={() => openTab(t.key)}
               aria-current={primaryTab === t.key ? 'page' : undefined}
               className={
-                'flex flex-col items-center gap-0.5 py-2 font-mono text-[10px] leading-tight font-bold ' +
-                (recon ? 'tracking-[0.02em] md:tracking-[0.12em] ' : 'tracking-[0.12em] ') +
+                'flex flex-auto flex-col items-center gap-0.5 py-2 font-mono text-label leading-tight font-bold ' +
+                (recon ? 'tracking-[0.02em] md:tracking-label ' : 'tracking-label ') +
                 (primaryTab === t.key ? 'bg-phosphor text-black' : 'text-dim')
               }
             >
               {t.short}
-              <span className="font-normal tabular-nums opacity-70">{t.count ?? 'UP'}</span>
+              <span className="font-normal tabular-nums">{t.count ?? 'UP'}</span>
             </button>
           ))}
           {recon && (
             <Link
               href="/recon"
               aria-label={recon.waiting ? `Recon, ${recon.waiting} new` : 'Recon'}
-              className="flex flex-col items-center gap-0.5 py-2 font-mono text-[10px] leading-tight font-bold tracking-[0.02em] text-dim md:hidden"
+              className="flex flex-auto flex-col items-center gap-0.5 py-2 font-mono text-label leading-tight font-bold tracking-[0.02em] text-dim md:hidden"
             >
               RECON
-              <span className={'font-normal tabular-nums ' + (recon.waiting ? 'text-phosphor' : 'opacity-70')}>
+              <span className={'font-normal tabular-nums' + (recon.waiting ? ' text-phosphor' : '')}>
                 {recon.waiting ?? '—'}
               </span>
             </Link>
@@ -1165,29 +1168,29 @@ export default function DashboardPage() {
       </header>
 
       <div className="relative border-b border-phosphor/10 bg-black/50">
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2.5 font-mono text-[10px] tracking-[0.2em] text-dim max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-4 max-sm:gap-y-1.5 sm:px-6 lg:px-10">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2.5 font-mono text-label tracking-label text-dim max-sm:grid max-sm:grid-cols-[auto_minmax(0,1fr)] max-sm:gap-x-4 max-sm:gap-y-1.5 sm:px-6 lg:px-10">
           <StatusLight tone={scanning ? 'warn' : 'ok'}>{scanning ? 'SCANNING' : 'LINK ACTIVE'}</StatusLight>
           <span>
             LAST SCAN{' '}
-            <span className="text-phosphor/80">{timeAgo(vaultSettings?.last_matched_at ?? null) ?? 'never'}</span>
+            <span className="text-phosphor-low">{timeAgo(vaultSettings?.last_matched_at ?? null) ?? 'never'}</span>
           </span>
           <span>
-            AUTO-VAULT <span className="text-phosphor/80">{autoVault ? '≥ ' + minScore + '%' : 'OFF'}</span>
+            AUTO-VAULT <span className="text-phosphor-low">{autoVault ? '≥ ' + minScore + '%' : 'OFF'}</span>
           </span>
           <span>
-            SIGNALS <span className="text-phosphor/80">{matches.length}</span>
+            SIGNALS <span className="text-phosphor-low">{matches.length}</span>
           </span>
           {pipeline && (
             <span className="max-sm:col-span-2">
               JOBS REFRESHED{' '}
-              <span className={pipeline.stale ? 'text-hud-amber' : 'text-phosphor/80'}>
+              <span className={pipeline.stale ? 'text-hud-amber' : 'text-phosphor-low'}>
                 {pipeline.at ? timeAgo(pipeline.at) : 'never'}
               </span>
             </span>
           )}
           {user?.firstName && (
             <span className="ml-auto hidden sm:inline">
-              OPERATOR <span className="text-phosphor/80">{user.firstName.toUpperCase()}</span>
+              OPERATOR <span className="text-phosphor-low">{user.firstName.toUpperCase()}</span>
             </span>
           )}
         </div>
@@ -1195,7 +1198,7 @@ export default function DashboardPage() {
 
       {pipeline?.stale && (
         <div className="relative border-b border-hud-amber/30 bg-hud-amber/[0.06]">
-          <p className="mx-auto max-w-[1440px] px-4 py-2.5 font-mono text-[11px] leading-relaxed text-hud-amber sm:px-6 lg:px-10">
+          <p className="mx-auto max-w-[1440px] px-4 py-2.5 font-mono text-label leading-relaxed text-hud-amber sm:px-6 lg:px-10">
             ⚠ PIPELINE://STALE · jobs were {pipeline.at ? 'last refreshed ' + timeAgo(pipeline.at) : 'never refreshed'}.
             SCAN only re-scores what is stored. The automatic loop needs CRON_SECRET set in Vercel (then redeploy);
             until then jobs can go out of date.
@@ -1204,7 +1207,7 @@ export default function DashboardPage() {
       )}
 
       <main className="relative mx-auto max-w-[1440px] px-4 py-8 sm:px-6 lg:px-10">
-        <div className="mb-6 empty:hidden">
+        <div className="mb-panel empty:hidden">
           <ParkedPanel onApplied={() => void fetchMatches()} />
         </div>
         <AnimatePresence mode="wait">
@@ -1223,7 +1226,7 @@ export default function DashboardPage() {
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -16, transition: { duration: 0.15 } }}
-              className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)] xl:gap-8"
+              className="grid grid-cols-1 items-start gap-panel lg:grid-cols-[280px_minmax(0,1fr)]"
             >
               <aside className={SIDEBAR}>
                 <RouteSwitch value={route} onChange={setRoute} counts={piles(discovery)} />
@@ -1247,18 +1250,16 @@ export default function DashboardPage() {
                           <span>
                             <span
                               className={
-                                'block font-mono text-[11px] font-bold tracking-[0.25em] max-sm:tracking-[0.04em]! ' +
-                                (active ? 'text-phosphor' : 'text-ink/80')
+                                'block font-mono text-label font-bold tracking-label max-sm:tracking-[0.04em] ' +
+                                (active ? 'text-phosphor' : 'text-ink-soft')
                               }
                             >
                               {s.label}
                             </span>
-                            <span className="hidden text-[11px] text-dim lg:block">{s.hint}</span>
+                            <span className="hidden text-label text-dim lg:block">{s.hint}</span>
                           </span>
                           <span
-                            className={
-                              'font-mono text-2xl font-extrabold ' + (active ? 'text-phosphor' : 'text-white/80')
-                            }
+                            className={'font-mono text-2xl font-bold ' + (active ? 'text-phosphor' : 'text-ink-soft')}
                           >
                             {laneOf(s.key).length}
                           </span>
@@ -1270,21 +1271,21 @@ export default function DashboardPage() {
 
                 {Object.values(hiddenBy).some((n) => n > 0) && (
                   <details className="border border-phosphor/15 bg-black/70" data-testid="hidden-by-filters">
-                    <summary className="cursor-pointer px-4 py-3 font-mono text-[11px] font-bold tracking-[0.25em] text-ink/80 hover:text-phosphor">
+                    <summary className="cursor-pointer px-4 py-3 font-mono text-label font-bold tracking-label text-ink-soft hover:text-phosphor">
                       HIDDEN BY FILTERS · {Object.values(hiddenBy).reduce((a, n) => a + n, 0)}
                     </summary>
-                    <ul className="border-t border-phosphor/10 px-4 py-3 font-mono text-[11px] text-dim">
+                    <ul className="border-t border-phosphor/10 px-4 py-3 font-mono text-label text-dim">
                       {Object.entries(hiddenBy)
                         .filter(([, n]) => n > 0)
                         .sort((a, b) => b[1] - a[1])
                         .map(([k, n]) => (
                           <li key={k} className="flex justify-between py-0.5">
                             <span>{HIDDEN_LABELS[k] ?? k}</span>
-                            <span className="text-white/80">{n}</span>
+                            <span className="text-ink-soft">{n}</span>
                           </li>
                         ))}
                     </ul>
-                    <p className="px-4 pb-3 text-[11px] text-dim">Counted on the pages loaded so far.</p>
+                    <p className="px-4 pb-3 text-label text-dim">Counted on the pages loaded so far.</p>
                   </details>
                 )}
 
@@ -1301,11 +1302,11 @@ export default function DashboardPage() {
                   label="FILTER://LOCATION"
                   status={placeLabel}
                   tone={place === 'global' ? 'info' : 'ok'}
-                  bodyClassName="p-5"
+                  bodyClassName="px-inset py-5"
                 >
                   {seniority.years !== null && (
                     <p
-                      className="mb-3 font-mono text-[10px] tracking-[0.2em] text-dim"
+                      className="mb-3 font-mono text-label tracking-label text-dim"
                       title="Set in Preferences: roles asking clearly more years than yours are hidden in every tab"
                     >
                       <span className="border border-phosphor/40 px-1.5 py-0.5 text-phosphor">
@@ -1334,7 +1335,7 @@ export default function DashboardPage() {
                         aria-pressed={place === key}
                         onClick={() => setPlace(key)}
                         className={
-                          'border px-2.5 py-1.5 font-mono text-[10px] font-bold tracking-[0.2em] transition-colors ' +
+                          'border px-2.5 py-1.5 font-mono text-label font-bold tracking-label transition-colors ' +
                           (place === key
                             ? 'border-phosphor bg-phosphor text-black'
                             : 'border-phosphor/20 text-dim hover:border-phosphor/50 hover:text-phosphor')
@@ -1346,7 +1347,7 @@ export default function DashboardPage() {
                   </div>
                   {yourCities.length > 0 && (
                     <>
-                      <p className="mb-2 mt-4 font-mono text-[10px] tracking-[0.25em] text-dim">YOUR CITIES</p>
+                      <p className="mb-2 mt-4 font-mono text-label tracking-label text-dim">YOUR CITIES</p>
                       <div className="flex flex-wrap gap-1.5">
                         {yourCities.map(([city, count]) => {
                           const key: Place = `city:${city}`;
@@ -1357,21 +1358,21 @@ export default function DashboardPage() {
                               aria-pressed={place === key}
                               onClick={() => setPlace(place === key ? 'global' : key)}
                               className={
-                                'border px-2.5 py-1.5 font-mono text-[10px] font-bold tracking-[0.2em] transition-colors ' +
+                                'border px-2.5 py-1.5 font-mono text-label font-bold tracking-label transition-colors ' +
                                 (place === key
                                   ? 'border-phosphor bg-phosphor text-black'
                                   : count
                                     ? 'border-phosphor/20 text-dim hover:border-phosphor/50 hover:text-phosphor'
-                                    : 'border-hud-amber/30 text-hud-amber/70 hover:border-hud-amber')
+                                    : 'border-hud-amber/30 text-hud-amber hover:border-hud-amber')
                               }
                             >
-                              {city.toUpperCase()} <span className="opacity-60">{count}</span>
+                              {city.toUpperCase()} <span className="font-normal">{count}</span>
                             </button>
                           );
                         })}
                       </div>
                       {emptyCity && (
-                        <p className="mt-2 text-[11px] leading-relaxed text-hud-amber">
+                        <p className="mt-2 text-label leading-relaxed text-hud-amber">
                           No open jobs here yet. RADAR&apos;s company feeds rarely list smaller cities; local employers
                           come through Jooble, which needs its free API key (see the README).
                         </p>
@@ -1380,9 +1381,7 @@ export default function DashboardPage() {
                   )}
                   {topCities.length > 0 && (
                     <>
-                      <p className="mb-2 mt-4 font-mono text-[10px] tracking-[0.25em] text-dim">
-                        WHERE YOUR MATCHES ARE
-                      </p>
+                      <p className="mb-2 mt-4 font-mono text-label tracking-label text-dim">WHERE YOUR MATCHES ARE</p>
                       <div className="flex flex-wrap gap-1.5">
                         {topCities.map(([city, count]) => {
                           const key: Place = `city:${city}`;
@@ -1393,20 +1392,20 @@ export default function DashboardPage() {
                               aria-pressed={place === key}
                               onClick={() => setPlace(place === key ? 'global' : key)}
                               className={
-                                'border px-2.5 py-1.5 font-mono text-[10px] font-bold tracking-[0.2em] transition-colors ' +
+                                'border px-2.5 py-1.5 font-mono text-label font-bold tracking-label transition-colors ' +
                                 (place === key
                                   ? 'border-phosphor bg-phosphor text-black'
                                   : 'border-phosphor/20 text-dim hover:border-phosphor/50 hover:text-phosphor')
                               }
                             >
-                              {city.toUpperCase()} <span className="opacity-60">{count}</span>
+                              {city.toUpperCase()} <span className="font-normal">{count}</span>
                             </button>
                           );
                         })}
                       </div>
                     </>
                   )}
-                  <p className="mt-3 font-mono text-[10px] leading-relaxed tracking-[0.15em] text-dim">
+                  <p className="mt-3 font-mono text-label leading-relaxed tracking-label text-dim">
                     {place === 'mine' ? myCities.join(' · ').toUpperCase() : 'SCORES USE YOUR PREFERENCE CITIES'}
                     {hiddenByLocation > 0 ? ' · ' + hiddenByLocation + ' HIDDEN' : ''}
                   </p>
@@ -1417,13 +1416,13 @@ export default function DashboardPage() {
                   tone="info"
                   status="ALL LANES"
                   className={AFTER_LIST}
-                  bodyClassName="space-y-3 p-5"
+                  bodyClassName="space-y-3 px-inset py-5"
                 >
                   {quality.map((q) => (
                     <div key={q.label} className="font-mono">
-                      <div className="flex justify-between text-[10px] tracking-[0.25em]">
+                      <div className="flex justify-between text-label tracking-label">
                         <span className="text-dim">
-                          {q.label} <span className="text-dim/60">{q.hint}</span>
+                          {q.label} <span className="text-dim">{q.hint}</span>
                         </span>
                         <span className="text-ink">{q.count}</span>
                       </div>
@@ -1443,13 +1442,13 @@ export default function DashboardPage() {
                     status={PER_COMPANY + ' MAX'}
                     tone="info"
                     className={AFTER_LIST}
-                    bodyClassName="p-5"
+                    bodyClassName="px-inset py-5"
                   >
                     <p className="text-sm leading-relaxed text-dim">
                       One employer never floods this list: each shows its best {PER_COMPANY} roles, one fewer per
                       application you sent there, none after {PER_COMPANY}. Pick a company to see all its roles.
                     </p>
-                    <ul className="mt-3 font-mono text-[11px]">
+                    <ul className="mt-3 font-mono text-label">
                       {heldList.slice(0, 8).map(([company, count]) => {
                         const sent = appliedPerCompany.get(company) || 0;
                         return (
@@ -1460,7 +1459,7 @@ export default function DashboardPage() {
                               title="List every role from this company"
                               className="group flex min-h-6 w-full items-center justify-between gap-3 text-left"
                             >
-                              <span className="truncate capitalize text-ink/85 transition-colors group-hover:text-phosphor">
+                              <span className="truncate capitalize text-ink-soft transition-colors group-hover:text-phosphor">
                                 {company}
                               </span>
                               <span
@@ -1490,7 +1489,7 @@ export default function DashboardPage() {
                   , strongest first.
                 </PageTitle>
                 {focused ? (
-                  <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border border-phosphor/30 bg-phosphor/[0.04] px-4 py-3 font-mono text-[11px] tracking-[0.2em]">
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border border-phosphor/30 bg-phosphor/[0.04] px-4 py-3 font-mono text-label tracking-label">
                     <span className="text-phosphor">
                       EVERY ROLE FROM {focusList[0].job.company.name.toUpperCase()} · {focusList.length}
                     </span>
@@ -1532,7 +1531,7 @@ export default function DashboardPage() {
                       {scanButton}
                       <Link
                         href="/settings"
-                        className="border border-phosphor/30 px-4 py-2 font-mono text-[11px] tracking-[0.2em] text-phosphor/80 hover:text-phosphor"
+                        className="border border-phosphor/30 px-4 py-2 font-mono text-label tracking-label text-phosphor-low hover:text-phosphor"
                       >
                         TUNE PROFILE
                       </Link>
@@ -1548,7 +1547,7 @@ export default function DashboardPage() {
                       <button
                         type="button"
                         onClick={() => setDiscoveryFilters(DEFAULT_FILTERS)}
-                        className="border border-phosphor/40 px-4 py-2 font-mono text-[11px] font-bold tracking-[0.2em] text-phosphor hover:bg-phosphor/10"
+                        className="border border-phosphor/40 px-4 py-2 font-mono text-label font-bold tracking-label text-phosphor hover:bg-phosphor/10"
                       >
                         RESET FILTERS
                       </button>
@@ -1556,19 +1555,17 @@ export default function DashboardPage() {
                     {hasMore && <ShowMore left={0} onMore={() => {}} more={loadMore} busy={loadingMore} />}
                   </EmptyState>
                 ) : (
-                  <div className="space-y-4">
+                  <div className="space-y-panel">
                     {top.length > 0 && (
-                      <div className="space-y-4 border-l-2 border-phosphor/60 pl-3 sm:pl-4">
-                        <p className="font-mono text-[10px] tracking-[0.3em] text-phosphor">
+                      <div className="space-y-panel border-l-2 border-phosphor/60 pl-3 sm:pl-4">
+                        <p className="font-mono text-label tracking-label text-phosphor">
                           TOP {top.length} · STRONGEST MATCHES
                         </p>
                         <AnimatePresence>{top.map(discoveryCard)}</AnimatePresence>
                       </div>
                     )}
                     {top.length > 0 && rest.length > 0 && (
-                      <p className="pt-2 font-mono text-[10px] tracking-[0.3em] text-dim">
-                        ALL OTHER MATCHES, BEST FIRST
-                      </p>
+                      <p className="pt-2 font-mono text-label tracking-label text-dim">ALL OTHER MATCHES, BEST FIRST</p>
                     )}
                     <AnimatePresence>{rest.map(discoveryCard)}</AnimatePresence>
                     <ShowMore
@@ -1589,7 +1586,7 @@ export default function DashboardPage() {
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -16, transition: { duration: 0.15 } }}
-              className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)] xl:gap-8"
+              className="grid grid-cols-1 items-start gap-panel lg:grid-cols-[280px_minmax(0,1fr)]"
             >
               <aside className={'min-w-0 ' + SIDEBAR}>
                 <RouteSwitch value={route} onChange={setRoute} counts={piles(filteredSaved)} />
@@ -1615,18 +1612,16 @@ export default function DashboardPage() {
                           <span>
                             <span
                               className={
-                                'block font-mono text-[11px] font-bold tracking-[0.25em] max-sm:tracking-[0.04em]! ' +
-                                (active ? 'text-phosphor' : 'text-ink/80')
+                                'block font-mono text-label font-bold tracking-label max-sm:tracking-[0.04em] ' +
+                                (active ? 'text-phosphor' : 'text-ink-soft')
                               }
                             >
                               {lane.label}
                             </span>
-                            <span className="hidden text-[11px] text-dim lg:block">{lane.hint}</span>
+                            <span className="hidden text-label text-dim lg:block">{lane.hint}</span>
                           </span>
                           <span
-                            className={
-                              'font-mono text-xl font-extrabold ' + (active ? 'text-phosphor' : 'text-white/80')
-                            }
+                            className={'font-mono text-xl font-bold ' + (active ? 'text-phosphor' : 'text-ink-soft')}
                           >
                             {count}
                           </span>
@@ -1650,19 +1645,19 @@ export default function DashboardPage() {
                   label="VAULT://STATUS"
                   status={autoVault ? 'AUTO' : 'MANUAL'}
                   className={AFTER_LIST}
-                  bodyClassName="p-5"
+                  bodyClassName="px-inset py-5"
                 >
                   <dl className="grid grid-cols-2 gap-x-4 gap-y-5 font-mono">
                     {vaultStats.map(([k, v]) => (
                       <div key={k}>
-                        <dt className="text-[10px] tracking-[0.25em] text-dim">{k}</dt>
-                        <dd className="mt-1 text-2xl font-extrabold text-phosphor">{v}</dd>
+                        <dt className="text-label tracking-label text-dim">{k}</dt>
+                        <dd className="mt-1 text-2xl font-bold text-phosphor">{v}</dd>
                       </div>
                     ))}
                   </dl>
                   <Link
                     href="/settings#auto-vault"
-                    className="mt-5 block border-t border-phosphor/10 pt-4 font-mono text-[11px] tracking-[0.2em] text-phosphor/70 transition-colors hover:text-phosphor"
+                    className="mt-5 block border-t border-phosphor/10 pt-4 font-mono text-label tracking-label text-phosphor-mid transition-colors hover:text-phosphor"
                   >
                     {autoVault ? 'AUTO-SAVE ≥ ' + minScore + '%' : 'AUTO-VAULT OFF'} · CHANGE →
                   </Link>
@@ -1687,7 +1682,7 @@ export default function DashboardPage() {
                       <button
                         type="button"
                         onClick={() => startRun(savedShown.map((m) => m.id))}
-                        className="group/run flex w-full shrink-0 items-center justify-center gap-3 rounded-full border border-phosphor bg-phosphor/10 py-3.5 font-mono text-xs font-bold tracking-[0.35em] text-phosphor shadow-[0_0_28px_rgb(var(--glow)/0.3)] transition-all hover:bg-phosphor hover:text-black sm:w-auto sm:px-10"
+                        className="group/run flex w-full shrink-0 items-center justify-center gap-3 rounded-full border border-phosphor bg-phosphor/10 py-3.5 font-mono text-xs font-bold tracking-label text-phosphor shadow-[0_0_28px_rgb(var(--glow)/0.3)] transition-all hover:bg-phosphor hover:text-black sm:w-auto sm:px-10"
                       >
                         <span className="h-2 w-2 animate-pulse rounded-full bg-phosphor group-hover/run:bg-black" />
                         <span className="glitch" data-text={'INFILTRATE ALL · ' + savedShown.length}>
@@ -1729,14 +1724,14 @@ export default function DashboardPage() {
                       <button
                         type="button"
                         onClick={() => setVaultFilters(DEFAULT_FILTERS)}
-                        className="border border-phosphor/40 px-4 py-2 font-mono text-[11px] font-bold tracking-[0.2em] text-phosphor hover:bg-phosphor/10"
+                        className="border border-phosphor/40 px-4 py-2 font-mono text-label font-bold tracking-label text-phosphor hover:bg-phosphor/10"
                       >
                         RESET FILTERS
                       </button>
                     </div>
                   </EmptyState>
                 ) : (
-                  <div className="space-y-4">
+                  <div className="space-y-panel">
                     <AnimatePresence>
                       {savedShown.slice(0, pageSize).map((m) => (
                         <VaultCard
@@ -1764,7 +1759,7 @@ export default function DashboardPage() {
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -16, transition: { duration: 0.15 } }}
-              className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)] xl:gap-8"
+              className="grid grid-cols-1 items-start gap-panel lg:grid-cols-[280px_minmax(0,1fr)]"
             >
               <aside className={SIDEBAR}>
                 <RouteSwitch value={route} onChange={setRoute} counts={piles(candidates)} />
@@ -1776,10 +1771,10 @@ export default function DashboardPage() {
                   tone={engine === null ? 'alert' : 'warn'}
                   // Without an AI key it explains why OVERCLOCK is off, so it stays above the list.
                   className={engine === null ? '' : AFTER_LIST}
-                  bodyClassName="space-y-3 p-5"
+                  bodyClassName="space-y-3 px-inset py-5"
                 >
                   {engine === null && (
-                    <p className="font-mono text-xs leading-relaxed text-hud-red">
+                    <p className="font-mono text-sm leading-relaxed text-hud-red">
                       OVERCLOCK needs an AI key. Add one in{' '}
                       <Link href="/settings#ai-keys" className="underline underline-offset-4 hover:text-white">
                         Settings
@@ -1787,7 +1782,7 @@ export default function DashboardPage() {
                       (Groq and Google Gemini have free ones), or set GEMINI_API_KEY on the server.
                     </p>
                   )}
-                  {engine && <p className="font-mono text-[10px] tracking-[0.2em] text-dim">MODEL · {engine.model}</p>}
+                  {engine && <p className="font-mono text-label tracking-label text-dim">MODEL · {engine.model}</p>}
                   <p className="text-sm leading-relaxed text-dim">
                     The AI rewrites your resume for one job using only what is already in it: it reorders, sharpens, and
                     mirrors the posting’s wording where that is true.
@@ -1805,7 +1800,7 @@ export default function DashboardPage() {
                   status={gapRadar.length + ' SKILLS'}
                   tone="info"
                   className={AFTER_LIST}
-                  bodyClassName="p-5"
+                  bodyClassName="px-inset py-5"
                 >
                   {gapRadar.length === 0 ? (
                     <p className="text-sm text-dim">No repeated gaps across your near-misses.</p>
@@ -1814,14 +1809,14 @@ export default function DashboardPage() {
                       <ul className="space-y-2 font-mono text-xs">
                         {gapRadar.map(([skill, count]) => (
                           <li key={skill} className="flex items-center justify-between gap-3">
-                            <span className="uppercase tracking-[0.15em] text-hud-amber">{skill}</span>
+                            <span className="uppercase tracking-label text-hud-amber">{skill}</span>
                             <span className="text-dim">
                               {count} job{count > 1 ? 's' : ''}
                             </span>
                           </li>
                         ))}
                       </ul>
-                      <p className="mt-4 text-xs leading-relaxed text-dim">
+                      <p className="mt-4 text-sm leading-relaxed text-dim">
                         Have one of these for real? Add it in Preferences and every job that asks for it scores higher.
                       </p>
                     </>
@@ -1835,7 +1830,12 @@ export default function DashboardPage() {
                 </PageTitle>
                 {!overclockReady && (
                   <div className="mb-6">
-                    <HudPanel label="OVERCLOCK://OFFLINE" status="MIGRATION NEEDED" tone="warn" bodyClassName="p-5">
+                    <HudPanel
+                      label="OVERCLOCK://OFFLINE"
+                      status="MIGRATION NEEDED"
+                      tone="warn"
+                      bodyClassName="px-inset py-5"
+                    >
                       <p className="text-sm text-dim">
                         Run <span className="font-mono text-phosphor">005_sources_ops_overclock.sql</span> in the
                         Supabase SQL editor to switch OVERCLOCK on.
@@ -1852,7 +1852,7 @@ export default function DashboardPage() {
                     {hasMore && <ShowMore left={0} onMore={() => {}} more={loadMore} busy={loadingMore} />}
                   </EmptyState>
                 ) : (
-                  <div className="space-y-4">
+                  <div className="space-y-panel">
                     <AnimatePresence>
                       {candidatesShown.slice(0, pageSize).map((m) => (
                         <OverclockCard
@@ -1896,7 +1896,7 @@ export default function DashboardPage() {
                 The skills your matches ask for most and your resume does not show yet, as a plan with a proof project
                 for each. Then a LinkedIn profile written for the roles you target, so recruiters come to you.
               </PageTitle>
-              <div className="space-y-6">
+              <div className="space-y-panel">
                 <HudPanel label="SKILL://GAPS" status="FROM YOUR MATCHES" tone="info">
                   <UpskillPanel />
                 </HudPanel>
@@ -1925,7 +1925,7 @@ export default function DashboardPage() {
 
               {!opsReady && (
                 <div className="mb-6">
-                  <HudPanel label="OPS://OFFLINE" status="MIGRATION NEEDED" tone="warn" bodyClassName="p-5">
+                  <HudPanel label="OPS://OFFLINE" status="MIGRATION NEEDED" tone="warn" bodyClassName="px-inset py-5">
                     <p className="text-sm text-dim">
                       Stages and notes switch on after running{' '}
                       <span className="font-mono text-phosphor">supabase/migrations/005_sources_ops_overclock.sql</span>{' '}
@@ -1970,19 +1970,17 @@ export default function DashboardPage() {
                     return (
                       <>
                         <label className="mb-3 flex items-center gap-2 border border-phosphor/25 bg-black/60 px-3 py-2 focus-within:border-phosphor">
-                          <span className="font-mono text-[10px] font-bold tracking-[0.2em] text-phosphor">
-                            SEARCH://
-                          </span>
+                          <span className="font-mono text-label font-bold tracking-label text-phosphor">SEARCH://</span>
                           <input
                             type="search"
                             value={opsQuery}
                             onChange={(e) => setOpsQuery(e.target.value)}
                             placeholder="company, role, city, stage, note…"
                             aria-label="Search your applications"
-                            className="min-w-0 flex-1 bg-transparent font-mono text-sm text-white outline-none placeholder:text-dim/60"
+                            className="min-w-0 flex-1 bg-transparent font-mono text-sm text-white outline-none placeholder:text-dim"
                           />
                           {opsQuery && (
-                            <span className="font-mono text-[10px] text-dim">
+                            <span className="font-mono text-label text-dim">
                               {lanes.reduce((n, [k, , items]) => n + (k === 'attention' ? 0 : items.length), 0)} found
                             </span>
                           )}
@@ -2005,15 +2003,17 @@ export default function DashboardPage() {
                                 whileTap={{ scale: 0.96 }}
                                 className="group relative overflow-hidden border bg-black/60 p-4 text-left transition-colors"
                                 style={{
-                                  borderColor: on ? c : c + '33',
-                                  boxShadow: on ? `0 0 0 1px ${c}, 0 0 28px ${c}40, inset 0 0 24px ${c}14` : 'none',
+                                  borderColor: on ? c : wash(c, 20),
+                                  boxShadow: on
+                                    ? `0 0 0 1px ${c}, 0 0 28px ${wash(c, 25)}, inset 0 0 24px ${wash(c, 8)}`
+                                    : 'none',
                                 }}
                               >
                                 {on && (
                                   <motion.span
                                     layoutId="ops-lane"
                                     className="pointer-events-none absolute inset-0"
-                                    style={{ background: `linear-gradient(135deg, ${c}22, transparent 70%)` }}
+                                    style={{ background: `linear-gradient(135deg, ${wash(c, 13)}, transparent 70%)` }}
                                     transition={{ type: 'spring', stiffness: 380, damping: 32 }}
                                   />
                                 )}
@@ -2023,7 +2023,7 @@ export default function DashboardPage() {
                                     initial={on ? { rotateX: -90, opacity: 0 } : false}
                                     animate={{ rotateX: 0, opacity: 1 }}
                                     transition={{ duration: 0.35 }}
-                                    className="font-mono text-2xl font-extrabold"
+                                    className="font-mono text-2xl font-bold"
                                     style={{ color: on ? c : 'var(--color-white)' }}
                                   >
                                     {items.length}
@@ -2040,7 +2040,7 @@ export default function DashboardPage() {
                                 </span>
                                 <span
                                   className={
-                                    'relative mt-1 block font-mono text-[10px] tracking-[0.25em] ' +
+                                    'relative mt-1 block font-mono text-label tracking-label ' +
                                     (on ? '' : 'text-dim group-hover:text-white')
                                   }
                                   style={on ? { color: c } : undefined}
@@ -2061,13 +2061,13 @@ export default function DashboardPage() {
                             exit={{ clipPath: 'inset(0 0 100% 0)', opacity: 0 }}
                             transition={{ duration: 0.45, ease: [0.2, 0.8, 0.2, 1] }}
                             className="relative border bg-black/40 p-4 sm:p-5"
-                            style={{ borderColor: color + '55', boxShadow: `inset 0 1px 0 ${color}` }}
+                            style={{ borderColor: wash(color, 33), boxShadow: `inset 0 1px 0 ${color}` }}
                           >
                             <div
                               className="mb-4 flex items-center justify-between gap-3 border-b pb-3"
-                              style={{ borderColor: color + '33' }}
+                              style={{ borderColor: wash(color, 20) }}
                             >
-                              <p className="font-mono text-[11px] font-bold tracking-[0.3em]" style={{ color }}>
+                              <p className="font-mono text-label font-bold tracking-label" style={{ color }}>
                                 {'// ' + openLabel}
                                 <span className="ml-2 text-dim">
                                   {list.length}{' '}
@@ -2080,7 +2080,7 @@ export default function DashboardPage() {
                               />
                             </div>
                             {opsLane === 'attention' && (
-                              <p className="-mt-2 mb-4 font-mono text-[10px] leading-relaxed tracking-[0.12em] text-dim">
+                              <p className="-mt-2 mb-4 font-mono text-label leading-relaxed tracking-label text-dim">
                                 Open applications from every stage that want a move: no word for a week (follow up),
                                 none for two weeks (likely ghosted), or a posting that closed. Each card stays in its
                                 own stage too.
@@ -2119,7 +2119,7 @@ export default function DashboardPage() {
                                 ))}
                               </div>
                             ) : (
-                              <p className="py-10 text-center font-mono text-[11px] tracking-[0.25em] text-dim/70">
+                              <p className="py-10 text-center font-mono text-label tracking-label text-dim">
                                 {opsLane === 'attention'
                                   ? 'NOTHING NEEDS YOU · ALL QUIET'
                                   : 'NO ' + openLabel + ' YET · MOVE A CARD HERE FROM ITS STAGE MENU'}

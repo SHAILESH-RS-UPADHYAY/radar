@@ -157,9 +157,6 @@
 .bf-rail a[aria-current] .bf-rail-dot {
   scale: 1.35;
 }
-.bf-rail-n {
-  opacity: 0.7;
-}
 
 /* ---------- page frame ---------- */
 .bf-page {
@@ -580,7 +577,7 @@
   position: absolute;
   left: 1.05rem;
   translate: 0 -1px;
-  font-size: 0.72rem;
+  font-size: var(--text-label);
   color: var(--bf-soft);
 }
 /* One block per reason, stacked: the score is literally built from them. */

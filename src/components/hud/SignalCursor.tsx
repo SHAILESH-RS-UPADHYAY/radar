@@ -4,23 +4,17 @@ import { bits, curvature, fmt, wrapAngle } from '@/lib/ui/cursor-math';
 
 // The mouse as a RADAR operator's pointer, drawn on one canvas:
 // • a reticle that eases after the pointer: ring, turning radar sweep, compass ticks, live coordinates
-// • a thin wake of glyphs where it passed: they decrypt (scramble → hex), then fade through ▒ ░ · and vanish
 // • a quick flick shows θ and |v| beside the reticle; holding the button and dragging opens the full maths:
 //   a unit circle with θ, cos θ and sin θ, the tangent, the osculating circle (R = 1/κ), and a compact
 //   CALC://LIVE panel with an oscilloscope of |v| and d|v|/dt and a typed log of real values
-// • resting on text shows that letter in binary; dragging across text streams each letter's bits
+// • resting on text shows that letter in binary; dragging across text decodes each letter in the log
 // • a lock-on frame hugs small controls; a large one gets a compact lock at the pointer instead
-// • a hit marker on click (a ring, four strokes kicking out, the locked target flashing), a data streak while scrolling
+// • a hit marker on click (a ring, four strokes kicking out, the locked target flashing); scrolling spins the sweep
 // • a clean aperture: a thin red ring around the pointer whose inside nothing is ever drawn over, so what you are about
 //   to click is always plain to see; every animation above lives outside it
+// Everything it draws stays at the pointer: it leaves no characters behind on the page.
 // Mouse only, never with reduced motion; over dialogs too (the JD popup); no frames at all while idle.
 
-const CW = 11; // glyph cell, CSS px
-const CH = 18;
-const LIFE = 1100; // ms a glyph lives
-const SCRAMBLE = 140; // ms it flickers before it settles
-const SETTLE = 600; // ms it stays a clear glyph before decaying
-const MAX_CELLS = 260;
 const IDLE_MS = 2600; // the reticle fades this long after the last move
 const FAST = 700; // px/s: a flick faster than this shows θ and |v| beside the reticle
 const FLICK_HOLD = 450; // ms that readout stays after the pointer slows down
@@ -35,7 +29,6 @@ const CLICK_MS = 520; // the hit marker's life
 const DWELL_MS = 250; // rest this long on a letter before its binary shows
 const LOG_EVERY = 150; // ms between log lines
 const GLYPHS = '0123456789ABCDEF<>/\\|{}[]#$%&*+=?!:;';
-const DECAY = ['▒', '░', '·']; // a settled glyph fades out through these
 const PHOS = '0, 255, 65';
 const CYAN = '34, 211, 238';
 const MAGENTA = '255, 42, 109';
@@ -47,16 +40,6 @@ const DIM = '138, 138, 138';
 const RED = '255, 85, 85';
 const LOCKABLE = 'a[href], button, [role="button"], [role="tab"], [role="switch"], input, select, textarea, summary';
 
-interface Cell {
-  col: number;
-  row: number;
-  born: number;
-  swap: number;
-  glyph: string;
-  tone: string;
-  /** A bit that settles to this glyph (dragged letters) instead of a random one. */
-  fixed?: string;
-}
 type Part = [text: string, rgb: string];
 
 const pick = (s: string) => s[Math.floor(Math.random() * s.length)];
@@ -137,7 +120,6 @@ export default function SignalCursor() {
     resize();
 
     const t0 = performance.now();
-    const cells = new Map<number, Cell>();
     const pings: { x: number; y: number; born: number }[] = [];
     const mouse = { x: 0, y: 0, seen: -Infinity, inside: false, dragging: false };
     const ret = { x: 0, y: 0, alpha: 0, spin: 0, boost: 0 };
@@ -163,52 +145,9 @@ export default function SignalCursor() {
     let target: Element | null = null;
     let label = '';
     let lockedAt = 0;
-    let last: { x: number; y: number } | null = null;
     let lastScroll = window.scrollY;
     let raf = 0;
     let prev = 0;
-
-    const mark = (x: number, y: number, born: number, fixed?: string, tone?: string) => {
-      if (x < 0 || y < 0 || x >= w || y >= h) return;
-      const col = Math.floor(x / CW);
-      const row = Math.floor(y / CH);
-      const key = row * 4096 + col;
-      const old = cells.get(key);
-      const r = Math.random();
-      cells.delete(key); // re-insert, so the map stays oldest-first
-      cells.set(key, {
-        col,
-        row,
-        born,
-        swap: born,
-        glyph: fixed ?? pick(GLYPHS),
-        fixed,
-        tone: tone ?? old?.tone ?? (r < 0.015 ? MAGENTA : r < 0.075 ? CYAN : PHOS),
-      });
-      if (cells.size > MAX_CELLS) cells.delete(cells.keys().next().value!);
-    };
-
-    // Faster strokes leave a wider wake.
-    const trail = (x: number, y: number, now: number) => {
-      if (!last) {
-        last = { x, y };
-        mark(x, y, now);
-        return;
-      }
-      const dx = x - last.x;
-      const dy = y - last.y;
-      const dist = Math.hypot(dx, dy);
-      const steps = Math.min(24, Math.ceil(dist / (CW * 1.4)));
-      const spread = dist > 60 ? Math.min(1.2, dist / 80) : 0;
-      for (let i = 1; i <= steps; i++) {
-        const px = last.x + (dx * i) / steps;
-        const py = last.y + (dy * i) / steps;
-        mark(px, py, now);
-        if (Math.random() < spread * 0.25)
-          mark(px + (Math.random() - 0.5) * CW * 2 * spread, py + (Math.random() - 0.5) * CH * 1.6 * spread, now);
-      }
-      last = { x, y };
-    };
 
     // Velocity over the last ~90 ms of samples; acceleration from how that velocity changes.
     const sample = (x: number, y: number, now: number) => {
@@ -278,10 +217,9 @@ export default function SignalCursor() {
         now,
       );
     };
-    // A dragged-over letter: its bits run out beside the pointer, and the log decodes it.
-    const emitBits = (ch: string, x: number, y: number, now: number) => {
+    // A dragged-over letter: the log decodes it.
+    const emitBits = (ch: string, now: number) => {
       const b = bits(ch);
-      [...b.replace(/ /g, '')].forEach((bit, i) => mark(x + 12 + i * CW, y + 14, now + i * 16, bit, CYAN));
       const code = ch.codePointAt(0) ?? 0;
       log(
         [
@@ -497,37 +435,7 @@ export default function SignalCursor() {
       // The reticle belongs to the RADAR look; under another look, and in Recon's Dossier, the system cursor is left alone.
       if (document.querySelector(':root[data-look], [data-recon="dossier"]')) return;
 
-      // The wake.
-      ctx.font = `500 12px ${family}`;
       ctx.textBaseline = 'top';
-      for (const [key, c] of cells) {
-        const age = now - c.born;
-        if (age < 0) continue;
-        if (age > LIFE) {
-          cells.delete(key);
-          continue;
-        }
-        let glyph = c.glyph;
-        let rgb = c.tone;
-        let alpha: number;
-        if (age < SCRAMBLE) {
-          if (now - c.swap > 38) {
-            c.glyph = glyph = pick(c.fixed ? '01' : GLYPHS);
-            c.swap = now;
-          }
-          rgb = '234, 255, 240';
-          alpha = 1;
-        } else if (age < SETTLE) {
-          glyph = c.fixed ?? glyph;
-          alpha = 0.95 - ((age - SCRAMBLE) / (SETTLE - SCRAMBLE)) * 0.35;
-        } else {
-          const k = (age - SETTLE) / (LIFE - SETTLE);
-          glyph = c.fixed ?? DECAY[Math.min(2, Math.floor(k * 3))];
-          alpha = (c.fixed ? 0.6 : 0.32) * (1 - k);
-        }
-        ctx.fillStyle = `rgba(${rgb}, ${alpha.toFixed(3)})`;
-        ctx.fillText(glyph, c.col * CW + 2, c.row * CH + 3);
-      }
 
       // Hit marker: one ring snaps out while four short strokes kick away from the click.
       for (let i = pings.length - 1; i >= 0; i--) {
@@ -727,8 +635,7 @@ export default function SignalCursor() {
         ctx.stroke();
       }
 
-      if (cells.size || pings.length || ret.alpha > 0.01 || frame.a > 0.01 || math > 0.01 || flick)
-        raf = requestAnimationFrame(draw);
+      if (pings.length || ret.alpha > 0.01 || frame.a > 0.01 || math > 0.01 || flick) raf = requestAnimationFrame(draw);
       else prev = 0;
     };
     const wake = () => {
@@ -745,7 +652,6 @@ export default function SignalCursor() {
       mouse.inside = true;
       mouse.dragging =
         (e.buttons & 1) === 1 && !!down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > DRAG_START;
-      trail(e.clientX, e.clientY, now);
       sample(e.clientX, e.clientY, now);
       // The letter under the pointer, looked up at most every 45 ms (it asks the browser for layout).
       if (now - letterAtTime > 45) {
@@ -756,7 +662,7 @@ export default function SignalCursor() {
       }
       if (mouse.dragging && letter && letter.key !== lastBitsKey) {
         lastBitsKey = letter.key;
-        emitBits(letter.ch, e.clientX, e.clientY, now);
+        emitBits(letter.ch, now);
       }
       const hit = el?.closest(LOCKABLE);
       const next = hit && !hit.matches(':disabled') ? hit : null;
@@ -774,39 +680,24 @@ export default function SignalCursor() {
       clickAt = now;
       lastBitsKey = '';
       pings.push({ x: e.clientX, y: e.clientY, born: now });
-      for (let i = 0; i < 8; i++) {
-        const a = Math.random() * Math.PI * 2;
-        const r = 14 + Math.random() * 18;
-        mark(e.clientX + Math.cos(a) * r, e.clientY + Math.sin(a) * r * 0.8, now + Math.random() * 90);
-      }
       wake();
     };
     const onUp = () => {
       mouse.dragging = false;
       down = null;
     };
-    // Scrolling leaves a streak of data behind the pointer, and spins the sweep faster.
+    // Scrolling spins the sweep faster. Smooth scrolling moves a few px per event, so the spin grows with its momentum.
     const onScroll = () => {
       const dy = window.scrollY - lastScroll;
       lastScroll = window.scrollY;
       if (!dy || !mouse.inside) return;
-      const now = performance.now();
-      // Smooth scrolling moves a few px per event, so the streak grows with the scroll's momentum instead.
       ret.boost = Math.min(1, ret.boost + Math.abs(dy) / 200);
-      const n = Math.max(1, Math.round(ret.boost * 12));
-      for (let i = 1; i <= n; i++) {
-        const y = mouse.y - Math.sign(dy) * (i + 1) * CH * 0.9;
-        mark(mouse.x + (Math.random() - 0.5) * CW * 0.8, y, now - i * 30);
-        if (Math.random() < ret.boost * 0.4) mark(mouse.x + (Math.random() < 0.5 ? -CW : CW), y, now - i * 30);
-      }
-      mouse.seen = now;
-      last = null;
+      mouse.seen = performance.now();
       wake();
     };
     const onLeave = (e: MouseEvent) => {
       if (e.relatedTarget) return;
       mouse.inside = false;
-      last = null;
       wake();
     };
 

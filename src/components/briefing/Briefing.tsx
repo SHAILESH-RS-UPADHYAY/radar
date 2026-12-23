@@ -146,7 +146,7 @@ export function Briefing({ facts }: { facts: Facts }) {
                   }}
                 >
                   <span className="bf-rail-dot" aria-hidden />
-                  <span className="bf-rail-n">{i + 1}</span>
+                  <span>{i + 1}</span>
                   <span>{s.label}</span>
                 </a>
               </li>

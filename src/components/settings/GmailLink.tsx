@@ -47,7 +47,7 @@ const OUTCOMES: Record<string, Notice> = {
 };
 
 const button =
-  'border px-4 py-2.5 font-mono text-[11px] font-bold tracking-[0.2em] transition-colors disabled:cursor-wait disabled:opacity-50';
+  'border px-4 py-2.5 font-mono text-label font-bold tracking-label transition-colors disabled:cursor-wait disabled:opacity-50';
 
 const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 
@@ -127,12 +127,12 @@ export function GmailLink({ onNotice }: { onNotice: (n: Notice) => void }) {
       </p>
 
       {status && !status.configured && (
-        <p className="font-mono text-xs leading-relaxed text-hud-amber">
+        <p className="font-mono text-sm leading-relaxed text-hud-amber">
           Server keys missing: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and GMAIL_TOKEN_KEY. See .env.example.
         </p>
       )}
       {status?.configured && !status.ready && (
-        <p className="font-mono text-xs leading-relaxed text-hud-amber">
+        <p className="font-mono text-sm leading-relaxed text-hud-amber">
           Run supabase/migrations/006_resume_versions_gmail.sql in the Supabase SQL editor first.
         </p>
       )}
@@ -149,15 +149,15 @@ export function GmailLink({ onNotice }: { onNotice: (n: Notice) => void }) {
       {link && (
         <div className="space-y-5">
           <dl className="grid gap-x-6 gap-y-2 font-mono text-xs sm:grid-cols-[auto_1fr]">
-            <dt className="tracking-[0.2em] text-dim">INBOX</dt>
+            <dt className="tracking-label text-dim">INBOX</dt>
             <dd className="break-all text-phosphor">{link.email}</dd>
-            <dt className="tracking-[0.2em] text-dim">LAST SYNC</dt>
-            <dd className="text-ink/80">{timeAgo(link.last_synced_at) || 'not yet'} · every 6 hours</dd>
+            <dt className="tracking-label text-dim">LAST SYNC</dt>
+            <dd className="text-ink-soft">{timeAgo(link.last_synced_at) || 'not yet'} · every 6 hours</dd>
           </dl>
-          {link.last_error && <p className="font-mono text-xs text-hud-red">! {link.last_error}</p>}
+          {link.last_error && <p className="font-mono text-sm text-hud-red">! {link.last_error}</p>}
 
           <div>
-            <p className="mb-2 font-mono text-[10px] font-bold tracking-[0.28em] text-phosphor/75">JOB ALERTS</p>
+            <p className="mb-2 font-mono text-label font-bold tracking-label text-phosphor-low">JOB ALERTS</p>
             <ul className="divide-y divide-phosphor/10 border border-phosphor/15">
               {status.alerts.map((a) => (
                 <li
@@ -165,14 +165,14 @@ export function GmailLink({ onNotice }: { onNotice: (n: Notice) => void }) {
                   className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-3 py-2.5"
                 >
                   <span className="text-sm text-ink">{sourceTitle(a.provider)}</span>
-                  <span className="font-mono text-[11px] tabular-nums text-phosphor">{a.open} open</span>
-                  <span className={'w-full font-mono text-[11px] ' + (a.error ? 'text-hud-red' : 'text-dim')}>
+                  <span className="font-mono text-label tabular-nums text-phosphor">{a.open} open</span>
+                  <span className={'w-full font-mono text-label ' + (a.error ? 'text-hud-red' : 'text-dim')}>
                     {alertLine(a)}
                   </span>
                 </li>
               ))}
             </ul>
-            <p className="mt-2 text-[11.5px] leading-relaxed text-dim [overflow-wrap:anywhere]">
+            <p className="mt-2 text-label leading-relaxed text-dim [overflow-wrap:anywhere]">
               No emails from a source? Check that its alerts go to {link.email}, as email (not only as app
               notifications).
             </p>
@@ -180,10 +180,10 @@ export function GmailLink({ onNotice }: { onNotice: (n: Notice) => void }) {
 
           {status.drafts && (
             <div className="border border-phosphor/15 px-3 py-3">
-              <p className="font-mono text-[10px] font-bold tracking-[0.28em] text-phosphor/75">
+              <p className="font-mono text-label font-bold tracking-label text-phosphor-low">
                 REPLY DRAFTS · {status.drafts.on ? 'ON' : 'OFF'}
               </p>
-              <p className="mt-1 text-[11.5px] leading-relaxed text-dim">
+              <p className="mt-1 text-label leading-relaxed text-dim">
                 For an interview mail, RADAR writes a short reply into your Gmail Drafts and, when the mail names a
                 time, adds a tentative hold to your calendar. It never sends the reply and never invites anyone.
               </p>

@@ -63,24 +63,24 @@ export function LookPicker() {
                   <span className="h-3 w-7" style={{ background: accent, borderRadius: 2 }} />
                 </span>
               </span>
-              <span className="mt-2 block font-mono text-[11px] font-bold tracking-[0.18em] text-phosphor">
+              <span className="mt-2 block font-mono text-label font-bold tracking-label text-phosphor">
                 {on ? '● ' : ''}
                 {l.name}
               </span>
-              <span className="mt-0.5 block text-[11px] leading-snug text-dim">{l.line}</span>
+              <span className="mt-0.5 block text-label leading-snug text-dim">{l.line}</span>
             </button>
           );
         })}
       </div>
       <a
         href="/dashboard?tour=1"
-        className="mt-4 inline-block py-1 font-mono text-[11px] tracking-[0.2em] text-phosphor/70 transition-colors hover:text-phosphor"
+        className="mt-4 inline-block py-1 font-mono text-label tracking-label text-phosphor-mid transition-colors hover:text-phosphor"
       >
         NEW HERE? REPLAY THE DASHBOARD TOUR →
       </a>
       <Link
         href="/briefing"
-        className="ml-6 mt-4 inline-block py-1 font-mono text-[11px] tracking-[0.2em] text-phosphor/70 transition-colors hover:text-phosphor"
+        className="ml-6 mt-4 inline-block py-1 font-mono text-label tracking-label text-phosphor-mid transition-colors hover:text-phosphor"
       >
         HOW RADAR WORKS: THE 5-PAGE BRIEFING →
       </Link>

@@ -77,7 +77,7 @@ export function DialLoader({ label = 'LOADING' }: { label?: string }) {
     <div role="status" className="dial-loader flex flex-col items-center gap-6">
       <RadarDial className="size-28 shadow-[0_0_70px_rgb(var(--glow)/0.35)]" />
       {/* The left padding evens out the space after the last letter. */}
-      <p className="pl-[0.4em] font-mono text-[11px] tracking-[0.4em] text-phosphor/80">{label}</p>
+      <p className="pl-[0.4em] font-mono text-label tracking-label text-phosphor-low">{label}</p>
     </div>
   );
 }

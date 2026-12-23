@@ -55,23 +55,23 @@ export function MyAnswers({ onNotice }: { onNotice: (n: Notice) => void }) {
         onChange={(e) => setQuery(e.target.value)}
         placeholder="Search your answers"
         aria-label="Search your answers"
-        className="mb-3 w-full border border-phosphor/25 bg-black/60 px-3 py-2 font-mono text-xs text-phosphor placeholder:text-phosphor/30 focus:border-phosphor focus:outline-none"
+        className="mb-3 w-full border border-phosphor/25 bg-black/60 px-3 py-2 font-mono text-sm text-phosphor placeholder:text-dim focus:border-phosphor focus:outline-none"
       />
       <ul className="custom-scrollbar max-h-[420px] divide-y divide-phosphor/10 overflow-y-auto border border-phosphor/15">
-        {!shown.length && <li className="px-3 py-3 text-xs text-dim">Nothing kept yet.</li>}
+        {!shown.length && <li className="px-3 py-3 text-sm text-dim">Nothing kept yet.</li>}
         {shown.map((a) => (
           <li key={a.id} className="flex items-start gap-3 px-3 py-3">
             <div className="min-w-0 flex-1">
-              <p className="text-xs text-white/70 [overflow-wrap:anywhere]">{a.question}</p>
-              <p className="mt-1 font-mono text-xs text-phosphor [overflow-wrap:anywhere]">{a.answer}</p>
-              <p className="mt-1 font-mono text-[9px] tracking-[0.2em] text-dim">
+              <p className="text-sm text-ink-soft [overflow-wrap:anywhere]">{a.question}</p>
+              <p className="mt-1 font-mono text-sm text-phosphor [overflow-wrap:anywhere]">{a.answer}</p>
+              <p className="mt-1 font-mono text-label tracking-label text-dim">
                 {a.field_type.toUpperCase()} · USED {a.times_used}× {a.source === 'import' ? '· FROM YOUR KIT' : ''}
               </p>
             </div>
             <button
               type="button"
               onClick={() => forget(a.id)}
-              className="shrink-0 border border-hud-red/50 px-2 py-1 font-mono text-[10px] tracking-[0.15em] text-hud-red hover:bg-hud-red/10"
+              className="shrink-0 border border-hud-red/50 px-2 py-1 font-mono text-label tracking-label text-hud-red hover:bg-hud-red/10"
             >
               FORGET
             </button>

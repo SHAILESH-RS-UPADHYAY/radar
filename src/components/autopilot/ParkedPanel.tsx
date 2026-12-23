@@ -45,7 +45,7 @@ export function ParkedPanel({ onApplied }: { onApplied: () => void }) {
       <NeedsYou rows={rows} onSent={(r) => void settle(r, 'submitted')} onSkip={(r) => void settle(r, 'skipped')} />
       <Link
         href="/zero-day"
-        className="mt-1 block py-1 text-right font-mono text-[10px] tracking-[0.2em] text-dim transition-colors hover:text-phosphor"
+        className="mt-1 block py-1 text-right font-mono text-label tracking-label text-dim transition-colors hover:text-phosphor"
       >
         OPEN ZERO-DAY ▸
       </Link>

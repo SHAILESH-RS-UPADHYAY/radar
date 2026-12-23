@@ -40,17 +40,17 @@ export function OpsLedger({ applied }: { applied: MatchedJob[] }) {
               transition={{ delay: i * 0.05, duration: 0.3 }}
               className="bg-black/80 px-4 py-3"
             >
-              <dt className="font-mono text-[9px] tracking-[0.22em] text-dim">{label}</dt>
+              <dt className="font-mono text-label tracking-label text-dim">{label}</dt>
               <dd>
                 <CountUp
                   value={n}
-                  className={'font-mono text-2xl font-extrabold ' + (i === 0 ? 'text-phosphor' : 'text-white')}
+                  className={'font-mono text-2xl font-bold ' + (i === 0 ? 'text-phosphor' : 'text-white')}
                 />
               </dd>
             </motion.div>
           ))}
         </dl>
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-phosphor/10 px-4 py-3 font-mono text-[10px] tracking-[0.16em]">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-phosphor/10 px-4 py-3 font-mono text-label tracking-label">
           <p className="flex flex-wrap items-center gap-2">
             <span className="text-dim">HOW</span>
             <span
@@ -72,7 +72,7 @@ export function OpsLedger({ applied }: { applied: MatchedJob[] }) {
               <span
                 key={name}
                 title={`${n} of ${l.total} applications came from ${name}`}
-                className="relative overflow-hidden border border-white/15 px-2 py-1 text-ink/85"
+                className="relative overflow-hidden border border-white/15 px-2 py-1 text-ink-soft"
               >
                 {name} <b className="text-white">{n}</b>
                 <motion.span

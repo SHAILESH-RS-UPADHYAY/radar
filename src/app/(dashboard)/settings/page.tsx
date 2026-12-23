@@ -11,7 +11,7 @@ import { useApi } from '@/lib/hooks/use-api';
 import { keepResumeFile, useKeptResume } from '@/lib/apply/client';
 import type { SettingsProfile } from '@/types';
 import { RadarLogo } from '@/components/hud/RadarLogo';
-import { HudPanel, StatusLight } from '@/components/hud/Hud';
+import { HudPanel, SignalTrace, StatusLight } from '@/components/hud/Hud';
 import { SwitchTrack } from '@/components/hud/SwitchTrack';
 import { Toast, type Notice } from '@/components/hud/Toast';
 import { MAX_DREAM_COMPANIES, resumeProblem } from '@/lib/validate';
@@ -120,7 +120,7 @@ function ChipInput({
         {values.map((v) => (
           <span
             key={v}
-            className="flex items-center gap-2 border border-phosphor/40 bg-phosphor/10 px-2 py-1 font-mono text-[11px] uppercase tracking-wider text-phosphor"
+            className="flex items-center gap-2 border border-phosphor/40 bg-phosphor/10 px-2 py-1 font-mono text-label uppercase tracking-wider text-phosphor"
           >
             {v}
             <button
@@ -130,7 +130,7 @@ function ChipInput({
                 onChange(values.filter((x) => x !== v));
               }}
               aria-label={'Remove ' + v}
-              className="relative text-phosphor/60 transition-colors after:absolute after:-inset-3 after:content-[''] hover:text-hud-red"
+              className="relative text-phosphor-mid transition-colors after:absolute after:-inset-3 after:content-[''] hover:text-hud-red"
             >
               ×
             </button>
@@ -150,31 +150,31 @@ function ChipInput({
             }
           }}
           placeholder={full ? 'Limit reached' : values.length ? 'Add more…' : placeholder}
-          className="min-w-[10rem] flex-1 bg-transparent px-1 py-1 font-mono text-sm text-phosphor placeholder:text-phosphor/35 focus:outline-none"
+          className="min-w-[10rem] flex-1 bg-transparent px-1 py-1 font-mono text-sm text-phosphor placeholder:text-dim focus:outline-none"
         />
         {draft.trim() && (
           <button
             type="button"
             onClick={commit}
-            className="bg-phosphor px-3 py-1 font-mono text-[10px] font-bold tracking-[0.2em] text-black"
+            className="bg-phosphor px-3 py-1 font-mono text-label font-bold tracking-label text-black"
           >
             ADD
           </button>
         )}
       </div>
-      <p className="mt-2 font-mono text-[10px] tracking-wider text-dim/80">
+      <p className="mt-2 font-mono text-label tracking-wider text-dim">
         Enter or comma to add · paste a comma list · Backspace removes the last
       </p>
       {open.length > 0 && !full && (
         <div className="mt-4">
-          {suggestionLabel && <p className="mb-2 font-mono text-[10px] tracking-[0.3em] text-dim">{suggestionLabel}</p>}
+          {suggestionLabel && <p className="mb-2 font-mono text-label tracking-label text-dim">{suggestionLabel}</p>}
           <div className="flex flex-wrap gap-1.5">
             {open.map((s) => (
               <button
                 key={s}
                 type="button"
                 onClick={() => onChange(addUnique(values, [s]).slice(0, max))}
-                className="border border-dashed border-phosphor/25 px-2 py-1 font-mono text-[11px] text-phosphor/70 transition-colors hover:border-phosphor hover:text-phosphor"
+                className="border border-dashed border-phosphor/25 px-2 py-1 font-mono text-label text-phosphor-mid transition-colors hover:border-phosphor hover:text-phosphor"
               >
                 + {s}
               </button>
@@ -183,7 +183,7 @@ function ChipInput({
               <button
                 type="button"
                 onClick={() => onChange(addUnique(values, open).slice(0, max))}
-                className="border border-phosphor/50 px-2 py-1 font-mono text-[11px] font-bold tracking-wider text-phosphor transition-colors hover:bg-phosphor/10"
+                className="border border-phosphor/50 px-2 py-1 font-mono text-label font-bold tracking-wider text-phosphor transition-colors hover:bg-phosphor/10"
               >
                 ++ ADD ALL
               </button>
@@ -531,7 +531,7 @@ export default function SettingsPage() {
         type="button"
         onClick={rescan}
         disabled={rescanning || uploading}
-        className="mt-4 flex w-full items-center justify-center gap-2 bg-phosphor px-6 py-3 font-mono text-xs font-bold tracking-[0.2em] text-black shadow-[0_0_20px_rgb(var(--glow)/0.3)] transition-colors hover:bg-phosphor-hi disabled:cursor-wait disabled:bg-phosphor/40"
+        className="mt-4 flex w-full items-center justify-center gap-2 bg-phosphor px-6 py-3 font-mono text-xs font-bold tracking-label text-black shadow-[0_0_20px_rgb(var(--glow)/0.3)] transition-colors hover:bg-phosphor-hi disabled:cursor-wait disabled:bg-phosphor/40"
       >
         {rescanning && <span className="h-3 w-3 animate-spin rounded-full border-2 border-black/30 border-t-black" />}
         {rescanning ? 'RESCANNING' : '[ RESCAN NOW ]'}
@@ -555,7 +555,7 @@ export default function SettingsPage() {
               href="/dashboard"
               aria-keyshortcuts="Escape"
               title="Back to the dashboard (Esc)"
-              className="whitespace-nowrap border border-phosphor/30 px-3 py-2 font-mono text-[11px] font-bold tracking-[0.2em] text-phosphor transition-colors hover:bg-phosphor/10"
+              className="whitespace-nowrap border border-phosphor/30 px-3 py-2 font-mono text-label font-bold tracking-label text-phosphor transition-colors hover:bg-phosphor/10"
             >
               {/* A phone has no Esc key, so it shows a back arrow. */}
               <span className="sm:hidden" aria-hidden="true">
@@ -575,18 +575,21 @@ export default function SettingsPage() {
         className={'relative mx-auto max-w-[1440px] px-4 py-10 sm:px-6 lg:px-10' + (showBar ? ' pb-40 sm:pb-28' : '')}
       >
         <div>
-          <p className="font-mono text-[11px] tracking-[0.35em] text-phosphor/70">{'// PREFERENCES'}</p>
-          <h1 className="mt-2 font-mono text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-            SYSTEM_CONFIG<span className="caret-blink text-phosphor">_</span>
-          </h1>
+          <p className="font-mono text-label tracking-label text-phosphor-mid">{'// PREFERENCES'}</p>
+          <div className="mt-2 flex items-baseline gap-4">
+            <h1 className="font-mono text-3xl font-bold tracking-tight text-white sm:text-4xl">
+              SYSTEM_CONFIG<span className="caret-blink text-phosphor">_</span>
+            </h1>
+            <SignalTrace />
+          </div>
           <p className="mt-2 text-sm text-dim">Every change saves instantly. Rescan to apply it to every open job.</p>
           {profile && <div className="mt-3 sm:hidden">{syncState}</div>}
         </div>
 
         {loading ? (
-          <div className="mt-8 grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)] xl:gap-8" aria-busy="true">
+          <div className="mt-8 grid gap-panel lg:grid-cols-[300px_minmax(0,1fr)]" aria-busy="true">
             <div className="hidden h-96 animate-pulse border border-phosphor/10 bg-phosphor/[0.03] lg:block" />
-            <div className="grid gap-6 xl:grid-cols-2">
+            <div className="grid gap-panel xl:grid-cols-2">
               {[0, 1, 2, 3].map((i) => (
                 <div key={i} className="h-56 animate-pulse border border-phosphor/10 bg-phosphor/[0.03]" />
               ))}
@@ -599,7 +602,7 @@ export default function SettingsPage() {
               {missing ? (
                 <Link
                   href="/onboarding"
-                  className="mt-3 inline-block py-1 font-mono text-xs tracking-[0.2em] text-phosphor hover:underline"
+                  className="mt-3 inline-block py-1 font-mono text-xs tracking-label text-phosphor hover:underline"
                 >
                   → RUN ONBOARDING
                 </Link>
@@ -611,7 +614,7 @@ export default function SettingsPage() {
                     setLoadError('');
                     void load();
                   }}
-                  className="mt-3 inline-block py-1 font-mono text-xs tracking-[0.2em] text-phosphor hover:underline"
+                  className="mt-3 inline-block py-1 font-mono text-xs tracking-label text-phosphor hover:underline"
                 >
                   ↻ RETRY · your profile is safe, it just did not load
                 </button>
@@ -619,12 +622,13 @@ export default function SettingsPage() {
             </HudPanel>
           </div>
         ) : (
-          <div className="mt-8 grid grid-cols-1 items-start gap-6 lg:grid-cols-[300px_minmax(0,1fr)] xl:gap-8">
+          <div className="mt-8 grid grid-cols-1 items-start gap-panel lg:grid-cols-[300px_minmax(0,1fr)]">
             {/* Sticky beside the sections; on a short laptop it scrolls inside itself, above the save bar when it shows.
-                The 12px padding (undone by the margin) keeps a look's shadows, tape and hover lift from being clipped. */}
+                The 12px padding (undone by the margin) keeps a look's shadows, tape and hover lift from being clipped.
+                The gap sits above each block after the first, so the index, which a phone hides, leaves none behind. */}
             <aside
               className={
-                'custom-scrollbar min-w-0 space-y-6 lg:sticky lg:top-21 lg:-m-3 lg:overflow-y-auto lg:overscroll-contain lg:p-3 ' +
+                'custom-scrollbar min-w-0 [&>*+*]:mt-panel lg:sticky lg:top-21 lg:-m-3 lg:overflow-y-auto lg:overscroll-contain lg:p-3 ' +
                 (showBar ? 'lg:max-h-[calc(100dvh-9.5rem)]' : 'lg:max-h-[calc(100dvh-5.5rem)]')
               }
             >
@@ -638,7 +642,7 @@ export default function SettingsPage() {
                     {strength}
                     <span className="text-xl">%</span>
                   </span>
-                  <span className="text-[10px] tracking-[0.25em] text-dim">MATCH READINESS</span>
+                  <span className="text-label tracking-label text-dim">MATCH READINESS</span>
                 </div>
                 <div className="mt-4 h-1.5 bg-phosphor/10">
                   <div
@@ -653,14 +657,14 @@ export default function SettingsPage() {
                         href={'#' + c.id}
                         className={
                           'flex items-center justify-between gap-3 py-1 transition-colors max-sm:py-2 ' +
-                          (c.done ? 'text-phosphor/75' : 'text-hud-amber hover:text-white')
+                          (c.done ? 'text-phosphor-low' : 'text-hud-amber hover:text-white')
                         }
                       >
                         <span>
                           {c.done ? '[x] ' : '[ ] '}
                           {c.label}
                         </span>
-                        {!c.done && <span className="shrink-0 text-[10px] tracking-[0.2em]">FIX →</span>}
+                        {!c.done && <span className="shrink-0 text-label tracking-label">FIX →</span>}
                       </a>
                     </li>
                   ))}
@@ -673,13 +677,13 @@ export default function SettingsPage() {
                 aria-label="Preference sections"
                 className="hidden border-l border-phosphor/15 pl-5 font-mono lg:block"
               >
-                <p className="mb-3 text-[10px] tracking-[0.35em] text-dim">{'// INDEX'}</p>
+                <p className="mb-3 text-label tracking-label text-dim">{'// INDEX'}</p>
                 <ol className="space-y-2">
                   {INDEX.filter(([id]) => id !== 'ai-keys' || aiKeys.state?.available).map(([id, label], i) => (
                     <li key={id}>
                       <a
                         href={'#' + id}
-                        className="block py-1 text-[11px] tracking-[0.2em] text-phosphor/60 transition-colors hover:text-phosphor"
+                        className="block py-1 text-label tracking-label text-phosphor-mid transition-colors hover:text-phosphor"
                       >
                         <span className="text-dim">{String(i + 1).padStart(2, '0')} </span>
                         {label}
@@ -690,7 +694,7 @@ export default function SettingsPage() {
               </nav>
             </aside>
 
-            <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+            <div className="grid grid-cols-1 gap-panel xl:grid-cols-2">
               <Section
                 id="roles"
                 n="01"
@@ -739,12 +743,12 @@ export default function SettingsPage() {
                 hint="Your resume drives the semantic half of every score. Upload a new one any time; its skills are merged into yours."
               >
                 {profile.has_resume && (
-                  <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border border-phosphor/40 bg-phosphor/[0.06] px-4 py-3 font-mono text-[11px] tracking-[0.15em]">
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border border-phosphor/40 bg-phosphor/[0.06] px-4 py-3 font-mono text-label tracking-label">
                     <span className="font-bold text-phosphor">
                       ✓ RESUME ON FILE · {profile.resume_skills.length} SKILLS READ FROM IT
                     </span>
                     {resumePdf !== undefined && (
-                      <span className={'min-w-0 truncate ' + (resumePdf ? 'text-phosphor/80' : 'text-hud-amber')}>
+                      <span className={'min-w-0 truncate ' + (resumePdf ? 'text-phosphor-low' : 'text-hud-amber')}>
                         {resumePdf
                           ? 'PDF FOR FORMS · ' + resumePdf
                           : 'PDF FOR FORMS · not in this browser: upload it once here'}
@@ -783,10 +787,10 @@ export default function SettingsPage() {
                       if (f) void uploadResume(f);
                     }}
                   />
-                  <span className="font-mono text-sm font-bold tracking-[0.2em] text-phosphor">
+                  <span className="font-mono text-sm font-bold tracking-label text-phosphor">
                     {uploading ? 'PARSING RESUME…' : profile.has_resume ? '[ REPLACE RESUME ]' : '[ UPLOAD RESUME ]'}
                   </span>
-                  <span className="font-mono text-[10px] tracking-wider text-dim">
+                  <span className="font-mono text-label tracking-wider text-dim">
                     PDF · max 4 MB · drop it here or click
                   </span>
                 </label>
@@ -828,7 +832,7 @@ export default function SettingsPage() {
                         )
                       }
                       className={
-                        'py-3 font-mono text-xs font-bold tracking-[0.2em] transition-colors first:border-r first:border-phosphor/25 ' +
+                        'py-3 font-mono text-xs font-bold tracking-label transition-colors first:border-r first:border-phosphor/25 ' +
                         (profile.is_fresher === o.v ? 'bg-phosphor text-black' : 'text-dim hover:text-phosphor')
                       }
                     >
@@ -838,7 +842,7 @@ export default function SettingsPage() {
                 </div>
                 {!profile.is_fresher && (
                   <div className="mt-5">
-                    <div className="flex justify-between font-mono text-[11px] tracking-[0.2em] text-dim">
+                    <div className="flex justify-between font-mono text-label tracking-label text-dim">
                       <span>YEARS OF EXPERIENCE</span>
                       <span className="text-phosphor">{profile.experience_years}</span>
                     </div>
@@ -858,7 +862,7 @@ export default function SettingsPage() {
                 <label className="mt-6 flex flex-col items-start gap-3 border-t border-phosphor/10 pt-5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                   <span>
                     <span className="block text-sm text-ink">Max experience required</span>
-                    <span className="mt-1 block text-xs leading-relaxed text-dim">
+                    <span className="mt-1 block text-sm leading-relaxed text-dim">
                       Hides jobs that ask for more years, and at 1 or 2 years also Senior, Lead, Manager and similar
                       titles. A job that gives no years stays, marked EXP NOT STATED. So does anything you saved or
                       applied to.
@@ -922,7 +926,7 @@ export default function SettingsPage() {
                   <SwitchTrack on={profile.auto_vault} />
                 </button>
                 <div className={'mt-6 ' + (profile.auto_vault ? '' : 'opacity-40')}>
-                  <div className="flex justify-between font-mono text-[11px] tracking-[0.2em] text-dim">
+                  <div className="flex justify-between font-mono text-label tracking-label text-dim">
                     <span>MINIMUM MATCH SCORE</span>
                     <span className="text-phosphor">{profile.vault_min_score}%</span>
                   </div>
@@ -944,7 +948,7 @@ export default function SettingsPage() {
                 <label className="mt-6 flex items-center justify-between gap-4 border-t border-phosphor/10 pt-5">
                   <span>
                     <span className="block text-sm text-ink">Posting age in Discovery</span>
-                    <span className="mt-1 block text-xs leading-relaxed text-dim">
+                    <span className="mt-1 block text-sm leading-relaxed text-dim">
                       New matches posted longer ago than this are hidden.
                     </span>
                   </span>
@@ -983,7 +987,7 @@ export default function SettingsPage() {
                   >
                     <span>
                       <span className="block text-sm text-ink">Auto-OVERCLOCK near misses</span>
-                      <span className="mt-1 block text-xs leading-relaxed text-dim">
+                      <span className="mt-1 block text-sm leading-relaxed text-dim">
                         Every day the AI tailors your resume for the best matches between 50% and your bar; any that
                         project past the bar move into the Vault with the tailored CV attached. Each one is a paid API
                         call.
@@ -992,12 +996,12 @@ export default function SettingsPage() {
                     <SwitchTrack on={!!profile.auto_overclock} />
                   </button>
                   {profile.auto_overclock === null ? (
-                    <p className="mt-3 font-mono text-[10px] tracking-wider text-hud-amber">
+                    <p className="mt-3 font-mono text-label tracking-wider text-hud-amber">
                       Run migration 007 to switch this on.
                     </p>
                   ) : (
                     <div className={'mt-4 ' + (profile.auto_overclock ? '' : 'opacity-40')}>
-                      <div className="flex justify-between font-mono text-[11px] tracking-[0.2em] text-dim">
+                      <div className="flex justify-between font-mono text-label tracking-label text-dim">
                         <span>TAILORINGS PER DAY (MAX)</span>
                         <span className="text-phosphor">{profile.overclock_daily_cap}</span>
                       </div>
@@ -1032,7 +1036,7 @@ export default function SettingsPage() {
                     {dream.map((d) => (
                       <span
                         key={d}
-                        className="flex items-center gap-2 bg-phosphor px-2 py-1 font-mono text-[11px] font-bold tracking-wider text-black"
+                        className="flex items-center gap-2 bg-phosphor px-2 py-1 font-mono text-label font-bold tracking-wider text-black"
                       >
                         {d.toUpperCase()}
                         <button
@@ -1052,7 +1056,7 @@ export default function SettingsPage() {
                   placeholder="Filter companies…"
                   aria-label="Filter companies"
                   onChange={(e) => setCompanyFilter(e.target.value)}
-                  className="mb-3 w-full border border-phosphor/25 bg-black/60 px-3 py-2 font-mono text-sm text-phosphor placeholder:text-phosphor/35 focus:border-phosphor/70 focus:outline-none"
+                  className="mb-3 w-full border border-phosphor/25 bg-black/60 px-3 py-2 font-mono text-sm text-phosphor placeholder:text-dim focus:border-phosphor/70 focus:outline-none"
                 />
                 <div className="custom-scrollbar grid max-h-96 grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
                   {visibleCompanies.map((c) => {
@@ -1067,14 +1071,14 @@ export default function SettingsPage() {
                           'border px-3 py-2 text-left font-mono text-xs transition-colors ' +
                           (on
                             ? 'border-phosphor bg-phosphor/10 text-phosphor'
-                            : 'border-phosphor/15 text-phosphor/70 hover:border-phosphor/50 hover:text-phosphor')
+                            : 'border-phosphor/15 text-phosphor-mid hover:border-phosphor/50 hover:text-phosphor')
                         }
                       >
                         <span className="block truncate font-bold">
                           {c.tracked ? '● ' : ''}
                           {c.name}
                         </span>
-                        <span className="block text-[10px] text-dim">
+                        <span className="block text-label text-dim">
                           {c.tier}
                           {c.openJobs ? ' · ' + c.openJobs + ' open' : ''}
                         </span>
@@ -1082,7 +1086,7 @@ export default function SettingsPage() {
                     );
                   })}
                   {!visibleCompanies.length && (
-                    <p className="col-span-full font-mono text-xs text-dim">
+                    <p className="col-span-full font-mono text-sm text-dim">
                       {cities.length
                         ? 'No companies found for these cities yet.'
                         : 'Add a location to see companies there.'}
@@ -1094,13 +1098,13 @@ export default function SettingsPage() {
               <Section id="identity" n="10" name="IDENTITY" className="xl:col-span-2">
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
-                    <p className="mb-2 font-mono text-[10px] tracking-[0.3em] text-dim">EMAIL</p>
-                    <p className="break-all py-2 font-mono text-sm text-phosphor/90">
+                    <p className="mb-2 font-mono text-label tracking-label text-dim">EMAIL</p>
+                    <p className="break-all py-2 font-mono text-sm text-phosphor-low">
                       {user?.emailAddresses?.[0]?.emailAddress || '—'}
                     </p>
                   </div>
                   <label>
-                    <span className="mb-2 block font-mono text-[10px] tracking-[0.3em] text-dim">NAME</span>
+                    <span className="mb-2 block font-mono text-label tracking-label text-dim">NAME</span>
                     <input
                       value={name}
                       placeholder="Your name"
@@ -1109,7 +1113,7 @@ export default function SettingsPage() {
                         if (name.trim() !== (profile.full_name || ''))
                           update({ full_name: name.trim() }, { full_name: name }, 'Name');
                       }}
-                      className="w-full border border-phosphor/25 bg-black/60 px-3 py-2 font-mono text-sm text-phosphor placeholder:text-phosphor/35 focus:border-phosphor/70 focus:outline-none"
+                      className="w-full border border-phosphor/25 bg-black/60 px-3 py-2 font-mono text-sm text-phosphor placeholder:text-dim focus:border-phosphor/70 focus:outline-none"
                     />
                   </label>
                 </div>
@@ -1125,7 +1129,7 @@ export default function SettingsPage() {
 
               <Link
                 href="/onboarding"
-                className="block border border-phosphor/15 py-3 text-center font-mono text-[11px] tracking-[0.25em] text-dim transition-colors hover:border-phosphor/40 hover:text-phosphor xl:col-span-2"
+                className="block border border-phosphor/15 py-3 text-center font-mono text-label tracking-label text-dim transition-colors hover:border-phosphor/40 hover:text-phosphor xl:col-span-2"
               >
                 REDO FULL ONBOARDING
               </Link>
@@ -1151,7 +1155,7 @@ export default function SettingsPage() {
             />
             <div className="mx-auto flex max-w-[1440px] flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-10">
               <div className="min-w-0">
-                <p className="font-mono text-[10px] tracking-[0.35em] text-dim">COMMIT://CONFIG</p>
+                <p className="font-mono text-label tracking-label text-dim">COMMIT://CONFIG</p>
                 <div className="mt-1 flex min-w-0 items-center gap-3">
                   {pending > 0 ? (
                     <StatusLight tone="warn">
@@ -1166,7 +1170,7 @@ export default function SettingsPage() {
                     </StatusLight>
                   )}
                   {dirty.length > 0 && (
-                    <span className="truncate font-mono text-[11px] text-phosphor/70">
+                    <span className="truncate font-mono text-label text-phosphor-mid">
                       {dirty.join(' · ').toUpperCase()}
                     </span>
                   )}
@@ -1177,7 +1181,7 @@ export default function SettingsPage() {
                   type="button"
                   onClick={() => void confirmSave()}
                   disabled={pending > 0 || uploading}
-                  className="flex-1 border border-phosphor/50 px-5 py-2.5 font-mono text-[11px] font-bold tracking-[0.25em] text-phosphor transition-colors hover:bg-phosphor/10 disabled:cursor-wait disabled:opacity-50 sm:flex-none"
+                  className="flex-1 border border-phosphor/50 px-5 py-2.5 font-mono text-label font-bold tracking-label text-phosphor transition-colors hover:bg-phosphor/10 disabled:cursor-wait disabled:opacity-50 sm:flex-none"
                 >
                   [ SAVE ]
                 </button>
@@ -1185,7 +1189,7 @@ export default function SettingsPage() {
                   type="button"
                   onClick={() => void rescan()}
                   disabled={rescanning || uploading}
-                  className="flex flex-1 items-center justify-center gap-2 bg-phosphor px-5 py-2.5 font-mono text-[11px] font-bold tracking-[0.25em] text-black shadow-[0_0_20px_rgb(var(--glow)/0.3)] transition-colors hover:bg-phosphor-hi disabled:cursor-wait disabled:bg-phosphor/40 sm:flex-none"
+                  className="flex flex-1 items-center justify-center gap-2 bg-phosphor px-5 py-2.5 font-mono text-label font-bold tracking-label text-black shadow-[0_0_20px_rgb(var(--glow)/0.3)] transition-colors hover:bg-phosphor-hi disabled:cursor-wait disabled:bg-phosphor/40 sm:flex-none"
                 >
                   {rescanning && (
                     <span className="h-3 w-3 animate-spin rounded-full border-2 border-black/30 border-t-black" />

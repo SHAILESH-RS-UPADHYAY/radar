@@ -18,7 +18,7 @@ interface Question {
 }
 
 const BOX =
-  'min-h-10 w-full min-w-0 border border-phosphor/25 bg-black/60 px-3 py-2 font-mono text-xs text-phosphor placeholder:text-phosphor/30 focus:border-phosphor focus:outline-none';
+  'min-h-10 w-full min-w-0 border border-phosphor/25 bg-black/60 px-3 py-2 font-mono text-sm text-phosphor placeholder:text-dim focus:border-phosphor focus:outline-none';
 const INPUT: Record<string, string> = { tel: 'tel', url: 'url', email: 'email' };
 const EASE = { duration: 0.22, ease: 'easeOut' } as const;
 
@@ -57,10 +57,10 @@ function Row({
       className="overflow-hidden"
     >
       <form onSubmit={save} aria-label={q.question} className="px-3 py-3">
-        <label htmlFor={id} className="block text-sm leading-snug text-white/85 [overflow-wrap:anywhere]">
+        <label htmlFor={id} className="block text-sm leading-snug text-ink-soft [overflow-wrap:anywhere]">
           {q.question}
         </label>
-        <p className="mt-1 font-mono text-[9px] tracking-[0.2em] text-dim [overflow-wrap:anywhere]">
+        <p className="mt-1 font-mono text-label tracking-label text-dim [overflow-wrap:anywhere]">
           ASKED ON {q.asked} {q.asked === 1 ? 'FORM' : 'FORMS'}
           {q.companies.length > 0 && <> · {askedBy(q.companies).toUpperCase()}</>}
           {q.required && (
@@ -102,7 +102,7 @@ function Row({
               type="submit"
               disabled={!answer.trim() || busy}
               className={
-                'min-h-10 flex-1 border px-4 font-mono text-[10px] font-bold tracking-[0.2em] transition-colors ' +
+                'min-h-10 flex-1 border px-4 font-mono text-label font-bold tracking-label transition-colors ' +
                 (saved
                   ? 'border-phosphor bg-phosphor text-black'
                   : 'border-phosphor/60 text-phosphor hover:bg-phosphor hover:text-black disabled:cursor-not-allowed disabled:border-phosphor/20 disabled:text-phosphor/35 disabled:hover:bg-transparent')
@@ -115,7 +115,7 @@ function Row({
               disabled={busy}
               onClick={onDrop}
               title="Takes it off this list. It comes back when another form asks it."
-              className="min-h-10 border border-phosphor/15 px-3 font-mono text-[10px] tracking-[0.2em] text-dim transition-colors hover:border-hud-red/60 hover:text-hud-red"
+              className="min-h-10 border border-phosphor/15 px-3 font-mono text-label tracking-label text-dim transition-colors hover:border-hud-red/60 hover:text-hud-red"
             >
               DROP
             </button>
@@ -194,7 +194,7 @@ export function OpenQuestions({ onNotice, onSaved }: { onNotice: (n: Notice) => 
       <MotionConfig reducedMotion="user" transition={EASE}>
         <ul className="custom-scrollbar max-h-[560px] divide-y divide-phosphor/10 overflow-y-auto border border-phosphor/15">
           {!questions.length && (
-            <li className="px-3 py-3 text-xs text-dim">
+            <li className="px-3 py-3 text-sm text-dim">
               Nothing is waiting. The list fills by itself when RADAR prepares a form.
             </li>
           )}

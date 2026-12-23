@@ -8,8 +8,8 @@ import { CoachPanel } from './CoachPanel';
 import { postedTag, postingClosed, type MatchAction, type MatchedJob } from './types';
 
 const PILL =
-  'group/run mt-2 flex items-center justify-center gap-2.5 rounded-full border border-phosphor bg-phosphor/10 py-2.5 font-mono text-[11px] font-bold tracking-[0.3em] text-phosphor shadow-[0_0_22px_rgb(var(--glow)/0.35)] transition-all hover:bg-phosphor hover:text-black hover:shadow-[0_0_32px_rgb(var(--glow)/0.6)]';
-const badge = 'border px-2 py-1 font-mono text-[10px] font-bold tracking-[0.2em]';
+  'group/run mt-2 flex items-center justify-center gap-2.5 rounded-full border border-phosphor bg-phosphor/10 py-2.5 font-mono text-label font-bold tracking-label text-phosphor shadow-[0_0_22px_rgb(var(--glow)/0.35)] transition-all hover:bg-phosphor hover:text-black hover:shadow-[0_0_32px_rgb(var(--glow)/0.6)]';
+const badge = 'border px-2 py-1 font-mono text-label font-bold tracking-label';
 
 export function VaultCard({
   match,
@@ -108,7 +108,7 @@ export function VaultCard({
             </button>
           )}
           {hackNote && (
-            <p role="alert" className="font-mono text-[10px] leading-snug text-hud-red">
+            <p role="alert" className="font-mono text-label leading-snug text-hud-red">
               {hackNote}
             </p>
           )}
@@ -128,7 +128,7 @@ export function VaultCard({
             type="button"
             onClick={() => onInfiltrate(match.id)}
             title="Step by step: the tailored resume, every answer of the form to review, then the form"
-            className="border border-phosphor/40 py-2 font-mono text-[11px] font-bold tracking-[0.25em] text-phosphor transition-colors hover:bg-phosphor/10"
+            className="border border-phosphor/40 py-2 font-mono text-label font-bold tracking-label text-phosphor transition-colors hover:bg-phosphor/10"
           >
             INFILTRATE ▸
           </button>
@@ -138,7 +138,7 @@ export function VaultCard({
               target="_blank"
               rel="noreferrer"
               title="A free Chrome extension: one click opens the form already filled. Two-minute setup, shown step by step."
-              className="min-h-6 py-1 text-center font-mono text-[10px] tracking-[0.2em] text-dim transition-colors hover:text-phosphor"
+              className="min-h-6 py-1 text-center font-mono text-label tracking-label text-dim transition-colors hover:text-phosphor"
             >
               ↯ GET ONE-CLICK HACK
             </a>
@@ -146,14 +146,14 @@ export function VaultCard({
           <button
             onClick={() => onAction(match.id, 'REMOVE_SAVE')}
             title="Remove from Vault (it will not come back)"
-            className="border border-phosphor/15 py-2 font-mono text-[11px] font-bold tracking-[0.2em] text-dim transition-colors hover:border-hud-red/60 hover:text-hud-red"
+            className="border border-phosphor/15 py-2 font-mono text-label font-bold tracking-label text-dim transition-colors hover:border-hud-red/60 hover:text-hud-red"
           >
             REMOVE
           </button>
           <button
             onClick={() => onAction(match.id, 'MARK_APPLIED')}
             title="You applied to this outside RADAR: log it in C2 · OPS (it counts toward the company's two)"
-            className="min-h-6 py-1 font-mono text-[10px] tracking-[0.2em] text-dim transition-colors hover:text-phosphor"
+            className="min-h-6 py-1 font-mono text-label tracking-label text-dim transition-colors hover:text-phosphor"
           >
             ✓ MARK APPLIED
           </button>

@@ -17,20 +17,20 @@ import {
 } from '@/lib/scout/search';
 
 const btn =
-  'border px-3 py-2 font-mono text-[11px] font-bold tracking-[0.15em] transition-colors disabled:cursor-wait disabled:opacity-40';
+  'border px-3 py-2 font-mono text-label font-bold tracking-label transition-colors disabled:cursor-wait disabled:opacity-40';
 const input =
-  'w-full border border-phosphor/25 bg-black/60 px-3 py-2 font-mono text-xs text-phosphor placeholder:text-phosphor/30 focus:border-phosphor focus:outline-none aria-[invalid=true]:border-hud-red';
+  'w-full border border-phosphor/25 bg-black/60 px-3 py-2 font-mono text-sm text-phosphor placeholder:text-dim focus:border-phosphor focus:outline-none aria-[invalid=true]:border-hud-red';
 
 /** One box with its name above it and what to write below. `id` is also the field the server names in an error. */
 function Field({ id, label, help, children }: { id: string; label: string; help?: ReactNode; children: ReactNode }) {
   return (
     <div className="min-w-0">
-      <label htmlFor={id} className="mb-1.5 block font-mono text-[10px] tracking-[0.2em] text-phosphor/80">
+      <label htmlFor={id} className="mb-1.5 block font-mono text-label tracking-label text-dim">
         {label}
       </label>
       {children}
       {help && (
-        <p id={id + '-help'} className="mt-1 text-xs leading-relaxed text-dim">
+        <p id={id + '-help'} className="mt-1 text-sm leading-relaxed text-dim">
           {help}
         </p>
       )}
@@ -157,7 +157,7 @@ export function Searches({ onChange }: { onChange: () => void }) {
         ))}
       </ul>
       <form ref={formBox} onSubmit={submit} aria-labelledby="search-form" className="border-t border-phosphor/15 pt-5">
-        <h3 id="search-form" className="mb-4 font-mono text-[11px] tracking-[0.25em] text-phosphor">
+        <h3 id="search-form" className="mb-4 font-mono text-label tracking-label text-phosphor">
           {editing ? 'EDIT SEARCH' : 'NEW SEARCH'}
         </h3>
         <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
@@ -272,9 +272,7 @@ export function Searches({ onChange }: { onChange: () => void }) {
                 </div>
               </Field>
               <fieldset className="min-w-0">
-                <legend className="mb-1.5 font-mono text-[10px] tracking-[0.2em] text-phosphor/80">
-                  VISA AND COMPANY
-                </legend>
+                <legend className="mb-1.5 font-mono text-label tracking-label text-dim">VISA AND COMPANY</legend>
                 {(
                   [
                     [
@@ -292,7 +290,7 @@ export function Searches({ onChange }: { onChange: () => void }) {
                       onChange={(e) => set({ [key]: e.target.checked })}
                       className="mt-0.5 h-4 w-4 shrink-0 accent-phosphor"
                     />
-                    <span className="min-w-0 text-xs leading-relaxed text-ink">
+                    <span className="min-w-0 text-sm leading-relaxed text-ink">
                       {name}
                       <span className="block text-dim">{help}</span>
                     </span>
@@ -303,7 +301,7 @@ export function Searches({ onChange }: { onChange: () => void }) {
           )}
         </div>
         {filters === false && (
-          <p className="mt-4 text-xs leading-relaxed text-dim">
+          <p className="mt-4 text-sm leading-relaxed text-dim">
             For now Recon keeps only jobs that ask for 2 years or less. More filters come with the next update.
           </p>
         )}
@@ -325,7 +323,7 @@ export function Searches({ onChange }: { onChange: () => void }) {
           )}
         </div>
         {/* Always there, so a screen reader hears what is written into it. */}
-        <p role="status" className={`mt-3 text-xs leading-relaxed ${said?.field ? 'text-hud-red' : 'text-phosphor'}`}>
+        <p role="status" className={`mt-3 text-sm leading-relaxed ${said?.field ? 'text-hud-red' : 'text-phosphor'}`}>
           {said?.text}
         </p>
       </form>

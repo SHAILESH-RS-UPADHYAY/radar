@@ -119,8 +119,8 @@ const COMPARISON: [string, Mark, Mark, Mark][] = [
 ];
 const MARK: Record<Mark, { glyph: string; cls: string }> = {
   yes: { glyph: '[+]', cls: 'text-phosphor' },
-  no: { glyph: '[-]', cls: 'text-hud-red/70' },
-  part: { glyph: '[~]', cls: 'text-hud-amber/80' },
+  no: { glyph: '[-]', cls: 'text-hud-red' },
+  part: { glyph: '[~]', cls: 'text-hud-amber' },
 };
 
 const STATS = [
@@ -286,10 +286,10 @@ function SignalTicker() {
           <StatusLight tone="ok">LIVE FEEDS</StatusLight>
         </span>
         <div className="relative min-w-0 flex-1 overflow-hidden [mask-image:linear-gradient(90deg,transparent,black_6%,black_94%,transparent)]">
-          <div className="hud-marquee flex w-max gap-10 pr-10 font-mono text-xs tracking-[0.25em] text-dim">
+          <div className="hud-marquee flex w-max gap-10 pr-10 font-mono text-xs tracking-label text-dim">
             {[...names, ...names].map((n, i) => (
               <span key={i} aria-hidden={i >= names.length} className="whitespace-nowrap">
-                <span className="text-phosphor/60">▸ </span>
+                <span className="text-phosphor-mid">▸ </span>
                 {n.toUpperCase()}
               </span>
             ))}
@@ -366,10 +366,13 @@ export default function LandingPage() {
               initial={{ opacity: 0, x: -20 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ duration: 0.6, delay: 0.2 }}
-              className="inline-flex items-center gap-3 mb-6 px-3 py-1.5 border border-phosphor/40 bg-black/60 text-[11px] tracking-widest text-phosphor"
+              className="inline-flex items-center gap-3 mb-6 px-3 py-1.5 border border-phosphor/40 bg-black/60 text-label tracking-label text-phosphor"
             >
               <span className="w-2 h-2 rounded-full bg-phosphor animate-pulse" />
-              <span>root@radar:~# ./scan --sources={CATALOG.sources} --mode=live</span>
+              <span>
+                root@radar:~# ./scan <span className="whitespace-nowrap">--sources={CATALOG.sources}</span>{' '}
+                <span className="whitespace-nowrap">--mode=live</span>
+              </span>
             </motion.div>
 
             <motion.h1
@@ -408,13 +411,13 @@ export default function LandingPage() {
             >
               <Link
                 href={isSignedIn ? '/dashboard' : '/sign-up'}
-                className="px-8 py-4 text-sm font-bold tracking-widest text-black bg-phosphor hover:bg-phosphor-hi shadow-[0_0_25px_rgb(var(--glow)/0.35)] transition-colors text-center"
+                className="px-8 py-4 text-sm font-bold tracking-label text-black bg-phosphor hover:bg-phosphor-hi shadow-[0_0_25px_rgb(var(--glow)/0.35)] transition-colors text-center"
               >
                 {isSignedIn ? '[ ENTER DASHBOARD ]' : '[ START SCAN ]'}
               </Link>
               <a
                 href="#how-it-works"
-                className="px-8 py-4 text-sm font-bold tracking-widest text-phosphor border border-phosphor/50 hover:bg-phosphor/10 transition-colors text-center"
+                className="px-8 py-4 text-sm font-bold tracking-label text-phosphor border border-phosphor/50 hover:bg-phosphor/10 transition-colors text-center"
               >
                 ./how-it-works
               </a>
@@ -424,7 +427,7 @@ export default function LandingPage() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 1.2 }}
-              className="mt-10 grid grid-cols-3 max-w-md text-[11px] tracking-widest border border-phosphor/20"
+              className="mt-10 grid grid-cols-3 max-w-md text-label tracking-label border border-phosphor/20"
             >
               {[
                 [String(CATALOG.sources), 'SOURCES'],
@@ -432,8 +435,8 @@ export default function LandingPage() {
                 ['6H', 'CYCLE'],
               ].map(([v, l]) => (
                 <div key={l} className="p-3 border-r last:border-r-0 border-phosphor/20">
-                  <div className="text-lg font-black text-phosphor">{v}</div>
-                  <div className="text-phosphor/50">{l}</div>
+                  <div className="text-lg font-bold text-phosphor">{v}</div>
+                  <div className="text-phosphor-mid">{l}</div>
                 </div>
               ))}
             </motion.div>
@@ -466,12 +469,12 @@ export default function LandingPage() {
                 {i < JOURNEY.length - 1 && (
                   <span className="hud-flow absolute right-0 top-10 hidden h-px w-6 lg:block" aria-hidden="true" />
                 )}
-                <HudPanel className="h-full" bodyClassName="p-6 sm:p-7">
+                <HudPanel className="h-full" bodyClassName="px-inset py-6 sm:py-7">
                   <div className="flex items-start justify-between gap-4">
-                    <span className="font-mono text-5xl font-extrabold text-transparent [-webkit-text-stroke:1px_rgb(var(--glow)/0.7)]">
+                    <span className="font-mono text-5xl font-extrabold text-transparent [-webkit-text-stroke:1px_color-mix(in_srgb,var(--color-phosphor)_70%,transparent)]">
                       {j.n}
                     </span>
-                    <span className="border border-hud-amber/40 px-2 py-1 font-mono text-[10px] tracking-[0.25em] text-hud-amber">
+                    <span className="border border-hud-amber/40 px-2 py-1 font-mono text-label tracking-label text-hud-amber">
                       {j.time}
                     </span>
                   </div>
@@ -511,22 +514,22 @@ export default function LandingPage() {
                     status={m.status}
                     tone={m.tone}
                     className="flex h-full flex-col transition-colors duration-300 group-hover:border-phosphor/60 group-hover:bg-phosphor/[0.03]"
-                    bodyClassName="flex flex-1 flex-col p-6"
+                    bodyClassName="flex flex-1 flex-col px-inset py-6"
                   >
-                    <span className="font-mono text-5xl font-extrabold text-transparent [-webkit-text-stroke:1px_rgb(var(--glow)/0.7)]">
+                    <span className="font-mono text-5xl font-extrabold text-transparent [-webkit-text-stroke:1px_color-mix(in_srgb,var(--color-phosphor)_70%,transparent)]">
                       {m.code}
                     </span>
                     <h3 className="mt-4 text-xl font-bold text-white">{m.title}</h3>
                     <p className="mt-3 text-sm leading-relaxed text-dim">{m.desc}</p>
-                    <dl className="mt-6 space-y-1.5 border-t border-dashed border-phosphor/15 pt-5 font-mono text-[11px]">
+                    <dl className="mt-6 space-y-1.5 border-t border-dashed border-phosphor/15 pt-5 font-mono text-label">
                       {m.spec.map(([k, v]) => (
                         <div key={k} className="flex justify-between gap-4">
                           <dt className="text-dim">{k}</dt>
-                          <dd className="text-phosphor/90">{v}</dd>
+                          <dd className="text-phosphor-low">{v}</dd>
                         </div>
                       ))}
                     </dl>
-                    <span className="mt-auto pt-6 font-mono text-[11px] tracking-[0.25em] text-phosphor/70 transition-colors group-hover:text-phosphor">
+                    <span className="mt-auto pt-6 font-mono text-label tracking-label text-phosphor-mid transition-colors group-hover:text-phosphor">
                       $ open /system#{m.anchor}{' '}
                       <span className="inline-block transition-transform group-hover:translate-x-1">→</span>
                     </span>
@@ -543,17 +546,17 @@ export default function LandingPage() {
             <SectionHeader index="03" kicker="PREVIEW" title="Every score explains itself.">
               No black box. Each match shows the number, the reasons behind it and what to do next.
             </SectionHeader>
-            <dl className="mt-8 space-y-3 font-mono text-xs">
+            <dl className="mt-8 space-y-3 font-mono text-sm">
               {ANATOMY.map(([k, v]) => (
                 <div key={k} className="grid grid-cols-[76px_1fr] gap-4">
-                  <dt className="font-bold tracking-[0.2em] text-phosphor">{k}</dt>
+                  <dt className="font-bold tracking-label text-phosphor">{k}</dt>
                   <dd className="text-dim">{v}</dd>
                 </div>
               ))}
             </dl>
           </motion.div>
           <motion.div {...reveal} className="relative">
-            <span className="absolute -top-3 right-4 z-10 border border-hud-amber/50 bg-black px-2 py-0.5 font-mono text-[10px] tracking-[0.3em] text-hud-amber">
+            <span className="absolute -top-3 right-4 z-10 border border-hud-amber/50 bg-black px-2 py-0.5 font-mono text-label tracking-label text-hud-amber">
               SAMPLE MATCH
             </span>
             <div inert className="select-none">
@@ -562,9 +565,9 @@ export default function LandingPage() {
             <button
               type="button"
               onClick={() => setBriefing(true)}
-              className="mt-4 flex w-full items-center justify-center gap-3 border border-phosphor/40 bg-black/70 py-3 font-mono text-[11px] font-bold tracking-[0.3em] text-phosphor transition-colors hover:bg-phosphor/10"
+              className="mt-4 flex w-full items-center justify-center gap-3 border border-phosphor/40 bg-black/70 py-3 font-mono text-label font-bold tracking-label text-phosphor transition-colors hover:bg-phosphor/10"
             >
-              <span className="text-phosphor/60">[&gt;_]</span> OPEN THE BRIEFING TERMINAL
+              <span className="text-phosphor-mid">[&gt;_]</span> OPEN THE BRIEFING TERMINAL
             </button>
           </motion.div>
         </section>
@@ -577,7 +580,7 @@ export default function LandingPage() {
             </SectionHeader>
             <Link
               href="/architecture"
-              className="-my-1 shrink-0 py-1 font-mono text-[11px] tracking-[0.25em] text-phosphor/70 transition-colors hover:text-phosphor"
+              className="-my-1 shrink-0 py-1 font-mono text-label tracking-label text-phosphor-mid transition-colors hover:text-phosphor"
             >
               $ cat /architecture →
             </Link>
@@ -593,12 +596,12 @@ export default function LandingPage() {
                 {i < STAGES.length - 1 && (
                   <span className="hud-flow absolute right-0 top-9 hidden h-px w-6 lg:block" aria-hidden="true" />
                 )}
-                <HudPanel bodyClassName="p-5">
-                  <div className="flex items-center justify-between font-mono text-[10px] tracking-[0.3em]">
+                <HudPanel bodyClassName="px-inset py-5">
+                  <div className="flex items-center justify-between font-mono text-label tracking-label">
                     <span className="text-phosphor">STAGE {s.n}</span>
                     <span className="text-hud-cyan">{s.stat}</span>
                   </div>
-                  <p className="mt-4 font-mono text-2xl font-extrabold tracking-[0.15em] text-white">{s.title}</p>
+                  <p className="mt-4 font-mono text-2xl font-bold tracking-[0.15em] text-white">{s.title}</p>
                   <p className="mt-3 text-sm leading-relaxed text-dim">{s.body}</p>
                 </HudPanel>
               </motion.div>
@@ -623,16 +626,16 @@ export default function LandingPage() {
               Job boards show you reposts, days late, ranked by keywords. RADAR reads the source feeds, scores every job
               against your resume and keeps watch on its own.
             </SectionHeader>
-            <p className="mt-6 font-mono text-[10px] tracking-[0.2em] text-dim">
-              <span className="text-phosphor">[+]</span> yes · <span className="text-hud-amber/80">[~]</span> partly ·{' '}
-              <span className="text-hud-red/70">[-]</span> no
+            <p className="mt-6 font-mono text-label tracking-label text-dim">
+              <span className="text-phosphor">[+]</span> yes · <span className="text-hud-amber">[~]</span> partly ·{' '}
+              <span className="text-hud-red">[-]</span> no
             </p>
           </motion.div>
           <motion.div {...reveal}>
             <HudPanel label="$ radar diff --against linkedin,naukri" status="3 TARGETS" bodyClassName="overflow-x-auto">
               <table className="w-full min-w-[520px] font-mono text-sm">
                 <thead>
-                  <tr className="border-b border-phosphor/15 text-left text-[10px] tracking-[0.3em]">
+                  <tr className="border-b border-phosphor/15 text-left text-label tracking-label">
                     <th className="p-4 font-normal text-dim">CAPABILITY</th>
                     <th className="bg-phosphor/[0.04] p-4 font-bold text-phosphor">RADAR</th>
                     <th className="p-4 font-normal text-dim">LINKEDIN</th>
@@ -672,7 +675,7 @@ export default function LandingPage() {
                 <div className="font-mono text-4xl font-extrabold text-phosphor [text-shadow:0_0_18px_rgb(var(--glow)/0.35)] sm:text-5xl">
                   <Counter target={s.value} suffix={s.suffix} />
                 </div>
-                <div className="mt-2 font-mono text-[10px] tracking-[0.3em] text-dim">{s.label}</div>
+                <div className="mt-2 font-mono text-label tracking-label text-dim">{s.label}</div>
               </motion.div>
             ))}
           </div>
@@ -689,7 +692,7 @@ export default function LandingPage() {
             </SectionHeader>
             <Link
               href="/protocol"
-              className="-mb-1 mt-5 inline-block py-1 font-mono text-[11px] tracking-[0.25em] text-phosphor/70 transition-colors hover:text-phosphor"
+              className="-mb-1 mt-5 inline-block py-1 font-mono text-label tracking-label text-phosphor-mid transition-colors hover:text-phosphor"
             >
               $ cat /protocol →
             </Link>
@@ -698,14 +701,14 @@ export default function LandingPage() {
             <HudPanel label="$ radar --help" status={FAQ.length + ' ENTRIES'} tone="idle" bodyClassName="">
               {FAQ.map((f) => (
                 <details key={f.q} className="group border-b border-phosphor/10 last:border-b-0">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-5 font-mono text-sm text-ink transition-colors hover:bg-phosphor/[0.03] [&::-webkit-details-marker]:hidden">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-inset py-5 font-mono text-sm text-ink transition-colors hover:bg-phosphor/[0.03] [&::-webkit-details-marker]:hidden">
                     <span>
                       <span className="text-phosphor">&gt; </span>
                       {f.q}
                     </span>
                     <span className="text-phosphor transition-transform duration-200 group-open:rotate-45">+</span>
                   </summary>
-                  <p className="px-5 pb-5 pl-9 text-sm leading-relaxed text-dim">{f.a}</p>
+                  <p className="px-inset pb-5 pl-8 text-sm leading-relaxed text-dim">{f.a}</p>
                 </details>
               ))}
             </HudPanel>
@@ -739,7 +742,7 @@ export default function LandingPage() {
                 </p>
                 <Link
                   href={isSignedIn ? '/dashboard' : '/sign-up'}
-                  className="mt-10 inline-flex items-center gap-3 bg-phosphor px-10 py-4 font-mono text-sm font-bold tracking-[0.25em] text-black shadow-[0_0_30px_rgb(var(--glow)/0.35)] transition-colors hover:bg-phosphor-hi"
+                  className="mt-10 inline-flex items-center gap-3 bg-phosphor px-10 py-4 font-mono text-sm font-bold tracking-label text-black shadow-[0_0_30px_rgb(var(--glow)/0.35)] transition-colors hover:bg-phosphor-hi"
                 >
                   {isSignedIn ? '[ ENTER DASHBOARD ]' : '[ FIND YOUR DREAM JOB ]'}
                 </Link>

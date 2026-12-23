@@ -17,7 +17,7 @@ const SIGNAL_STYLE = {
   alert: 'border-hud-red/50 text-hud-red',
   idle: 'border-phosphor/15 text-dim',
 } as const;
-const button = 'border px-2.5 py-1.5 font-mono text-[10px] font-bold tracking-[0.18em] transition-colors';
+const button = 'border px-2.5 py-1.5 font-mono text-label font-bold tracking-label transition-colors';
 
 /** What a mail or RADAR event means, at a glance. */
 const EVENT: Record<string, { icon: string; label: string; tone: string }> = {
@@ -59,13 +59,13 @@ function SentAnswers({ id, load }: { id: string; load: (id: string) => Promise<S
         load(id).then(setSent, () => setSent(null));
       }}
     >
-      <summary className="cursor-pointer list-none py-1 font-mono text-[10px] font-bold tracking-[0.2em] text-dim transition-colors hover:text-phosphor [&::-webkit-details-marker]:hidden">
+      <summary className="cursor-pointer list-none py-1 font-mono text-label font-bold tracking-label text-dim transition-colors hover:text-phosphor [&::-webkit-details-marker]:hidden">
         <span className="inline-block transition-transform group-open/sent:rotate-90 motion-reduce:transition-none">
           ▸
         </span>{' '}
-        WHAT WAS SENT{Array.isArray(sent) && <span className="text-dim/70"> · {sent.length}</span>}
+        WHAT WAS SENT{Array.isArray(sent) && <span className="text-dim"> · {sent.length}</span>}
       </summary>
-      <div className="mt-2 max-h-72 space-y-2 overflow-y-auto border-l-2 border-phosphor/25 pl-2 font-mono text-[11px] leading-relaxed">
+      <div className="mt-2 max-h-72 space-y-2 overflow-y-auto border-l-2 border-phosphor/25 pl-2 font-mono text-label leading-relaxed">
         {sent === 'loading' ? (
           <p className="text-dim">reading…</p>
         ) : Array.isArray(sent) && sent.length ? (
@@ -134,7 +134,7 @@ export function OpsCard({
     >
       <Brackets className="border-hud-cyan opacity-0 transition-opacity group-hover:opacity-100" />
       <div className="flex items-start justify-between gap-3">
-        <span className="truncate border border-hud-cyan/40 bg-hud-cyan/10 px-2 py-0.5 font-mono text-[10px] font-bold tracking-[0.2em] text-hud-cyan">
+        <span className="truncate border border-hud-cyan/40 bg-hud-cyan/10 px-2 py-0.5 font-mono text-label font-bold tracking-label text-hud-cyan">
           {job.company.name.toUpperCase()}
         </span>
         <StatusLight tone={STAGE_META[stage].tone} pulse={false}>
@@ -143,7 +143,7 @@ export function OpsCard({
       </div>
       <JobTitle title={job.title} onOpen={open} className="mt-3 text-sm font-bold leading-snug text-white" />
       <JobFacts job={job} />
-      <p className="mt-1.5 font-mono text-[10px] leading-relaxed text-dim">
+      <p className="mt-1.5 font-mono text-label leading-relaxed text-dim">
         {[
           match.applied_at
             ? 'applied ' +
@@ -170,7 +170,7 @@ export function OpsCard({
             <span
               key={s.label}
               title={s.hint}
-              className={'border px-1.5 py-0.5 font-mono text-[9px] tracking-[0.2em] ' + SIGNAL_STYLE[s.tone]}
+              className={'border px-1.5 py-0.5 font-mono text-label tracking-label ' + SIGNAL_STYLE[s.tone]}
             >
               {s.label}
             </span>
@@ -179,7 +179,7 @@ export function OpsCard({
       )}
 
       {closedReason(stage, match.last_event?.kind) && (
-        <p className="mt-3 inline-block border border-hud-red/40 bg-hud-red/[0.07] px-2 py-1 font-mono text-[10px] font-bold tracking-[0.15em] text-hud-red">
+        <p className="mt-3 inline-block border border-hud-red/40 bg-hud-red/[0.07] px-2 py-1 font-mono text-label font-bold tracking-label text-hud-red">
           {closedReason(stage, match.last_event?.kind)}
         </p>
       )}
@@ -191,30 +191,30 @@ export function OpsCard({
           const { subject, sender } = readSummary(e.summary);
           return (
             <div tabIndex={0} className="group/event relative mt-3 outline-none">
-              <div className="border-l-2 border-hud-cyan/50 pl-2 font-mono text-[10px] leading-relaxed">
-                <span className={'block tracking-[0.18em] ' + meta.tone}>
+              <div className="border-l-2 border-hud-cyan/50 pl-2 font-mono text-label leading-relaxed">
+                <span className={'block tracking-label ' + meta.tone}>
                   {meta.icon} {meta.label} · {e.source === 'gmail' ? 'GMAIL' : 'RADAR'} · {timeAgo(e.occurred_at)}
                 </span>
-                <span className="line-clamp-1 text-ink/75">{subject}</span>
+                <span className="line-clamp-1 text-ink-soft">{subject}</span>
               </div>
               {/* The full message on hover or focus: a HUD panel, with a way to the mail itself. */}
               <div
                 role="tooltip"
-                className="pointer-events-none absolute left-0 right-0 top-full z-30 mt-1 border border-phosphor/40 bg-black/95 p-3 font-mono text-[11px] leading-relaxed opacity-0 shadow-[0_0_24px_rgb(var(--glow)/0.15)] transition-opacity duration-150 group-focus-within/event:pointer-events-auto group-focus-within/event:opacity-100 group-hover/event:pointer-events-auto group-hover/event:opacity-100"
+                className="pointer-events-none absolute left-0 right-0 top-full z-30 mt-1 border border-phosphor/40 bg-black/95 p-3 font-mono text-label leading-relaxed opacity-0 shadow-[0_0_24px_rgb(var(--glow)/0.15)] transition-opacity duration-150 group-focus-within/event:pointer-events-auto group-focus-within/event:opacity-100 group-hover/event:pointer-events-auto group-hover/event:opacity-100"
               >
-                <p className={'tracking-[0.2em] ' + meta.tone}>
+                <p className={'tracking-label ' + meta.tone}>
                   {'> '}
                   {meta.icon} {meta.label}
                 </p>
                 <p className="mt-1.5 text-ink">{subject}</p>
                 {sender && <p className="mt-1 text-dim">from {sender}</p>}
-                <p className="mt-1 text-dim/80">{new Date(e.occurred_at).toLocaleString('en-IN')}</p>
+                <p className="mt-1 text-dim">{new Date(e.occurred_at).toLocaleString('en-IN')}</p>
                 {e.url && (
                   <a
                     href={e.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="mt-2 inline-block border border-phosphor/40 px-2 py-1 font-bold tracking-[0.2em] text-phosphor transition-colors hover:bg-phosphor/10"
+                    className="mt-2 inline-block border border-phosphor/40 px-2 py-1 font-bold tracking-label text-phosphor transition-colors hover:bg-phosphor/10"
                   >
                     OPEN IN GMAIL ↗
                   </a>
@@ -223,11 +223,11 @@ export function OpsCard({
                 {(match.events?.length ?? 0) > 1 && (
                   <ul className="mt-3 space-y-1 border-t border-phosphor/20 pt-2">
                     {match.events!.slice(1).map((old, i) => (
-                      <li key={i} className="flex items-baseline gap-2 text-[10px]">
-                        <span className={'shrink-0 tracking-[0.15em] ' + eventMeta(old.kind).tone}>
+                      <li key={i} className="flex items-baseline gap-2 text-label">
+                        <span className={'shrink-0 tracking-label ' + eventMeta(old.kind).tone}>
                           {eventMeta(old.kind).icon} {timeAgo(old.occurred_at)}
                         </span>
-                        <span className="line-clamp-1 flex-1 text-ink/70">{readSummary(old.summary).subject}</span>
+                        <span className="line-clamp-1 flex-1 text-ink-soft">{readSummary(old.summary).subject}</span>
                         {old.url && (
                           <a
                             href={old.url}
@@ -267,7 +267,7 @@ export function OpsCard({
                 setEditing(false);
               }
             }}
-            className="mt-3 w-full resize-y border border-phosphor/30 bg-black px-2 py-1.5 font-mono text-xs text-ink focus:border-phosphor/70 focus:outline-none"
+            className="mt-3 w-full resize-y border border-phosphor/30 bg-black px-2 py-1.5 font-mono text-sm text-ink focus:border-phosphor/70 focus:outline-none"
           />
         ) : (
           <button
@@ -276,7 +276,7 @@ export function OpsCard({
               setDraft(match.notes || '');
               setEditing(true);
             }}
-            className="mt-2 block w-full py-1 text-left font-mono text-[11px] leading-relaxed text-dim transition-colors hover:text-phosphor"
+            className="mt-2 block w-full py-1 text-left font-mono text-label leading-relaxed text-dim transition-colors hover:text-phosphor"
           >
             {match.notes ? <span className="line-clamp-3 whitespace-pre-line">{match.notes}</span> : '+ ADD NOTE'}
           </button>
@@ -308,7 +308,7 @@ export function OpsCard({
             value={stage}
             aria-label="Stage"
             onChange={(e) => onStage(match.id, e.target.value as Stage)}
-            className="border border-phosphor/20 bg-black px-1.5 py-1.5 font-mono text-[10px] tracking-[0.15em] text-phosphor/80 focus:border-phosphor/60 focus:outline-none"
+            className="border border-phosphor/20 bg-black px-1.5 py-1.5 font-mono text-label tracking-label text-phosphor-low focus:border-phosphor/60 focus:outline-none"
           >
             {STAGES.map((s) => (
               <option key={s} value={s}>

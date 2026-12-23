@@ -22,9 +22,9 @@ const POSTED: [string, string][] = [
   ['month', 'MONTH'],
 ];
 const button =
-  'border px-4 py-2.5 font-mono text-[11px] font-bold tracking-[0.2em] transition-colors disabled:cursor-not-allowed disabled:opacity-40';
+  'border px-4 py-2.5 font-mono text-label font-bold tracking-label transition-colors disabled:cursor-not-allowed disabled:opacity-40';
 const box =
-  'custom-scrollbar w-full resize-y border border-phosphor/25 bg-black/60 px-3 py-2 font-mono text-xs leading-relaxed text-phosphor placeholder:text-phosphor/30 focus:border-phosphor focus:outline-none';
+  'custom-scrollbar w-full resize-y border border-phosphor/25 bg-black/60 px-3 py-2 font-mono text-sm leading-relaxed text-phosphor placeholder:text-dim focus:border-phosphor focus:outline-none';
 const lines = (text: string) =>
   text
     .split(/[\n,]/)
@@ -35,7 +35,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="border border-phosphor/15 bg-black/50 px-3 py-2">
       <p className="font-mono text-lg font-bold leading-none text-phosphor">{value}</p>
-      <p className="mt-1 font-mono text-[9px] tracking-[0.25em] text-dim">{label}</p>
+      <p className="mt-1 font-mono text-label tracking-label text-dim">{label}</p>
     </div>
   );
 }
@@ -104,7 +104,7 @@ export function JsearchSource({ onNotice }: { onNotice: (n: Notice) => void }) {
         posting has one.
       </p>
       {!state.keySet && (
-        <p className="mb-4 font-mono text-xs text-hud-amber">
+        <p className="mb-4 font-mono text-sm text-hud-amber">
           The server has no JSearch key yet, so nothing runs. Your settings are saved all the same.
         </p>
       )}
@@ -115,7 +115,7 @@ export function JsearchSource({ onNotice }: { onNotice: (n: Notice) => void }) {
         <Stat label="SEARCHES IN YOUR LIST" value={String(state.searches ?? 0)} />
       </div>
 
-      <label className="mb-1 block font-mono text-[10px] tracking-[0.25em] text-dim" htmlFor="jsearch-terms">
+      <label className="mb-1 block font-mono text-label tracking-label text-dim" htmlFor="jsearch-terms">
         SEARCH TERMS · one per line
       </label>
       <textarea
@@ -126,7 +126,7 @@ export function JsearchSource({ onNotice }: { onNotice: (n: Notice) => void }) {
         spellCheck={false}
         className={box}
       />
-      <label className="mb-1 mt-4 block font-mono text-[10px] tracking-[0.25em] text-dim" htmlFor="jsearch-places">
+      <label className="mb-1 mt-4 block font-mono text-label tracking-label text-dim" htmlFor="jsearch-places">
         PLACES · comma separated (Remote = remote in India, Worldwide = remote anywhere)
       </label>
       <input
@@ -137,7 +137,7 @@ export function JsearchSource({ onNotice }: { onNotice: (n: Notice) => void }) {
         className={box}
       />
       <fieldset className="mt-4">
-        <legend className="mb-1 font-mono text-[10px] tracking-[0.25em] text-dim">POSTED WITHIN</legend>
+        <legend className="mb-1 font-mono text-label tracking-label text-dim">POSTED WITHIN</legend>
         <div className="flex flex-wrap gap-2">
           {POSTED.map(([value, label]) => (
             <button

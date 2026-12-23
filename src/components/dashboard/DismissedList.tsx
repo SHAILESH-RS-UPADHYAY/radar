@@ -40,21 +40,21 @@ export function DismissedList({ api, onRestored }: { api: Api; onRestored: () =>
       <button
         type="button"
         onClick={load}
-        className="mb-6 ml-3 border border-phosphor/20 px-3 py-2 font-mono text-[11px] tracking-[0.2em] text-dim transition-colors hover:text-phosphor"
+        className="mb-6 ml-3 border border-phosphor/20 px-3 py-2 font-mono text-label tracking-label text-dim transition-colors hover:text-phosphor"
       >
         DISMISSED (14 DAYS)
       </button>
     );
   return (
     <div className="mb-6 border border-phosphor/20 p-4">
-      <div className="mb-2 flex justify-between font-mono text-[11px] tracking-[0.2em] text-dim">
+      <div className="mb-2 flex justify-between font-mono text-label tracking-label text-dim">
         <span>DISMISSED · {rows.length}</span>
         <button type="button" onClick={() => setRows(null)} className="hover:text-phosphor">
           HIDE
         </button>
       </div>
-      {error && <p className="font-mono text-xs text-hud-red">{error}</p>}
-      {!rows.length && <p className="font-mono text-xs text-dim">Nothing dismissed in the last 14 days.</p>}
+      {error && <p className="font-mono text-sm text-hud-red">{error}</p>}
+      {!rows.length && <p className="font-mono text-sm text-dim">Nothing dismissed in the last 14 days.</p>}
       <ul className="divide-y divide-phosphor/10">
         {rows.map((r) => {
           const c = Array.isArray(r.jobs.companies) ? r.jobs.companies[0] : r.jobs.companies;
@@ -63,13 +63,13 @@ export function DismissedList({ api, onRestored }: { api: Api; onRestored: () =>
               <span className="min-w-0 truncate text-white">
                 {r.jobs.employer || c?.name} · <span className="text-dim">{r.jobs.title}</span>
                 {r.notes?.startsWith('Hidden: ') && (
-                  <span className="block truncate font-mono text-[10px] text-dim">{r.notes}</span>
+                  <span className="block truncate font-mono text-label text-dim">{r.notes}</span>
                 )}
               </span>
               <button
                 type="button"
                 onClick={() => undo(r.id)}
-                className="shrink-0 border border-phosphor/40 px-2 py-1 font-mono text-[10px] tracking-[0.2em] text-phosphor"
+                className="shrink-0 border border-phosphor/40 px-2 py-1 font-mono text-label tracking-label text-phosphor"
               >
                 UNDO
               </button>

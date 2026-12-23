@@ -15,7 +15,7 @@ const LINKS: [key: 'portfolio' | 'github' | 'linkedin' | 'website', label: strin
 ];
 
 const field =
-  'w-full border border-phosphor/25 bg-black/60 px-3 py-2 font-mono text-sm text-phosphor placeholder:text-phosphor/30 focus:border-phosphor/70 focus:outline-none';
+  'w-full border border-phosphor/25 bg-black/60 px-3 py-2 font-mono text-sm text-phosphor placeholder:text-dim focus:border-phosphor/70 focus:outline-none';
 const host = (url: string) => {
   try {
     return new URL(url).hostname.replace(/^www\./, '');
@@ -91,7 +91,7 @@ export function PortfolioSection({
       </p>
 
       {!portfolio ? (
-        <p className="break-words font-mono text-xs text-hud-amber">
+        <p className="break-words font-mono text-sm text-hud-amber">
           Run supabase/migrations/008_portfolio.sql once, then your links and projects can be saved here.
         </p>
       ) : (
@@ -99,7 +99,7 @@ export function PortfolioSection({
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {LINKS.map(([key, label, placeholder]) => (
               <label key={key}>
-                <span className="mb-2 block font-mono text-[10px] tracking-[0.3em] text-dim">{label}</span>
+                <span className="mb-2 block font-mono text-label tracking-label text-dim">{label}</span>
                 <input
                   // Remounts with the server's cleaned value (https:// added) after each save.
                   key={portfolio[key]}
@@ -119,8 +119,8 @@ export function PortfolioSection({
           </div>
 
           <div className="mt-7">
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 font-mono text-[10px] tracking-[0.3em]">
-              <span className="text-phosphor/80">BUILT://PROJECTS</span>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 font-mono text-label tracking-label">
+              <span className="text-phosphor-low">BUILT://PROJECTS</span>
               <span className="flex items-center gap-4 whitespace-nowrap text-dim">
                 {ghUser && portfolio.projects.length < MAX_PROJECTS && (
                   <button
@@ -149,7 +149,7 @@ export function PortfolioSection({
                       transition={{ duration: 0.18 }}
                       className="flex items-start gap-3 border-b border-phosphor/10 px-4 py-3 last:border-b-0"
                     >
-                      <span className="mt-0.5 font-mono text-[10px] text-dim">
+                      <span className="mt-0.5 font-mono text-label text-dim">
                         0x{i.toString(16).toUpperCase().padStart(2, '0')}
                       </span>
                       <div className="min-w-0 flex-1">
@@ -159,9 +159,9 @@ export function PortfolioSection({
                           rel="noopener noreferrer"
                           className="-my-0.5 inline-block py-0.5 font-mono text-sm leading-6 font-bold text-white transition-colors hover:text-phosphor"
                         >
-                          {p.name} <span className="text-phosphor/60">↗</span>
+                          {p.name} <span className="text-phosphor-mid">↗</span>
                         </a>
-                        <p className="truncate font-mono text-[11px] text-dim">
+                        <p className="truncate font-mono text-label text-dim">
                           {host(p.url)}
                           {p.note ? ' · ' + p.note : ''}
                         </p>
@@ -170,7 +170,7 @@ export function PortfolioSection({
                         type="button"
                         aria-label={'Remove ' + p.name}
                         onClick={() => onSave({ ...portfolio, projects: portfolio.projects.filter((_, j) => j !== i) })}
-                        className="relative font-mono text-sm text-phosphor/50 transition-colors after:absolute after:-inset-3 after:content-[''] hover:text-hud-red"
+                        className="relative font-mono text-sm text-phosphor-mid transition-colors after:absolute after:-inset-3 after:content-[''] hover:text-hud-red"
                       >
                         ×
                       </button>
@@ -215,13 +215,13 @@ export function PortfolioSection({
                 />
                 <button
                   type="submit"
-                  className="bg-phosphor px-5 py-2 font-mono text-[11px] font-bold tracking-[0.2em] text-black transition-colors hover:bg-phosphor-hi"
+                  className="bg-phosphor px-5 py-2 font-mono text-label font-bold tracking-label text-black transition-colors hover:bg-phosphor-hi"
                 >
                   + ADD
                 </button>
               </form>
             )}
-            {error && <p className="mt-2 font-mono text-[11px] text-hud-red">! {error}</p>}
+            {error && <p className="mt-2 font-mono text-label text-hud-red">! {error}</p>}
           </div>
         </>
       )}

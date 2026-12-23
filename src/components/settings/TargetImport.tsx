@@ -16,13 +16,13 @@ interface DiscoveryStatus {
 }
 
 const button =
-  'border px-4 py-2.5 font-mono text-[11px] font-bold tracking-[0.2em] transition-colors disabled:cursor-not-allowed disabled:opacity-40';
+  'border px-4 py-2.5 font-mono text-label font-bold tracking-label transition-colors disabled:cursor-not-allowed disabled:opacity-40';
 
 function Stat({ label, value, tone = 'text-phosphor' }: { label: string; value: number | string; tone?: string }) {
   return (
     <div className="border border-phosphor/15 bg-black/50 px-3 py-2">
       <p className={'font-mono text-lg font-bold leading-none ' + tone}>{value}</p>
-      <p className="mt-1 font-mono text-[9px] tracking-[0.25em] text-dim">{label}</p>
+      <p className="mt-1 font-mono text-label tracking-label text-dim">{label}</p>
     </div>
   );
 }
@@ -97,7 +97,7 @@ export function TargetImport({ onNotice }: { onNotice: (n: Notice) => void }) {
         bring the list: FSD sells a CSV export licensed for your own use. Drop it here, or paste websites.
       </p>
 
-      {status && !status.ready && <p className="mb-4 font-mono text-xs text-hud-amber">{status.hint}</p>}
+      {status && !status.ready && <p className="mb-4 font-mono text-sm text-hud-amber">{status.hint}</p>}
 
       {status?.ready && (
         <div className="mb-5 space-y-3">
@@ -117,14 +117,14 @@ export function TargetImport({ onNotice }: { onNotice: (n: Notice) => void }) {
               tone="text-hud-cyan"
             />
           </div>
-          <p className="font-mono text-[10px] leading-relaxed tracking-wider text-dim">
+          <p className="font-mono text-label leading-relaxed tracking-wider text-dim">
             STARTUPMAP · last sync {timeAgo(crawl?.syncedAt ?? null) || 'pending first run'}
             {crawl?.pagesLeft ? ` · ${crawl.pagesLeft} hiring pages left this cycle` : ''}
             {crawl?.paused ? ' · paused (site asked to slow down)' : ''}
             {all(yc) > 0 ? ` · YC ${yc!.linked} tracked / ${all(yc)} hiring` : ''}
             {imp && all(imp) > 0 ? ` · IMPORTS ${imp.linked} tracked / ${imp.no_feed} no feed` : ''}
           </p>
-          {crawl?.lastError && <p className="font-mono text-[10px] text-hud-red">! {crawl.lastError}</p>}
+          {crawl?.lastError && <p className="font-mono text-label text-hud-red">! {crawl.lastError}</p>}
         </div>
       )}
 
@@ -135,7 +135,7 @@ export function TargetImport({ onNotice }: { onNotice: (n: Notice) => void }) {
         spellCheck={false}
         aria-label="Companies to import"
         placeholder={'acme.io\nIsomorphic Labs https://isomorphiclabs.com\n…or load a CSV with a Website column'}
-        className="custom-scrollbar w-full resize-y border border-phosphor/25 bg-black/60 px-3 py-2 font-mono text-xs leading-relaxed text-phosphor placeholder:text-phosphor/30 focus:border-phosphor/70 focus:outline-none"
+        className="custom-scrollbar w-full resize-y border border-phosphor/25 bg-black/60 px-3 py-2 font-mono text-sm leading-relaxed text-phosphor placeholder:text-dim focus:border-phosphor/70 focus:outline-none"
       />
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <label className={button + ' cursor-pointer border-phosphor/40 text-phosphor hover:bg-phosphor/10'}>
@@ -159,7 +159,7 @@ export function TargetImport({ onNotice }: { onNotice: (n: Notice) => void }) {
         >
           {busy ? 'QUEUEING…' : `QUEUE ${targets.length || ''} ${targets.length === 1 ? 'COMPANY' : 'COMPANIES'}`}
         </button>
-        <span className="font-mono text-[10px] tracking-wider text-dim">max {MAX_TARGETS} per import</span>
+        <span className="font-mono text-label tracking-wider text-dim">max {MAX_TARGETS} per import</span>
       </div>
     </HudPanel>
   );

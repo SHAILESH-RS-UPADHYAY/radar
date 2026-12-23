@@ -35,7 +35,7 @@ function CopyButton({ text }: { text: string }) {
           setTimeout(() => setDone(false), 1500);
         })
       }
-      className="shrink-0 border border-phosphor/50 px-3 py-2 font-mono text-[11px] font-bold tracking-[0.15em] text-phosphor hover:bg-phosphor/10"
+      className="shrink-0 border border-phosphor/50 px-3 py-2 font-mono text-label font-bold tracking-label text-phosphor hover:bg-phosphor/10"
     >
       {done ? 'COPIED' : 'COPY'}
     </button>
@@ -66,8 +66,8 @@ export default function Assist({ params }: { params: Promise<{ id: string }> }) 
   const text = (f: Field) => [].concat(f.value as never).join(', ');
   const bookmarklet = `javascript:location.href='${origin}/share?url='+encodeURIComponent(location.href)`;
   return (
-    <main className="mx-auto max-w-3xl space-y-6 px-4 py-8">
-      <Link href="/dashboard" className="font-mono text-[11px] tracking-[0.2em] text-phosphor/70 hover:text-phosphor">
+    <main className="mx-auto max-w-3xl space-y-panel px-4 py-8">
+      <Link href="/dashboard" className="font-mono text-label tracking-label text-phosphor-mid hover:text-phosphor">
         ← DASHBOARD
       </Link>
       <h1 className="text-2xl font-bold text-white">Assist</h1>
@@ -79,31 +79,31 @@ export default function Assist({ params }: { params: Promise<{ id: string }> }) 
           href={p.formUrl || p.applyUrl}
           target="_blank"
           rel="noreferrer"
-          className="inline-block border border-phosphor bg-phosphor/15 px-4 py-2 font-mono text-xs font-bold tracking-[0.15em] text-phosphor"
+          className="inline-block border border-phosphor bg-phosphor/15 px-4 py-2 font-mono text-xs font-bold tracking-label text-phosphor"
         >
           OPEN THE FORM ↗
         </a>
       )}
       <HudPanel label="ASSIST://ANSWERS" status={p ? `${fields.length} FIELDS` : 'READING'}>
         {!p ? (
-          <p className="font-mono text-xs text-dim">Reading the form…</p>
+          <p className="font-mono text-sm text-dim">Reading the form…</p>
         ) : p.error ? (
-          <p className="font-mono text-xs text-hud-red">! {p.error}</p>
+          <p className="font-mono text-sm text-hud-red">! {p.error}</p>
         ) : (
           <ul className="divide-y divide-phosphor/10">
             {fields.map((f) => (
               <li key={f.name + f.label} className="flex items-start gap-3 py-3">
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs text-white/70 [overflow-wrap:anywhere]">
+                  <p className="text-sm text-ink-soft [overflow-wrap:anywhere]">
                     {f.label}
                     {f.required && <span className="text-hud-red"> *</span>}
                   </p>
                   {text(f) ? (
-                    <p className="mt-1 whitespace-pre-wrap font-mono text-xs text-phosphor [overflow-wrap:anywhere]">
+                    <p className="mt-1 whitespace-pre-wrap font-mono text-sm text-phosphor [overflow-wrap:anywhere]">
                       {text(f)}
                     </p>
                   ) : (
-                    <p className="mt-1 font-mono text-[11px] text-hud-amber">yours to answer</p>
+                    <p className="mt-1 font-mono text-label text-hud-amber">yours to answer</p>
                   )}
                 </div>
                 {text(f) && <CopyButton text={text(f)} />}
@@ -111,7 +111,7 @@ export default function Assist({ params }: { params: Promise<{ id: string }> }) 
             ))}
             {p.coverLetter && (
               <li className="flex items-start gap-3 py-3">
-                <p className="min-w-0 flex-1 whitespace-pre-wrap text-xs text-phosphor [overflow-wrap:anywhere]">
+                <p className="min-w-0 flex-1 whitespace-pre-wrap text-sm text-phosphor [overflow-wrap:anywhere]">
                   {p.coverLetter}
                 </p>
                 <CopyButton text={p.coverLetter} />
@@ -121,11 +121,11 @@ export default function Assist({ params }: { params: Promise<{ id: string }> }) 
         )}
       </HudPanel>
       <HudPanel label="ASSIST://BOOKMARKLET">
-        <p className="mb-3 text-xs leading-relaxed text-dim">
+        <p className="mb-3 text-sm leading-relaxed text-dim">
           Save this as a bookmark. On a job page, open the bookmark and RADAR shows this view for that job.
         </p>
         <div className="flex items-start gap-3">
-          <code className="min-w-0 flex-1 border border-phosphor/15 p-2 text-[10px] text-phosphor/80 [overflow-wrap:anywhere]">
+          <code className="min-w-0 flex-1 border border-phosphor/15 p-2 text-label text-phosphor-low [overflow-wrap:anywhere]">
             {bookmarklet}
           </code>
           <CopyButton text={bookmarklet} />

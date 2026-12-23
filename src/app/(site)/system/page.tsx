@@ -112,8 +112,8 @@ export default function SystemPage() {
           </p>
           <div className="grid gap-4 sm:grid-cols-2">
             {STEPS.map(([title, body], i) => (
-              <HudPanel key={title} bodyClassName="p-5">
-                <p className="font-mono text-[10px] tracking-[0.3em] text-phosphor">
+              <HudPanel key={title} bodyClassName="px-inset py-5">
+                <p className="font-mono text-label tracking-label text-phosphor">
                   STEP {String(i + 1).padStart(2, '0')} · {title}
                 </p>
                 <p className="mt-3 text-sm leading-relaxed text-dim">{body}</p>
@@ -149,7 +149,7 @@ export default function SystemPage() {
             are saved automatically after every scan, tagged <span className="text-phosphor">AUTO-MATCHED</span>. You
             can also save anything from Discovery yourself.
           </p>
-          <div className="grid gap-3 font-mono text-xs sm:grid-cols-4">
+          <div className="grid gap-panel font-mono text-xs sm:grid-cols-4">
             {[
               ['DISCOVERY', 'new matches', 'ok'],
               ['VAULT', 'saved / auto', 'ok'],
@@ -245,8 +245,8 @@ export default function SystemPage() {
                       </span>
                       <span
                         className={
-                          'font-mono text-[10px] tracking-wider ' +
-                          (c.ats_provider === 'custom' ? 'text-dim/60' : 'text-phosphor/70')
+                          'font-mono text-label tracking-wider ' +
+                          (c.ats_provider === 'custom' ? 'text-dim' : 'text-phosphor-mid')
                         }
                       >
                         {sourceName(c.ats_provider)}

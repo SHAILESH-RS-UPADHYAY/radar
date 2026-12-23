@@ -297,7 +297,7 @@ export default function OnboardingPage() {
         <Link href="/" aria-label="RADAR home" className="transition-opacity hover:opacity-85">
           <RadarLogo />
         </Link>
-        <span className="font-mono text-[11px] tracking-[0.3em] text-phosphor/70">
+        <span className="font-mono text-label tracking-label text-phosphor-mid">
           {step === DONE ? (
             'READY'
           ) : (
@@ -345,7 +345,7 @@ export default function OnboardingPage() {
               {/* Step 1: Career Stage */}
               {step === 1 && (
                 <div>
-                  <h1 className="text-3xl md:text-3xl font-black font-mono text-phosphor mb-2 tracking-tight">
+                  <h1 className="text-3xl md:text-3xl font-bold font-mono text-phosphor mb-2 tracking-tight">
                     CAREER STAGE
                   </h1>
                   <p className="text-sm mb-10" style={{ color: 'var(--color-phosphor-mid)' }}>
@@ -362,7 +362,7 @@ export default function OnboardingPage() {
                     >
                       <div className="text-2xl mb-3">🌱</div>
                       <h3 className="text-phosphor font-bold mb-1">Intern</h3>
-                      <p className="text-xs" style={{ color: 'var(--color-phosphor-mid)' }}>
+                      <p className="text-sm" style={{ color: 'var(--color-phosphor-mid)' }}>
                         Still studying
                       </p>
                     </button>
@@ -376,7 +376,7 @@ export default function OnboardingPage() {
                     >
                       <div className="text-2xl mb-3">🎓</div>
                       <h3 className="text-phosphor font-bold mb-1">Fresher</h3>
-                      <p className="text-xs" style={{ color: 'var(--color-phosphor-mid)' }}>
+                      <p className="text-sm" style={{ color: 'var(--color-phosphor-mid)' }}>
                         Recent graduate
                       </p>
                     </button>
@@ -390,7 +390,7 @@ export default function OnboardingPage() {
                     >
                       <div className="text-2xl mb-3">💼</div>
                       <h3 className="text-phosphor font-bold mb-1">Experienced</h3>
-                      <p className="text-xs" style={{ color: 'var(--color-phosphor-mid)' }}>
+                      <p className="text-sm" style={{ color: 'var(--color-phosphor-mid)' }}>
                         Mid/Senior level
                       </p>
                     </button>
@@ -401,7 +401,7 @@ export default function OnboardingPage() {
               {/* Step 2: Experience Details */}
               {step === 2 && (
                 <div>
-                  <h1 className="text-3xl md:text-3xl font-black font-mono text-phosphor mb-2 tracking-tight">
+                  <h1 className="text-3xl md:text-3xl font-bold font-mono text-phosphor mb-2 tracking-tight">
                     TARGET ROLES
                   </h1>
                   <p className="text-sm mb-10" style={{ color: 'var(--color-phosphor-mid)' }}>
@@ -490,7 +490,7 @@ export default function OnboardingPage() {
               {/* Step 3: Education */}
               {step === 3 && (
                 <div>
-                  <h1 className="text-3xl md:text-3xl font-black font-mono text-phosphor mb-2 tracking-tight">
+                  <h1 className="text-3xl md:text-3xl font-bold font-mono text-phosphor mb-2 tracking-tight">
                     ACADEMICS
                   </h1>
                   <p className="text-sm mb-10" style={{ color: 'var(--color-phosphor-mid)' }}>
@@ -600,7 +600,7 @@ export default function OnboardingPage() {
               {/* Step 4: Work Model & Location */}
               {step === 4 && (
                 <div>
-                  <h1 className="text-3xl md:text-3xl font-black font-mono text-phosphor mb-2 tracking-tight">
+                  <h1 className="text-3xl md:text-3xl font-bold font-mono text-phosphor mb-2 tracking-tight">
                     OPERATING BASE
                   </h1>
                   <p className="text-sm mb-10" style={{ color: 'var(--color-phosphor-mid)' }}>
@@ -797,7 +797,7 @@ export default function OnboardingPage() {
               {/* Step 5: Organization Culture */}
               {step === 5 && (
                 <div>
-                  <h1 className="text-3xl md:text-3xl font-black font-mono text-phosphor mb-2 tracking-tight">
+                  <h1 className="text-3xl md:text-3xl font-bold font-mono text-phosphor mb-2 tracking-tight">
                     THE BATTLEGROUND
                   </h1>
                   <p className="text-sm mb-10" style={{ color: 'var(--color-phosphor-mid)' }}>
@@ -835,7 +835,7 @@ export default function OnboardingPage() {
                 <div>
                   <div className="flex justify-between items-end mb-10">
                     <div>
-                      <h1 className="text-3xl md:text-3xl font-black font-mono text-phosphor mb-2 tracking-tight">
+                      <h1 className="text-3xl md:text-3xl font-bold font-mono text-phosphor mb-2 tracking-tight">
                         DREAM STACK
                       </h1>
                       <p className="text-sm" style={{ color: 'var(--color-phosphor-mid)' }}>
@@ -845,12 +845,12 @@ export default function OnboardingPage() {
                           : locations.join(', ') || 'your cities'}
                         .{minDream > 0 ? ` Select at least ${minDream}.` : ''}
                       </p>
-                      <p className="text-[10px] mt-1" style={{ color: 'var(--color-phosphor-dull)' }}>
+                      <p className="mt-1 text-label text-phosphor-mid">
                         ● = RADAR tracks their live jobs · number = open roles there right now
                       </p>
                     </div>
                     <div className="text-right">
-                      <span className="text-2xl font-black text-phosphor">{dreamCompanies.length}</span>
+                      <span className="text-2xl font-bold text-phosphor">{dreamCompanies.length}</span>
                       <span className="text-sm block" style={{ color: 'var(--color-phosphor-mid)' }}>
                         Selected
                       </span>
@@ -859,7 +859,7 @@ export default function OnboardingPage() {
 
                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 max-h-[400px] overflow-y-auto pr-2 custom-scrollbar">
                     {companiesLoading && (
-                      <p className="col-span-full text-sm text-phosphor-mid animate-pulse">SCANNING SECTOR...</p>
+                      <p className="pulse-quiet col-span-full text-sm text-phosphor-low">SCANNING SECTOR...</p>
                     )}
                     {!companiesLoading && displayedCompanies.length === 0 && (
                       <p className="col-span-full text-sm text-phosphor-mid">
@@ -888,7 +888,7 @@ export default function OnboardingPage() {
                           {company.name}
                         </span>
                         {company.openJobs > 0 && (
-                          <span className="pointer-events-none block text-[10px] opacity-70">
+                          <span className="pointer-events-none block text-label font-normal">
                             {company.openJobs} open
                           </span>
                         )}
@@ -901,7 +901,7 @@ export default function OnboardingPage() {
               {/* Step 7: Resume Upload / Manual Entry */}
               {step === 7 && (
                 <div>
-                  <h1 className="text-3xl md:text-3xl font-black font-mono text-phosphor mb-2 tracking-tight">
+                  <h1 className="text-3xl md:text-3xl font-bold font-mono text-phosphor mb-2 tracking-tight">
                     UPLOAD CONTEXT
                   </h1>
                   <p className="text-sm mb-10" style={{ color: 'var(--color-phosphor-mid)' }}>
@@ -947,7 +947,7 @@ export default function OnboardingPage() {
                               <p className="text-sm" style={{ color: 'var(--color-phosphor-mid)' }}>
                                 PDF up to 4 MB
                               </p>
-                              <p className="text-xs mt-6" style={{ color: 'var(--color-phosphor)' }}>
+                              <p className="text-sm mt-6" style={{ color: 'var(--color-phosphor)' }}>
                                 Optional · a resume gives the sharpest matches
                               </p>
                             </div>
@@ -1010,7 +1010,7 @@ export default function OnboardingPage() {
                                   {skill}
                                   <button
                                     onClick={() => removeManualSkill(skill)}
-                                    className="relative text-phosphor transition-colors after:absolute after:-inset-3 after:content-[''] hover:text-[#EF4444]"
+                                    className="relative text-phosphor transition-colors after:absolute after:-inset-3 after:content-[''] hover:text-hud-red"
                                   >
                                     ×
                                   </button>
@@ -1072,7 +1072,7 @@ export default function OnboardingPage() {
               {/* Step 8 (after the profile is saved): your own AI keys. The same panel as in Settings. */}
               {step === 8 && (
                 <div className="font-sans normal-case">
-                  <h1 className="text-3xl font-black font-mono text-phosphor mb-2 tracking-tight uppercase">AI keys</h1>
+                  <h1 className="text-3xl font-bold font-mono text-phosphor mb-2 tracking-tight uppercase">AI keys</h1>
                   <p className="text-sm mb-8 max-w-2xl" style={{ color: 'var(--color-phosphor-mid)' }}>
                     RADAR's AI works best on a key of your own, because nobody else uses up its limit. You can skip this
                     and add one later in Settings.
@@ -1084,7 +1084,7 @@ export default function OnboardingPage() {
               {/* Everything is saved: optional extras. Nothing here is required. */}
               {step === DONE && (
                 <div className="normal-case">
-                  <h1 className="text-3xl font-black font-mono text-phosphor mb-2 tracking-tight uppercase">
+                  <h1 className="text-3xl font-bold font-mono text-phosphor mb-2 tracking-tight uppercase">
                     You're in.
                   </h1>
                   <p className="text-sm mb-8" style={{ color: 'var(--color-phosphor-mid)' }}>
@@ -1093,8 +1093,8 @@ export default function OnboardingPage() {
                   </p>
                   <div className="grid gap-4 md:grid-cols-2">
                     <div className="hud-panel border border-phosphor/25 p-5">
-                      <p className="font-mono text-[10px] tracking-[0.3em] text-phosphor/70">OPTIONAL · 01</p>
-                      <h2 className="mt-2 font-mono text-lg font-extrabold text-white">Connect Gmail</h2>
+                      <p className="font-mono text-label tracking-label text-phosphor-mid">OPTIONAL · 01</p>
+                      <h2 className="mt-2 font-mono text-lg font-bold text-white">Connect Gmail</h2>
                       <p className="mt-2 text-sm leading-relaxed text-dim">
                         Read-only. RADAR spots interview invites and rejections and moves your applications along by
                         itself. It never sends or deletes mail.
@@ -1103,20 +1103,20 @@ export default function OnboardingPage() {
                         href="/api/gmail/connect"
                         target="_blank"
                         rel="noreferrer"
-                        className="mt-4 inline-block border border-phosphor/50 px-4 py-2 font-mono text-[11px] font-bold tracking-[0.2em] text-phosphor transition-colors hover:bg-phosphor/10"
+                        className="mt-4 inline-block border border-phosphor/50 px-4 py-2 font-mono text-label font-bold tracking-label text-phosphor transition-colors hover:bg-phosphor/10"
                       >
                         CONNECT GMAIL ↗
                       </a>
                     </div>
                     <div className="hud-panel border border-phosphor/25 p-5">
-                      <p className="font-mono text-[10px] tracking-[0.3em] text-phosphor/70">OPTIONAL · 02</p>
-                      <h2 className="mt-2 font-mono text-lg font-extrabold text-white">The RADAR extension</h2>
+                      <p className="font-mono text-label tracking-label text-phosphor-mid">OPTIONAL · 02</p>
+                      <h2 className="mt-2 font-mono text-lg font-bold text-white">The RADAR extension</h2>
                       <p className="mt-2 text-sm leading-relaxed text-dim">
                         For Chrome on a computer. Application forms open already filled with your answers and resume;
                         you check them and press Submit.
                       </p>
                       {extension ? (
-                        <p className="mt-4 font-mono text-[11px] font-bold tracking-[0.2em] text-phosphor">
+                        <p className="mt-4 font-mono text-label font-bold tracking-label text-phosphor">
                           ● CONNECTED · v{extension}
                         </p>
                       ) : (
@@ -1124,15 +1124,15 @@ export default function OnboardingPage() {
                           href="/install"
                           target="_blank"
                           rel="noreferrer"
-                          className="mt-4 inline-block border border-phosphor/50 px-4 py-2 font-mono text-[11px] font-bold tracking-[0.2em] text-phosphor transition-colors hover:bg-phosphor/10"
+                          className="mt-4 inline-block border border-phosphor/50 px-4 py-2 font-mono text-label font-bold tracking-label text-phosphor transition-colors hover:bg-phosphor/10"
                         >
                           GET THE EXTENSION ↗
                         </a>
                       )}
                     </div>
                   </div>
-                  <p className="mt-8 font-mono text-[10px] tracking-[0.3em] text-phosphor/70">OPTIONAL · 03</p>
-                  <h2 className="mt-2 font-mono text-lg font-extrabold text-white">Pick your look</h2>
+                  <p className="mt-8 font-mono text-label tracking-label text-phosphor-mid">OPTIONAL · 03</p>
+                  <h2 className="mt-2 font-mono text-lg font-bold text-white">Pick your look</h2>
                   <LookWall />
                 </div>
               )}
@@ -1141,7 +1141,7 @@ export default function OnboardingPage() {
                 <motion.div
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
-                  className="mt-6 text-[#EF4444] text-sm text-center font-bold bg-[#EF4444]/10 py-3 rounded-none border border-[#EF4444] shadow-[0_0_15px_rgba(239,68,68,0.2)]"
+                  className="mt-6 text-hud-red text-sm text-center font-bold bg-hud-red/10 py-3 rounded-none border border-hud-red shadow-[0_0_15px_rgba(239,68,68,0.2)]"
                 >
                   {typeof error === 'string' ? error : JSON.stringify(error)}
                 </motion.div>

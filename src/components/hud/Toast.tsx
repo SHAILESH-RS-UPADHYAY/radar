@@ -47,7 +47,7 @@ export function Toast({
           }
         >
           <div className="flex items-start gap-3">
-            <span className={'shrink-0 font-bold tracking-[0.2em] ' + tone.tag}>[{tone.label}]</span>
+            <span className={'shrink-0 font-bold tracking-label ' + tone.tag}>[{tone.label}]</span>
             <p className="flex-1 leading-relaxed text-ink">{notice.text}</p>
             <button
               onClick={onClose}
@@ -63,7 +63,7 @@ export function Toast({
                 notice.action?.run();
                 onClose();
               }}
-              className={'mt-2 ml-[3.25rem] font-bold tracking-[0.2em] hover:underline ' + tone.tag}
+              className={'mt-2 ml-[3.25rem] font-bold tracking-label hover:underline ' + tone.tag}
             >
               {notice.action.label} →
             </button>

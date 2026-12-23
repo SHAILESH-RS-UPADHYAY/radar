@@ -44,30 +44,30 @@ const STEPS: [string, string, string][] = [
   ],
 ];
 
-const chip = 'border border-phosphor/30 bg-black px-3 py-1.5 font-mono text-[11px] text-phosphor';
+const chip = 'border border-phosphor/30 bg-black px-3 py-1.5 font-mono text-label text-phosphor';
 /** Tiny mock of what each step looks like on screen. */
 const VISUALS = [
   <div key="dl" className="flex items-center gap-3">
-    <span className="grid size-12 place-items-center border border-phosphor/40 font-mono text-[10px] font-bold text-phosphor">
+    <span className="grid size-12 place-items-center border border-phosphor/40 font-mono text-label font-bold text-phosphor">
       ZIP
     </span>
-    <span className="font-mono text-[11px] text-dim">radar-extension.zip</span>
+    <span className="font-mono text-label text-dim">radar-extension.zip</span>
     <span className="animate-bounce text-phosphor">⤓</span>
   </div>,
-  <div key="unzip" className="flex items-center gap-3 font-mono text-[11px]">
+  <div key="unzip" className="flex items-center gap-3 font-mono text-label">
     <span className="border border-phosphor/20 px-2 py-1 text-dim">.zip</span>
     <span className="text-phosphor">→</span>
     <span className="border border-phosphor/50 bg-phosphor/10 px-2 py-1 text-phosphor">▤ radar-extension/</span>
   </div>,
   <div
     key="addr"
-    className="flex w-64 items-center gap-2 rounded-full border border-phosphor/25 bg-black px-3 py-1.5 font-mono text-[11px]"
+    className="flex w-64 items-center gap-2 rounded-full border border-phosphor/25 bg-black px-3 py-1.5 font-mono text-label"
   >
     <span className="text-dim">⌕</span>
     <span className="text-white">chrome://extensions</span>
     <span className="h-3.5 w-px animate-pulse bg-phosphor" />
   </div>,
-  <div key="dev" className="flex items-center gap-3 font-mono text-[11px] text-white">
+  <div key="dev" className="flex items-center gap-3 font-mono text-label text-white">
     Developer mode
     <span className="relative h-5 w-9 rounded-full bg-phosphor shadow-[0_0_12px_rgb(var(--glow)/0.5)]">
       <span className="absolute right-0.5 top-0.5 size-4 rounded-full bg-black" />
@@ -76,18 +76,18 @@ const VISUALS = [
   <div key="load" className="flex items-center gap-3">
     <span className={chip}>Load unpacked</span>
     <span className="text-phosphor">→</span>
-    <span className="border border-phosphor/40 bg-phosphor/[0.06] px-3 py-1.5 font-mono text-[11px] text-white">
+    <span className="border border-phosphor/40 bg-phosphor/[0.06] px-3 py-1.5 font-mono text-label text-white">
       RADAR · Auto-Fill
     </span>
   </div>,
   <span
     key="hack"
-    className="bg-phosphor px-4 py-2 font-mono text-xs font-bold tracking-[0.25em] text-black shadow-[0_0_24px_rgb(var(--glow)/0.55)]"
+    className="bg-phosphor px-4 py-2 font-mono text-xs font-bold tracking-label text-black shadow-[0_0_24px_rgb(var(--glow)/0.55)]"
   >
     ↯ HACK
   </span>,
-  <div key="pdf" className="flex items-center gap-3 font-mono text-[11px]">
-    <span className="grid size-12 place-items-center border border-phosphor/40 text-[10px] font-bold text-phosphor">
+  <div key="pdf" className="flex items-center gap-3 font-mono text-label">
+    <span className="grid size-12 place-items-center border border-phosphor/40 text-label font-bold text-phosphor">
       PDF
     </span>
     <span className="text-phosphor">→</span>
@@ -143,7 +143,7 @@ export default function InstallPage() {
       />
       <DocLayout toc={TOC}>
         <DocSection id="app" index="01" kicker="THE_APP" title="RADAR as an app">
-          <HudPanel label="INSTALL://APP" tone="ok" bodyClassName="p-6">
+          <HudPanel label="INSTALL://APP" tone="ok" bodyClassName="px-inset py-6">
             <p className="mb-5 text-sm leading-relaxed text-dim">
               Same account, same jobs, same look. It opens in its own window, sits on your home screen or taskbar, and
               updates by itself.
@@ -157,7 +157,7 @@ export default function InstallPage() {
               <a
                 href="/radar.apk"
                 download
-                className="inline-block border border-phosphor/50 px-6 py-3 font-mono text-xs font-bold tracking-[0.25em] text-phosphor transition-colors hover:bg-phosphor/10"
+                className="inline-block border border-phosphor/50 px-6 py-3 font-mono text-xs font-bold tracking-label text-phosphor transition-colors hover:bg-phosphor/10"
               >
                 ⤓ DOWNLOAD ANDROID APK (1.3 MB)
               </a>
@@ -175,7 +175,7 @@ export default function InstallPage() {
         </DocSection>
 
         <DocSection id="extension" index="02" kicker="THE_EXTENSION" title="The RADAR extension (Chrome, computer)">
-          <HudPanel label="INSTALL://EXTENSION" status={'v' + ext.version} tone="info" bodyClassName="p-6">
+          <HudPanel label="INSTALL://EXTENSION" status={'v' + ext.version} tone="info" bodyClassName="px-inset py-6">
             <p className="mb-5 text-sm leading-relaxed text-dim">
               Optional. With it, ↯ HACK opens an application form already filled with your answers and resume. You check
               everything and press Submit yourself; RADAR never submits for you.
@@ -183,11 +183,11 @@ export default function InstallPage() {
             <a
               href="/radar-extension.zip"
               download
-              className="inline-block bg-phosphor px-6 py-3 font-mono text-xs font-bold tracking-[0.25em] text-black transition-colors hover:bg-phosphor-hi"
+              className="inline-block bg-phosphor px-6 py-3 font-mono text-xs font-bold tracking-label text-black transition-colors hover:bg-phosphor-hi"
             >
               ⤓ DOWNLOAD EXTENSION (.ZIP)
             </a>
-            <p className="mt-4 text-xs leading-relaxed text-dim">
+            <p className="mt-4 text-sm leading-relaxed text-dim">
               Edge: the same zip, loaded at edge://extensions. Firefox 142 or later:{' '}
               <a href="/radar-extension-firefox.zip" download className="text-phosphor underline">
                 the Firefox zip
@@ -195,7 +195,7 @@ export default function InstallPage() {
               , loaded at about:debugging → This Firefox → Load Temporary Add-on (it stays until Firefox restarts).
             </p>
           </HudPanel>
-          <ul className="mt-8 grid grid-cols-3 border border-phosphor/15 font-mono text-[10px] tracking-[0.2em]">
+          <ul className="mt-8 grid grid-cols-3 border border-phosphor/15 font-mono text-label tracking-label">
             {[
               ['TIME', '~2 MIN'],
               ['HOW OFTEN', 'ONCE'],
@@ -207,11 +207,11 @@ export default function InstallPage() {
               </li>
             ))}
           </ul>
-          <p className="mt-3 font-mono text-[11px] text-dim">
+          <p className="mt-3 font-mono text-sm text-dim">
             Not on phones. Follow the steps in order; each says what you should see.
           </p>
 
-          <ol className="mt-8 grid gap-3 md:grid-cols-2">
+          <ol className="mt-8 grid gap-panel md:grid-cols-2">
             {STEPS.map(([title, body, see], i) => (
               <li
                 key={title}
@@ -227,12 +227,12 @@ export default function InstallPage() {
                   {VISUALS[i]}
                 </div>
                 <div className="relative p-5">
-                  <p className="font-mono text-[10px] tracking-[0.3em] text-phosphor/60">
+                  <p className="font-mono text-label tracking-label text-phosphor-mid">
                     {'STEP ' + String(i + 1).padStart(2, '0') + ' / ' + String(STEPS.length).padStart(2, '0')}
                   </p>
-                  <p className="mt-1 font-mono text-sm font-bold tracking-[0.2em] text-white">{title}</p>
-                  <p className="mt-2 text-pretty text-sm leading-relaxed text-ink/75">{body}</p>
-                  <p className="mt-3 inline-flex items-center gap-2 border border-phosphor/20 bg-phosphor/[0.06] px-2 py-1 font-mono text-[10.5px] text-phosphor">
+                  <p className="mt-1 font-mono text-sm font-bold tracking-label text-white">{title}</p>
+                  <p className="mt-2 text-pretty text-sm leading-relaxed text-ink-soft">{body}</p>
+                  <p className="mt-3 inline-flex items-center gap-2 border border-phosphor/20 bg-phosphor/[0.06] px-2 py-1 font-mono text-label text-phosphor">
                     <span>✓</span>
                     {see}
                   </p>
@@ -243,10 +243,10 @@ export default function InstallPage() {
 
           <div className="mt-10 grid gap-4 md:grid-cols-2">
             {CARDS.map(([label, items, tone]) => (
-              <HudPanel key={label} label={label} tone={tone} bodyClassName="p-5">
+              <HudPanel key={label} label={label} tone={tone} bodyClassName="px-inset py-5">
                 <ul className="space-y-2.5">
                   {items.map((t) => (
-                    <li key={t} className="flex gap-2.5 text-pretty text-sm leading-relaxed text-ink/80">
+                    <li key={t} className="flex gap-2.5 text-pretty text-sm leading-relaxed text-ink-soft">
                       <span className="mt-[0.55em] size-1 shrink-0 bg-phosphor/60" />
                       {t}
                     </li>

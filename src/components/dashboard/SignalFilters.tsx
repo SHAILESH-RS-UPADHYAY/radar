@@ -107,7 +107,7 @@ function Section({ title, aside, children }: { title: string; aside?: ReactNode;
   return (
     <section className="px-4 py-4">
       <div className="mb-3 flex items-baseline justify-between gap-3">
-        <h3 className="font-mono text-[10px] font-bold tracking-[0.28em] text-phosphor/75">{title}</h3>
+        <h3 className="font-mono text-label font-bold tracking-label text-phosphor-low">{title}</h3>
         {aside}
       </div>
       {children}
@@ -121,7 +121,7 @@ function ClearButton({ onClick, label }: { onClick: () => void; label: string })
       type="button"
       onClick={onClick}
       aria-label={label}
-      className="font-mono text-[10px] tracking-[0.2em] text-dim transition-colors hover:text-hud-red"
+      className="font-mono text-label tracking-label text-dim transition-colors hover:text-hud-red"
     >
       CLEAR
     </button>
@@ -173,7 +173,7 @@ function Bars<K extends string | number>({
             onClick={() => onToggle(b.key)}
             className="group flex min-w-0 flex-col items-center gap-1.5 focus-visible:outline-offset-1"
           >
-            <span className={'font-mono text-[9px] tabular-nums ' + (on ? 'text-phosphor' : 'text-dim')}>
+            <span className={'font-mono text-label tabular-nums ' + (on ? 'text-phosphor' : 'text-dim')}>
               {b.count || '·'}
             </span>
             <span className="relative flex h-14 w-full items-end bg-phosphor/[0.05]">
@@ -194,7 +194,7 @@ function Bars<K extends string | number>({
             </span>
             <span
               className={
-                'max-w-full truncate font-mono text-[8.5px] tracking-normal ' +
+                'max-w-full truncate font-mono text-label tracking-normal ' +
                 (on ? 'text-phosphor' : pulse === b.key ? 'text-ink' : 'text-dim')
               }
             >
@@ -240,7 +240,7 @@ export function FilterRail({
         type="button"
         onClick={() => setOpen(!open)}
         aria-expanded={open}
-        className="flex w-full items-center justify-between px-4 py-3 font-mono text-[11px] font-bold tracking-[0.25em] text-phosphor lg:hidden"
+        className="flex w-full items-center justify-between px-4 py-3 font-mono text-label font-bold tracking-label text-phosphor lg:hidden"
       >
         {open ? 'HIDE FILTERS' : on ? `FILTERS · ${on} ON` : 'FILTERS'}
         <span aria-hidden className={'transition-transform ' + (open ? 'rotate-180' : '')}>
@@ -273,10 +273,10 @@ export function FilterRail({
                       : 'border-phosphor/15 hover:border-phosphor/45 hover:bg-phosphor/[0.04]')
                   }
                 >
-                  <span className="font-mono text-[9px] tracking-[0.2em] text-dim tabular-nums">
+                  <span className="font-mono text-label tracking-label text-dim tabular-nums">
                     {presetCounts[i]} {presetCounts[i] === 1 ? 'JOB' : 'JOBS'}
                   </span>
-                  <span className={'truncate text-[12.5px] font-medium ' + (active ? 'text-phosphor' : 'text-ink')}>
+                  <span className={'truncate text-xs font-medium ' + (active ? 'text-phosphor' : 'text-ink')}>
                     {p.label}
                   </span>
                 </button>
@@ -343,12 +343,12 @@ export function FilterRail({
                     <Check state={state} />
                     <Glyph
                       name={o.key}
-                      className={'h-3.5 w-3.5 ' + (state === 'off' ? 'text-phosphor/60' : 'text-phosphor')}
+                      className={'h-3.5 w-3.5 ' + (state === 'off' ? 'text-phosphor-mid' : 'text-phosphor')}
                     />
-                    <span className="flex-1 font-mono text-[10px] font-bold tracking-[0.2em] text-ink">
+                    <span className="flex-1 font-mono text-label font-bold tracking-label text-ink">
                       {o.label.toUpperCase()}
                     </span>
-                    <span className="font-mono text-[11px] tabular-nums text-dim">{facets.origins[o.key]}</span>
+                    <span className="font-mono text-label tabular-nums text-dim">{facets.origins[o.key]}</span>
                   </button>
                   {/* "Your finds" is one source: its group line says it all. */}
                   {o.key === 'yours' ? null : members.length > 0 ? (
@@ -373,12 +373,12 @@ export function FilterRail({
                               <Check state={on ? 'on' : 'off'} />
                               <span
                                 className={
-                                  'relative flex-1 truncate text-[12.5px] ' + (on ? 'text-phosphor' : 'text-ink/85')
+                                  'relative flex-1 truncate text-xs ' + (on ? 'text-phosphor' : 'text-ink-soft')
                                 }
                               >
                                 {sourceTitle(s.key)}
                               </span>
-                              <span className="relative font-mono text-[11px] tabular-nums text-dim">{s.count}</span>
+                              <span className="relative font-mono text-label tabular-nums text-dim">{s.count}</span>
                             </button>
                           </li>
                         );
@@ -387,7 +387,7 @@ export function FilterRail({
                   ) : (
                     <a
                       href="/settings#gmail"
-                      className="ml-[22px] mt-1 block text-[11.5px] leading-relaxed text-hud-amber/80 transition-colors hover:text-hud-amber"
+                      className="ml-[22px] mt-1 block text-xs leading-relaxed text-hud-amber transition-colors hover:text-hud-amber"
                     >
                       No alert jobs in this list. Your Indeed, LinkedIn, Welcome to the Jungle and OpenTrain alerts
                       arrive every 6 hours once Gmail is linked in Settings.
@@ -437,8 +437,8 @@ export function FilterRail({
                   >
                     {on && <span className="h-1.5 w-1.5 rounded-full bg-phosphor" />}
                   </span>
-                  <span className={'flex-1 text-[12.5px] ' + (on ? 'text-phosphor' : 'text-ink/85')}>{p.label}</span>
-                  <span className="font-mono text-[11px] tabular-nums text-dim">{facets.pay[p.key]}</span>
+                  <span className={'flex-1 text-xs ' + (on ? 'text-phosphor' : 'text-ink-soft')}>{p.label}</span>
+                  <span className="font-mono text-label tabular-nums text-dim">{facets.pay[p.key]}</span>
                 </button>
               );
             })}
@@ -527,16 +527,16 @@ export function QueryBar({
   const [now] = useState(() => Date.now());
   const active = tokens(filters, now);
   return (
-    <div className="relative mb-6 border border-phosphor/20 bg-black/70 font-mono">
+    <div className="relative mb-panel border border-phosphor/20 bg-black/70 font-mono">
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5">
         <p className="flex min-w-0 items-center gap-2 text-xs">
-          <span className="text-phosphor/45">$</span>
+          <span className="text-phosphor-mid">$</span>
           <span className="truncate text-phosphor">
             <Decrypt text={command} />
           </span>
           <span aria-hidden className="h-3.5 w-1.5 shrink-0 bg-phosphor/70 motion-safe:animate-pulse" />
         </p>
-        <div className="flex items-center gap-3 text-[10px] tracking-[0.2em]">
+        <div className="flex items-center gap-3 text-label tracking-label">
           <span className="text-dim" aria-live="polite">
             <span className="font-bold tabular-nums text-ink">{shown}</span> OF {total}
           </span>
@@ -561,9 +561,9 @@ export function QueryBar({
       {active.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 border-t border-phosphor/10 px-4 py-2.5">
           {active.map((t) => (
-            <span key={t.field} className="flex items-stretch border border-phosphor/30 text-[10px]">
-              <span className="bg-phosphor/[0.08] px-2 py-1 tracking-[0.2em] text-dim">{t.field}</span>
-              <span className="px-2 py-1 font-sans text-[11.5px] text-phosphor">{t.value}</span>
+            <span key={t.field} className="flex items-stretch border border-phosphor/30 text-label">
+              <span className="bg-phosphor/[0.08] px-2 py-1 tracking-label text-dim">{t.field}</span>
+              <span className="px-2 py-1 font-sans text-label text-phosphor">{t.value}</span>
               <button
                 type="button"
                 onClick={() => onChange(t.clear)}
@@ -577,7 +577,7 @@ export function QueryBar({
           <button
             type="button"
             onClick={() => onChange({ ...DEFAULT_FILTERS, sort: filters.sort })}
-            className="ml-auto text-[10px] tracking-[0.2em] text-dim transition-colors hover:text-hud-red"
+            className="ml-auto text-label tracking-label text-dim transition-colors hover:text-hud-red"
           >
             CLEAR ALL
           </button>

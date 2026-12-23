@@ -171,7 +171,7 @@ function Scope(t: Trace) {
         label={'SCOPE://' + t.tab}
         status={t.finished ? 'LOCKED' : 'ACQUIRING'}
         tone={t.finished ? 'ok' : 'warn'}
-        bodyClassName="p-3 sm:p-4"
+        bodyClassName="px-inset py-3 sm:py-4"
       >
         {/* The screen is an instrument: it keeps RADAR's phosphor in every look. */}
         <div className="radar-native relative h-[200px] overflow-hidden border border-phosphor/30 bg-[radial-gradient(ellipse_at_center,rgb(0_42_15/0.92),rgb(0_6_2/0.97))] sm:h-[250px]">
@@ -187,13 +187,13 @@ function Scope(t: Trace) {
             ))}
           </svg>
         </div>
-        <p className="mt-3 truncate font-mono text-[12px] text-ink/85">
-          <b className="tracking-[0.14em] text-phosphor">{cur[0]}</b> · {t.finished ? cur[2] : cur[1]}
+        <p className="mt-3 truncate font-mono text-xs text-ink-soft">
+          <b className="tracking-label text-phosphor">{cur[0]}</b> · {t.finished ? cur[2] : cur[1]}
         </p>
         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {readouts.map(([k, v]) => (
             <div key={k} className="border border-phosphor/20 bg-phosphor/[0.04] px-3 py-2.5 font-mono">
-              <p className="text-[11px] tracking-[0.18em] text-dim">{k}</p>
+              <p className="text-label tracking-label text-dim">{k}</p>
               <p className="mt-1.5 truncate text-[17px] font-bold tabular-nums text-phosphor">{v}</p>
             </div>
           ))}
@@ -205,8 +205,8 @@ function Scope(t: Trace) {
               <li
                 key={node + i}
                 className={
-                  'relative flex flex-col items-center gap-2 text-[10px] tracking-[0.06em] ' +
-                  (s === 'done' ? 'text-phosphor/80' : s === 'now' ? 'text-ink' : 'text-ink/30')
+                  'relative flex flex-col items-center gap-2 text-label tracking-label ' +
+                  (s === 'done' ? 'text-phosphor-low' : s === 'now' ? 'text-ink' : 'text-dim')
                 }
               >
                 {/* The rail between this tick and the next one. */}
@@ -252,8 +252,8 @@ function BootLog(t: Trace) {
     <div className="mx-auto w-full max-w-[760px]">
       {/* A terminal stays a terminal in every look, like the briefing. */}
       <div className="radar-native">
-        <HudPanel label={'TTY://' + t.tab} status={'T+' + seconds(t.ms) + 's'} bodyClassName="p-3 sm:p-4">
-          <div className="min-h-[340px] whitespace-pre-wrap font-mono text-[11.5px] leading-[1.7] text-ink sm:text-[13px]">
+        <HudPanel label={'TTY://' + t.tab} status={'T+' + seconds(t.ms) + 's'} bodyClassName="px-inset py-3 sm:py-4">
+          <div className="min-h-[340px] whitespace-pre-wrap font-mono text-xs leading-[1.7] text-ink">
             <p>
               {prompt} radar fetch --tab {t.tab.toLowerCase()}
             </p>
@@ -272,9 +272,9 @@ function BootLog(t: Trace) {
                       </span>
                     )}
                     <b className="text-ink">{' ' + node.padEnd(11)}</b>
-                    {s === 'done' && <span className="text-phosphor/65">{result}</span>}
+                    {s === 'done' && <span className="text-phosphor-mid">{result}</span>}
                   </p>
-                  <p className={'text-ink/55' + (s === 'now' ? ' bt-type' : '')}>{'       └ ' + what}</p>
+                  <p className={'text-dim' + (s === 'now' ? ' bt-type' : '')}>{'       └ ' + what}</p>
                 </div>
               );
             })}
@@ -303,7 +303,7 @@ function Ghost(t: Trace) {
   const sk = (className: string, width: string) => <span className={'bt-sk ' + className} style={{ width }} />;
   return (
     <div className="bt-fade relative h-[72vh] min-h-[460px] overflow-hidden">
-      <div className="hud-panel mb-6 flex items-center gap-2.5 border border-phosphor/40 bg-black/70 px-3 py-2.5 font-mono text-[11px] tracking-[0.12em]">
+      <div className="hud-panel mb-6 flex items-center gap-2.5 border border-phosphor/40 bg-black/70 px-3 py-2.5 font-mono text-label tracking-label">
         <span
           className={
             'h-1.5 w-1.5 shrink-0 rounded-full ' +

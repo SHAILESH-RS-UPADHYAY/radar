@@ -12,9 +12,9 @@ const BOOT: [ok: boolean, step: string, result: string][] = [
   [false, 'next sweep', '6h'],
 ];
 
-const label = 'mb-3 font-mono text-[11px] tracking-[0.35em] opacity-65';
+const label = 'ink-quiet mb-3 font-mono text-label tracking-label';
 const row =
-  'flex h-[34px] items-center gap-4 px-3.5 font-bold tracking-[0.18em] text-phosphor transition-colors hover:bg-phosphor hover:text-black hover:[text-shadow:none]';
+  'flex h-[34px] items-center gap-4 px-3.5 font-bold tracking-label text-phosphor transition-colors hover:bg-phosphor hover:text-black hover:[text-shadow:none]';
 
 /** Footer look 1: a phosphor CRT showing RADAR's BIOS setup screen. */
 export function BiosLook() {
@@ -23,9 +23,9 @@ export function BiosLook() {
       <div className="mx-auto max-w-[1280px]">
         <div className="ft-crt relative overflow-hidden rounded-[26px]">
           <div className="ft-flicker ft-glow relative flex flex-col px-5 pt-6 sm:px-10">
-            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-b-[3px] border-double border-phosphor/55 pb-3 text-xs tracking-[0.2em] sm:text-[13px]">
+            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-b-[3px] border-double border-phosphor/55 pb-3 text-xs tracking-label">
               <span>
-                <span className="font-extrabold">RADAR</span> BIOS SETUP UTILITY · v{ext.version}
+                <span className="font-bold">RADAR</span> BIOS SETUP UTILITY · v{ext.version}
               </span>
               <span className="text-phosphor-soft">[ ALL SYSTEMS NOMINAL ]</span>
             </div>
@@ -33,7 +33,7 @@ export function BiosLook() {
             <div className="grid gap-8 py-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_240px] lg:gap-9">
               <div>
                 <p className={label}>BOOT LOG</p>
-                <ul className="space-y-2.5 text-xs tracking-[0.04em] sm:text-[13px]">
+                <ul className="space-y-2.5 text-xs tracking-[0.04em]">
                   {BOOT.map(([ok, step, result], i) => (
                     <li
                       key={step}
@@ -94,7 +94,7 @@ export function BiosLook() {
                     <span className="absolute left-[71%] top-[71%] size-1 rounded-full bg-hud-amber shadow-[0_0_8px_var(--color-hud-amber)]" />
                   </div>
                   <div className="w-full">
-                    <div className="flex justify-between text-[10px] tracking-[0.25em] opacity-70">
+                    <div className="ink-quiet flex justify-between text-label tracking-label">
                       <span>SWEEP</span>
                       <span>ACTIVE</span>
                     </div>
@@ -106,12 +106,12 @@ export function BiosLook() {
               </div>
             </div>
 
-            <p className="mb-4 truncate text-sm tracking-[0.06em] sm:text-[15px]">
-              <span className="text-phosphor-soft">root@radar</span>:<span className="opacity-70">~</span>${' '}
+            <p className="mb-4 truncate text-sm tracking-label">
+              <span className="text-phosphor-soft">root@radar</span>:<span className="ink-quiet">~</span>${' '}
               <span className="ft-type">./apply --you-press-submit</span>
               <span className="caret-blink">█</span>
             </p>
-            <div className="-mx-5 flex flex-col gap-1 bg-phosphor px-5 py-2 text-[10px] font-bold tracking-[0.2em] text-black [text-shadow:none] sm:-mx-10 sm:flex-row sm:justify-between sm:px-10 sm:text-[11px]">
+            <div className="-mx-5 flex flex-col gap-1 bg-phosphor px-5 py-2 text-label font-bold tracking-label text-black [text-shadow:none] sm:-mx-10 sm:flex-row sm:justify-between sm:px-10 ">
               <span>
                 ↑↓ SELECT · ⏎ OPEN ·{' '}
                 {LEGAL_LINKS.map((l, i) => (
@@ -134,7 +134,7 @@ export function BiosLook() {
             className="pointer-events-none absolute inset-0 rounded-[26px] shadow-[inset_0_0_90px_rgb(0_0_0/0.85)]"
           />
         </div>
-        <div className="mt-3 flex items-center justify-between px-4 text-[9px] tracking-[0.4em] text-[#4b5a4e]">
+        <div className="mt-3 flex items-center justify-between px-4 text-label tracking-label text-dim">
           <span>RADAR-TTY · PHOSPHOR P1</span>
           <span className="flex items-center gap-2.5">
             POWER

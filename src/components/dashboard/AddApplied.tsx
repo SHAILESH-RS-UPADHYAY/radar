@@ -47,13 +47,13 @@ export function AddApplied({ api, onAdded }: { api: Api; onAdded: (text: string)
   };
 
   const field =
-    'w-full border border-phosphor/25 bg-black/40 px-3 py-2 font-mono text-xs text-white outline-none focus:border-phosphor';
+    'w-full border border-phosphor/25 bg-black/40 px-3 py-2 font-mono text-sm text-white outline-none focus:border-phosphor';
   if (!open)
     return (
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="mb-6 border border-phosphor/30 px-3 py-2 font-mono text-[11px] font-bold tracking-[0.2em] text-phosphor transition-colors hover:bg-phosphor/10"
+        className="mb-6 border border-phosphor/30 px-3 py-2 font-mono text-label font-bold tracking-label text-phosphor transition-colors hover:bg-phosphor/10"
       >
         + ADD APPLIED JOB BY URL
       </button>
@@ -66,15 +66,15 @@ export function AddApplied({ api, onAdded }: { api: Api; onAdded: (text: string)
       <div className="flex gap-2">
         <button
           disabled={busy}
-          className="border border-phosphor/60 px-3 font-mono text-[11px] font-bold tracking-[0.2em] text-phosphor disabled:opacity-50"
+          className="border border-phosphor/60 px-3 font-mono text-label font-bold tracking-label text-phosphor disabled:opacity-50"
         >
           {busy ? 'SAVING…' : 'SAVE'}
         </button>
-        <button type="button" onClick={() => setOpen(false)} className="px-2 font-mono text-[11px] text-dim">
+        <button type="button" onClick={() => setOpen(false)} className="px-2 font-mono text-label text-dim">
           CANCEL
         </button>
       </div>
-      {error && <p className="font-mono text-xs text-hud-red sm:col-span-4">{error}</p>}
+      {error && <p className="font-mono text-sm text-hud-red sm:col-span-4">{error}</p>}
     </form>
   );
 }
