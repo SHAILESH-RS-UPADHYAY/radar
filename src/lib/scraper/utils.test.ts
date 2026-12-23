@@ -204,6 +204,8 @@ describe('isRelevantTitle', () => {
       'Financial Analyst | Remote',
       'Strategic Finance Analyst',
       'URGENT: KYC Remediation Analyst - Immediate Start (Own UAE Visa Required)',
+      // "Embedded" says software beside an engineer's title. Alone it is no keyword.
+      'Embedded Finance Sales Manager',
     ])
       expect(isRelevantTitle(title), title).toBe(false);
     for (const title of [
@@ -212,6 +214,8 @@ describe('isRelevantTitle', () => {
       'Sr Business Systems Analyst, Finance Systems',
       'Machine Learning Scientist, Structural Biology',
       'Software Engineer, Electrical Systems',
+      'Firmware Engineer, Electrical Systems',
+      'Embedded Systems Engineer (Mechanical Integration)',
       'Data Engineer - Supply Chain',
       'Site Reliability Engineer',
       'Capacity Planning Engineer',

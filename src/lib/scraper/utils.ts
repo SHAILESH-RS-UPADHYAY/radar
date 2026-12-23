@@ -598,7 +598,10 @@ const OTHER_FIELDS = [
 const ANY_FIELD = ['engineer', 'analyst', 'scientist', 'architect'];
 const anyOf = (words: string[]) => new RegExp('[^a-z](?:' + words.map(escapeRe).join('|') + ')[^a-z]');
 const OTHER_FIELD = anyOf(OTHER_FIELDS);
-const SOFTWARE_WORD = anyOf(DEFAULT_TITLE_KEYWORDS.filter((k) => !ANY_FIELD.includes(k)));
+// Code written for a machine names the machine's field: "Firmware Engineer, Electrical Systems". These two words say
+// software beside it. They are no keywords of their own: "Embedded Sales Lead" stays out.
+const SOFTWARE_SIDE = ['firmware', 'embedded'];
+const SOFTWARE_WORD = anyOf([...DEFAULT_TITLE_KEYWORDS.filter((k) => !ANY_FIELD.includes(k)), ...SOFTWARE_SIDE]);
 
 // RADAR_TITLE_FILTER=all opens the feed to every profession (design, marketing, sales, finance, HR, ops) and only
 // keeps leadership titles out. Off by default: it multiplies the stored jobs, so the database needs room first.
