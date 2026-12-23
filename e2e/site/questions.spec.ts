@@ -148,3 +148,42 @@ test('before migration 051 there is no panel', async ({ page }) => {
   await expect(page.locator('#identity')).toBeVisible();
   await expect(page.locator('#open-questions')).toHaveCount(0);
 });
+
+test.describe('NEEDS YOU on the dashboard', () => {
+  const parked = {
+    ...{ id: 'q1', match_id: 'm1', rank: 1, status: 'needs_you', reason: 'a required question is empty' },
+    ...{ form_url: null, ats_provider: null, tailored_id: null, started_at: null, finished_at: null },
+    match_scores: {
+      score: 88,
+      jobs: { title: 'AI Engineer', employer: null, location: 'Pune', apply_url: '', companies: { name: 'Acme' } },
+    },
+  };
+  test.use({
+    api: {
+      '/api/settings': { profile, dreamCompanies: [], recon: null },
+      '/api/dashboard': { hasProfile: true, matches: [], recon: { waiting: 0 } },
+      '/api/autopilot': { parked: [parked] },
+      '/api/settings/questions': { available: true, questions: three() },
+    },
+  });
+
+  test('says how many questions are open and leads to them, on a phone too', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 780 });
+    await page.goto('/dashboard');
+    const link = page.getByRole('link', { name: /3 OPEN QUESTIONS FROM YOUR FORMS/ });
+    await expect(link).toBeVisible();
+    await expect(link).toHaveAttribute('href', '/settings#open-questions');
+    const box = (await link.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(40);
+    expect(box.x + box.width).toBeLessThanOrEqual(360);
+    await link.click();
+    await expect(page.locator('#open-questions')).toBeInViewport();
+  });
+
+  test('says nothing when no question is open', async ({ page }) => {
+    await page.route('**/api/settings/questions', (route) => route.fulfill({ json: { available: false } }));
+    await page.goto('/dashboard');
+    await expect(page.getByText('a required question is empty')).toBeVisible();
+    await expect(page.getByRole('link', { name: /OPEN QUESTION/ })).toHaveCount(0);
+  });
+});

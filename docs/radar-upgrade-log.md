@@ -1491,6 +1491,8 @@ them, so one answer covers every later form.
 - SAVE names its line by the hash of the choices. The learn route reads 200 choices at most, so a longer list (every
   country) would otherwise stay on the list after its answer.
 - An answer given under NEEDS YOU on a form takes its question off the list too.
+- The NEEDS YOU panel, on the dashboard and on ZERO-DAY, ends with a line that counts the open questions and leads to
+  the list. It shows only when a question is open.
 - Migration 051 adds the table `open_questions`, an index on its job reference (so pruning jobs stays fast) and the
   function `open_question_list`. Until it runs nothing is kept, the list route answers "not available" and
   Preferences shows no panel.
@@ -1505,10 +1507,13 @@ postings by staffing firms. Not flagged there: "solutions for our clients", "our
 client's office". A flag for "the 2025 batch" was left out, because "Y Combinator's 2024 batch" reads the same.
 
 Tests: `open-questions.test.ts` (12), `supabase/tests/051_open_questions.sql` (a job counts once, the order and
-wording of the list, a pruned job, row level security), `e2e/site/questions.spec.ts` (4: the list with a saved and a
-dropped question, a save the server refuses, a phone at 360 px, no panel before 051), `posting-guard.test.ts` (1
-more: 21 lines of real and invented wording, flagged or not). `scripts/test-migrations.sh` applied all 51 files, each
-rollback, and each file again.
+wording of the list, a pruned job, row level security), `e2e/site/questions.spec.ts` (6: the list with a saved and a
+dropped question, a save the server refuses, a phone at 360 px, no panel before 051, the line under NEEDS YOU with
+and without an open question), `posting-guard.test.ts` (1 more: 21 lines of real and invented wording, flagged or
+not). `scripts/test-migrations.sh` applied all 51 files, each rollback, and each file again.
+
+Commit: `1681af8`. CI and deploy: run 51203797115, success; `/api/health` answered with version `1681af8`. The line
+under NEEDS YOU went out in the commit after it.
 
 ## Server steps (batch 14)
 

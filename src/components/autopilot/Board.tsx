@@ -1,6 +1,7 @@
 'use client';
 
 import { HudPanel } from '@/components/hud/Hud';
+import { OpenQuestionsLink } from '@/components/settings/OpenQuestionsLink';
 import { autopilotExtension } from '@/lib/integrations/extension';
 import { pileOf } from '@/lib/autopilot/autopilot';
 import { companyOf, type QueueRow, type QueueStatus } from './useRunner';
@@ -20,7 +21,7 @@ const CHIP: Record<QueueStatus, [string, string]> = {
 const btn =
   'border px-2.5 py-1 font-mono text-[10px] font-bold tracking-[0.18em] transition-colors hover:bg-phosphor/10';
 
-/** NEEDS YOU: every parked job with its reason; jump to its tab, mark it sent, or skip it. */
+/** NEEDS YOU: every parked job with its reason; jump to its tab, mark it sent, or skip it. Last, your open questions. */
 export function NeedsYou({
   rows,
   onSent,
@@ -69,6 +70,7 @@ export function NeedsYou({
       ) : (
         <p className="px-4 py-4 font-mono text-xs text-dim">Nothing parked. Every form so far passed its checks.</p>
       )}
+      <OpenQuestionsLink />
     </HudPanel>
   );
 }
