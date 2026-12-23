@@ -1614,3 +1614,241 @@ checked and the phases with their checks.
 - No app code changed, so no test ran here. CI runs the full set on the push.
 
 ![The home page on the phone](screenshots/batch15/00-phone-first-page.png)
+
+Commit: `01ab908`. CI and deploy: run 51265581978, success; `/api/health` answered with version `01ab908`.
+
+## Phase 1 · the audit
+
+No app code changed in this phase. A script measured every page.
+
+How it was measured:
+
+- The script runs inside the page. For each visible piece of text it reads the size, weight, letter spacing, line
+  height and colour, then works out the contrast against what is drawn behind it, with every see-through layer added
+  up. It also lists each framed panel, the left edge of its title and of its content, and the gap to the panel below.
+- It ran on the test build with invented data, because this repo is public and the owner's account stays out of it.
+  `e2e/site/world.ts` holds that data: 55 API answers with invented people and companies, enough for every page to
+  show its content.
+- There were three runs: 20 pages at 1366 x 768 in Playwright's Chromium, 13 pages in Chrome on the real phone at 360
+  x 748 and 3x, with the test build reached through `adb reverse`, and the same 13 at an emulated 360 x 748. Ten pages
+  were then measured in each of the 22 looks.
+- axe ran on every page as well. It marks much of RADAR's text as "needs review", because the panels are see-through,
+  so the counts here are the script's.
+- The installed app on the live account was measured too. Only its numbers are used here, and its pictures stay out of
+  git.
+
+### 1. Text under 12 px
+
+At 1366 px, 2408 of the 4680 pieces of text are under 12 px.
+
+| Page                  | Pieces of text | Under 12 px | Letters under 12 px | Letters under 13 px | Smallest |
+| --------------------- | -------------- | ----------- | ------------------- | ------------------- | -------- |
+| Discovery             | 483            | 405         | 64.4%               | 68.7%               | 8.5 px   |
+| Zero-Day              | 192            | 142         | 70.8%               | 84.3%               | 9 px     |
+| Recon, Night Ops      | 118            | 44          | 16.2%               | 81%                 | 10 px    |
+| Recon, Dossier        | 122            | 26          | 9.9%                | 75.9%               | 10 px    |
+| Settings              | 559            | 373         | 40%                 | 56.5%               | 9 px     |
+| Onboarding, step 1    | 17             | 4           | 4.5%                | 33.8%               | 11 px    |
+| Onboarding, companies | 34             | 15          | 37.4%               | 37.4%               | 10 px    |
+| Onboarding, AI keys   | 50             | 15          | 12%                 | 70.8%               | 9 px     |
+| Admin, sources        | 78             | 9           | 15.8%               | 82.9%               | 10 px    |
+| Admin, accounts       | 79             | 72          | 78.6%               | 81.1%               | 8 px     |
+| Assist                | 50             | 17          | 16%                 | 91.4%               | 10 px    |
+| Share                 | 4              | 0           | 0%                  | 0%                  | 14 px    |
+| Home                  | 995            | 342         | 34.9%               | 57.3%               | 8.7 px   |
+| Install               | 189            | 112         | 29.2%               | 37.4%               | 8.7 px   |
+| Protocol              | 199            | 97          | 13.5%               | 34.2%               | 8.7 px   |
+| Architecture          | 314            | 146         | 20.4%               | 49.2%               | 8.7 px   |
+| System                | 846            | 395         | 26.3%               | 34.3%               | 8.7 px   |
+| Privacy               | 174            | 97          | 19.2%               | 24.4%               | 8.7 px   |
+| Terms                 | 142            | 97          | 26.9%               | 30.6%               | 8.7 px   |
+| Briefing              | 35             | 0           | 0%                  | 7.4%                | 12.3 px  |
+
+- In the source, 101 component files set a size under 12 px in 393 places: `text-[10px]` 187 times, `text-[11px]` 163,
+  `text-[9px]` 28, and 15 more between 8 and 11.5 px.
+- Body copy is `text-sm` at 14 px (164 uses) and `text-xs` at 12 px (153 uses). Most paragraphs have a line height of
+  1.63. A few have 1.33 to 1.43, on Assist, Share, Architecture, Settings, Zero-Day and the AI keys step.
+- Below 640 px the stylesheet already lifts 9, 10 and 11 px to 10.5, 11 and 12 px. On the phone Discovery still has
+  56.3% of its letters under 12 px, Admin accounts 62.4%, Zero-Day 50.2% and Settings 21.3%.
+
+![Discovery at 1366 px, text under 12 px in red](screenshots/batch15/01-small-text-discovery-1366.png)
+
+![Discovery on the phone, text under 12 px in red](screenshots/batch15/02-small-text-discovery-phone.png)
+
+### 2. Weight
+
+- The brief asked about weights under 400. There are none: the count is 0 on every page at both widths.
+- Labels are set at 400. Discovery has 351 pieces at 400, 100 at 700, 28 at 800 and 4 at 500. The middle weights are
+  almost unused: `font-medium` 3 times and `font-semibold` 16 times, against 218 for `font-bold`.
+- The labels look thin because they are 9 and 10 px monospace letters at 400, in a dimmed colour, with wide spacing.
+  The picture shows four of them at three times their size, as the laptop draws them.
+- The stylesheets set two light weights, both on large figures of the briefing page: 300 at 56 to 88 px and 200 at 80
+  to 208 px. The step of the briefing that was measured shows neither.
+
+![Four labels of Zero-Day at three times their size](screenshots/batch15/04-four-labels-three-times.png)
+
+### 3. Letter spacing on small labels
+
+At 1366 px, 2163 of the 4680 pieces are labels of 13 px or less with a spacing of 0.12em or more. Discovery has 354,
+Settings 234 and the home page 647.
+
+The labels the owner named, measured on Zero-Day:
+
+| Label                        | Size  | Spacing | Colour    | Contrast |
+| ---------------------------- | ----- | ------- | --------- | -------- |
+| ZERO-DAY IS IDLE             | 10 px | 0.25em  | `#7b9481` | 6.28:1   |
+| NEEDS://YOU                  | 10 px | 0.25em  | `#00cc34` | 9.65:1   |
+| QUEUE://TODAY                | 10 px | 0.25em  | `#00cc34` | 9.65:1   |
+| READY · DRY, the stat box    | 9 px  | 0.25em  | `#7b9481` | 6.36:1   |
+| READY · DRY, the queue badge | 9 px  | 0.2em   | `#00ff41` | 15.29:1  |
+
+- All five pass on contrast. The size and the spacing make them hard to read: in a 10 px label each letter is 6 px
+  wide and 2.5 px of space follows it. ZERO-DAY IS IDLE takes 136 px for 16 characters.
+- On the phone the stylesheet draws them at 11 px with 0.14em, and READY · DRY at 10.5 px with 0.14em and 0.12em.
+- The source has 12 different wide values, from 0.1em to 0.4em, in 318 places: `tracking-[0.2em]` 125 times,
+  `[0.25em]` 60, `[0.3em]` 44, `[0.15em]` 25, `[0.35em]` 21, `tracking-widest` 12, `[0.18em]` 11, and five more values
+  with 20 uses between them.
+
+![Zero-Day at 1366 px, small labels with wide spacing outlined](screenshots/batch15/03-label-spacing-zero-day-1366.png)
+
+### 4. Contrast
+
+In RADAR's own look at 1366 px, 133 pieces of text are under their minimum, which is 4.5:1, or 3:1 for large text.
+Discovery has 36, the home page 28, System 25, Admin sources 16, onboarding's companies step 11, Settings 5, Zero-Day
+4, Admin accounts 4 and Briefing 4. The other 11 pages have none.
+
+| Where it comes from                    | Example                                                                   | Contrast     |
+| -------------------------------------- | ------------------------------------------------------------------------- | ------------ |
+| `opacity-60` on one part of a chip     | the counts on the tabs, and `EXP`, `SRC` and the pin sign on a job card   | 2.82 to 4.44 |
+| `text-dim/60`                          | "selectable" on System, 25 times                                          | 2.82         |
+| `text-phosphor/40`                     | the slashes in Admin sources                                              | 2.93         |
+| `text-phosphor/45`                     | the `$` prompt of the sort bar                                            | 3.47         |
+| `.bf-rail-n`                           | the step numbers on Briefing                                              | 3.5          |
+| the dull green `#007700`               | the counts and the legend of onboarding's companies step                  | 3.58 to 3.64 |
+| `text-hud-red/70`                      | the `[-]` rows on the home page                                           | 3.99 to 4.01 |
+| `text-phosphor/50`                     | step numbers on Zero-Day, labels in the home page's demo, a × in Settings | 4.09 to 4.12 |
+| `text-dim/80`                          | the hint under a tag box in Settings                                      | 4.32         |
+| rows that fade in the home page's demo | one row at 1.69, two more at 2.55 and 3.83                                | 1.69 to 3.83 |
+
+- Counted by class, 12 of the 49 text colour classes in the source come out under 4.5:1 on RADAR's black, in 40
+  places. The lowest are `text-phosphor/25` at 1.75, `text-phosphor/30` at 2.07 (8 uses) and `text-phosphor-mute` at
+  2.11. The solid colours pass: `text-dim` at 6.28 (339 uses), `text-phosphor` at 15.11 (370 uses) and `text-ink` at
+  19.12.
+- axe finds fewer: 19 on Discovery, where the script finds 36. It leaves 27 more there as "needs review".
+
+![Discovery at 1366 px, each piece under its minimum with its ratio](screenshots/batch15/05-contrast-discovery-1366.png)
+
+Every look was counted the same way over ten pages at 1366 px: Discovery, Zero-Day, Settings, two onboarding steps,
+both admin pages, Assist, the home page and System.
+
+| Look                                          | Pieces under their minimum   |
+| --------------------------------------------- | ---------------------------- |
+| RADAR                                         | 130                          |
+| Arcade, Studio, Blueprint, Lofi, Manga        | 114, 139, 164, 169, 189      |
+| Comet, Neon City, Atelier, Paper              | 299, 332, 436, 452           |
+| Ivory, Soda, Moodboard, RADAR Daylight, Cloud | 887, 887, 903, 935, 953      |
+| Stickerbook, Matcha, Bloom, Cottage, Clay     | 1337, 2022, 2036, 2041, 2089 |
+| Meadow, Mochi                                 | 2611, 2675                   |
+
+- Each look re-inks the same colour variables. A dimmed class that passes on black fails on a light page:
+  `text-phosphor/60` is 4.37:1 in Paper, on 239 pieces of the home page.
+- In five looks the accent fails as text at full strength: Soda 2.76, Mochi 2.90, Meadow 3.72, Matcha 4.01 and
+  Stickerbook 4.26. In four, a button's label on the accent fill fails: Soda 3.07, Mochi 3.08, Meadow 4.38, Matcha
+  4.45.
+- Counted from the stylesheet, 82 palette colours across 13 looks would be under 4.5:1 as text. Some of them are fills
+  that never carry text, such as the hover green, so phase 2 checks each one by its use. Nine looks have no such
+  colour: RADAR, Paper, Atelier, Blueprint, Arcade, Manga, Comet, Lofi and Studio.
+
+### 5. Gaps between panels
+
+- Discovery at 1366 px has four different gaps: 16 px between job cards, 20 px between the sidebar's panels, 33 px
+  from the status strip to NEEDS YOU and from the heading to the sort bar, and 52 px from NEEDS YOU to the two columns
+  under it.
+- The gap between panels differs from page to page: 12 px on Architecture and Install, 16 px for Discovery's cards, 20
+  px in Discovery's sidebar and on Zero-Day, 24 px in Settings and Assist, 28 px in Recon's Night Ops.
+- On the phone Discovery has 16 px seven times, 24 px five times, and 53 and 57 px once each.
+- The note in the picture counts framed boxes only. Its 55 px runs from the sort bar to the first card, with the list's
+  label between them. Its 83 px runs from LANES to FILTER://DISCOVERY, with the HIDDEN BY FILTERS row between them.
+
+![Discovery at 1366 px, its left edges and two of its gaps](screenshots/batch15/06-gaps-discovery-1366.png)
+
+### 6. Edges that do not line up
+
+- A panel's title starts 17 px from the panel's left border and its content 25 px. That holds for all 21 panels of
+  Settings, for Zero-Day's control panel and for Assist. On Discovery three panels have 17 and 21. Title and content
+  meet at 17 px only where the body has no padding, as in NEEDS YOU and QUEUE TODAY. On the phone it is 17 and 21.
+- Discovery at 1366 px has five left edges where two would do: NEEDS YOU at 40 px, the sidebar at 41, the heading at
+  352, the sort bar at 353 and the job cards at 370.
+- In Zero-Day's five stat boxes the label and the number share one left edge, and the digits of the font are all one
+  width, so the numbers line up. On the phone the five boxes sit in two columns and SENT is left alone in a third row.
+
+![Settings at 1366 px, where each panel's title and content start](screenshots/batch15/07-panel-edges-settings-1366.png)
+
+### 7. The glitch characters
+
+- They come from the pointer effect, `src/components/hud/SignalCursor.tsx`. It draws on one canvas that covers the
+  window and sits above everything else, dialogs and buttons included (`z-index: 10001`).
+- The characters are the pointer's wake. Where the mouse passed, cells of 11 x 18 px show one of
+  `0123456789ABCDEF<>/\|{}[]#$%&*+=?!:;`, live for 1.1 seconds and fade. Up to 260 are on screen at once.
+- They show near the ZERO-DAY heading only when the mouse passes there. They follow the mouse on every page of the
+  RADAR look and land on whatever is under its path. In the picture the pointer went once round the heading: the wake
+  lies over the heading's cursor, the step chips, the READY · DRY label and the top of NEEDS YOU, and the pointer's
+  own readout of position, angle and speed lies over JUMP TO TAB.
+- The effect is off on touch screens, under reduced motion, in the 20 other looks and in Recon's Dossier, so a phone
+  never shows it.
+
+![Zero-Day at 1366 px after one pass of the pointer round the heading](screenshots/batch15/08-glitch-characters-zero-day-1366.png)
+
+### 8. The phone
+
+- Discovery's first job card starts 1927 px down on a 748 px screen, which is 258% of the screen. The real phone and
+  the emulated size agree. With the live account's own data the installed app had it at 1781 px in phase 0 and at 1764
+  px in a later run.
+- Above the card at 360 px are the header (114 px tall), the status strip (98), NEEDS YOU (349), the ZERO-DAY link
+  (25), five sidebar blocks (1025 with their gaps: ROUTING, LANES, HIDDEN BY FILTERS, FILTER://DISCOVERY,
+  FILTER://LOCATION), the heading (110), the sort bar (79) and the list's label (17).
+- The home page's hero is wider than the phone's screen: 20 px on the real phone and 16 px at the emulated size. The
+  hero grid has no column set below 1024 px, so its one column grows to the radar panel's smallest width, which is 364
+  px on the phone in a 328 px space. The page hides what sticks out, so the terminal line, START SCAN and the stat
+  boxes lose their right edge.
+- No page scrolls sideways: the document is 360 px wide on all 13.
+- The real phone and the emulated size give the same counts. The phone's own font size setting is 1.15, and Chrome
+  enlarges a few blocks because of it. On Discovery 8 pieces go from 10.4 to 11.3 px, and on the home page 240 pieces
+  go from 12 to 12.3 px, which makes that page 23 px taller.
+- On Zero-Day the stat boxes start about 1880 px down, under the control panel and its loadout.
+- Settings has 99 controls under 40 px on one side, Admin accounts 49, Discovery 35, Zero-Day 20 and Recon 18. The
+  script cannot see a hit area that a control widens with `::after`, so the × buttons of Settings are counted although
+  their hit area is 32 x 42 px.
+- 49 fields in Settings and 8 in Recon draw their text under 16 px. An iPhone zooms the page when such a field is
+  tapped.
+
+![Discovery on the phone from the top down to its first job card](screenshots/batch15/10-first-card-discovery-phone.png)
+
+![The home page on the phone, its hero cut at the right edge](screenshots/batch15/09-home-overflow-phone.png)
+
+### The pages as they are today
+
+These are the pictures phase 2 is compared with. All are from the test build.
+
+| Page                | 1366 px                                                  | Phone                                                     |
+| ------------------- | -------------------------------------------------------- | --------------------------------------------------------- |
+| Discovery           | ![](screenshots/batch15/before/dashboard-1366.png)       | ![](screenshots/batch15/before/dashboard-phone.png)       |
+| Zero-Day            | ![](screenshots/batch15/before/zero-day-1366.png)        | ![](screenshots/batch15/before/zero-day-phone.png)        |
+| Recon, Night Ops    | ![](screenshots/batch15/before/recon-1366.png)           | ![](screenshots/batch15/before/recon-phone.png)           |
+| Recon, Dossier      | ![](screenshots/batch15/before/recon-dossier-1366.png)   | ![](screenshots/batch15/before/recon-dossier-phone.png)   |
+| Settings            | ![](screenshots/batch15/before/settings-1366.png)        | ![](screenshots/batch15/before/settings-phone.png)        |
+| Onboarding, step 1  | ![](screenshots/batch15/before/onboarding-1366.png)      | ![](screenshots/batch15/before/onboarding-phone.png)      |
+| Onboarding, AI keys | ![](screenshots/batch15/before/onboarding-keys-1366.png) | ![](screenshots/batch15/before/onboarding-keys-phone.png) |
+| Admin, sources      | ![](screenshots/batch15/before/admin-sources-1366.png)   | ![](screenshots/batch15/before/admin-sources-phone.png)   |
+| Admin, accounts     | ![](screenshots/batch15/before/admin-users-1366.png)     | ![](screenshots/batch15/before/admin-users-phone.png)     |
+| Assist              | ![](screenshots/batch15/before/assist-1366.png)          | ![](screenshots/batch15/before/assist-phone.png)          |
+
+### Files and tests
+
+- `e2e/site/world.ts`: the invented data for every signed-in page.
+- `e2e/site/pages.spec.ts`: each of the nine signed-in pages shows its content and raises no error, at 1366 px and at
+  360 px. That is 18 tests. With the data taken away 16 of them fail. The two for Share pass either way, because Share
+  needs no data.
+- `package.json`: `@axe-core/playwright` 4.14.1 as a dev dependency.
+- The measuring scripts stay out of git. Phase 5 writes the tests for the first card's position, sideways scroll and
+  contrast.
