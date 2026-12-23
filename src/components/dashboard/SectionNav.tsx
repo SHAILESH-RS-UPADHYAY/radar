@@ -1,10 +1,11 @@
 'use client';
 
-// The dashboard's navigation, as pills: every section is a rounded key of its own with its icon, its count and its
-// name, and the one in view is filled. Tablets and laptops get one row of them; a phone gets five at the bottom, under
-// the thumb, and the More sheet holds what that bar has no room for.
+// The dashboard's navigation. Tablets and laptops get one row of pills: every section is a rounded key of its own with
+// its icon, its count and its name, and the one in view is filled. A phone gets five sections at the bottom, under the
+// thumb, in two looks that take turns (styles: "The phone's section bar" in globals.css), and the More sheet holds
+// what that bar has no room for.
 
-import { Fragment } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { MotionConfig, motion } from 'framer-motion';
 import { Modal } from '@/components/hud/Modal';
@@ -148,7 +149,72 @@ export function SectionRow({
   );
 }
 
-/** Phones: five pills at the bottom of the screen, clear of the system's own bar. */
+/** The two looks of the phone's bar: radar scopes, and the tabs of a dossier. */
+type BarLook = 'scope' | 'dossier';
+const otherLook = (look: BarLook): BarLook => (look === 'scope' ? 'dossier' : 'scope');
+// Whose turn it is. It outlives the bar, so the turns go on when the dashboard is left for a page and opened again.
+let barLook: BarLook = 'scope';
+
+/** One section in the phone's bar: its icon with the count beside it, and its name underneath. */
+function BarItem({
+  item,
+  on,
+  onOpen,
+  onLeave,
+}: {
+  item: NavItem;
+  on: boolean;
+  onOpen: (key: string) => void;
+  /** The item is a page of its own, and a finger is taking it there. */
+  onLeave: () => void;
+}) {
+  const className = 'sec-item font-mono text-label font-bold tracking-normal ' + (on ? 'text-phosphor' : 'text-dim');
+  // Read out as the name and then the number. Left to its text, an item would say the number first.
+  const spoken = item.count === null ? undefined : item.short + ', ' + item.count;
+  // The face carries the look's shape. The item around it stays a plain box, so its focus ring is never cut.
+  const inside = (
+    <span className="sec-face">
+      <span className="sec-top">
+        <span className="sec-lamp">
+          <NavIcon name={item.icon} className="h-4 w-4" />
+        </span>
+        {item.count !== null && (
+          <span data-count className="font-medium text-phosphor-low">
+            {item.count}
+          </span>
+        )}
+      </span>
+      <span data-name>{item.short}</span>
+    </span>
+  );
+  return item.href ? (
+    <Link
+      href={item.href}
+      title={item.hint}
+      aria-label={spoken}
+      data-tour={item.tour}
+      onClick={onLeave}
+      className={className}
+    >
+      {inside}
+    </Link>
+  ) : (
+    <button
+      type="button"
+      onClick={() => onOpen(item.key)}
+      aria-current={on ? 'page' : undefined}
+      aria-label={spoken}
+      data-tour={item.tour}
+      className={className}
+    >
+      {inside}
+    </button>
+  );
+}
+
+/** Phones: five sections at the bottom of the screen, clear of the system's own bar. Each change of section hands the
+ *  bar to its other look, the way a display switches mode: a line is drawn across the bar and the row opens along it.
+ *  The five sections stay the same five elements in both looks, so the one that was opened keeps the focus. */
 export function SectionBar({
   items,
   active,
@@ -158,30 +224,39 @@ export function SectionBar({
   active: string;
   onOpen: (key: string) => void;
 }) {
+  // The look the bar came with, and how many times it has changed since.
+  const [first] = useState(barLook);
+  const [turns, setTurns] = useState(0);
+  const look = turns % 2 ? otherLook(first) : first;
+  const [shown, setShown] = useState(active);
+  if (shown !== active) {
+    setShown(active);
+    setTurns(turns + 1);
+  }
+  useEffect(() => {
+    barLook = look;
+  }, [look]);
   return (
-    <MotionConfig reducedMotion="user">
-      <nav
-        data-tour="tabs"
-        aria-label="Dashboard sections"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-phosphor/20 bg-black/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
-      >
-        <div className="mx-auto flex h-[60px] max-w-xl items-center gap-1 px-1 max-[339px]:gap-0.5">
+    <nav
+      data-tour="tabs"
+      aria-label="Dashboard sections"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-phosphor/20 bg-black/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
+    >
+      {/* sec-turn: the look has changed, so it opens. The bar a page arrives with is simply there. */}
+      <div data-bar={look} className={turns ? 'sec-bar sec-turn' : 'sec-bar'}>
+        <div className="sec-row">
           {items.map((item) => (
-            <Pill
+            <BarItem
               key={item.key}
               item={item}
-              name={item.short}
               on={item.key === active}
               onOpen={onOpen}
-              fill="nav-fill-bar"
-              // A pill is as wide as its name or its count needs, plus an equal share of what the row has left. On a
-              // screen too narrow for that, each gives up a little of its side room, down to a floor a thumb can hit.
-              size="h-12 min-w-11 flex-auto max-[339px]:px-1 max-[339px]:tracking-normal"
+              onLeave={() => setTurns(turns + 1)}
             />
           ))}
         </div>
-      </nav>
-    </MotionConfig>
+      </div>
+    </nav>
   );
 }
 

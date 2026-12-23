@@ -1,5 +1,6 @@
-// The dashboard's sections as pills: five at the bottom of a phone, one row from a tablet up, and MORE for what a
-// phone's bar has no room for. Under the top bar, the status readouts: one line on a phone, one strip on a laptop.
+// The dashboard's sections: five at the bottom of a phone, in two looks that take turns; one row of pills from a tablet
+// up; and MORE for what a phone's bar has no room for. Under the top bar, the status readouts: one line on a phone,
+// one strip on a laptop.
 import type { Page } from '@playwright/test';
 import { expect, test } from './base';
 import { pages, world } from './world';
@@ -21,7 +22,7 @@ const pills = (page: Page) =>
     .evaluateAll((all) =>
       all.map((pill) => {
         const box = pill.getBoundingClientRect();
-        const name = pill.lastElementChild!;
+        const name = pill.querySelector('[data-name]') ?? pill.lastElementChild!;
         return {
           name: name.textContent,
           top: Math.round(box.top),
@@ -33,26 +34,61 @@ const pills = (page: Page) =>
         };
       }),
     );
-const pageWidth = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth);
+// The body is asked too: it clips what sticks out sideways (globals.css), and still measures it.
+const pageWidth = (page: Page) =>
+  page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth));
+
+/** The phone's bar in the look it wears now. */
+const look = (page: Page) => nav(page).locator('[data-bar]');
+/** Five sections side by side, each one a thumb can hit, each name and count inside its own box. `room` is the
+ *  space a name keeps to each side of its section. */
+const fits = async (page: Page, width: number, room = 2) => {
+  // A look opens from a line: measure it once it is open.
+  await expect
+    .poll(() =>
+      nav(page)
+        .locator('.sec-row')
+        .evaluate((row) => row.getBoundingClientRect().height),
+    )
+    .toBe(60);
+  const bar = await pills(page);
+  expect(bar.map((pill) => pill.name)).toEqual(['DISCOVER', 'RECON', 'VAULT', 'BOOST', 'OPS']);
+  for (const [i, pill] of bar.entries()) {
+    expect(pill.width, pill.name + ' is wide enough').toBeGreaterThanOrEqual(44);
+    expect(pill.height, pill.name + ' is tall enough').toBeGreaterThanOrEqual(44);
+    expect(pill.label, pill.name + ' fits').toBeLessThanOrEqual(pill.width - 2 * room);
+    if (i) expect(pill.left - bar[i - 1].right, pill.name + ' stands apart').toBeGreaterThanOrEqual(2);
+  }
+  expect(bar[0].left).toBeGreaterThanOrEqual(0);
+  expect(bar[4].right).toBeLessThanOrEqual(width);
+  const inside = await nav(page)
+    .locator('a, button')
+    .evaluateAll((all) =>
+      all.every((item) => {
+        const outer = item.getBoundingClientRect();
+        return [...item.querySelectorAll('[data-count], [data-name], svg')].every((part) => {
+          const box = part.getBoundingClientRect();
+          return (
+            box.left >= outer.left && box.right <= outer.right && box.top >= outer.top && box.bottom <= outer.bottom
+          );
+        });
+      }),
+    );
+  expect(inside, 'every icon, count and name is inside its section').toBe(true);
+  expect(await pageWidth(page)).toBe(width);
+};
 
 for (const [width, height] of [
   [320, 640],
   [360, 748],
   [412, 915],
 ] as const)
-  test(`a ${width} px phone has five pills at the bottom, each one a thumb can hit`, async ({ page }) => {
+  test(`a ${width} px phone has five sections at the bottom in both looks, each one a thumb can hit`, async ({
+    page,
+  }) => {
     await open(page, width, height);
-    const bar = await pills(page);
-    expect(bar.map((pill) => pill.name)).toEqual(['DISCOVER', 'RECON', 'VAULT', 'BOOST', 'OPS']);
-    for (const [i, pill] of bar.entries()) {
-      expect(pill.width, pill.name + ' is wide enough').toBeGreaterThanOrEqual(44);
-      expect(pill.height, pill.name + ' is tall enough').toBeGreaterThanOrEqual(44);
-      // Two pixels a side is the border and a hair of room: less and the name sits on the pill's edge.
-      expect(pill.label, pill.name + ' fits its pill').toBeLessThanOrEqual(pill.width - 4);
-      if (i) expect(pill.left - bar[i - 1].right, pill.name + ' stands apart').toBeGreaterThanOrEqual(2);
-    }
-    expect(bar[0].left).toBeGreaterThanOrEqual(0);
-    expect(bar[4].right).toBeLessThanOrEqual(width);
+    await expect(look(page)).toHaveAttribute('data-bar', 'scope');
+    await fits(page, width);
     const box = (await nav(page).boundingBox())!;
     expect(box.y + box.height).toBe(height);
     // The top bar holds its controls inside its own padding, the account button included.
@@ -69,29 +105,121 @@ for (const [width, height] of [
       expect(control.x, name).toBeGreaterThanOrEqual(left - 0.5);
       expect(control.x + control.width, name).toBeLessThanOrEqual(right + 0.5);
     }
-    expect(await pageWidth(page)).toBe(width);
+
+    await nav(page).getByRole('button', { name: /VAULT/ }).click();
+    await expect(look(page)).toHaveAttribute('data-bar', 'dossier');
+    await fits(page, width);
+    // The other look is as tall as the first: the bar never moves.
+    expect(await nav(page).boundingBox()).toEqual(box);
   });
 
-test('a long count widens its pill and never leaves it', async ({ page }) => {
+test('each change of section hands the bar to its other look, and the section in view is the one lit', async ({
+  page,
+}) => {
   await open(page, 360, 748);
-  // The test account has small lists. A real one can have hundreds of jobs in a section.
-  const inside = await nav(page)
-    .locator('button', { hasText: 'OPS' })
-    .evaluate((pill) => {
-      const chip = pill.querySelector('span span')!;
-      chip.textContent = '2140';
-      const outer = pill.getBoundingClientRect();
-      const count = chip.getBoundingClientRect();
-      return count.left >= outer.left && count.right <= outer.right && count.top >= outer.top;
-    });
-  expect(inside).toBe(true);
-  const bar = await pills(page);
-  for (const pill of bar) expect(pill.label, pill.name + ' fits its pill').toBeLessThanOrEqual(pill.width - 4);
-  expect(bar[4].right).toBeLessThanOrEqual(360);
-  expect(await pageWidth(page)).toBe(360);
+  const lit = nav(page).locator('[aria-current="page"]');
+  await expect(look(page)).toHaveAttribute('data-bar', 'scope');
+  await expect(lit).toHaveText(/DISCOVER/);
+
+  await nav(page).getByRole('button', { name: /VAULT/ }).click();
+  await expect(look(page)).toHaveAttribute('data-bar', 'dossier');
+  await expect(lit).toHaveText(/VAULT/);
+  await nav(page).getByRole('button', { name: /BOOST/ }).click();
+  await expect(look(page)).toHaveAttribute('data-bar', 'scope');
+  await expect(lit).toHaveText(/BOOST/);
+  // The section already in view is no change.
+  await nav(page).getByRole('button', { name: /BOOST/ }).click();
+  await expect(page.getByRole('heading', { name: 'Close the gaps, get found' })).toHaveCount(0);
+  await expect(look(page)).toHaveAttribute('data-bar', 'scope');
+
+  // A page of its own is a change too, and the turns go on when the dashboard is opened again.
+  await nav(page).getByRole('link', { name: /RECON/ }).click();
+  await expect(page).toHaveURL(/\/recon$/);
+  await page.goBack();
+  await expect(look(page)).toHaveAttribute('data-bar', 'dossier');
 });
 
-test('on a phone a pill opens its section, and MORE holds what has no pill', async ({ page }) => {
+// The five sections are the same five elements in both looks. A bar that is built anew for each look drops the focus
+// of a keyboard and of a screen reader on every change of section.
+test('the section that was opened keeps the focus while the bar changes look', async ({ page }) => {
+  await open(page, 360, 748);
+  const vault = nav(page).getByRole('button', { name: /VAULT/ });
+  await vault.focus();
+  await page.keyboard.press('Enter');
+  await expect(look(page)).toHaveAttribute('data-bar', 'dossier');
+  await expect(nav(page).locator('[aria-current="page"]')).toHaveText(/VAULT/);
+  await expect(vault).toBeFocused();
+});
+
+test('with motion reduced the bar still changes look, and nothing in it moves', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page, 360, 748);
+  const moving = () =>
+    look(page).evaluate((bar) =>
+      [bar, ...bar.querySelectorAll('*')].flatMap((part) =>
+        [part, '::before', '::after'].map((at) =>
+          typeof at === 'string' ? getComputedStyle(part, at).animationName : getComputedStyle(part).animationName,
+        ),
+      ),
+    );
+  expect(new Set(await moving())).toEqual(new Set(['none']));
+  await nav(page).getByRole('button', { name: /OPS/ }).click();
+  await expect(look(page)).toHaveAttribute('data-bar', 'dossier');
+  await expect(look(page)).toHaveCSS('opacity', '1');
+  expect(new Set(await moving())).toEqual(new Set(['none']));
+});
+
+test('four-digit counts on the narrowest phone still fit, in both looks', async ({ page }) => {
+  await open(page, 320, 640);
+  // The test account has small lists. A real one can have thousands of jobs in a section.
+  const grow = () =>
+    nav(page)
+      .locator('[data-count]')
+      .evaluateAll((counts) => counts.forEach((count) => (count.textContent = '2140')));
+  // Here a name may reach the edge of its own section. It still never leaves it, and the sections stand apart.
+  await grow();
+  await fits(page, 320, 0);
+  await nav(page).getByRole('button', { name: /OPS/ }).click();
+  await expect(look(page)).toHaveAttribute('data-bar', 'dossier');
+  await grow();
+  await fits(page, 320, 0);
+});
+
+// A phone sizes its layout viewport to the page. A page wider than the screen, even for the length of one animation,
+// takes everything fixed to the bottom of the screen down with it.
+test.describe('on a phone, in a look whose cards tilt or swell as they come', () => {
+  test.use({ viewport: { width: 360, height: 748 }, isMobile: true, hasTouch: true });
+
+  for (const id of ['sticker', 'moodboard', 'cottage', 'manga'])
+    test(`${id}: a change of section never widens the page or moves the bar`, async ({ page }) => {
+      await page.addInitScript((look) => localStorage.setItem('radar:look', look), id);
+      await page.goto('/dashboard');
+      await expect(page.getByText(ready).first()).toBeVisible();
+      await expect(page.locator('html')).toHaveAttribute('data-look', id);
+      // The widest the page gets and the lowest the bar's bottom edge gets, on every frame.
+      await page.evaluate(() => {
+        const bar = [...document.querySelectorAll('nav[data-tour="tabs"]')].find(
+          (nav) => getComputedStyle(nav).position === 'fixed',
+        )!;
+        const seen = ((window as unknown as { seen: number[] }).seen = [0, 0]);
+        const watch = () => {
+          seen[0] = Math.max(seen[0], document.documentElement.scrollWidth);
+          seen[1] = Math.max(seen[1], Math.round(bar.getBoundingClientRect().bottom));
+          requestAnimationFrame(watch);
+        };
+        watch();
+      });
+      for (const name of [/VAULT/, /DISCOVER/, /VAULT/]) {
+        await nav(page).getByRole('button', { name }).click();
+        await expect(nav(page).locator('[aria-current="page"]')).toHaveText(name);
+        // Long enough for the loader to go and the cards of the new section to have come in.
+        await page.waitForTimeout(1600);
+      }
+      expect(await page.evaluate(() => (window as unknown as { seen: number[] }).seen)).toEqual([360, 748]);
+    });
+});
+
+test('on a phone the bar opens a section, and MORE holds what the bar has no room for', async ({ page }) => {
   await open(page, 360, 748);
   await nav(page).getByRole('button', { name: /OPS/ }).click();
   await expect(nav(page).locator('[aria-current="page"]')).toHaveText(/OPS/);
@@ -109,14 +237,14 @@ test('on a phone a pill opens its section, and MORE holds what has no pill', asy
   await sheet.getByRole('button', { name: /LEVEL UP/ }).click();
   await expect(sheet).toBeHidden();
   await expect(page.getByRole('heading', { name: 'Close the gaps, get found' })).toBeVisible();
-  // LEVEL UP has no pill while RECON holds one, so no pill is filled.
+  // LEVEL UP has no place in the bar while RECON holds one, so nothing in the bar is lit.
   await expect(nav(page).locator('[aria-current="page"]')).toHaveCount(0);
 });
 
 test.describe('an account with Recon off', () => {
   test.use({ api: { ...world, '/api/dashboard': { ...(world['/api/dashboard'] as object), recon: null } } });
 
-  test('gets LEVEL UP as the fifth pill', async ({ page }) => {
+  test('gets LEVEL UP as the fifth section of the bar', async ({ page }) => {
     await open(page, 360, 748);
     expect((await pills(page)).map((pill) => pill.name)).toEqual(['DISCOVER', 'VAULT', 'BOOST', 'OPS', 'LEVEL UP']);
     await page.getByRole('button', { name: 'More' }).click();

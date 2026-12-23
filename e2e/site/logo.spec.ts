@@ -52,7 +52,9 @@ for (const width of [360, 1366])
     expect(dial!.y).toBeGreaterThanOrEqual(header!.y);
     const next = page.locator('header > div').first().locator('> :not(:first-child)').locator('visible=true').first();
     expect((await next.boundingBox())!.x).toBeGreaterThanOrEqual(word!.x + word!.width);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+    expect(
+      await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - innerWidth),
+    ).toBe(0);
     await info.attach(`header-${width}`, { body: await page.locator('header').screenshot(), contentType: 'image/png' });
   });
 

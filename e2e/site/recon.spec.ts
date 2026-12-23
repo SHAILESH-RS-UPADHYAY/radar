@@ -117,7 +117,9 @@ for (const [look, width] of [
     const told = page.getByRole('status').filter({ hasText: 'Ready to apply: AI Engineer at Alder Labs.' }).last();
     await expect(told).toBeVisible({ timeout: 8000 });
     await expect(chosen(page).first()).toContainText(/Ready to apply/i);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+    expect(
+      await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - innerWidth),
+    ).toBe(0);
     await page.waitForTimeout(400);
     await shot('ready');
     // From the toast, or on a phone, where the open job lies over it, from the card.

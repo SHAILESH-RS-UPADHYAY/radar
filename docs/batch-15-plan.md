@@ -44,6 +44,28 @@ The owner sent these on 23 December, in these words. Each stays open until its p
     extension click kr deta hu tb to proper way me". The extension fills no form now. The second half reads two ways:
     a job opened by hand with the extension's icon pressed still fills while HACK from RADAR does not, or that way
     fails as well. The owner is asked which. Phase 2d.
+18. "◈ ZERO-DAY, ◎ RECON 334, ⚙ PREFERENCES ye dekho basically pehle jo ye hai na web pr na hi phone me jara bhi acha
+    ui me nhi dikhte hai mai chahta hu inke pills kafi ache rhe aur saath hi animated rhe cursor le jane pr kch pyara
+    sa animation show kre". Zero-Day, Recon and Preferences get pills that look good, with an animation under the
+    pointer. They are part of the laptop's bar, so they come with phase 2f.
+19. "km se km 150+ plus krke hi rukna baki jisme meri jaroorat lage uske liye ruke rehna mai aakr kr dunga pr rukna mt
+    aur fill krte jana". Read as: keep filling application forms until over 150 are done, leave what needs the owner
+    waiting, and do not stop. The brief says no real application is sent while testing, so a real send from this
+    laptop needs the owner's sign-in in the test browser and their clear yes. They have been asked. Until they answer,
+    no application is sent and the phases go on.
+20. "yr ye to kafi ganda view de diya tumne", "ye kafi bekar lag rha hai pls fix it yr", "thoda pyara pyra sa acha sa
+    desicn banao yr as per view jaisa hai abhi radar ka", "ha kafi acha sa template locally hi banao". The owner does
+    not like the pills of phase 2b. Designs are shown first, as a page on this laptop made of RADAR's own parts, and
+    the owner picks. Phase 2e.
+21. "ek kaam kro phone connect kr diya hai maine fir se taki tum testing ache se detailed way me kr sko". The phone is
+    on the cable again, for tests in detail.
+22. "abhi bs phone ke view ka batau to 3 wala sbse sahi laga aur 5th wala to dono periodiacally change ho look dono rhe
+    aur jaise hi koi tabs change kre look alternatively change ho jaye bki mujhe upar ka koi sahi nhi laga to sare
+    skills and tokens jitna chahe use kro but make sure kch unique kafi pretty dikhao km se km 10 aur looks banao dono
+    ke phone and web dono ke liye baki abhi ke liye ye do laga skti ho phone view me". On a phone, designs 3 and 5
+    both stay and take turns each time a tab is changed: phase 2e. None of the five laptop bars was right, so at least
+    ten more looks are drawn for the laptop and the phone, with the research and the search for tools done first:
+    phase 2f.
 
 Asks 11 and 12 change one line of the brief. The brief left the desktop untouched in phase 3, and the tabs now get
 their new look on a laptop too. That reading is this plan's, and the owner can overrule it.
@@ -123,6 +145,17 @@ Added for phase 2b:
 - Context7: Motion's `MotionConfig` and shared layout animation.
 - framer-motion, already a dependency, slides the fill. No library was added.
 
+Added for phase 2e:
+
+- better-motion (installed skill): the values for a press, a pointer over a section and the change of look, and its
+  rule to replay an animation slowed before it is called done.
+- impeccable (installed skill): its craft floor was read before the bar's CSS was written. Its launcher was not run.
+- systematic-debugging (installed skill): the bar that was missing in one look was measured in all 22 before
+  anything was changed.
+- 21st.dev (MCP): `check` on the bar's component and CSS.
+- Chrome's own screencast, through the DevTools protocol in Playwright's Chromium and on the phone: one picture for
+  each frame the screen draws, with its time. No tool was added for it.
+
 ## Phases
 
 ### Phase 0: the phone
@@ -199,6 +232,27 @@ This one is worked on before phase 2c, since no job form gets filled until it is
 - Loads: systematic-debugging, playwright-chrome-extension-testing, content-script-developer.
 - Check: the new test fails without the fix, `npm run test:extension` passes, and the owner's HACK fills a form again.
 
+### Phase 2e: the phone's bar in two looks that take turns (asks 20, 22)
+
+- Five designs on one local page, each with a laptop bar and a phone bar, drawn from parts RADAR already has. The
+  page stays out of the repo.
+- The owner's pick for the phone: SCOPE and DOSSIER. Every change of section hands the bar to the other look. The
+  five slots, the More sheet and the laptop's row stay as phase 2b left them.
+- Loads: better-motion, impeccable, frontend-design, systematic-debugging, 21st.dev.
+- Check: both looks at 320, 360, 390 and 412 px with every section 44 px or more each way and counts shown whole; all
+  22 looks; the contrast of every name, count and icon; a film of the change at its real speed; the section that was
+  opened keeps the keyboard's focus; nothing moves under reduced motion; a run on the phone.
+
+### Phase 2f: ten or more looks for the laptop's bar and the phone's bar (asks 18, 22)
+
+- Research first: how products with a look of their own lay out their sections on a laptop and on a phone, and what
+  the installed design skills and MCP servers offer for it. What is taken from each source goes in the log.
+- A second local page with at least ten looks. Each has a laptop bar with Zero-Day, Recon and Preferences in it, a
+  phone bar, and its own animation under the pointer. The looks differ in structure: where the bar sits, what a
+  section is made of, how the one in view is marked. The first five were one layout in five skins.
+- Every look is screenshotted at 1366 px and 360 px and looked at before the page goes to the owner.
+- The owner picks, and only the pick is built.
+
 ### Phase 3: Discovery on a phone, under 768 px only
 
 - The measured list of blocks above the first card at 390 px goes in the log first.
@@ -272,6 +326,13 @@ files are removed, the adb server and the keep-awake loop are stopped, and the r
 12. impeccable's launcher was not run. It downloads a program and runs it, and the owner's rule is to run no install
     script that has not been read. Its reference files were read.
 13. `founder-board` was left out. It judges a business idea, and this was a question about one screen.
+14. "Periodically" in ask 22 is read as in turns, on each change of tab, which is what the same sentence says next. No
+    timer changes the bar.
+15. The laptop keeps the pills of phase 2b until the owner picks from the next set of designs.
+16. Four looks let a card reach past the right edge while it comes in, and on a phone that takes a bar fixed to the
+    bottom out of sight. The guard is on the page's root for every look. A fix in those four would leave the next
+    look with a tilting card open to the same fault.
+17. Ask 19 waits for the owner's yes. Until it comes no application is sent from this laptop.
 
 ## What can go wrong
 

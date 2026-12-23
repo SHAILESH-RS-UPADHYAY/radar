@@ -61,7 +61,9 @@ for (const width of [360, 1366])
     const calls = await mockKeys(page, []);
     await profile(page, 8);
     await expect(title(page, 'AI keys')).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+    expect(
+      await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - innerWidth),
+    ).toBe(0);
     await page.waitForTimeout(500);
     // A new step starts at its top, whatever the step before it was scrolled to.
     expect(

@@ -131,7 +131,9 @@ test('on a phone everything fits and can be pressed', async ({ page }, info) => 
   await page.setViewportSize({ width: 360, height: 780 });
   const { panel } = await open(page, three());
   await expect(panel.getByRole('form')).toHaveCount(3);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+  expect(
+    await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - innerWidth),
+  ).toBe(0);
   const small = await panel
     .locator('button:visible, select:visible, input:visible, textarea:visible')
     .evaluateAll((all) =>

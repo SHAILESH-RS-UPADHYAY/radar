@@ -2178,6 +2178,22 @@
 [data-look='blueprint'] .nav-pill.nav-pill:hover {
   outline-offset: 2px;
 }
+/* The phone's bar has two looks of its own (globals.css). A look gives it its colours and its type, and none of the
+   dressing it puts on a button: no body, no shadow, no lift under a pointer. */
+[data-look] .sec-item.sec-item.sec-item {
+  border-width: 0;
+  border-radius: 0;
+  background-image: none;
+  box-shadow: none;
+  letter-spacing: 0;
+  scale: none;
+  transform: none;
+  translate: none;
+  transition: none;
+}
+[data-look] .sec-item.sec-item.sec-item:not(:focus-visible) {
+  outline: none;
+}
 /* A scrolled top bar is solid in a look, so the dark scope never shows through it. */
 [data-look] nav[class*='bg-black/80'],
 [data-mode='light']:not([data-look]) nav[class*='bg-black/80'] {

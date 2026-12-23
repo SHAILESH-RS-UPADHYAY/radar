@@ -2461,3 +2461,218 @@ Gates: `npm run check` passed with 104 test files and 1203 tests, `npm run test:
 - `e2e/site/hack-extension.spec.ts` (new), `e2e/site/hack.spec.ts`, `e2e/site/extension.ts` (the made-up extension
   now keeps what a form's tab is armed with), `e2e/site/base.ts` (the sign-in cookies and the stand-in sign-in as two
   exports, so a second kind of browser can use them).
+
+Commit: `d0588a9`. CI and deploy: run 51374497591, success; `/api/health` answered version `d0588a9` at 16:01 UTC on 23
+December. The owner has not said yet whether ↯ HACK fills a form again.
+
+## Phase 2e · the phone's bar in two looks that take turns
+
+The owner saw the pills of phase 2b on the live site on 23 December and did not like them: "ye to kafi ganda view de
+diya tumne", and of the header, "ye kafi bekar lag rha hai pls fix it yr". They asked for a design that is "pyara pyra
+sa" and in keeping with how RADAR looks now, and for a template on this laptop before anything is built.
+
+### Five designs, and the owner's pick
+
+Phase 2b had built one design without showing others first. This time five were drawn on one page,
+`design-options/nav-options.html`: COCKPIT KEYS, LOCK-ON, SCOPE, CIRCUIT and DOSSIER. Each has a laptop bar and a phone
+bar that answer to a pointer and a click, and each is made of parts RADAR already has: the keys and the circuit pads of
+the footer, the brackets of a panel, the dial with its beam, a cut corner. The page and its five pictures stay out of
+the repo.
+
+The owner's answer: "abhi bs phone ke view ka batau to 3 wala sbse sahi laga aur 5th wala to dono periodiacally change
+ho look dono rhe aur jaise hi koi tabs change kre look alternatively change ho jaye bki mujhe upar ka koi sahi nhi
+laga". On a phone design 3, SCOPE, is the best, and design 5, DOSSIER, stays as well. The bar goes from one to the other
+each time a tab is changed. None of the five laptop bars was right. They asked for at least ten more looks for the
+laptop and the phone, and allowed these two on the phone meanwhile.
+
+So this phase changes the phone's bar and leaves the laptop with the pills of phase 2b until the next set is judged.
+"Periodically" is read as in turns, on each change of tab, which is what the same sentence says next.
+
+### What changed
+
+- The bar at the bottom of a phone has two looks. In SCOPE a section is a round scope with its count beside it and its
+  name under it, and the section in view is the scope that is lit. In DOSSIER a section is the tab of a folder with one
+  corner cut, and the section in view is the tab that is drawn out up to the bar's top line.
+- Every change of section hands the bar to its other look. A tap on RECON counts, though Recon is a page of its own: the
+  bar is in its other look when the dashboard is opened again. A tap on the section already in view changes nothing. A
+  page that is loaded afresh starts in SCOPE.
+- The change is drawn like a display that switches mode: a line of light crosses the bar and the new look opens along
+  it in 0.2 s, from the middle for the scopes and from the top for the tabs. Then the lit scope sends out one ring, or
+  the open tab comes up 6 px and its name is written from left to right.
+- Under a pointer a scope gets a turning beam and a gold blip, and a tab comes up 3 px. A pressed section shrinks to
+  0.96 of its size.
+- With reduced motion the look changes at once and nothing moves.
+- The five sections are the same five elements in both looks. One attribute on the bar names the look and CSS draws the
+  rest. So the section that was opened keeps the keyboard's focus, and a screen reader hears a section as its name and
+  then its count, "VAULT, 4".
+- The bar is 61 px high with its top line in both looks, and nothing above it moves when the look changes. The five
+  slots, the More button and its sheet, and the row of pills from 768 px up are as phase 2b left them.
+- Each of RADAR's 22 looks gives the bar its colours and its type through the tokens. What a look puts on every button
+  (a body, a border, a shadow, a lift under the pointer) is kept off the bar's sections, which have shapes of their own.
+
+![](screenshots/batch15/24-bar-two-looks.png)
+
+![](screenshots/batch15/25-bar-widths.png)
+
+### The numbers
+
+| Screen | SCOPE, the five sections | DOSSIER, the five sections |
+| ------ | ------------------------ | -------------------------- |
+| 320 px | 72, 58, 58, 58, 58 px    | 76, 57, 57, 57, 57 px      |
+| 360 px | 66 px each               | 84, 62, 62, 62, 60 px      |
+| 390 px | 72 px each               | 90, 68, 68, 68, 66 px      |
+| 412 px | 77 px each               | 94, 73, 73, 73, 71 px      |
+
+Every section is 60 px high at every width, and the page is as wide as the screen. The names are set at 12 px and
+measure 57.6, 36, 36, 36 and 21.6 px. From 340 px up SCOPE stands its scopes at even steps. Under that DISCOVER takes
+the room its name needs and a scope is 26 px across, where it is 30 px on a wider phone. In DOSSIER a tab is as wide as
+its name and count need, plus an equal share of what is left.
+
+A count of 2140 was written into every section at 320 px, in both looks. Each count, name and icon stays inside its
+section, and the sections stay 2 px or more apart.
+
+The colour of every name, count and icon was measured against what it sits on, in both looks of the bar and all 22 looks
+of RADAR. Text needs 4.5:1 and an icon 3:1, and every pair is at or over its mark. The lowest for text is 4.7:1, the
+count of the open tab on that tab's foot in Neon City. The lowest for an icon is 4.2:1, the icon of a scope on the
+scope's centre in Neon City.
+
+All 22 looks, SCOPE and then DOSSIER:
+
+![](screenshots/batch15/26-bar-looks-scope.png)
+
+![](screenshots/batch15/27-bar-looks-dossier.png)
+
+### How the change was built, and what the films showed
+
+The first build used framer-motion, which RADAR ships: the old look left and then the new one came in. To judge it, the
+screen was filmed at its real speed, one picture for each frame the browser drew, with the time it was drawn. The film
+showed the bar standing empty for about 70 ms between the two looks. The row was also built anew on each change, so the
+button that had just been pressed lost the keyboard's focus.
+
+A film made before that one had slowed the page's animations through DevTools. It showed the bar empty for most of a
+second, and it was wrong. framer-motion gives each animation a start time from the page's clock, and on a slowed
+timeline that time lies far ahead, so the new look sits on its first frame. Every film in this entry is at real speed.
+
+The bar was written again with no library in it. The sections stay in place, an attribute names the look, and the
+opening is a CSS animation of `transform` and `opacity`, which the browser runs off the page's main thread. Each look
+has its keyframes under a name of its own, because a new name is what starts an animation again on an element that
+stays. To check that the opening does not wait for the page, the main thread was held busy for 250 ms two frames after a
+tap, and the opening went on through it.
+
+One fault was left: the next section is drawn while the bar opens, and on the laptop the first frame of the opening
+stayed on the screen for up to 108 ms while that happened. That frame was a line and nothing else, so the bar looked
+empty for that long. The opening now starts half open, at an opacity of 0.45, and the new look is on the screen from its
+first frame.
+
+On the laptop, at 360 by 748 in Playwright's Chromium, the first frame of DOSSIER came 112 ms after the tap, the row was
+open at 129 ms and the name was written at 304 ms. The first frame of SCOPE came at 56 ms, the row was open at 123 ms
+and the ring could no longer be seen at about 380 ms. The time before the first frame is the page drawing the section
+that was asked for.
+
+![](screenshots/batch15/28-bar-change.png)
+
+### Four looks that took the bar off the screen
+
+In the first pictures of all 22 looks the bar was missing in Sticker. Every look was then measured at 360 px before
+anything was changed. After a change of section the page was wider than the screen in four of them:
+
+| Look      | Widest the page got | Bar's top edge (its place is 687 px) |
+| --------- | ------------------- | ------------------------------------ |
+| Sticker   | 447 px              | 866 px                               |
+| Cottage   | 380 px              | 729 px                               |
+| Manga     | 376 px              | 719 px                               |
+| Moodboard | 373 px              | 715 px                               |
+
+In those four the cards tilt or swell as they come in, and for the length of that animation they reach past the right
+edge. A phone sizes its layout viewport to the page. A page that is wider than the screen gets a viewport that is taller
+as well, and everything fixed to the bottom of the screen goes down with it. In Sticker the whole bar was under the
+screen's bottom edge at 748 px. The other 18 looks stayed at 360 px. The cards' animations are older than the bar, and
+the bar of phase 2b was fixed to the same edge. Whether it went down the same way was not measured.
+
+`body { overflow-x: hidden }` was already in the stylesheet and does not stop this: the value goes to the viewport, and
+the body itself clips nothing. `overflow-x: clip` on `html` alone holds the bar and breaks the top bar, because the
+body's own `hidden` then makes the body the scroller and a sticky header no longer sticks. After a scroll it was 338 px
+above the screen. With `clip` on both, the bar holds and the header sticks. The guard is on the page's root, so it
+covers every look and every page.
+
+With the page clipped there, `document.documentElement.scrollWidth` no longer shows a box that sticks out sideways.
+`document.body.scrollWidth` still does. The five page tests that look for sideways overflow now ask both.
+
+The same pictures showed that what every look puts on a `button` had landed on the bar's sections: pillows, rings, a
+lean under the pointer. One rule in `looks.css` takes it off them again.
+
+### On the owner's phone
+
+The build ran on the laptop with the invented data, and the phone's Chrome opened it over USB at the size of the
+installed app, 360 by 748 at a pixel ratio of 3.
+
+- The bar sits at 687 to 748 px in both looks, and the page is 360 px wide.
+- A finger on VAULT, OPS, BOOST and DISCOVER in turn changed the look each time and lit the section that was touched.
+  The sections measure what the emulated phone measured.
+- In each of the 22 looks three changes of section were watched on every frame. The page never got wider than 360 px and
+  the bar never left 687 to 748 px.
+- With the counts set to 2376, 45, 128, 37 and 214 the last section ends at 354 px of 360 in both looks.
+- RECON opened its page. Back brought the dashboard with the bar in its other look and no opening animation.
+- With reduced motion set through DevTools the look changed and no animation ran.
+- The phone drew the first frame of DOSSIER 45 ms after the tap. The row was open at 129 ms and the name was written at
+  313 ms. The first frame of SCOPE came at 50 ms and the row was open at 134 ms. The longest any frame stayed was 50 ms,
+  and the bar was never empty.
+
+![](screenshots/batch15/29-bar-change-phone.png)
+
+The installed app shows a new build only after a deploy, so the check there follows once this is live.
+
+### Tests
+
+`e2e/site/nav.spec.ts` has 19 tests now. Eleven are new or changed for the bar, and each was seen to fail once:
+
+- Both looks at 320, 360 and 412 px: five sections, each 44 px or more both ways, each name, count and icon inside its
+  section, and the bar in one place in both looks (three tests). The one at 320 px failed while SCOPE kept its even
+  steps there: DISCOVER's name needs 57.6 px and had 56.8.
+- Each change of section changes the look and lights the section in view, a tap on that section changes nothing, and
+  RECON counts as a change. With a change of section not counted as a turn the bar stayed in SCOPE and the test read
+  `Expected: "dossier", Received: "scope"`. Six more tests that wait for DOSSIER failed the same way. With a tap on
+  RECON not counted, the bar came back from Recon in SCOPE.
+- The section that was opened keeps the focus. On the first build the test read "Expected: focused, Received: inactive".
+- With reduced motion the look changes and no animation has a name anywhere in the bar. With the opening's rules moved
+  out of the reduced-motion gate the test found four animation names where none is right.
+- Counts of four digits at 320 px in both looks. Without the rule for phones under 340 px the last section ended at 336
+  px on a 320 px screen.
+- Sticker, Moodboard, Cottage and Manga on a 360 by 748 phone: the widest the page gets and the lowest the bar gets over
+  three changes of section (four tests). Without the guard they read 447 and 927 px, 373 and 776, 380 and 790, 376 and
+  780, where 360 and 748 are right.
+
+21st.dev's check on the bar's component and CSS found no error and no warning. Its nine notes are the glow written with
+RADAR's own `--glow` token. It ran before the opening's first frame was changed.
+
+Gates: `npm run check` passed with 104 test files and 1203 tests, `npm run test:site` with 89 page tests, and `npm run
+test:extension` with 35.
+
+### Decisions taken without asking
+
+1. No timer changes the look, though the owner's word was "periodically".
+2. A page that is loaded afresh starts in SCOPE, the look the owner called the best. The server and the browser have to
+   draw the same first look, so the turn is kept only while the app stays open.
+3. A tap on RECON counts as a change, though it leaves the dashboard.
+4. The new look opens over the old one, and the old one has no exit of its own. An exit would add its time before the
+   section that was asked for shows as lit.
+5. The bar no longer uses framer-motion. The More sheet and the laptop's row still do.
+6. The guard against sideways overflow is on the page's root. A fix in the four looks would leave the next look with a
+   tilting card open to the same fault.
+7. Under 340 px SCOPE gives up its even steps, so that DISCOVER's name fits.
+8. The laptop keeps the pills of phase 2b until the owner picks from the next set.
+
+### Not done here
+
+- The laptop's bar, with Zero-Day, Recon and Preferences as pills that answer to a pointer. The owner liked none of the
+  five, so at least ten more looks are drawn for the laptop and the phone, and the owner picks (phase 2f).
+- Back does not close the More sheet yet. Phase 3 adds it to every sheet together.
+- The tour's first stop still says "Your four rooms".
+- The count of section opens that the council asked for.
+
+### Files
+
+- `src/components/dashboard/SectionNav.tsx`: a section of the bar, and whose turn it is.
+- `src/app/globals.css`: the bar's two looks, the change between them, and the guard on the page's root.
+- `src/app/looks.css`: a look's dressing for buttons kept off the bar's sections.
+- `e2e/site/nav.spec.ts`, and one line each in `keys`, `logo`, `onboarding`, `questions` and `recon`.
