@@ -62,4 +62,42 @@ describe('postingFlags', () => {
       'buzzword hiring (“rockstar”, “ninja”)',
     ]);
   });
+
+  it('flags a bond, a marks cut-off, immediate joiners only and a recruiter posting for a client', () => {
+    const bond = ['service bond: leaving early costs money'];
+    expect(flags('Engineer', 'Selected candidates sign a 2 year service bond.')).toEqual(bond);
+    expect(flags('Engineer', 'Training bond of 18 months applies.')).toEqual(bond);
+    expect(flags('Engineer', 'You will be signing a bond for two years.')).toEqual(bond);
+    expect(flags('Engineer', 'There is no service bond.')).toEqual([]);
+    expect(flags('Engineer', 'Price corporate bonds and build bond analytics. Bond with a small team.')).toEqual([]);
+
+    const marks = ['marks cut-off (CGPA or percentage)'];
+    expect(flags('Engineer', 'Minimum 7.5 CGPA in B.Tech.')).toEqual(marks);
+    expect(flags('Engineer', 'B.E. with a CGPA of 8 and above.')).toEqual(marks);
+    expect(flags('Engineer', 'GPA 3.5 or higher preferred.')).toEqual(marks);
+    expect(flags('Engineer', '60% throughout 10th, 12th and graduation.')).toEqual(marks);
+    expect(flags('Engineer', 'At least 65% aggregate in your degree.')).toEqual(marks);
+    expect(flags('Engineer', 'Keep 99% uptime throughout the year. 50% remote; graduation in CS helps.')).toEqual([]);
+    expect(flags('Engineer', 'We grew 40% last year. Tell us your GPA if you like.')).toEqual([]);
+
+    const now = ['immediate joiners only'];
+    // Richpanel's intern posting, 2026-12-23.
+    expect(flags('Engineer', 'Joining: Immediate joiners only.')).toEqual(now);
+    expect(flags('Engineer', 'Only immediate joiners will be considered.')).toEqual(now);
+    expect(flags('Engineer', 'Available to join immediately or within a short notice period.')).toEqual([]);
+
+    const client = ['posted by a recruiter for a client'];
+    // The opening lines of GSSTech Group's and The Greater Change's postings, 2026-12-23.
+    expect(
+      flags('Engineer', 'About the Role\nOur client is one of the largest banking groups in the Middle East.'),
+    ).toEqual(client);
+    expect(flags('Designer', 'About the Client: Our client, a Dubai-headquartered developer, is hiring.')).toEqual(
+      client,
+    );
+    // Each of these is from a real posting of the same day, and none is a recruiter's.
+    expect(flags('Engineer', 'We deliver the right outcomes for our clients.')).toEqual([]);
+    expect(flags('Engineer', 'Lead the testing of our client-facing applications.')).toEqual([]);
+    expect(flags('Analyst', "You will be based full-time in our client's office in Hyderabad.")).toEqual([]);
+    expect(flags('Engineer', 'A net worth of $45.7 billion among our client companies.')).toEqual([]);
+  });
 });

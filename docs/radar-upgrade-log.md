@@ -1454,10 +1454,68 @@ Tests: `city-companies.test.ts` (1: NCR is Delhi, the NCR of the Philippines is 
 `matcher.test.ts` (the place note for five spellings typed in Preferences), `utils.test.ts` (1: the gap closes and
 other locations stay as they are).
 
+Commit: `681d129`. CI and deploy: run 51196137045, success; `/api/health` answered with version `681d129`.
+
+## Phase 6 · open questions, and four more posting flags
+
+What the listed projects do that RADAR did not, and what was done with it:
+
+- offeros keeps a bank of the questions forms ask. RADAR kept the answers you gave, but not the questions it could
+  not answer. Built here as open questions.
+- career-ops has a mode for Indian postings that flags a bond, a batch year and a marks cut-off. Built here as four
+  flags; the batch year is left out (below).
+- JobNavigator sends alerts to a phone through Telegram. Left for the owner: Telegram needs a bot token, and ntfy,
+  which needs none, posts to a topic that anyone who knows its name can read.
+- Present of AI lists AI jobs in a feed, and its terms forbid automated copying at scale. Left for the owner to ask
+  its operator.
+- Level (jobsbylevel.com) closes `/api/` and `/feeds/` to readers it does not name, and its listings come from
+  Greenhouse, Ashby and Lever boards, which RADAR reads itself. Not added.
+- career-ops reads Instahyre, and JobSpy reads LinkedIn and Indeed. Both are against those sites' terms. Not added.
+
+A form question RADAR cannot answer waits under NEEDS YOU in the extension's panel, on that form only. Left empty
+there, it was gone with the tab and came back on the next form. RADAR keeps those questions now and Preferences lists
+them, so one answer covers every later form.
+
+- `/api/apply/prepare` keeps every question a form left to you, one row per question and job (`keepOpenQuestions` in
+  `src/lib/apply/open-questions.ts`). The instant first fill keeps nothing, because its written answers are still to
+  come. Neither does a read where the AI failed, nor the standard questions RADAR uses when it could not read a form.
+- Kept are questions one answer fits on every form: a box of words, or one choice from a list. Never kept: a
+  consent, a declaration (work authorisation, sponsorship, 18+, self-ID, citizenship), pay, a cover letter, "why this
+  company", a follow-up to another question, a take-home, anything that reads like a secret, and a question whose
+  remembered answer waits for your OK. A list that takes several choices is left out for now.
+- Preferences > OPEN QUESTIONS (CONFIG://16) lists them, the ones asked on most forms first, each with the companies
+  that asked and a box of the right kind: a line, a paragraph, or the form's own choices. SAVE goes through
+  `/api/settings/learn`, the route NEEDS YOU uses, so the answer lands in the Application Kit and the answer bank,
+  and the question leaves the list. DROP takes a question off until another form asks it. A saved row shows SAVED
+  for a moment, then folds away.
+- SAVE names its line by the hash of the choices. The learn route reads 200 choices at most, so a longer list (every
+  country) would otherwise stay on the list after its answer.
+- An answer given under NEEDS YOU on a form takes its question off the list too.
+- Migration 051 adds the table `open_questions`, an index on its job reference (so pruning jobs stays fast) and the
+  function `open_question_list`. Until it runs nothing is kept, the list route answers "not available" and
+  Preferences shows no panel.
+- The privacy page names what is kept, under its newer features.
+
+Not checked: the list on the live site. It starts to fill after migration 051, with the next form RADAR prepares.
+
+The briefing of a job flags four more things in its posting (`postingFlags`): a service bond, a marks cut-off (a CGPA
+or a percentage), "immediate joiners only", and a recruiter's posting for a client ("Our client is …"). On the 389
+Jobs by Workable postings read in phase 1 they gave five flags, all true: one "Immediate joiners only" and four
+postings by staffing firms. Not flagged there: "solutions for our clients", "our client-facing applications", "our
+client's office". A flag for "the 2025 batch" was left out, because "Y Combinator's 2024 batch" reads the same.
+
+Tests: `open-questions.test.ts` (12), `supabase/tests/051_open_questions.sql` (a job counts once, the order and
+wording of the list, a pruned job, row level security), `e2e/site/questions.spec.ts` (4: the list with a saved and a
+dropped question, a save the server refuses, a phone at 360 px, no panel before 051), `posting-guard.test.ts` (1
+more: 21 lines of real and invented wording, flagged or not). `scripts/test-migrations.sh` applied all 51 files, each
+rollback, and each file again.
+
 ## Server steps (batch 14)
 
 - Migration 050, one command, no restart:
   `ssh radar 'cd ~/apps/radar && docker exec -i -e PGPASSWORD="$(grep -m1 ^POSTGRES_PASSWORD= ~/supabase-db/.env | cut -d= -f2-)" supabase-db psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -1 < supabase/migrations/050_source_workablejobs.sql'`
+- Migration 051, the same way (Preferences > OPEN QUESTIONS shows up once it has run):
+  `ssh radar 'cd ~/apps/radar && docker exec -i -e PGPASSWORD="$(grep -m1 ^POSTGRES_PASSWORD= ~/supabase-db/.env | cut -d= -f2-)" supabase-db psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -1 < supabase/migrations/051_open_questions.sql'`
 - Optional: `RADAR_WORKABLE_LOCATIONS` in `.env.production`, countries separated by `|`. Unset means
   `India|United Arab Emirates`.
 - Extension 1.61.0: reload it in chrome://extensions once no form is answering.

@@ -6,7 +6,8 @@ import { serverError, bodyOf } from '@/lib/api';
 import { isHiringNote } from '@/lib/apply/note';
 import { companyPayKey, FOLLOW_UP, isExpectedPay, kitFacts } from '@/lib/apply/answers';
 import { z } from 'zod';
-import { rememberAnswer } from '@/lib/apply/answer-bank';
+import { optionsHash, rememberAnswer } from '@/lib/apply/answer-bank';
+import { forgetOpenQuestion } from '@/lib/apply/open-questions';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,6 +23,12 @@ export async function POST(req: NextRequest) {
     matchId: z.string().max(64).nullish(),
     type: z.enum(['text', 'email', 'tel', 'url', 'textarea', 'select', 'multiselect']).optional().catch(undefined),
     options: z.array(z.string().max(500)).max(200).optional().catch(undefined),
+    // Preferences > Open questions names its line: a list too long for `options` above would not hash to it.
+    hash: z
+      .string()
+      .regex(/^([a-f0-9]{16})?$/)
+      .optional()
+      .catch(undefined),
   });
   const question = typeof body?.question === 'string' ? body.question : '';
   const answer = typeof body?.answer === 'string' ? body.answer.trim() : '';
@@ -71,5 +78,9 @@ export async function POST(req: NextRequest) {
       answer,
       jobId: null,
     }).catch(() => false);
+  // Answered now, so it is no open question any more (Preferences > Open questions, migration 051).
+  await forgetOpenQuestion(supabase, userId, learnKey(question), body?.hash ?? optionsHash(body?.options)).catch(
+    (err: Error) => console.error('[OPEN QUESTIONS] not removed:', err.message),
+  );
   return NextResponse.json({ learned: Object.keys(next.learned || {}).length });
 }

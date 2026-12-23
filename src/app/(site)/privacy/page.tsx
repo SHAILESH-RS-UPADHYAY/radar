@@ -123,6 +123,10 @@ export default function PrivacyPage() {
                 'Answers you type under NEEDS YOU are kept for your account with a vector of the question, so a later form can reuse them. Pay and your own declarations are never kept. Settings > My answers lists them and forgets any one.',
               ],
               [
+                'OPEN QUESTIONS',
+                'A form question RADAR could not answer is kept for your account with the company whose form asked it, so Settings > Open questions can list it and take your answer once. Consents, declarations, pay and questions about one company are never kept. A question leaves the list when you answer or drop it.',
+              ],
+              [
                 'GMAIL DRAFTS',
                 'Only if you press CONNECT DRAFTS: RADAR may write reply drafts in your Gmail and tentative events in your Google Calendar. It never sends mail and never invites anyone.',
               ],

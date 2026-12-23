@@ -29,6 +29,7 @@ import { JsearchSource } from '@/components/settings/JsearchSource';
 import { AiKeys, useAiKeys } from '@/components/settings/AiKeys';
 import { PlanCard } from '@/components/settings/PlanCard';
 import { MyAnswers } from '@/components/settings/MyAnswers';
+import { OpenQuestions } from '@/components/settings/OpenQuestions';
 import { ScanConsole, type ScanDone } from '@/components/dashboard/ScanConsole';
 import { isAnywhere, tidyPlaces } from '@/lib/geo/city-companies';
 
@@ -268,6 +269,8 @@ export default function SettingsPage() {
   // Only a profile that is not there sends you to onboarding; a failed load offers a retry instead.
   const [missing, setMissing] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
+  // Counts the answers saved under OPEN QUESTIONS, so MY ANSWERS below reads its list again.
+  const [answered, setAnswered] = useState(0);
   const [pending, setPending] = useState(0);
   const [failed, setFailed] = useState(false);
   const [changed, setChanged] = useState(false);
@@ -1117,7 +1120,8 @@ export default function SettingsPage() {
               <PlanCard onNotice={setNotice} />
               <JsearchSource onNotice={setNotice} />
               <AiKeys desk={aiKeys} onNotice={setNotice} />
-              <MyAnswers onNotice={setNotice} />
+              <OpenQuestions onNotice={setNotice} onSaved={() => setAnswered((n) => n + 1)} />
+              <MyAnswers key={answered} onNotice={setNotice} />
 
               <Link
                 href="/onboarding"

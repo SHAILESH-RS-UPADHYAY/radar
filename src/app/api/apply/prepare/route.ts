@@ -18,6 +18,7 @@ import { serverError } from '@/lib/api';
 import { guard } from '@/lib/guard';
 import { withAccount } from '@/lib/ai/route';
 import { recallAnswer, usedAnswer } from '@/lib/apply/answer-bank';
+import { keepOpenQuestions } from '@/lib/apply/open-questions';
 import { notNow } from '@/lib/apply/start';
 
 // Drafting plus HUMANIZE's validate → fix rounds on a slow model can take a few minutes.
@@ -210,6 +211,15 @@ async function handlePost(req: NextRequest) {
       void usedAnswer(supabase, hit.id, userId);
     } else Object.assign(f, { suggest: hit.answer, note: 'from memory: confirm it' });
   }
+
+  // What is still yours on this form goes to Preferences > Open questions (migration 051), where one answer fills
+  // every later form. Not from the instant first fill, whose written answers are still to come, nor when the AI
+  // failed, nor for RADAR's own standard questions, which no form asked.
+  if (body.draft !== false && form.source !== 'standard' && !result.aiError)
+    await keepOpenQuestions(supabase, userId, result.fields, {
+      id: job.id,
+      company: job.employer || company.name || '',
+    }).catch((e: Error) => console.error('[OPEN QUESTIONS] not kept:', e.message));
 
   // A fact found in your own pages or resume is kept for the next form. An answer you already taught is never replaced.
   const found = foundFacts(

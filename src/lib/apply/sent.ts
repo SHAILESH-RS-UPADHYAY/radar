@@ -7,7 +7,7 @@ export interface SentAnswer {
 export const MAX_SENT = 80;
 
 // Never kept, whatever the extension sends: anything that reads like a secret or a government ID.
-const SECRET =
+export const SECRET =
   /password|passcode|otp|one[- ]time|captcha|cvv|card number|aadhaa?r|\bpan\b|ssn|social security|passport/i;
 
 /** The extension's snapshot made safe to keep: trimmed, capped, secrets and blanks dropped. Pure. */

@@ -99,6 +99,22 @@ const RED_FLAGS: [RegExp, string][] = [
   ],
   [/\b(?:rock\s?star|ninja)s?\b/gi, 'buzzword hiring (“rockstar”, “ninja”)'],
   [/\bwear (?:many|multiple|lots of) hats\b/gi, '“wear many hats”: expect a broad, shifting scope'],
+  // Lines of Indian job boards and of recruiters' postings. On 389 real postings (Jobs by Workable, India and the
+  // UAE, 2026-12-23) these gave five flags, all true: one "Immediate joiners only" and four "Our client is …".
+  [
+    /\b(?:service|training|employment|joining)[- ]bond\b|\bbond\s+(?:period|agreement)\b|\bsign(?:ing)?\s+an?\s+(?:\w+\s+)?bond\b/gi,
+    'service bond: leaving early costs money',
+  ],
+  [
+    /\b(?:minimum|min\.?|at\s+least|above)\s+(?:of\s+)?\d(?:\.\d+)?\s*c?gpa\b|\bc?gpa\s*(?:of|:|>=?|above|at\s+least)?\s*\d(?:\.\d+)?\s*(?:\+|(?:and|or)\s+above|or\s+higher)|\b\d{2}\s?%\s+(?:aggregate|marks)\b|\b\d{2}\s?%[^.\n]{0,40}\b(?:10th|12th|ssc|hsc|academics?)\b/gi,
+    'marks cut-off (CGPA or percentage)',
+  ],
+  [/\bimmediate\s+joiners?\s+(?:only|preferred)\b|\bonly\s+immediate\s+joiners?\b/gi, 'immediate joiners only'],
+  // "Our client is a Dubai-headquartered developer" opens a recruiter's posting. Not "solutions for our clients".
+  [
+    /(?<=^|[.\n•:]\s*)our\s+client(?:,|\s+(?:is|are|has|seeks|requires|needs)\b)/gim,
+    'posted by a recruiter for a client',
+  ],
 ];
 // "We never charge a registration fee" is the opposite of a red flag. Dutch and German JDs say it too ("Geen ninjas").
 const NEGATED =
