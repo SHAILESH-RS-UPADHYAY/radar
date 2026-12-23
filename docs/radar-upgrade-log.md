@@ -1574,3 +1574,43 @@ Ten findings, all fixed.
 - Optional: `RADAR_WORKABLE_LOCATIONS` in `.env.production`, countries separated by `|`. Unset means
   `India|United Arab Emirates`.
 - Extension 1.61.0: reload it in chrome://extensions once no form is answering.
+
+# Batch 15 · cleaner text and layout, phone Discovery, the real phone · 2026-12-23
+
+What the owner asked for, in order:
+
+1. Cleaner text and layout across RADAR that is easier to read, with the same look.
+2. On a phone, Discovery shows the first job card on the first screen.
+3. Everything tested live on the real Android phone over USB, in the installed RADAR app.
+
+The plan is in `docs/batch-15-plan.md`, with the counts taken before the start, the research, the tools that were
+checked and the phases with their checks.
+
+## Phase 0 · the phone
+
+- adb: `Google.PlatformTools` 37.0.4 through winget, with no admin prompt. The phone showed `unauthorized` until USB
+  debugging was allowed on its screen.
+- The phone is a realme RMX3360 with Android 13, 1080 x 2400 at 3x, and Chrome 159. RADAR is installed on it as an app
+  (a WebAPK). Inside the app the page is 360 x 748 CSS px, `display-mode: standalone` is true, and all four safe-area
+  insets are 0.
+- The link is `adb forward tcp:9322 localabstract:chrome_devtools_remote`. The installed app runs inside Chrome, so
+  its page answers on that socket. A short script, kept out of git, attaches to RADAR's page and to no other tab, and
+  runs measurements in it. Screenshots come from `adb exec-out screencap -p`.
+- First measurement from the app: the first job card starts 1781 px down on a 748 px screen, and its main button is
+  488 px under the card's top. The blocks above it are listed in the plan.
+- mobile-mcp 1.0.23 (11.5k stars, Apache-2.0, last commit 21 Dec 2026). Its source was read first. On Android it runs
+  adb. By default it sends usage events to PostHog and drives the phone through a prebuilt program. Both are switched
+  off (`MOBILEMCP_DISABLE_TELEMETRY=1`, `MOBILEMCP_LEGACY_ROBOT=1`) and the version is pinned. Started once by hand,
+  it listed the phone and returned a screenshot. It is registered for this project, so the next session has its tools.
+  This batch uses adb and the socket itself, because a session loads its MCP servers when it starts.
+- Cloned to `C:\Users\DELL\Favorites\github_skills\mobile-mcp`, with a line in the new `README.md` there.
+  `ibelick/ui-skills` was cloned, read and removed: the repo holds the code of a website, and the skill text is not in
+  it.
+- The phone refused the stay-awake setting (`WRITE_SECURE_SETTINGS`). A lone Ctrl key press every 200 seconds keeps
+  its screen on while the batch runs.
+- Screenshot: `docs/screenshots/batch15/00-phone-first-page.png`, the home page in the phone's Chrome. The account
+  photo is covered and the status bar is cut off, because this repo is public. The picture also shows a fault: at
+  360 px the hero column ends 16 px past the right edge, and the page hides what sticks out.
+- No app code changed, so no test ran here. CI runs the full set on the push.
+
+![The home page on the phone](screenshots/batch15/00-phone-first-page.png)
