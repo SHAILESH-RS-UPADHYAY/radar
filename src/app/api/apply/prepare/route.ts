@@ -203,7 +203,8 @@ async function handlePost(req: NextRequest) {
 
   // NEEDS YOU, from memory (answer_memory flag): an empty field you answered before on another form, by meaning.
   // 0.90 and up fills it; 0.78 to 0.90 is offered for a one-tap confirm and the field stays yours.
-  for (const f of result.fields.filter((x) => x.by === 'you' && !x.value && x.type !== 'file').slice(0, 15)) {
+  const yours = result.fields.filter((x) => x.by === 'you' && !x.value && x.type !== 'file');
+  for (const f of yours.slice(0, 15)) {
     const hit = await recallAnswer(supabase, userId, f);
     if (!hit) continue;
     if (hit.mode === 'fill') {
@@ -214,12 +215,16 @@ async function handlePost(req: NextRequest) {
 
   // What is still yours on this form goes to Preferences > Open questions (migration 051), where one answer fills
   // every later form. Not from the instant first fill, whose written answers are still to come, nor when the AI
-  // failed, nor for RADAR's own standard questions, which no form asked.
+  // failed, nor for RADAR's own standard questions, which no form asked. A question past the fifteenth was not
+  // looked up in memory above, so nobody knows yet whether it is open: it waits for a form that asks it sooner.
+  const unchecked = new Set(yours.slice(15));
   if (body.draft !== false && form.source !== 'standard' && !result.aiError)
-    await keepOpenQuestions(supabase, userId, result.fields, {
-      id: job.id,
-      company: job.employer || company.name || '',
-    }).catch((e: Error) => console.error('[OPEN QUESTIONS] not kept:', e.message));
+    await keepOpenQuestions(
+      supabase,
+      userId,
+      result.fields.filter((f) => !unchecked.has(f)),
+      { id: job.id, company: job.employer || company.name || '' },
+    ).catch((e: Error) => console.error('[OPEN QUESTIONS] not kept:', e.message));
 
   // A fact found in your own pages or resume is kept for the next form. An answer you already taught is never replaced.
   const found = foundFacts(

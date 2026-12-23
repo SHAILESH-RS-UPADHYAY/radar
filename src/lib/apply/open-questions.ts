@@ -4,9 +4,9 @@
 // follow-up to another question, or anything that reads like a secret.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { isSchemaMissing } from '@/lib/supabase/errors';
-import { JOB_SPECIFIC, learnKey } from '@/lib/validate';
+import { cleanKit, JOB_SPECIFIC, learnKey } from '@/lib/validate';
 import { mayRemember, optionsHash } from './answer-bank';
-import { FOLLOW_UP, TAKE_HOME, type FilledField } from './answers';
+import { FOLLOW_UP, isExpectedPay, TAKE_HOME, type FilledField } from './answers';
 import { isHiringNote } from './note';
 import { SECRET } from './sent';
 
@@ -22,6 +22,14 @@ const KINDS = ['text', 'textarea', 'select', 'tel', 'url', 'email'];
 const DECLARATION =
   /sponsor|authori[sz](ed|ation) to work|work authori[sz]ation|right to work|eligible to work|legally (able|permitted)|\b18\b|legal age|age of majority|\bgender\b|\bsex\b|\brace\b|ethnic|veteran|disabilit|self[- ]?identif|\boci\b|citizen/i;
 
+/**
+ * An answer that belongs to the one job that asked: /api/settings/learn keeps none of these for other forms, so such a
+ * question is never listed. It goes by the question's words alone, as that route does: a box listed here by its kind
+ * or its hint could not be saved from Preferences, whatever you typed. Pure.
+ */
+export const forOneJob = (label: string) =>
+  JOB_SPECIFIC.test(label) || FOLLOW_UP.test(label) || isHiringNote({ label, type: 'textarea' });
+
 /** Left empty for you, and one answer of yours would fit every form that asks it. Pure. */
 export const isOpenQuestion = (f: Asked) =>
   f.by === 'you' &&
@@ -30,11 +38,11 @@ export const isOpenQuestion = (f: Asked) =>
   KINDS.includes(f.type) &&
   mayRemember(f.label) &&
   !DECLARATION.test(f.label) &&
-  !JOB_SPECIFIC.test(f.label) &&
-  !FOLLOW_UP.test(f.label) &&
+  !forOneJob(f.label) &&
+  // A salary is kept per company, and Preferences names no company ("Do you accept the expected salary range?").
+  !isExpectedPay(f.label) &&
   !TAKE_HOME.test(f.label) &&
-  !SECRET.test(f.label) &&
-  !isHiringNote(f);
+  !SECRET.test(f.label);
 
 /**
  * Keep what one job's form left to you: a row per question, written once however often the form is read. Quietly
@@ -46,7 +54,7 @@ export async function keepOpenQuestions(
   fields: Asked[],
   job: { id: string; company: string },
 ): Promise<number> {
-  const rows = new Map<string, object>();
+  const rows = new Map<string, Record<string, unknown> & { question_norm: string }>();
   for (const f of fields.filter(isOpenQuestion)) {
     const options = f.options?.length ? f.options : undefined;
     const key = learnKey(f.label) + '\u0001' + optionsHash(options);
@@ -63,6 +71,12 @@ export async function keepOpenQuestions(
         company: job.company.trim().slice(0, 200) || null,
       });
   }
+  if (!rows.size) return 0;
+  // An answer typed under NEEDS YOU while this form was still being drafted is in the kit by now. That question is
+  // answered, and the learn route found no line of it to remove yet. A read that fails takes nothing off the list.
+  const { data } = await supabase.from('user_profiles').select('application_kit').eq('id', userId).maybeSingle();
+  const learned = cleanKit(data?.application_kit).learned || {};
+  for (const [key, row] of rows) if (learned[row.question_norm]) rows.delete(key);
   if (!rows.size) return 0;
   const { error } = await supabase
     .from('open_questions')

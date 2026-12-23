@@ -1,13 +1,12 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { createServerClient } from '@/lib/supabase/client';
-import { cleanKit, JOB_SPECIFIC, learnKey } from '@/lib/validate';
+import { cleanKit, learnKey } from '@/lib/validate';
 import { serverError, bodyOf } from '@/lib/api';
-import { isHiringNote } from '@/lib/apply/note';
-import { companyPayKey, FOLLOW_UP, isExpectedPay, kitFacts } from '@/lib/apply/answers';
+import { companyPayKey, isExpectedPay, kitFacts } from '@/lib/apply/answers';
 import { z } from 'zod';
 import { optionsHash, rememberAnswer } from '@/lib/apply/answer-bank';
-import { forgetOpenQuestion } from '@/lib/apply/open-questions';
+import { forgetOpenQuestion, forOneJob } from '@/lib/apply/open-questions';
 
 export const dynamic = 'force-dynamic';
 
@@ -35,8 +34,7 @@ export async function POST(req: NextRequest) {
   if (!learnKey(question) || !answer)
     return NextResponse.json({ error: 'Expected { question, answer }' }, { status: 400 });
   // A Seeq cover letter, learned, went out to every later form (EDITED, 2026-12-09): a job's own answer stays there.
-  if (JOB_SPECIFIC.test(question) || FOLLOW_UP.test(question) || isHiringNote({ label: question, type: 'textarea' }))
-    return NextResponse.json({ learned: null, skipped: 'answer belongs to one job' });
+  if (forOneJob(question)) return NextResponse.json({ learned: null, skipped: 'answer belongs to one job' });
 
   const supabase = createServerClient();
   // A salary you type is for that company only (owner, 2026-12-19): it never becomes an answer for every form.

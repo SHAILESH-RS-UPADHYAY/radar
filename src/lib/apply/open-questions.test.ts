@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { called, fakeDb, methods } from '@/lib/supabase/fake';
 import { optionsHash } from './answer-bank';
 import type { FilledField } from './answers';
-import { forgetOpenQuestion, isOpenQuestion, keepOpenQuestions, listOpenQuestions } from './open-questions';
+import { forgetOpenQuestion, forOneJob, isOpenQuestion, keepOpenQuestions, listOpenQuestions } from './open-questions';
 
 const field = (label: string, over: Partial<FilledField & { suggest: string }> = {}) => ({
   name: label.toLowerCase().replace(/\W+/g, '_'),
@@ -48,6 +48,20 @@ describe('isOpenQuestion', () => {
       expect(isOpenQuestion(field(label)), label).toBe(false);
   });
 
+  it('never keeps what Preferences could not save: the learn route refuses it by the question alone', () => {
+    // A note box whose hint asks for a cover letter is no hiring note on the form, and the learn route sees no hint.
+    const note = field('Anything else you would like us to know?', {
+      type: 'textarea',
+      help: 'You can paste your cover letter here.',
+    });
+    expect(forOneJob(note.label)).toBe(true);
+    expect(isOpenQuestion(note)).toBe(false);
+    expect(isOpenQuestion(field('Message to the hiring team', { type: 'url' }))).toBe(false);
+    // A salary is saved for one company, and Preferences has none to name.
+    expect(isOpenQuestion(field('Do you accept the expected salary range for this role?'))).toBe(false);
+    expect(forOneJob('Which city do you live in?')).toBe(false);
+  });
+
   it('never keeps a declaration: work authorisation, sponsorship, 18+, self-ID, citizenship', () => {
     const yesNo = { type: 'select' as const, options: ['Yes', 'No'] };
     for (const label of [
@@ -87,9 +101,8 @@ describe('keepOpenQuestions', () => {
       job,
     );
     expect(kept).toBe(2);
-    expect(log).toHaveLength(1);
-    expect(log[0].table).toBe('open_questions');
-    const [, rows, how] = log[0].calls[0] as [string, Record<string, unknown>[], unknown];
+    expect(log.map((q) => q.table)).toEqual(['user_profiles', 'open_questions']);
+    const [, rows, how] = log[1].calls[0] as [string, Record<string, unknown>[], unknown];
     expect(how).toEqual({ onConflict: 'user_id,question_norm,options_hash,job_id', ignoreDuplicates: true });
     expect(rows).toEqual([
       {
@@ -115,6 +128,21 @@ describe('keepOpenQuestions', () => {
         company: 'Acme',
       },
     ]);
+  });
+
+  it('leaves out a question you answered under NEEDS YOU while the form was still being drafted', async () => {
+    const kit = (learned: Record<string, string>) =>
+      fakeDb((q) => (q.table === 'user_profiles' ? { data: { application_kit: { learned } } } : {}));
+    const asked = [field('Which city do you live in?'), field('Do you have a driving licence?')];
+    const one = kit({ 'which city do you live in': 'Pune' });
+    expect(await keepOpenQuestions(one.db, 'ua', asked, job)).toBe(1);
+    expect(called(one.log[0], 'eq', 'id', 'ua')).toBe(true);
+    const [, rows] = one.log[1].calls[0] as [string, { question_norm: string }[]];
+    expect(rows.map((r) => r.question_norm)).toEqual(['do you have a driving licence']);
+    // Both answered: nothing is written.
+    const both = kit({ 'which city do you live in': 'Pune', 'do you have a driving licence': 'Yes' });
+    expect(await keepOpenQuestions(both.db, 'ua', asked, job)).toBe(0);
+    expect(both.log.map((q) => q.table)).toEqual(['user_profiles']);
   });
 
   it('touches no table when the form left nothing open', async () => {
