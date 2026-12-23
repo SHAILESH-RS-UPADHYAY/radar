@@ -20,7 +20,10 @@ export async function POST(req: NextRequest) {
     answer: z.string().max(5000),
     // A tab started without a match sends null; an odd shape is dropped, never the answer with it.
     matchId: z.string().max(64).nullish(),
-    type: z.enum(['text', 'email', 'tel', 'url', 'textarea', 'select', 'multiselect']).optional().catch(undefined),
+    type: z
+      .enum(['text', 'email', 'tel', 'url', 'textarea', 'select', 'multiselect', 'number'])
+      .optional()
+      .catch(undefined),
     options: z.array(z.string().max(500)).max(200).optional().catch(undefined),
     // Preferences > Open questions names its line: a list too long for `options` above would not hash to it.
     hash: z

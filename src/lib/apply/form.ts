@@ -14,7 +14,8 @@ export interface FormField {
   /** The input's name on the employer's form (so the autofill bridge can find it). */
   name: string;
   label: string;
-  type: 'text' | 'email' | 'tel' | 'url' | 'textarea' | 'select' | 'multiselect' | 'file';
+  /** number: a box that takes digits alone. Only a form read ahead says so; a page's box arrives as text. */
+  type: 'text' | 'email' | 'tel' | 'url' | 'textarea' | 'select' | 'multiselect' | 'file' | 'number';
   required: boolean;
   /** Choices as shown; `values` are what the form submits for each (same order), when they differ. */
   options?: string[];
@@ -134,7 +135,9 @@ export function parseLeverForm(html: string): FormField[] {
 
 const WORKABLE_TYPES: Record<string, FormField['type']> = {
   text: 'text',
-  number: 'text',
+  // Kept as a number: pay and years then come as the bare figure. As text, "Salary Expectations" got
+  // "32 LPA (INR 32,00,000 a year)", and a box that keeps the digits of what is typed makes 323200000 of that.
+  number: 'number',
   date: 'text',
   url: 'url',
   email: 'email',

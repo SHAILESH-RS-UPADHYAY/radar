@@ -18,6 +18,7 @@ describe('taughtFor', () => {
 
 import {
   answerForm,
+  bareFigure,
   casual,
   companyPayKey,
   earliestOption,
@@ -606,6 +607,8 @@ describe('salary setup stays as you taught it (batch 02b)', () => {
     });
     expect(ask('Current CTC', person({ currentCtc: '3.84', learned: { 'current ctc': '4.5' } }))).toMatch(/^3\.84/);
     expect(ask('CTC currently drawing (LPA)', person({ currentCtc: '3.84' }), 'number')).toBe('3.84');
+    // A box of digits takes the figure alone, whatever unit the kit holds it with.
+    expect(ask('Current CTC', person({ currentCtc: '4.5 LPA' }), 'number')).toBe('4.5');
   });
 });
 
@@ -680,6 +683,29 @@ describe('salary picker (batch 02b)', () => {
     expect(pay({ location: 'Pune, India', company: 'Other' }, 'Expected CTC', 'text', c)?.value).toBe(
       '10 LPA (INR 10,00,000 a year)',
     );
+  });
+  it('a box of digits gets the whole figure: "40,000" and "40k" are forty thousand, never 40', () => {
+    expect(bareFigure('USD 40,000 a year')).toBe('40000');
+    expect(bareFigure('40k')).toBe('40000');
+    expect(bareFigure('1.1k')).toBe('1100');
+    expect(bareFigure('INR 12,50,000')).toBe('1250000');
+    expect(bareFigure('18 LPA')).toBe('18');
+    expect(bareFigure('32 LPA (INR 32,00,000 a year)')).toBe('32');
+    expect(bareFigure('market rate')).toBe('');
+    const us = { location: 'Austin, United States', company: 'Acme', rates: usd };
+    for (const typed of ['USD 40,000 a year', '40k', '40000'])
+      expect(
+        pay(us, 'Salary Expectations', 'number', person({ learned: { [companyPayKey('Acme')]: typed } }))?.value,
+        typed,
+      ).toBe('40000');
+  });
+  it('a job abroad with no figure of yours leaves a box of digits to you: lakhs are for a job in India', () => {
+    const none = person({ currency: '', expectedCtc: '32', expectedUsd: '', expectedEur: '' });
+    const us = { location: 'Austin, United States', description: 'Build agents.' };
+    expect(pay(us, 'Salary Expectations', 'number', none)).toBeNull();
+    expect(pay(us, 'Salary Expectations', 'text', none)?.value).toMatch(/^Market rate/);
+    expect(pay({ location: 'Pune, India' }, 'Salary Expectations', 'number', none)?.value).toBe('32');
+    expect(pay({ ...us, rates: usd }, 'Salary Expectations', 'number')?.value).toBe('40000');
   });
 });
 

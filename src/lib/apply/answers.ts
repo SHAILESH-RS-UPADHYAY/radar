@@ -296,6 +296,15 @@ export function bareLakhs(value: string, label: string): string {
     IN_LAKHS.test(label) && /^\s*(?:inr|rs\.?|₹)?\s*(\d{1,3}(?:\.\d+)?)\s*(?:lpa|lakhs?|l)?\s*(?:\(|$)/i.exec(value);
   return m && Number(m[1]) < 200 ? m[1] : value;
 }
+/**
+ * The figure alone, for a box that takes digits: "USD 40,000 a year" → "40000", "40k" → "40000", "4.5 LPA" → "4.5".
+ * The extension's bareNumber reads an answer the same way. Pure.
+ */
+export function bareFigure(value: string): string {
+  const t = value.replace(/\d{1,3}(?:,\d{2,3})*,\d{3}\b/g, (n) => n.replace(/,/g, ''));
+  const m = /(\d+(?:\.\d+)?)\s*(k\b)?/i.exec(t);
+  return m ? (m[2] ? String(Math.round(Number(m[1]) * 1000)) : m[1]) : '';
+}
 /** A bare small number is lakhs a year (how Indian forms ask): "12.5" → "12.5 LPA (INR 12,50,000 a year)". */
 export function withUnit(amount: string, currency = ''): string {
   const a = amount.trim();
@@ -775,7 +784,7 @@ export function fillFromProfile(
   ) {
     const n = c.experienceYears;
     if (field.options?.length) return option(yearsOption(field.options, n));
-    return text((field.type as string) === 'number' ? String(n) : n >= 1 ? `${n}+ year${n > 1 ? 's' : ''}` : '0');
+    return text(field.type === 'number' ? String(n) : n >= 1 ? `${n}+ year${n > 1 ? 's' : ''}` : '0');
   }
   // A list of checkboxes about skills or tools (Evio's 12): every option your resume's skills name, and no other.
   if (
@@ -838,10 +847,12 @@ export function fillFromProfile(
     const here = job.company && c.learned?.[companyPayKey(job.company)];
     if (here)
       return {
-        value: (field.type as string) === 'number' ? (here.match(/\d+(\.\d+)?/) || [''])[0] : sanePay(here, field.type),
+        value: field.type === 'number' ? bareFigure(here) : sanePay(here, field.type),
         note: `salary: ${here}, as you set it for ${job.company}`,
       };
     const abroad = abroadPick(job, field.type, c, field.label);
+    // A job abroad with no figure for a box of digits stays yours: lakhs are for a job in India.
+    if (!abroad && field.type === 'number' && abroadPick(job, 'text', c, field.label)) return null;
     const pick = abroad || inrPick(job, c.expectedCtc, field.type, field.label);
     return pick.value ? { value: pick.value, note: 'salary: ' + pick.why } : null;
   }
@@ -1087,7 +1098,7 @@ export function fillFromProfile(
   if (/^(professional )?headline\b/.test(field.label.toLowerCase().trim()) && !field.options?.length)
     return text(c.currentTitle);
   // Pay always carries its currency and period ("15 INR" went to Mistral, 2026-12-19); a number box takes the figure.
-  const pay = (amount: string) => text((field.type as string) === 'number' ? amount : withUnit(amount, c.currency));
+  const pay = (amount: string) => text(field.type === 'number' ? bareFigure(amount) : withUnit(amount, c.currency));
   // "Paste a link to something you built that ran in production…": the owner wants RADAR and its extension named,
   // with the public repo (2026-12-10).
   if (
@@ -1134,7 +1145,7 @@ export function fillFromProfile(
       const monthly = /month/i.test(field.label);
       const n = Math.round((monthly ? yearly / 12 : yearly) / 10) * 10;
       const value =
-        (field.type as string) === 'number' || currencyIn(field.label)
+        field.type === 'number' || currencyIn(field.label)
           ? String(n)
           : `${asked} ${n.toLocaleString('en-US')} ${monthly ? 'a month' : 'a year'}`;
       return { value, note: `your current ${parseFloat(lakhs)} LPA in ${asked}${monthly ? ' a month' : ''}` };

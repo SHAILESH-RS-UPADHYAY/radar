@@ -69,6 +69,17 @@ describe('the answer bank', () => {
     expect(await recallAnswer(db(), 'ua', { label: 'Tell us about a project you led', type: 'textarea' })).toBeNull();
   });
 
+  it('knows a box of digits as a text box: a page sends it as text, a form read ahead as a number', async () => {
+    similarity = 0.95;
+    answer = '3';
+    const field = { label: 'How many years have you worked with Python?', type: 'number' as const };
+    expect(await recallAnswer(db(), 'ua', field)).toMatchObject({ mode: 'fill', answer: '3' });
+    expect((log[0].calls[0][1] as { ftype: string }).ftype).toBe('text');
+    expect(await rememberAnswer(db(), 'ua', { field, answer: '3' })).toBe(true);
+    expect((log[0].calls[0][1] as { field_type: string }).field_type).toBe('text');
+    answer = '30 days';
+  });
+
   it('keeps an answer for the caller, and does nothing with the flag off', async () => {
     expect(
       await rememberAnswer(db(), 'ua', { field: { label: 'Notice period', type: 'text' }, answer: '30 days' }),

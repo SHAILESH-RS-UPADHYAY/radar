@@ -29,6 +29,12 @@ export const optionsHash = (options?: string[]) =>
         .slice(0, 16)
     : '';
 
+/**
+ * A box of digits is a text box to memory: a page's box arrives as text, and the same question read ahead as a
+ * number. One answer serves both.
+ */
+const kindOf = (type: FormField['type']) => (type === 'number' ? 'text' : type);
+
 /** A text box takes text; a select or multiselect takes one of its own choices. Pure. */
 export function fitsField(field: Pick<FormField, 'type' | 'options'>, answer: string): boolean {
   const a = answer.trim();
@@ -63,7 +69,7 @@ export async function rememberAnswer(
       question: a.field.label.slice(0, 2000),
       question_norm: learnKey(a.field.label),
       embedding: embedding ? toVectorLiteral(embedding) : null,
-      field_type: a.field.type,
+      field_type: kindOf(a.field.type),
       options_hash: optionsHash(a.field.options),
       answer: a.answer.trim().slice(0, 5000),
       site: a.site ?? null,
@@ -90,7 +96,7 @@ export async function recallAnswer(
   const { data, error } = await supabase.rpc('recall_answers', {
     uid: userId,
     q: toVectorLiteral(q),
-    ftype: field.type,
+    ftype: kindOf(field.type),
     ohash: optionsHash(field.options),
     k: 1,
   });

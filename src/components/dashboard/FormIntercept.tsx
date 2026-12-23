@@ -166,7 +166,7 @@ export function FormIntercept({ form }: { form: ReturnType<typeof useFormInterce
             .filter((f) => f.type !== 'file')
             .map((f) => {
               const v = shown(valueOf(f));
-              const editable = f.by === 'ai' && (f.type === 'text' || f.type === 'textarea');
+              const editable = f.by === 'ai' && ['text', 'textarea', 'number'].includes(f.type);
               return (
                 <li key={f.name} className="border-b border-phosphor/10 py-2.5 last:border-b-0">
                   <div className="flex items-start justify-between gap-3">

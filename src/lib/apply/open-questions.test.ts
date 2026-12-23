@@ -21,6 +21,8 @@ describe('isOpenQuestion', () => {
       true,
     );
     expect(isOpenQuestion(field('Describe the largest system you have run', { type: 'textarea' }))).toBe(true);
+    // A box of digits, as a form read ahead names it.
+    expect(isOpenQuestion(field('How many years have you worked with Python?', { type: 'number' }))).toBe(true);
   });
 
   it('leaves out what RADAR answered, what waits for your OK, and what Preferences has no control for', () => {

@@ -15,7 +15,7 @@ type Asked = FilledField & { suggest?: string };
 
 // A box of words or one choice from a list. ponytail: several choices from a list are left out, Preferences has no
 // control for them yet; add 'multiselect' with checkboxes when such questions turn out to be common.
-const KINDS = ['text', 'textarea', 'select', 'tel', 'url', 'email'];
+const KINDS = ['text', 'textarea', 'select', 'tel', 'url', 'email', 'number'];
 
 // Your own declarations: work authorisation, sponsorship, 18+, self-ID, citizenship. The same kinds as DECLARATION in
 // extension/fill.js, which holds a form's send when RADAR set one. You answer them on the form, never from a list.

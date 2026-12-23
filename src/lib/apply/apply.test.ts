@@ -282,7 +282,7 @@ describe('parseWorkableForm', () => {
       ['address', 'text', true],
       ['avatar', 'file', false],
       ['resume', 'file', true],
-      ['CA_16102', 'text', false],
+      ['CA_16102', 'number', false],
       ['cover_letter', 'textarea', false],
       ['QA_13016137', 'select', true],
       ['QA_13016148', 'select', true],
@@ -341,7 +341,8 @@ describe('parseWorkableForm', () => {
       ['address', 'profile', 'Bengaluru'],
       ['avatar', 'you', ''],
       ['resume', 'profile', 'resume.pdf'],
-      ['CA_16102', 'profile', '32 LPA (INR 32,00,000 a year)'],
+      // A number question takes the figure alone: the box keeps only the digits of what is typed into it.
+      ['CA_16102', 'profile', '32'],
       ['cover_letter', 'you', ''],
       ['QA_13016137', 'you', ''],
       ['QA_13016148', 'you', ''],
