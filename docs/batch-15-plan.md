@@ -16,6 +16,38 @@ Written on 2026-12-23, before any code. Live is `363490f`.
 
 The list stays open until the end. A phase is done when its checks below pass and its asks are ticked here.
 
+## Asks added while the batch ran
+
+The owner sent these on 23 December, in these words. Each stays open until its phase is done.
+
+9. "fir se phone connect kr diya hai", "to dekh lena test kr lena". Each phase is looked at on the phone before it is
+   called done.
+10. "pls ek ek cheeze check krna like jo main home page pr sigint radar 01 wala hai and all vo sb boxes kafi flexible ho
+    clean ho kafi perfectly screensizes pakde". The home page's SIGINT://RADAR-01 panel, and every box like it, has to
+    fit each screen size cleanly. Phase 2c.
+11. "jo dashboard hai usme jo sare tabs upar ke kafi chote chote lagte hia aur unorganized and ugly se kafi acha looks
+    do aur fir onboarding ke bhi kafi acha looks do pls using all the skills and mcps". The dashboard's tabs get a
+    better look in phase 2b, and onboarding gets one in phase 3b.
+12. "dashboard pr sare tabs discovery, recons, ops, boost , vault and all sb kafi chote chote hai yr aur kafi
+    unorganized bhi so use founder skills and use all the ui skills u think would help u and give it the pro level
+    design and view". Phase 2b, with the founder council.
+13. "and phase by phase sb commit krte chal rhhi ho na". Each phase is one commit, pushed when it lands.
+14. "maine thoda der ko phone nikal liya tha pr fir se connect kr diya hai so make sure ki perfect way me krna ye kaam
+    pls aur test kr lena". The phone's links are set up again after each re-plug, and the navigation runs on the phone
+    before its commit.
+15. "jo dashboard ke tabs hai vo pills me alag alag dikhe kafi clear way me aur kafi ache look me abhi sb kafi chote and
+    all dikh rhe hai koi aur view dekr ya kch krke ache se look do". Each tab is a pill of its own. Phase 2b.
+16. "LINK ACTIVE, LAST SCAN 4 min ago, AUTO-VAULT ≥ 80%, SIGNALS 2376, JOBS REFRESHED 52 min ago aur ye sb jo hai
+    phone view me kafi unorganized sa lagta hai so pls fix it yr aise bikhare bikhre letters na rhe". On a phone the
+    status readouts sit in order and no longer wrap across the screen. Phase 2b.
+17. "aur ha extension abhi koi bhi form nhi fill kr pa rha pta nhi q jb mai externally koi open krta hu jobs aur
+    extension click kr deta hu tb to proper way me". The extension fills no form now. The second half reads two ways:
+    a job opened by hand with the extension's icon pressed still fills while HACK from RADAR does not, or that way
+    fails as well. The owner is asked which. Phase 2d.
+
+Asks 11 and 12 change one line of the brief. The brief left the desktop untouched in phase 3, and the tabs now get
+their new look on a laptop too. That reading is this plan's, and the owner can overrule it.
+
 ## What is there today
 
 These numbers were counted in the code and measured on the phone before the plan was written.
@@ -79,6 +111,18 @@ Phone, the installed app on a realme with Android 13 (360 x 748 CSS px, no safe-
 Cloned repos go to `C:\Users\DELL\Favorites\github_skills\<repo-name>` with one line each in the `README.md` there.
 This batch kept one: `mobile-mcp`.
 
+Added for phase 2b:
+
+- maker-council (installed skill): three seats, three rounds, on which sections get a slot on a phone.
+- impeccable (installed skill): its `shape` reference was read for the navigation. Its launcher was not run.
+- 21st.dev (MCP): `find` for how other products lay out tabs with icons and counts, and `check` on the new files. Six
+  references were looked at for structure and no code was copied: shadcnui-blocks `tabs-08`, arunachalam
+  `bottom-nav-bar`, ruixen.ui `floating-nav`, cnippet-dev `tabs-with-icons`, coss.com `tabs-count-badge`, originui
+  `tabs`.
+- better-icons (MCP): the icon paths, from Lucide (ISC) and Feather (MIT).
+- Context7: Motion's `MotionConfig` and shared layout animation.
+- framer-motion, already a dependency, slides the fill. No library was added.
+
 ## Phases
 
 ### Phase 0: the phone
@@ -114,14 +158,54 @@ This batch kept one: `mobile-mcp`.
 - Check: the audit script run again (no text under 12 px, no label over 0.08em, no contrast failure in any of the 22
   looks), before and after screenshots of every page, `npm run check`, `npm run test:site`.
 
+### Phase 2b: the dashboard's tabs as pills, and the status readouts (asks 11, 12, 15, 16)
+
+- Each section is a pill: its icon, its count as a round chip and its name. The pill of the section in view is filled,
+  and the fill slides to the next one.
+- A phone gets five pills at the bottom of the screen: Discover, Recon, Vault, Boost, Ops. Level Up takes Recon's place
+  for an account with Recon off. A More button in the top bar opens a sheet with Level Up, Zero-Day and Preferences.
+- From 768 px every section and page is one row of seven pills. From 1280 px that row sits inside the top bar.
+- Under 1024 px the status readouts are one line, the link and the last scan. A tap opens the rest as a list with one
+  edge for names and one for values. From 1024 px they stay one strip.
+- Loads: maker-council, impeccable, frontend-design, better-layout, better-typography, better-colors, gestures,
+  ui-ux-pro-max, web-design-guidelines, design-taste-frontend, 21st.dev, better-icons, Context7 for Motion.
+- Check: every pill is 44 px or more each way and its name is 12 px or more; names and counts stay inside their pill
+  from 280 px to 412 px in all 22 looks, with counts of three and four digits too; no sideways scroll; the keyboard
+  reaches every pill; the tour still points at the right things; the first card is no lower than before; a run on the
+  phone.
+
+### Phase 2c: boxes that fit every screen (ask 10)
+
+- The home page's SIGINT://RADAR-01 panel gets a stacked layout and a split one, so it fits a short laptop and a tablet
+  as well as a phone. Its legend, log box and labels are fixed where they wrap or cut today.
+- A sweep of every page at twenty widths, from 280 px to 1920 px, lists each box that is cut, overlaps another or
+  wraps badly. Each one is fixed and looked at again.
+- Loads: better-layout, impeccable, webapp-testing.
+- Check: the sweep is clean, the script is seen to catch a fault put in on purpose, and the home page is looked at on
+  the phone.
+
+### Phase 2d: the extension fills no form (ask 17)
+
+This one is worked on before phase 2c, since no job form gets filled until it is fixed.
+
+- The owner's browser cannot be watched from here, so the first step is what they see: whether a tab opens, what the
+  panel in the form's tab says, what the dashboard's toast says, and the extension's version and switch in
+  Preferences.
+- The road from the dashboard through the bridge to the extension's worker has no test with the real extension. One is
+  written: Playwright's own Chromium with the unpacked extension, the test build, HACK pressed on a Discovery card and
+  a saved form page.
+- The cause is fixed in `extension/` or `src/lib/apply/`. A change in `extension/` raises its version, and the owner
+  reloads it once no form is answering.
+- Loads: systematic-debugging, playwright-chrome-extension-testing, content-script-developer.
+- Check: the new test fails without the fix, `npm run test:extension` passes, and the owner's HACK fills a form again.
+
 ### Phase 3: Discovery on a phone, under 768 px only
 
 - The measured list of blocks above the first card at 390 px goes in the log first.
-- One slim sticky bar: the dial and wordmark, the route with its count, a Filters button and a menu button.
-- The six sections move to a bar at the bottom of the screen, inside the safe area. SCAN, Preferences, ZERO-DAY, the
-  account and the status readouts go in the menu's sheet.
-- One row of chips under the bar: status, NEEDS YOU, open questions, hidden by filters. Each opens its full panel in a
-  bottom sheet.
+- One slim sticky bar: the dial and wordmark, the route with its count, a Filters button and the More button. SCAN and
+  the account move into More's sheet.
+- One row of chips under the bar: NEEDS YOU, open questions, hidden by filters, next to the status line of phase 2b.
+  Each opens its full panel in a bottom sheet.
 - Filters, location and sort in one bottom sheet with Apply and Reset. Filters in use show as chips above the list,
   each with its own remove button.
 - A card on a phone shows company, score, title and its main buttons first, with the reasons and skills under them.
@@ -130,6 +214,14 @@ This batch kept one: `mobile-mcp`.
 - Check: at 360 x 740, 390 x 844 and 412 x 915 the first card starts above 45 percent of the screen, with its title,
   company, score and main buttons in view; no sideways scroll; Y, N, L, J, K, HACK, MARK APPLIED, HOLD, load more and
   deep links work; the desktop at 1366 px is pixel for pixel what phase 2 left.
+
+### Phase 3b: onboarding (ask 11)
+
+- The eight steps get the same care as the dashboard, on a phone and on a laptop, in RADAR's look and in each of the
+  other looks.
+- The tour's first stop is rewritten for the names a phone shows.
+- Loads: impeccable, frontend-design, better-typography, better-layout.
+- Check: every step at 360 px and 1366 px with no cut text, 44 px targets, and a pass through the flow on the phone.
 
 ### Phase 4: the real phone
 
@@ -166,6 +258,20 @@ files are removed, the adb server and the keep-awake loop are stopped, and the r
    the phone every 200 seconds while the batch runs, and stops at the end.
 6. The 1366 px picture comparison runs on Windows, where the pictures are taken. Linux draws the same fonts a little
    differently, and a picture test that fails in CI would block every deploy. The other tests run in CI.
+7. The tabs got one design. The owner's rule asks for five to choose from when the look is a matter of taste, and here
+   the owner had asked three times and named the shape, pills. The list of slots is one line of code and the look of a
+   pill is one class list, so a different pick is a small change.
+8. Which sections get a slot on a phone was put to a council of three simulated advisors, built from the published
+   positions of Jason Fried, Jeff Bezos and Elon Musk. It is a simulation and none of them said any of it. All three
+   scored the bottom bar of five 8 out of 10. Their conditions are in the log.
+9. The council asked for a week's count of which sections get opened on a phone. That count is not built. It needs
+   either a table or a tally kept in the browser, and the owner has not been asked yet.
+10. `viewport-fit=cover` stays off. Without it Android and iOS keep the bottom bar clear of their own bars. The bar
+    still reads the safe-area inset, so it is ready if that changes.
+11. Counts are shown whole. A badge that says 99+ would hide a number the owner asked never to hide.
+12. impeccable's launcher was not run. It downloads a program and runs it, and the owner's rule is to run no install
+    script that has not been read. Its reference files were read.
+13. `founder-board` was left out. It judges a business idea, and this was a question about one screen.
 
 ## What can go wrong
 

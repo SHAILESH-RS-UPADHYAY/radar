@@ -5,7 +5,8 @@ import { useAuth } from '@clerk/nextjs';
 
 // First-run tour of the dashboard: a spotlight on one control at a time. Starts by itself the first time an account
 // opens the dashboard in this browser, and from /dashboard?tour=1 (onboarding's last button, "Replay the tour" in
-// Preferences). It waits while `hold` is true (a scan on screen). A stop whose control is not on screen is skipped.
+// Preferences). It waits while `hold` is true (a scan on screen). A stop whose control is not on screen is skipped: a
+// phone has MORE where a laptop has ZERO-DAY and PREFERENCES.
 const STOPS: { target: string; title: string; text: string }[] = [
   {
     target: 'tabs',
@@ -27,9 +28,14 @@ const STOPS: { target: string; title: string; text: string }[] = [
     title: 'Preferences',
     text: 'Roles, cities, Gmail, the extension and your look all live here. Change them any time.',
   },
+  {
+    target: 'more',
+    title: 'More',
+    text: 'This button opens Zero-Day, Preferences and any section the bar below has no room for.',
+  },
 ];
 
-// The first copy on screen: the tabs have one row for wide screens and one for the rest.
+// The first copy on screen: the sections are drawn three times, for a laptop, a tablet and a phone.
 const find = (target: string) =>
   [...document.querySelectorAll<HTMLElement>(`[data-tour="${target}"]`)]
     .map((el) => el.getBoundingClientRect())
@@ -93,10 +99,17 @@ export function Tour({ hold = false }: { hold?: boolean }) {
 
   if (at < 0 || !rect) return null;
   const stop = STOPS[at];
-  const last = !STOPS.slice(at + 1).some((s) => find(s.target));
+  // Only the stops this screen has are counted.
+  const shown = STOPS.filter((s) => find(s.target));
+  const last = shown[shown.length - 1] === stop;
   const pad = 6;
   const cardW = Math.min(340, window.innerWidth - 24);
   const left = Math.max(12, Math.min(rect.left + rect.width / 2 - cardW / 2, window.innerWidth - cardW - 12));
+  // The card goes under its control, or over it when the control is in the lower half (the phone's bar).
+  const edge =
+    rect.top > window.innerHeight / 2
+      ? { bottom: window.innerHeight - rect.top + pad + 14 }
+      : { top: rect.bottom + pad + 14 };
 
   return (
     <div className="fixed inset-0 z-[70]" role="dialog" aria-modal="true" aria-label={'Tour: ' + stop.title}>
@@ -113,10 +126,10 @@ export function Tour({ hold = false }: { hold?: boolean }) {
       />
       <div
         className="hud-panel absolute border border-phosphor/60 bg-black p-5 transition-all duration-300"
-        style={{ left, top: rect.bottom + pad + 14, width: cardW }}
+        style={{ left, width: cardW, ...edge }}
       >
         <p className="font-mono text-label tracking-label text-phosphor-mid">
-          TOUR {at + 1}/{STOPS.length}
+          TOUR {shown.indexOf(stop) + 1}/{shown.length}
         </p>
         <h2 className="mt-2 font-mono text-lg font-bold text-white">{stop.title}</h2>
         <p className="mt-2 text-sm leading-relaxed text-dim">{stop.text}</p>

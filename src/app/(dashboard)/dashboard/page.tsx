@@ -2,7 +2,7 @@
 
 import { AddApplied } from '@/components/dashboard/AddApplied';
 import { DismissedList } from '@/components/dashboard/DismissedList';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link, { useLinkStatus } from 'next/link';
 import { useRouter } from 'next/navigation';
 import { UserButton, useUser } from '@clerk/nextjs';
@@ -30,6 +30,8 @@ const LANE_COLOR: Record<OpsLane, string> = {
 /** A stage's colour at part strength, for its border, glow and wash. */
 const wash = (color: string, percent: number) => `color-mix(in srgb, ${color} ${percent}%, transparent)`;
 import { RadarLogo } from '@/components/hud/RadarLogo';
+import { NavIcon } from '@/components/hud/NavIcon';
+import { MoreSheet, SectionBar, SectionRow, type NavItem } from '@/components/dashboard/SectionNav';
 import { HudPanel, SignalTrace, StatusLight } from '@/components/hud/Hud';
 import { RouteSwitch, type Route } from '@/components/dashboard/RouteSwitch';
 import { applyLane, postingKey, postingKeys } from '@/lib/apply/lane';
@@ -241,14 +243,12 @@ const AFTER_LIST = 'max-lg:order-1';
 function GearHint() {
   const { pending } = useLinkStatus();
   return (
-    <span
-      aria-hidden="true"
+    <NavIcon
+      name="cog"
       className={
-        'inline-block transition-transform duration-300 group-hover:rotate-90' + (pending ? ' animate-spin' : '')
+        'h-[18px] w-[18px] transition-transform duration-300 group-hover:rotate-90' + (pending ? ' animate-spin' : '')
       }
-    >
-      ⚙
-    </span>
+    />
   );
 }
 
@@ -332,6 +332,7 @@ export default function DashboardPage() {
   });
   const [vaultExp, setVaultExp] = useState<Record<string, StatedExperience>>({});
   const [primaryTab, setPrimaryTab] = useState<PrimaryTab>('DISCOVERY');
+  const [moreOpen, setMoreOpen] = useState(false);
   // GHOST MODE (RADAR applies by itself) or MANUAL OVERRIDE (Indeed, LinkedIn, Workday, sites): one switch for every list.
   const [route, setRoute] = useState<Route>('auto');
   // Long lists render in pages: thousands of animated cards at once froze the tab.
@@ -990,14 +991,102 @@ export default function DashboardPage() {
   }, [fetchMatches]);
 
   const minScore = vaultSettings?.vault_min_score ?? 80;
-  const TABS: { key: PrimaryTab; label: string; short: string; count: number | null }[] = [
-    { key: 'DISCOVERY', label: 'DISCOVERY', short: 'DISCOVER', count: available.length },
-    { key: 'VAULT', label: 'THE VAULT', short: 'VAULT', count: saved.length },
-    { key: 'OVERCLOCK', label: 'OVERCLOCK', short: 'BOOST', count: candidates.length },
-    { key: 'OPS', label: 'C2 · OPS', short: 'OPS', count: activeOps.length },
-    { key: 'UPSKILL', label: 'LEVEL UP', short: 'LEVEL', count: null },
+  const rooms: Record<PrimaryTab, NavItem> = {
+    DISCOVERY: {
+      key: 'DISCOVERY',
+      label: 'DISCOVERY',
+      short: 'DISCOVER',
+      icon: 'radar',
+      count: available.length,
+      waiting: true,
+      hint: 'New matches from the latest scan.',
+    },
+    VAULT: {
+      key: 'VAULT',
+      label: 'THE VAULT',
+      short: 'VAULT',
+      icon: 'vault',
+      count: saved.length,
+      hint: 'Saved jobs you can apply to.',
+    },
+    OVERCLOCK: {
+      key: 'OVERCLOCK',
+      label: 'OVERCLOCK',
+      short: 'BOOST',
+      icon: 'bolt',
+      count: candidates.length,
+      hint: 'Near misses you can tailor your resume to.',
+    },
+    OPS: {
+      key: 'OPS',
+      label: 'C2 · OPS',
+      short: 'OPS',
+      icon: 'checks',
+      count: activeOps.length,
+      hint: 'Every application and where it stands.',
+    },
+    UPSKILL: {
+      key: 'UPSKILL',
+      label: 'LEVEL UP',
+      short: 'LEVEL UP',
+      icon: 'chevrons',
+      count: null,
+      hint: 'A plan for the skills your matches ask for.',
+    },
+  };
+  // Pages of their own. Recon (flag scout) only when it is on for you.
+  const reconPage: NavItem | null = recon && {
+    key: 'RECON',
+    label: 'RECON',
+    short: 'RECON',
+    icon: 'binoculars',
+    count: recon.waiting,
+    waiting: true,
+    href: '/recon',
+    hint: 'Jobs your saved searches found, waiting for your yes or no.',
+  };
+  const zeroDayPage: NavItem = {
+    key: 'ZERO-DAY',
+    label: 'ZERO-DAY',
+    short: 'ZERO-DAY',
+    icon: 'crosshair',
+    count: null,
+    href: '/zero-day',
+    hint: "Fills today's job forms one after another.",
+    tour: 'zeroday',
+  };
+  const { DISCOVERY, VAULT, OVERCLOCK, OPS, UPSKILL } = rooms;
+  // Tablets and laptops show everything in one row.
+  const rowNav = [DISCOVERY, VAULT, OVERCLOCK, OPS, UPSKILL, ...(reconPage ? [reconPage] : []), zeroDayPage];
+  // A phone's bar has five slots. With Recon on, Recon takes one and LEVEL UP moves behind MORE.
+  const barNav = reconPage
+    ? [DISCOVERY, reconPage, VAULT, OVERCLOCK, OPS]
+    : [DISCOVERY, VAULT, OVERCLOCK, OPS, UPSKILL];
+  const moreNav: NavItem[] = [
+    ...(reconPage ? [UPSKILL] : []),
+    zeroDayPage,
+    {
+      key: 'PREFERENCES',
+      label: 'PREFERENCES',
+      short: 'PREFS',
+      icon: 'cog',
+      count: null,
+      href: '/settings',
+      hint: 'Roles, cities, Gmail and your look.',
+    },
   ];
+  const openSection = (key: string) => openTab(key as PrimaryTab);
   const autoVault = vaultSettings?.auto_vault !== false;
+  // The status readouts: one strip under the header from lg up. Below that they fold into one line, the link and the
+  // last scan, and the line opens the rest as a list.
+  const linkLight = <StatusLight tone={scanning ? 'warn' : 'ok'}>{scanning ? 'SCANNING' : 'LINK ACTIVE'}</StatusLight>;
+  const readouts: { label: string; value: string; warn?: boolean }[] = [
+    { label: 'LAST SCAN', value: timeAgo(vaultSettings?.last_matched_at ?? null) ?? 'never' },
+    { label: 'AUTO-VAULT', value: autoVault ? '≥ ' + minScore + '%' : 'OFF' },
+    { label: 'SIGNALS', value: String(matches.length) },
+    ...(pipeline ? [{ label: 'JOBS REFRESHED', value: timeAgo(pipeline.at) ?? 'never', warn: pipeline.stale }] : []),
+    ...(user?.firstName ? [{ label: 'OPERATOR', value: user.firstName.toUpperCase() }] : []),
+  ];
 
   const scanButton = (
     <button
@@ -1005,7 +1094,7 @@ export default function DashboardPage() {
       onClick={handleScan}
       disabled={scanning}
       aria-label={scanning ? 'Scanning' : 'Scan now'}
-      className="flex shrink-0 items-center gap-2 bg-phosphor px-4 py-2 font-mono text-label font-bold tracking-label whitespace-nowrap text-black shadow-[0_0_18px_rgb(var(--glow)/0.3)] transition-colors hover:bg-phosphor-hi disabled:cursor-wait disabled:bg-phosphor/40 max-sm:px-3"
+      className="flex h-11 shrink-0 items-center gap-2 bg-phosphor px-4 font-mono text-label font-bold tracking-label whitespace-nowrap text-black shadow-[0_0_18px_rgb(var(--glow)/0.3)] transition-colors hover:bg-phosphor-hi disabled:cursor-wait disabled:bg-phosphor/40 max-sm:px-3"
     >
       {scanning && <span className="h-3 w-3 animate-spin rounded-full border-2 border-black/30 border-t-black" />}
       {/* A phone's header has room for one word: there the button reads SCAN in both states. */}
@@ -1065,66 +1154,52 @@ export default function DashboardPage() {
       />
 
       <header className="sticky top-0 z-40 border-b border-phosphor/15 bg-black/85 backdrop-blur-md">
-        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-10">
-          <Link href="/" aria-label="RADAR home" className="transition-opacity hover:opacity-85">
-            <RadarLogo />
+        <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-3 px-4 sm:px-6 lg:px-10 xl:gap-5">
+          <Link
+            href="/"
+            aria-label="RADAR home"
+            className="flex h-11 shrink-0 items-center transition-opacity hover:opacity-85"
+          >
+            {/* Under 340 px the dial stands alone: the wordmark would push the account button off the bar. */}
+            <RadarLogo word="max-[339px]:hidden" />
           </Link>
 
-          {/* One row from xl up; below it the tabs get a row of their own (they wrapped and spilled off an iPad). */}
-          <nav
-            data-tour="tabs"
-            className="hidden items-center border border-phosphor/20 xl:flex"
-            aria-label="Dashboard sections"
-          >
-            {TABS.map((t) => (
-              <button
-                key={t.key}
-                onClick={() => openTab(t.key)}
-                aria-current={primaryTab === t.key ? 'page' : undefined}
-                className={
-                  'px-4 py-2 font-mono text-label font-bold tracking-label whitespace-nowrap transition-colors ' +
-                  (primaryTab === t.key ? 'bg-phosphor text-black' : 'text-dim hover:text-phosphor')
-                }
-              >
-                {t.label} {t.count !== null && <span className="font-normal">{t.count}</span>}
-              </button>
-            ))}
-          </nav>
+          {/* From xl the sections sit in this row. Below it they get a row of their own, and a phone gets the bar at
+              the bottom of the screen. */}
+          <SectionRow
+            items={rowNav}
+            active={primaryTab}
+            onOpen={openSection}
+            fill="nav-fill-wide"
+            className="hidden min-w-0 flex-1 xl:flex"
+          />
 
-          <div className="flex items-center gap-2 sm:gap-3">
-            <Link
-              data-tour="zeroday"
-              href="/zero-day"
-              title="ZERO-DAY: today's jobs filled and checked one after another"
-              className="hidden border border-phosphor/20 px-3 py-2 font-mono text-label tracking-label whitespace-nowrap text-dim transition-colors hover:border-phosphor/60 hover:text-phosphor md:inline-block"
+          <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
+            <button
+              type="button"
+              data-tour="more"
+              onClick={() => setMoreOpen(true)}
+              aria-label="More"
+              aria-haspopup="dialog"
+              // Lit while the section in view is one of the sheet's: the bar has no slot to light for it.
+              className={
+                'flex h-11 w-11 items-center justify-center border transition-colors hover:border-phosphor/60 hover:text-phosphor md:hidden ' +
+                (moreNav.some((item) => item.key === primaryTab)
+                  ? 'border-phosphor/60 bg-phosphor/[0.07] text-phosphor'
+                  : 'border-phosphor/20 text-dim')
+              }
             >
-              ◈ ZERO-DAY
-            </Link>
-            {/* Recon (flag scout) only when it is on for you; phones get it in the section row below. */}
-            {recon && (
-              <Link
-                href="/recon"
-                title="RECON: jobs your saved searches found, waiting for your yes or no"
-                aria-label={recon.waiting ? `Recon, ${recon.waiting} new` : 'Recon'}
-                className="hidden items-center gap-2 border border-phosphor/20 px-3 py-2 font-mono text-label tracking-label whitespace-nowrap text-dim transition-colors hover:border-phosphor/60 hover:text-phosphor md:inline-flex"
-              >
-                ◎ RECON
-                {!!recon.waiting && (
-                  <span className="bg-phosphor px-1.5 text-label font-bold tracking-normal text-black tabular-nums">
-                    {recon.waiting}
-                  </span>
-                )}
-              </Link>
-            )}
-            {/* The word goes where the row is tight: phones, and beside the tabs until 2xl. */}
+              <NavIcon name="menu" />
+            </button>
+            {/* The word goes where the row is tight: beside the sections until 2xl. */}
             <Link
               data-tour="prefs"
               href="/settings"
               aria-label="Preferences"
-              className="group flex items-center gap-2 border border-phosphor/20 px-3 py-2 font-mono text-label tracking-label whitespace-nowrap text-dim transition-colors hover:border-phosphor/60 hover:text-phosphor"
+              className="group hidden h-11 items-center gap-2 border border-phosphor/20 px-3 font-mono text-label tracking-label whitespace-nowrap text-dim transition-colors hover:border-phosphor/60 hover:text-phosphor md:flex"
             >
               <GearHint />
-              <span className="hidden sm:inline xl:max-2xl:hidden">PREFERENCES</span>
+              <span className="xl:max-2xl:hidden">PREFERENCES</span>
             </Link>
             {scanButton}
             <UserButton
@@ -1132,69 +1207,49 @@ export default function DashboardPage() {
             />
           </div>
         </div>
-
-        {/* Five sections (six with Recon below md) in one row: the name over its count, so every tab is the same height
-            on a phone. Each tab is as wide as its word plus an equal share of the room left, so the longest word
-            (DISCOVER) keeps the same space at its sides as the shortest. */}
-        <nav data-tour="tabs" className="flex border-t border-phosphor/10 xl:hidden" aria-label="Dashboard sections">
-          {TABS.map((t) => (
-            <button
-              key={t.key}
-              onClick={() => openTab(t.key)}
-              aria-current={primaryTab === t.key ? 'page' : undefined}
-              className={
-                'flex flex-auto flex-col items-center gap-0.5 py-2 font-mono text-label leading-tight font-bold ' +
-                (recon ? 'tracking-[0.02em] md:tracking-label ' : 'tracking-label ') +
-                (primaryTab === t.key ? 'bg-phosphor text-black' : 'text-dim')
-              }
-            >
-              {t.short}
-              <span className="font-normal tabular-nums">{t.count ?? 'UP'}</span>
-            </button>
-          ))}
-          {recon && (
-            <Link
-              href="/recon"
-              aria-label={recon.waiting ? `Recon, ${recon.waiting} new` : 'Recon'}
-              className="flex flex-auto flex-col items-center gap-0.5 py-2 font-mono text-label leading-tight font-bold tracking-[0.02em] text-dim md:hidden"
-            >
-              RECON
-              <span className={'font-normal tabular-nums' + (recon.waiting ? ' text-phosphor' : '')}>
-                {recon.waiting ?? '—'}
-              </span>
-            </Link>
-          )}
-        </nav>
+        <div className="hidden border-t border-phosphor/10 md:block xl:hidden">
+          <SectionRow
+            items={rowNav}
+            active={primaryTab}
+            onOpen={openSection}
+            fill="nav-fill-mid"
+            className="mx-auto flex h-14 max-w-[1440px] px-4 sm:px-6 lg:px-10"
+          />
+        </div>
       </header>
 
-      <div className="relative border-b border-phosphor/10 bg-black/50">
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2.5 font-mono text-label tracking-label text-dim max-sm:grid max-sm:grid-cols-[auto_minmax(0,1fr)] max-sm:gap-x-4 max-sm:gap-y-1.5 sm:px-6 lg:px-10">
-          <StatusLight tone={scanning ? 'warn' : 'ok'}>{scanning ? 'SCANNING' : 'LINK ACTIVE'}</StatusLight>
-          <span>
-            LAST SCAN{' '}
-            <span className="text-phosphor-low">{timeAgo(vaultSettings?.last_matched_at ?? null) ?? 'never'}</span>
-          </span>
-          <span>
-            AUTO-VAULT <span className="text-phosphor-low">{autoVault ? '≥ ' + minScore + '%' : 'OFF'}</span>
-          </span>
-          <span>
-            SIGNALS <span className="text-phosphor-low">{matches.length}</span>
-          </span>
-          {pipeline && (
-            <span className="max-sm:col-span-2">
-              JOBS REFRESHED{' '}
-              <span className={pipeline.stale ? 'text-hud-amber' : 'text-phosphor-low'}>
-                {pipeline.at ? timeAgo(pipeline.at) : 'never'}
-              </span>
+      <div className="relative border-b border-phosphor/10 bg-black/50 max-lg:hidden">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2.5 font-mono text-label tracking-label text-dim sm:px-6 lg:px-10">
+          {linkLight}
+          {readouts.map((r) => (
+            <span key={r.label} className={r.label === 'OPERATOR' ? 'ml-auto' : undefined}>
+              {r.label} <span className={r.warn ? 'text-hud-amber' : 'text-phosphor-low'}>{r.value}</span>
             </span>
-          )}
-          {user?.firstName && (
-            <span className="ml-auto hidden sm:inline">
-              OPERATOR <span className="text-phosphor-low">{user.firstName.toUpperCase()}</span>
-            </span>
-          )}
+          ))}
         </div>
       </div>
+      <details className="group relative border-b border-phosphor/10 bg-black/50 font-mono text-label tracking-label text-dim lg:hidden">
+        <summary className="flex h-11 cursor-pointer list-none items-center gap-3 px-4 transition-colors focus-visible:-outline-offset-4 active:bg-phosphor/[0.06] sm:px-6 [&::-webkit-details-marker]:hidden">
+          {linkLight}
+          {/* Open, the list below says it again, so the line keeps only the link. */}
+          <span className="ml-auto min-w-0 truncate group-open:invisible">
+            <span className="max-[339px]:hidden">{readouts[0].label} </span>
+            <span className="text-phosphor-low">{readouts[0].value}</span>
+          </span>
+          <NavIcon
+            name="chevron"
+            className="h-4 w-4 shrink-0 rotate-90 transition-transform group-open:-rotate-90 motion-reduce:transition-none"
+          />
+        </summary>
+        <dl className="grid grid-cols-[auto_auto] justify-start gap-x-8 gap-y-2 px-4 pb-3.5 sm:px-6">
+          {readouts.map((r) => (
+            <Fragment key={r.label}>
+              <dt>{r.label}</dt>
+              <dd className={r.warn ? 'text-hud-amber' : 'text-phosphor-low'}>{r.value}</dd>
+            </Fragment>
+          ))}
+        </dl>
+      </details>
 
       {pipeline?.stale && (
         <div className="relative border-b border-hud-amber/30 bg-hud-amber/[0.06]">
@@ -1206,7 +1261,7 @@ export default function DashboardPage() {
         </div>
       )}
 
-      <main className="relative mx-auto max-w-[1440px] px-4 py-8 sm:px-6 lg:px-10">
+      <main className="relative mx-auto max-w-[1440px] px-4 py-8 max-md:pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-10">
         <div className="mb-panel empty:hidden">
           <ParkedPanel onApplied={() => void fetchMatches()} />
         </div>
@@ -2137,6 +2192,15 @@ export default function DashboardPage() {
         </AnimatePresence>
       </main>
 
+      <SectionBar items={barNav} active={primaryTab} onOpen={openSection} />
+      <MoreSheet
+        open={moreOpen}
+        onClose={() => setMoreOpen(false)}
+        items={moreNav}
+        active={primaryTab}
+        onOpen={openSection}
+      />
+
       <Modal
         open={!!runMatch}
         onClose={() => setRun(null)}
@@ -2183,7 +2247,7 @@ export default function DashboardPage() {
         onHack={extension ? hackNow : undefined}
       />
 
-      <Toast notice={notice} onClose={closeNotice} />
+      <Toast notice={notice} onClose={closeNotice} aboveNav />
     </div>
   );
 }

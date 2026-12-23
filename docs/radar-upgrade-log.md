@@ -2137,3 +2137,185 @@ On the owner's phone, in Chrome:
   a plain panel and fails on a tinted one, an amber that fails on its own tint, and `font-sans` and `font-mono` each
   left as the device's font.
 - `src/test/contrast.ts`: the contrast maths, shared with the test of Recon's stylesheet.
+
+Commit: `0682425`. CI and deploy: run 51315699364, success; `/api/health` answered with version `0682425`.
+
+## Phase 2b · the dashboard's sections as pills, and the status line on a phone
+
+The owner asked for this three times on 23 December. The tabs at the top of the dashboard looked "kafi chote chote",
+"unorganized and ugly", and they wanted them "pills me alag alag", each one clear. They also sent the status readouts
+of their phone (LINK ACTIVE, LAST SCAN, AUTO-VAULT, SIGNALS, JOBS REFRESHED) and asked that they stop looking
+scattered.
+
+### What was there
+
+Six sections sat in one row of text under the top bar: a name at 12 px with its count under it. Zero-Day was a link
+in the top bar on a laptop and under the NEEDS YOU panel on a phone, and Preferences was a cog. On a 360 px phone the
+top bar and that row took 114 px together. The five status readouts under them stood in two columns over three lines
+and took another 89 px.
+
+![](screenshots/batch15/17-nav-phone-before-after.png)
+
+### Which sections get a place on a phone
+
+A phone's bar has room for five. The question went to a council of three simulated advisors, built from the published
+positions of Jason Fried, Jeff Bezos and Elon Musk. It is a simulation and none of them said any of it. Four layouts
+were scored out of 10: the row as it was (1.7), the same row with larger tabs and icons, scrolling sideways on a
+phone (4.0), five slots at the bottom of a phone with a More button (8.0), and the sections regrouped under Find,
+Apply, Track and Grow (2.7). All three gave the bottom bar the same score.
+
+Their conditions, and where each stands:
+
+1. The bar's own commit must not push the first job card down, and it reports where the card is. The card moved up
+   by 101 px at 360 x 748. The 45 percent line itself is due by 25 December, with phase 3.
+2. More is 44 px or larger. It is 44 by 44.
+3. No name is cut at 360 px or 320 px, and every slot is 44 px or more. Tested at 320, 360 and 412 px.
+4. The laptop's row stays on one line at every width it shows at. Tested at 768 and 1366 px, measured at 1024 px.
+5. Count which sections get opened on a phone for a week, so the five slots can be checked against use. This is not
+   built. It needs a table or a tally kept in the browser, and the owner decides which.
+6. The filter sheet and the lane chips are live by 25 December, and scope gives way before the date does. They are
+   phase 3.
+
+The council would give Level Up or Zero-Day the weakest slot once the two together pass a fifth of a week's opens,
+or once either is opened more than a section in the bar. The owner can move a section with one line: the bar's list
+is `barNav` in the dashboard page.
+
+### What changed
+
+- A section is a pill: a border with 16 px corners, its icon, its name, and its count in a round chip beside the
+  icon. A filled chip counts jobs that wait for an answer (Discovery, Recon). An outlined chip is the size of a list
+  (Vault, Overclock, Ops). Level Up and Zero-Day have no count. Counts are shown whole, since the owner asked that no
+  number be hidden.
+- The pill of the section in view is filled with the accent and its name is black. The fill slides to the pill that
+  is pressed next. With reduced motion it changes place without the slide.
+- Under 768 px five pills sit in a bar at the bottom of the screen: Discover, Recon, Vault, Boost, Ops. An account
+  with Recon off gets Level Up as the fifth. The bar is 61 px high with its top line and each pill 48 px. A pill is
+  as wide as its name and count need, plus an equal share of what is left, and never under 44 px.
+- A More button in the top bar opens a sheet with Level Up (when it has no pill), Zero-Day and Preferences, one line
+  of help under each name. The button is lit while one of the sheet's sections is in view.
+- From 768 px all seven sit in one row, with a thin rule before Recon and Zero-Day, which are pages of their own. From
+  1280 px that row is inside the top bar, so the laptop's top stays one bar of 57 px.
+- From 1024 px the status readouts are one strip on one line. Under that they are one line with the link and the
+  last scan. A tap, or Enter, opens the rest as a list with one edge for the names and one for the values.
+- Under 340 px the wordmark gives its room to the buttons and the bar's pills sit closer.
+- Every look keeps the pills. A look with square corners gets 16 px corners on them, and a rounder look keeps its own.
+- The tour's stop for Zero-Day and Preferences points at More on a phone, and a tour card sits above its target when
+  the target is in the lower half of the screen.
+
+![](screenshots/batch15/18-nav-phone-status-counts-more.png)
+
+![](screenshots/batch15/19-nav-laptop-before-after.png)
+
+![](screenshots/batch15/20-nav-tablet.png)
+
+At 320 px:
+
+![](screenshots/batch15/23-nav-320.png)
+
+### The numbers
+
+| What                                   | Before             | After                              |
+| -------------------------------------- | ------------------ | ---------------------------------- |
+| Top bar and sections on a 360 px phone | 114 px, two rows   | 57 px, and a 61 px bar at the foot |
+| Status readouts on a 360 px phone      | 89 px, three lines | 45 px, one line                    |
+| First job card's top at 360 x 748      | 1920 px            | 1819 px                            |
+| First job card's top at 768 x 1024     | 1571 px            | 1551 px                            |
+| First job card's top at 1366 x 768     | 642 px             | 632 px                             |
+
+A pill on a 360 px phone is 48 px high and 88, 64, 64, 64 and 57 px wide. At 768 px each is 96 by 46 and at 1366 px
+123 by 46. A name is still 12 px on a phone. The pill around it and its icon are new.
+
+At 390 x 844 the first card starts at 1819 px and at 412 x 915 at 1747 px. The 45 percent line is at 337 px of a
+748 px screen, and phase 3 is for that.
+
+Counts of 128, 45, 12, 37 and 214 were written into the chips at 280, 320, 344, 360 and 412 px. Each chip stays
+inside its pill, each name fits, and the page does not scroll sideways. At 280 px one look, Paper, leaves the widest
+pill 1 px of room on each side of its name. A count of four digits was tried at 360 px, in a test and on the phone.
+
+The keyboard reaches every pill in order, Enter opens the section, and the focus ring is a 1 px line in the accent
+3 px outside the pill, on the filled pill too. A toast on a phone sits 11 px above the bar.
+
+All 22 looks, on the owner's phone and on a laptop:
+
+![](screenshots/batch15/21-nav-looks-phone.png)
+
+![](screenshots/batch15/22-nav-looks-laptop.png)
+
+### On the owner's phone
+
+The build ran on the laptop with the invented data and the phone's Chrome opened it over USB. The installed app shows
+a new build only after a deploy, so it is looked at once this is live.
+
+- The screen is 360 by 748 at a pixel ratio of 3. No sideways scroll. The pills measure what the emulated phone
+  measured. The names are set in JetBrains Mono at 12 px, so the phone's handwriting font and its text enlarger do
+  not reach them.
+- A finger on Ops fills that pill. The status line opens into its list and shuts again.
+- More opens three rows of 65 and 66 px. Its close button shuts it. Level Up from the sheet shows its page and lights
+  More.
+- With the counts set to 2376, 45, 128, 37 and 214 the last pill ends at 356 px of 360.
+- In each of the 22 looks every name keeps 2 px or more of room on both sides.
+- The tour has three stops there, and each card is inside the screen and clear of the bar.
+
+The first run on the phone hung for ten minutes: its tab was no longer open in the phone's Chrome. The script now
+ends when its tab is gone.
+
+### Tests
+
+`e2e/site/nav.spec.ts`, 12 tests. Each was seen to fail once with the fault named here put in, and the fault was then
+taken out:
+
+- Five pills at the bottom at 320, 360 and 412 px, each 44 px or more both ways, each name inside its pill, 2 px or
+  more between neighbours, the bar at the screen's bottom edge, the top bar's buttons inside its padding (three
+  tests). Faults: a pill 36 px high, the wordmark kept at 320 px, no gap between pills.
+- A long count widens its pill and stays inside it. Fault: the chip hung on the icon's corner.
+- A pill opens its section, More holds what has no pill, Esc closes the sheet and gives focus back. Fault: Level Up
+  left out of the sheet.
+- Recon off: Level Up is the fifth pill and is not in the sheet. Fault: a list of four.
+- Seven pills on one line at 768 and 1366 px, Recon and Zero-Day as links, Enter opens a section (two tests). Fault:
+  pills 160 px wide, which makes the page scroll sideways.
+- On a phone the status is one line that opens into a list with one edge for names and one for values. Fault: the
+  list laid out as a row that wraps.
+- On a laptop the status is one strip on one line. Fault: the strip laid out as a column.
+- The tour on a phone and on a laptop (two tests). Faults: the rule that places a card above its target, and the
+  stand-in for Clerk without the field its hooks read.
+
+The test pages had no signed-in name, account button or tour. Clerk's hooks read one more field from the object the
+tests put in its place, and `e2e/site/base.ts` now sets it.
+
+21st.dev's check on the new files found no error, one warning and two notes. The warning is that framer-motion is
+used. It stays: the sliding fill is a shared layout animation, and framer-motion is the motion library RADAR already
+ships. The notes are a line height written in px on the count chip and the glow written with RADAR's own `--glow`
+token.
+
+Gates: `npm run check` passed with 104 test files and 1196 tests, `npm run test:site` with 78 page tests, and
+`npm run test:extension` with 35.
+
+### Decisions taken without asking
+
+1. One design was built. The owner's rule asks for five to choose from when the look is a matter of taste, and here
+   the owner had named the shape. The slots are one line and a pill's look is one list of classes, so another pick is
+   a small change.
+2. The status readouts are no longer in More's sheet, where the council had put them. The owner asked for them on the
+   phone's screen in order, so they are a line of their own. It costs 45 px above the first card.
+3. `viewport-fit=cover` stays off. Without it Android and iOS keep a bottom bar clear of their own bars. The bar
+   already reads the safe-area inset for the day that changes.
+4. The bar shows on the dashboard only. Recon and Zero-Day are full pages with their own top bars.
+5. A pill keeps each look's own hover. In Manga a hovered pill leans with a red shadow, as every button there does.
+
+### Not done here
+
+- Back does not close the More sheet yet. Phase 3 adds it to every sheet together.
+- The tour's first stop still says "Your four rooms" and names Overclock, which a phone's bar calls Boost. It is
+  rewritten with onboarding.
+- The count of section opens from condition 5.
+
+### Files
+
+- `src/components/dashboard/SectionNav.tsx` (new): the pill, the row, the bar and the More sheet.
+- `src/components/hud/NavIcon.tsx` (new): ten icons as one small SVG component. Nine paths are Lucide's (ISC) and the
+  bolt is Feather's (MIT).
+- `src/app/(dashboard)/dashboard/page.tsx`: the lists of sections, the top bar, the status line.
+- `src/app/looks.css`: the pills' corners in the looks.
+- `src/components/dashboard/Tour.tsx`, `src/components/hud/Toast.tsx`, `src/components/hud/RadarLogo.tsx`: the More
+  stop, a toast above the bar, a logo that can drop its wordmark.
+- `e2e/site/nav.spec.ts` (new) and `e2e/site/base.ts`.

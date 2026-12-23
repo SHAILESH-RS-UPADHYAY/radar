@@ -41,6 +41,8 @@ export const test = base.extend<{ api: Record<string, unknown> }>({
       const waiting = new Set<(status: unknown) => void>();
       const clerk: Record<string, unknown> = {
         ...now,
+        // What Clerk's hooks read once it is loaded. Without it they stay unloaded: no name, no tour.
+        __internal_lastEmittedResources: now,
         loaded: false,
         status: 'loading',
         // The real one takes a while. Ready before React has taken over the page, it would put its account button into a
@@ -58,9 +60,13 @@ export const test = base.extend<{ api: Record<string, unknown> }>({
           if (how?.notify) tell(clerk.status);
         },
         off: (_: string, tell: (status: unknown) => void) => waiting.delete(tell),
+        // The account button, as a box of the size the real one takes: a top bar has to hold it.
+        mountUserButton: (node: HTMLElement) => {
+          node.innerHTML = '<button aria-label="Open user menu" style="display:block;width:32px;height:32px"></button>';
+        },
       };
       Object.assign(window, {
-        // Every other call (mountUserButton, openSignIn) does nothing.
+        // Every other call (unmountUserButton, openSignIn) does nothing.
         Clerk: new Proxy(clerk, {
           get: (t, k) =>
             k in t ? t[k as string] : /^(mount|unmount|open|close)/.test(String(k)) ? () => {} : undefined,

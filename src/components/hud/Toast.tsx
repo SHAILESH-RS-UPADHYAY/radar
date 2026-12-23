@@ -13,16 +13,19 @@ const TONE = {
 
 /**
  * Bottom-right status toast. Success/info fade out on their own; errors stay until dismissed.
- * `raised` lifts it above a bottom bar (the settings save bar).
+ * `raised` lifts it above a bottom bar (the settings save bar); `aboveNav` lifts it above the dashboard's bar, which
+ * only a phone has.
  */
 export function Toast({
   notice,
   onClose,
   raised = false,
+  aboveNav = false,
 }: {
   notice: Notice | null;
   onClose: () => void;
   raised?: boolean;
+  aboveNav?: boolean;
 }) {
   useEffect(() => {
     if (!notice || notice.tone === 'alert') return;
@@ -41,7 +44,11 @@ export function Toast({
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 16 }}
           className={
-            (raised ? 'bottom-36 sm:bottom-24 ' : 'bottom-5 ') +
+            (raised
+              ? 'bottom-36 sm:bottom-24 '
+              : aboveNav
+                ? 'bottom-5 max-md:bottom-[calc(4.5rem+env(safe-area-inset-bottom))] '
+                : 'bottom-5 ') +
             'fixed left-4 right-4 z-[60] border bg-black/95 px-4 py-3 font-mono text-xs shadow-[0_0_30px_rgba(0,0,0,0.6)] backdrop-blur sm:left-auto sm:max-w-sm ' +
             tone.box
           }
