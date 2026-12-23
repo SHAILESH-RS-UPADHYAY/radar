@@ -25,7 +25,14 @@ describe('the seed list', () => {
 
 describe('seeding a table that already reads a seed’s board', () => {
   afterEach(() => vi.restoreAllMocks());
-  const row = (id: string, name: string, ats_provider: string, ats_identifier: string, source: string | null) => ({
+  const row = (
+    id: string,
+    name: string,
+    ats_provider: string,
+    ats_identifier: string,
+    source: string | null,
+    is_active = true,
+  ) => ({
     id,
     name,
     ats_provider,
@@ -33,14 +40,16 @@ describe('seeding a table that already reads a seed’s board', () => {
     careers_url: 'https://example.com/' + ats_identifier,
     category: 'Startup',
     source,
+    is_active,
   });
   const seeded = async (rows: ReturnType<typeof row>[]) => {
     const { db, log } = fakeDb((q) => (q.table === 'companies' && methods(q).includes('select') ? { data: rows } : {}));
     const said = vi.spyOn(console, 'log').mockImplementation(() => {});
-    await ensureCompaniesSeeded(db);
+    const boards = await ensureCompaniesSeeded(db);
     const sent = (method: string) =>
       log.filter((q) => methods(q).includes(method)).map((q: Recorded) => q.calls.find((c) => c[0] === method)![1]);
     return {
+      boards,
       inserted: (sent('insert') as { name: string }[]).map((r) => r.name),
       updates: log
         .filter((q) => methods(q).includes('update'))
@@ -83,6 +92,36 @@ describe('seeding a table that already reads a seed’s board', () => {
   });
 
   it('adds the part when the table does not have the board', async () => {
-    expect((await seeded([])).inserted).toContain('talabat (Delivery Hero)');
+    const { inserted, boards } = await seeded([]);
+    expect(inserted).toContain('talabat (Delivery Hero)');
+    // The public list asks for the whole board by name: it is held, so the list adds no second row for it.
+    expect(boards).toContain('smartrecruiters:deliveryhero?country=ae');
+    expect(boards).toContain('smartrecruiters:deliveryhero');
+  });
+
+  it('reads a seed’s board again when the row that holds it was retired, whatever added that row', async () => {
+    const { inserted, updates, said } = await seeded([
+      row('2', 'Epic Games, Inc.', 'greenhouse', 'EpicGames', 'startupmap', false),
+    ]);
+    expect(inserted).not.toContain('Epic Games');
+    expect(updates).toMatchObject([{ id: '2', name: 'Epic Games', source: null, is_active: true }]);
+    expect(said).toContain('[SEED] Epic Games, Inc. is Epic Games now');
+  });
+
+  it('adds the part when the whole board’s row was retired, and leaves that row as it is', async () => {
+    const { inserted, updates } = await seeded([
+      row('3', 'Deliveryhero', 'smartrecruiters', 'DeliveryHero', 'jba', false),
+    ]);
+    expect(inserted).toContain('talabat (Delivery Hero)');
+    expect(updates).toEqual([]);
+  });
+
+  it('takes the row that is read for a board, not a retired one that came first', async () => {
+    const { inserted, updates } = await seeded([
+      row('1', 'Riot (old)', 'greenhouse', 'riotgames', null, false),
+      row('2', 'Riot Games Inc', 'greenhouse', 'riotgames', 'startupmap'),
+    ]);
+    expect(inserted).not.toContain('Riot Games');
+    expect(updates).toEqual([]);
   });
 });

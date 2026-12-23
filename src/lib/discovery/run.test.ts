@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { feedFromWebsite, mayRetarget, nameFromSlug, ycRows, type YcCompany } from './run';
+import { called, fakeDb } from '@/lib/supabase/fake';
+import { boardHolder, feedFromWebsite, mayRetarget, nameFromSlug, ycRows, type YcCompany } from './run';
 
 const yc = (slug: string, all_locations: string, extra: Partial<YcCompany> = {}): YcCompany => ({
   slug,
@@ -39,6 +40,30 @@ describe('mayRetarget', () => {
     expect(mayRetarget({ ats_provider: 'greenhouse', is_active: false }, false)).toBe(true);
     expect(mayRetarget({ ats_provider: 'greenhouse', is_active: true }, false)).toBe(false);
     expect(mayRetarget({ ats_provider: 'lever', is_active: false }, true)).toBe(false);
+  });
+});
+
+describe('boardHolder', () => {
+  const ref = { provider: 'smartrecruiters', identifier: 'DeliveryHero' } as const;
+  it('finds the row of a board by its name, in any case', async () => {
+    const { db, log } = fakeDb(() => ({ data: [{ id: 'whole' }] }));
+    expect(await boardHolder(db, ref)).toBe('whole');
+    expect(log).toHaveLength(1);
+    expect(called(log[0], 'ilike', 'ats_identifier', 'DeliveryHero')).toBe(true);
+  });
+
+  it('takes a row that reads a part of the board for the board, so no second row reads it all', async () => {
+    const { db, log } = fakeDb((q) =>
+      called(q, 'ilike', 'ats_identifier', 'DeliveryHero?%') ? { data: [{ id: 'uae-part' }] } : { data: [] },
+    );
+    expect(await boardHolder(db, ref)).toBe('uae-part');
+    expect(log).toHaveLength(2);
+  });
+
+  it('finds nothing for a board no row reads, and reads a _ or % in its name as that sign', async () => {
+    const { db, log } = fakeDb(() => ({ data: [] }));
+    expect(await boardHolder(db, { provider: 'lever', identifier: 'acme_100%' })).toBeNull();
+    expect(called(log[1], 'ilike', 'ats_identifier', 'acme\\_100\\%?%')).toBe(true);
   });
 });
 

@@ -597,19 +597,34 @@ async function settle(supabase: SupabaseClient, row: QueueRow, found: Found, sum
 export const mayRetarget = (company: { ats_provider: string; is_active: boolean }, isSeed: boolean) =>
   !isSeed && (company.ats_provider === 'custom' || !company.is_active);
 
+/**
+ * The company row that reads this board already: the whole of it, or a part (the seed "DeliveryHero?country=ae" for
+ * DeliveryHero). A second row for the whole board would store that part's jobs twice.
+ */
+export async function boardHolder(
+  supabase: SupabaseClient,
+  ref: Pick<AtsRef, 'provider' | 'identifier'>,
+): Promise<string | null> {
+  for (const pattern of [escLike(ref.identifier), escLike(ref.identifier) + '?%']) {
+    const { data } = await supabase
+      .from('companies')
+      .select('id')
+      .eq('ats_provider', ref.provider)
+      .ilike('ats_identifier', pattern)
+      .limit(1);
+    if (data?.[0]) return data[0].id;
+  }
+  return null;
+}
+
 async function linkCompany(
   supabase: SupabaseClient,
   row: QueueRow,
   ref: AtsRef,
   info: Info,
 ): Promise<string | { note: string }> {
-  const { data: same } = await supabase
-    .from('companies')
-    .select('id')
-    .eq('ats_provider', ref.provider)
-    .ilike('ats_identifier', escLike(ref.identifier))
-    .limit(1);
-  if (same?.[0]) return same[0].id;
+  const same = await boardHolder(supabase, ref);
+  if (same) return same;
 
   const name = (info.name || row.name || ref.identifier).slice(0, 120);
   const found = {
