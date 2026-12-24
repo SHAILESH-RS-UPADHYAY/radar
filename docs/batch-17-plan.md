@@ -138,6 +138,30 @@ account); `speedyapply/JobSpy` (it reads LinkedIn and Indeed, which RADAR's rule
 (`openings-mcp` and others), since RADAR's own crons must do this work with no session open. Nothing is cloned: the
 lists above are read from GitHub at a pinned commit, the way the public board list is read today.
 
+## Decisions, 24 December
+
+The owner asked for the open points to be decided for them. Each was weighed from three sides: the risk of a block,
+the upkeep for one person, and speed.
+
+1. SmartRecruiters: the search page is asked once a day at most, only to learn which companies have fitting jobs.
+   Those companies are then read through the posting API that RADAR reads today. A 429 or 403 on that one request
+   ends the search for good.
+2. Telling the owner: the morning count and the 12 hour warning go on the dashboard and the admin page now. A daily
+   mail is the better way, and it needs a permission that only the owner can give. It is written on the day the owner
+   gives it, not before. No phone alert.
+3. Jobs by Workable: Workable's documented XML feed is measured first, with one read. If it can be read as a stream
+   and carries a country, it takes the place of the search, and only fitting jobs are stored. If not, one slow reader
+   goes through the countries with a saved position.
+4. Order: phases 1, 2, 7 and 8 come first, then a proof of 48 hours that starts at the first deploy. The proof counts
+   fitting jobs per source per day, with Europe and the Gulf apart from India and remote. With 20 or more from Europe
+   and the Gulf on both days, phase 6 is dropped. With fewer, one adapter is built, the one with the most boards
+   first, and the proof runs again before the next.
+5. Any 429 or 403 stops that source for 24 hours.
+6. The admin page shows the database's size, so no step waits for a query run by hand. Nothing new is stored above
+   450 MB.
+
+Phases 3, 4 and 5 follow the proof, in that order, as far as the numbers ask for them.
+
 ## Phases
 
 Each phase is one commit, pushed, with the gates green and a log entry.
