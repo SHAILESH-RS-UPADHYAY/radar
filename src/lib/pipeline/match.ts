@@ -247,9 +247,30 @@ export function titleTwins(jobs: { id: string; title: string }[], sims: Map<stri
     if (list) list.push(s);
     else byTitle.set(titleKey(j.title), [s]);
   }
-  const median = new Map([...byTitle].map(([k, xs]) => [k, xs.sort((a, b) => a - b)[Math.floor(xs.length / 2)]]));
-  return (title: string) => median.get(titleKey(title));
+  const mid = (xs: number[]) => xs.sort((a, b) => a - b)[Math.floor(xs.length / 2)];
+  const median = new Map([...byTitle].map(([k, xs]) => [k, mid(xs)]));
+  // No job has its title: the words of the title stand in. Each word carries the median of the jobs whose titles
+  // hold it, and the title gets the mean of its words. A word only one job has says too little to count.
+  const byWord = new Map<string, number[]>();
+  for (const [k, xs] of byTitle)
+    for (const w of new Set(titleWords(k))) {
+      const list = byWord.get(w);
+      if (list) list.push(...xs);
+      else byWord.set(w, [...xs]);
+    }
+  const word = new Map([...byWord].filter(([, xs]) => xs.length > 1).map(([w, xs]) => [w, mid(xs)]));
+  return (title: string) => {
+    const key = titleKey(title);
+    const own = median.get(key);
+    if (own !== undefined) return own;
+    const known = [...new Set(titleWords(key))].map((w) => word.get(w)).filter((x): x is number => x !== undefined);
+    return known.length ? known.reduce((a, b) => a + b, 0) / known.length : undefined;
+  };
 }
+
+/** The words of a title key that say what the job is: two letters or more, without the small words. Pure. */
+const SMALL = new Set(['and', 'or', 'of', 'the', 'for', 'in', 'at', 'to', 'with', 'on', 'remote', 'hybrid', 'onsite']);
+const titleWords = (key: string) => key.split(' ').filter((w) => w.length > 1 && !SMALL.has(w));
 
 /** The profile fields scoring reads. */
 export interface ScoringProfile {

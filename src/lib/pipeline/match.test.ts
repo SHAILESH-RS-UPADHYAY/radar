@@ -28,6 +28,32 @@ describe('titleTwins', () => {
     expect(twin('Account Executive')).toBe(0.4);
     expect(twin('Data Scientist')).toBeUndefined();
   });
+  it('estimates a title no job has from the words it shares with others', () => {
+    const jobs = [
+      { id: 'a', title: 'AI Engineer' },
+      { id: 'b', title: 'AI Researcher' },
+      { id: 'c', title: 'Backend Engineer' },
+      { id: 'd', title: 'Account Executive' },
+      { id: 'e', title: 'Forward Deployed Lead' },
+    ];
+    const sims = new Map([
+      ['a', 0.7],
+      ['b', 0.6],
+      ['c', 0.5],
+      ['d', 0.2],
+      ['e', 0.9],
+    ]);
+    const twin = titleTwins(jobs, sims);
+    // "ai" is in two titles (0.6, 0.7: median 0.7) and so is "engineer" (0.5, 0.7: median 0.7).
+    expect(twin('Junior AI Engineer for Agents')).toBeCloseTo(0.7);
+    // "deployed" and "forward" are in one title only, so only "engineer" counts.
+    expect(twin('Forward Deployed Engineer')).toBeCloseTo(0.7);
+    // No word that two jobs share: still nothing to go by.
+    expect(twin('Account Manager')).toBeUndefined();
+    expect(twin('Pastry Chef')).toBeUndefined();
+    // A title that exists keeps its own median.
+    expect(twin('Backend Engineer - Payments')).toBe(0.5);
+  });
 });
 
 describe('vaultMoves', () => {

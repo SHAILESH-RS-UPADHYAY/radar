@@ -3072,3 +3072,50 @@ Commit: `c780c6f`. Phase 2's deploy: run 51561095331, success; `/api/health` ans
 - The pay floor is one number for every account, as it was.
 - Still open in phase 7: the reason on every held-back job with a way to bring it back, the alias list for one
   employer under two names, and scoring by keywords when a job has no vector.
+
+Commit: `7c857f3`. CI and deploy: runs 51562265968 and 51563955528, success; `/api/health` answered version
+`7c857f3`.
+
+## Batch 17 · Phase 7, third part · a job with no vector is scored from the words of its title
+
+24 December 2026.
+
+### What was there
+
+A job waits for its vector while the free embedding quota catches up, which took days after a large intake. Until
+then it was scored from the open jobs with the same title (`titleTwins` in `pipeline/match.ts`). A title no other job
+had gave nothing to go by, and the job was not shown at all. New boards bring many such titles.
+
+### What changed
+
+- When no job shares the title, its words stand in. Each word carries the median similarity of the jobs whose titles
+  hold it, and the title gets the mean of its words. A word that only one job has is left out, and so are the small
+  words ("and", "for", "remote").
+- A title with no word that two jobs share still gives nothing, as before.
+- The estimate stays an estimate: it never reaches the Vault, and the job's own vector takes its place when it comes.
+- No model is asked. The numbers are the similarities RADAR has already.
+
+### The header test at 1366 px
+
+It failed a second time in a full run: the page was 8 px wider than the screen, 6 px the first time. In both, the
+page was still on its loading screen. It did not fail in 40 more tries: the test alone, a probe on every frame of the
+load, the loading screen held for 5 s, the web fonts blocked, and a copy of the test beside the heavy specs. The cause
+is not known. The test now names what stands past the right edge when it fails, so the next failure says what it is.
+
+### Seen to fail
+
+| Planted fault                 | Tests that failed |
+| ----------------------------- | ----------------- |
+| a word one job has counts too | 1                 |
+
+### Checks
+
+- `match.test.ts`: 9 tests, 1 new.
+- `npm run check`: 104 files, 1242 tests.
+- `npm run test:site`: 107 of 108 on the first run (the header test above), 108 of 108 on the second.
+
+### Not done here
+
+- The cause of the header test's rare failure.
+- Still open in phase 7: the reason on every held-back job with a way to bring it back, and the alias list for one
+  employer under two names.

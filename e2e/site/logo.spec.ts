@@ -52,9 +52,20 @@ for (const width of [360, 1366])
     expect(dial!.y).toBeGreaterThanOrEqual(header!.y);
     const next = page.locator('header > div').first().locator('> :not(:first-child)').locator('visible=true').first();
     expect((await next.boundingBox())!.x).toBeGreaterThanOrEqual(word!.x + word!.width);
-    expect(
-      await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - innerWidth),
-    ).toBe(0);
+    // The page is no wider than the screen. On the rare run where it is (6 and 8 px at 1366 px, 24 December 2026,
+    // not seen again in 40 tries), the failure names what stands past the right edge.
+    const wide = await page.evaluate(() => {
+      const over = Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - innerWidth;
+      const past = [...document.querySelectorAll('body *')]
+        .map((el) => ({ el, r: el.getBoundingClientRect() }))
+        .filter(({ r }) => over > 0 && r.width > 0 && r.right > innerWidth + 0.5)
+        .map(
+          ({ el, r }) =>
+            `${el.tagName.toLowerCase()}.${el.getAttribute('class')} ${Math.round(r.left)}-${Math.round(r.right)}`,
+        );
+      return { over, past: past.slice(0, 15) };
+    });
+    expect(wide, JSON.stringify(wide)).toEqual({ over: 0, past: [] });
     await info.attach(`header-${width}`, { body: await page.locator('header').screenshot(), contentType: 'image/png' });
   });
 
