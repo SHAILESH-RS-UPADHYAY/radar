@@ -220,6 +220,9 @@ const NEAR = new Set(
   ).split('|'),
 );
 /** A company in Europe or the Gulf is read at least once a day: past this age it goes ahead of the queue. */
+const NEAR_RE = new RegExp('\\b(' + [...NEAR].join('|') + ')\\b', 'i');
+/** Whether a place, as a job or a board names it, is in Europe or the Gulf. Pure. */
+export const nearPlace = (place: string) => NEAR_RE.test(place);
 const NEAR_STALE_MS = 20 * HOUR;
 
 /**
@@ -237,15 +240,20 @@ export function readRank(c: CompanyRow, opts: { alerts: ReadonlySet<string>; ai:
  * Whether a source is sitting out after failed reads. `reads` are its latest ones, newest first. Three failures in a
  * row wait 12 h from the last, four 24 h, five or more 48 h, so a broken source stops taking a turn in every run. Pure.
  */
-export function sitsOut(reads: { status: string; scraped_at: string }[], now = Date.now()): boolean {
+export const sitsOut = (reads: { status: string; scraped_at: string }[], now = Date.now()): boolean =>
+  !!waitOf(reads, now);
+/** The wait sitsOut speaks of: the failures in a row and when the source is read again; null when it does not wait. */
+export function waitOf(reads: { status: string; scraped_at: string }[], now = Date.now()) {
   const streak = reads.findIndex((r) => r.status !== 'failed');
   const failed = streak < 0 ? reads.length : streak;
-  if (failed < 3) return false;
-  return now - Date.parse(reads[0].scraped_at) < Math.min(48, 12 * 2 ** (failed - 3)) * HOUR;
+  if (failed < 3) return null;
+  const until = Date.parse(reads[0].scraped_at) + Math.min(48, 12 * 2 ** (failed - 3)) * HOUR;
+  return now < until ? { failed, until: new Date(until).toISOString() } : null;
 }
 
-/** The sources that sit out this run (sitsOut), from the last four days of read logs. */
-export async function sittingOut(supabase: SupabaseClient): Promise<Set<string>> {
+export type Waits = Map<string, { failed: number; until: string }>;
+/** The sources that sit out this run (sitsOut) with their wait, from the last four days of read logs. */
+export async function sittingOut(supabase: SupabaseClient): Promise<Waits> {
   const since = new Date(Date.now() - 96 * HOUR).toISOString();
   const { data: failed } = await supabase
     .from('scrape_logs')
@@ -256,7 +264,7 @@ export async function sittingOut(supabase: SupabaseClient): Promise<Set<string>>
   const count = new Map<string, number>();
   for (const r of failed ?? []) count.set(r.company_id, (count.get(r.company_id) ?? 0) + 1);
   const ids = [...count].filter(([, n]) => n >= 3).map(([id]) => id);
-  if (!ids.length) return new Set();
+  if (!ids.length) return new Map();
   // ponytail: 200 sources and 1,000 reads cover a bad day; page both if more ever fail at once.
   const { data: reads } = await supabase
     .from('scrape_logs')
@@ -267,7 +275,11 @@ export async function sittingOut(supabase: SupabaseClient): Promise<Set<string>>
     .limit(1000);
   const by = new Map<string, { status: string; scraped_at: string }[]>();
   for (const r of reads ?? []) by.set(r.company_id, [...(by.get(r.company_id) ?? []), r]);
-  return new Set([...by].filter(([, rows]) => sitsOut(rows)).map(([id]) => id));
+  return new Map(
+    [...by]
+      .flatMap(([id, rows]) => [[id, waitOf(rows)] as const])
+      .filter((e): e is [string, NonNullable<ReturnType<typeof waitOf>>] => !!e[1]),
+  );
 }
 
 /** One slow company (a hung API, a huge board) must never hold the whole run. */
@@ -703,9 +715,9 @@ export async function runScrape(
   }
   // A source that failed three times in a row waits (sitsOut). A read someone asked for by id is never held back.
   const out = opts.companyIds?.length
-    ? new Set<string>()
+    ? (new Map() as Waits)
     : await sittingOut(supabase).catch(
-        (e) => (console.error('[SCRAPE] backoff:', (e as Error).message), new Set<string>()),
+        (e) => (console.error('[SCRAPE] backoff:', (e as Error).message), new Map() as Waits),
       );
   if (out.size) console.log('[SCRAPE]', out.size, 'sources wait after three failed reads in a row');
   const companies = all.filter((c) => opts.companyIds?.length || (dueForScrape(c) && !out.has(c.id)));

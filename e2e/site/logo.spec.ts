@@ -52,8 +52,8 @@ for (const width of [360, 1366])
     expect(dial!.y).toBeGreaterThanOrEqual(header!.y);
     const next = page.locator('header > div').first().locator('> :not(:first-child)').locator('visible=true').first();
     expect((await next.boundingBox())!.x).toBeGreaterThanOrEqual(word!.x + word!.width);
-    // The page is no wider than the screen. On the rare run where it is (6 and 8 px at 1366 px, 24 December 2026,
-    // not seen again in 40 tries), the failure names what stands past the right edge.
+    // The page is no wider than the screen; a failure names what stands past the right edge. It was 6 and 8 px too
+    // wide on two runs of 24 December 2026: the patch bay's plug, while the deck took one more section.
     const wide = await page.evaluate(() => {
       const over = Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - innerWidth;
       const past = [...document.querySelectorAll('body *')]

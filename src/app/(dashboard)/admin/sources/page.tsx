@@ -18,7 +18,23 @@ interface Source {
   last_error: string | null;
 }
 
+interface Waiting {
+  name: string;
+  source: string;
+  failed: number;
+  until: string;
+}
+interface Fresh {
+  bar: number;
+  total: number;
+  sources: { name: string; day: number; near: number; before: number }[];
+}
+
 const DAY = 24 * 60 * 60 * 1000;
+const inHours = (iso: string) => {
+  const h = Math.ceil((Date.parse(iso) - Date.now()) / 3_600_000);
+  return h <= 1 ? 'within the hour' : 'in ' + h + 'h';
+};
 const ago = (iso: string | null) => {
   if (!iso) return 'never';
   const h = Math.round((Date.now() - Date.parse(iso)) / 3_600_000);
@@ -34,7 +50,13 @@ const DOT = { ok: 'bg-phosphor', warn: 'bg-hud-amber', bad: 'bg-hud-red', idle: 
 
 export default function SourceHealth() {
   const api = useApi();
-  const [state, setState] = useState<{ ready?: boolean; sources?: Source[]; error?: string } | null>(null);
+  const [state, setState] = useState<{
+    ready?: boolean;
+    sources?: Source[];
+    waiting?: Waiting[];
+    fresh?: Fresh | null;
+    error?: string;
+  } | null>(null);
   useEffect(() => {
     api('/api/admin/sources')
       .then(async (r) => setState(r.ok ? await r.json() : { error: r.status === 404 ? 'Not found' : 'Could not load' }))
@@ -98,6 +120,70 @@ export default function SourceHealth() {
           </div>
         )}
       </HudPanel>
+
+      {state?.fresh && (
+        <HudPanel label="ADMIN://NEW MATCHES" className="mt-6" bodyClassName="p-0">
+          <p className="px-4 pt-4 text-sm text-dim">
+            Your new matches at {state.fresh.bar}% or more, by source: {state.fresh.total} in the last 24 hours.
+          </p>
+          {state.fresh.sources.length ? (
+            <div className="custom-scrollbar overflow-x-auto">
+              <table className="mt-2 w-full min-w-[520px] text-left text-xs">
+                <thead className="text-label tracking-label text-phosphor-mid">
+                  <tr className="border-b border-phosphor/20">
+                    <th className="px-4 py-3">SOURCE</th>
+                    <th className="px-3 py-3 text-right">LAST 24 H</th>
+                    <th className="px-3 py-3 text-right">EUROPE / GULF</th>
+                    <th className="px-4 py-3 text-right">DAY BEFORE</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {state.fresh.sources.map((s) => (
+                    <tr key={s.name} className="border-b border-phosphor/10">
+                      <td className="px-4 py-2.5 text-white">{s.name}</td>
+                      <td className="px-3 py-2.5 text-right tabular-nums">{s.day}</td>
+                      <td className="px-3 py-2.5 text-right tabular-nums">{s.near}</td>
+                      <td className="px-4 py-2.5 text-right tabular-nums">{s.before}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="p-4 text-sm text-phosphor-mid">None in the last two days.</p>
+          )}
+        </HudPanel>
+      )}
+
+      {!!state?.waiting?.length && (
+        <HudPanel label="ADMIN://WAITING" className="mt-6" bodyClassName="p-0">
+          <p className="px-4 pt-4 text-sm text-dim">
+            Boards whose last three reads or more failed. Each waits 12, 24 or 48 hours before its next read.
+          </p>
+          <div className="custom-scrollbar overflow-x-auto">
+            <table className="mt-2 w-full min-w-[520px] text-left text-xs">
+              <thead className="text-label tracking-label text-phosphor-mid">
+                <tr className="border-b border-phosphor/20">
+                  <th className="px-4 py-3">BOARD</th>
+                  <th className="px-3 py-3">SOURCE</th>
+                  <th className="px-3 py-3 text-right">FAILED IN A ROW</th>
+                  <th className="px-4 py-3">READ AGAIN</th>
+                </tr>
+              </thead>
+              <tbody>
+                {state.waiting.map((w) => (
+                  <tr key={w.source + w.name} className="border-b border-phosphor/10">
+                    <td className="px-4 py-2.5 text-white">{w.name}</td>
+                    <td className="px-3 py-2.5">{w.source}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums text-hud-red">{w.failed}</td>
+                    <td className="px-4 py-2.5 whitespace-nowrap">{inHours(w.until)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </HudPanel>
+      )}
     </main>
   );
 }

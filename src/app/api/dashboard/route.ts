@@ -25,6 +25,7 @@ import {
   pushedDown,
   type HiddenBy,
 } from '@/lib/discovery/filters';
+import { loadFresh } from '@/lib/discovery/fresh';
 import { maxYears } from '@/lib/discovery/max-years';
 import { flagOn } from '@/lib/flags';
 import { reconBadge } from '@/lib/scout/scout';
@@ -367,7 +368,15 @@ export async function GET(req: NextRequest) {
     .maybeSingle();
 
   const { data: settings, error: profileError } = await profile;
+  // The new matches of the last day at or above the Vault bar, by source. A failed count leaves the line out.
+  const newly = await loadFresh(supabase, userId, settings?.vault_min_score ?? 80).catch(
+    (e: Error) => (console.error('[DASHBOARD]', e.message), null),
+  );
   return NextResponse.json({
+    fresh: newly && {
+      ...{ bar: newly.bar, total: newly.total, newest: newly.newest },
+      sources: newly.sources.filter((s) => s.day).map(({ name, day }) => ({ name, day })),
+    },
     // No profile row = onboarding never finished: the page sends you there instead of scanning. A lookup that
     // failed says nothing (null): sending you to onboarding then would make you redo a profile you have.
     hasProfile: profileError ? null : !!settings,

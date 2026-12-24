@@ -350,7 +350,7 @@
   inset: 2px;
 }
 .dk-plug::before {
-  inset: -11px auto auto -11px;
+  inset: -11px -11px auto auto;
 }
 [data-deck='patch'] .dk-sep {
   display: block;
@@ -415,12 +415,15 @@
     scale 0.26s var(--nv-ease),
     opacity 0.2s ease-out;
 }
+/* The plug is the right end of a box as wide as the run, pulled back to where the cable ends. The box then reaches
+   to the left of the run, where nothing scrolls. With the plug at its left end the box reached past the right edge
+   of the screen while a section was being added, and the page read as 8 px too wide for a third of a second. */
 .dk-plug {
   position: absolute;
   inset: 0 auto auto 0;
   width: 100%;
   height: 0;
-  translate: calc(var(--to) * 100%) 0;
+  translate: calc((var(--to) - 1) * 100%) 0;
   transition: translate 0.38s var(--nv-ease);
 }
 [data-deck='patch'] .dk-in:has(.dk-it:is(:hover, :focus-visible)) .dk-ghost {
@@ -1495,7 +1498,7 @@
 }
 @keyframes dk-plug-patch {
   from {
-    translate: 2% 0;
+    translate: -98% 0;
   }
 }
 @keyframes dk-open-hive {

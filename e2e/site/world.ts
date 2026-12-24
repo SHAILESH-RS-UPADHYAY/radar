@@ -10,6 +10,7 @@ export const world: Record<string, unknown> = {};
 const id = (n: number) => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
 // A day of December 2026 at a UTC time.
 const at = (day: number, time = '10:00') => `2026-12-${String(day).padStart(2, '0')}T${time}:00Z`;
+const hoursAgo = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
 const say = (...sentences: string[]) => sentences.join(' ');
 const paras = (...parts: string[]) => parts.join('\n\n');
 const lpa = (min: number, max: number) => ({
@@ -708,7 +709,17 @@ const coach = {
 
 Object.assign(world, {
   '/api/dashboard': {
-    ...{ hasProfile: true, pipelineRunAt: at(23, '05:50'), years: 1, tooSenior: 212, alreadyApplied: 5 },
+    // The loop ran two hours ago and a job came an hour ago, whenever the tests run: no stale or quiet banner.
+    ...{ hasProfile: true, pipelineRunAt: hoursAgo(2), years: 1, tooSenior: 212, alreadyApplied: 5 },
+    fresh: {
+      ...{ bar: 80, total: 14, newest: hoursAgo(1) },
+      sources: [
+        { name: 'Ashby', day: 6 },
+        { name: 'Greenhouse', day: 5 },
+        { name: 'Jobs by Workable', day: 2 },
+        { name: 'Lever', day: 1 },
+      ],
+    },
     ...{ opsReady: true, recon: { waiting: 3 } },
     matches: [...fresh, ...saved, ...applied],
     // No cursors: with one, the feed asks this map for the next page again and again.
@@ -906,6 +917,25 @@ Object.assign(world, {
       source('hackernews', 'Hacker News', [1, 1], [1, 0], 46, at(23, '03:00')),
       source('personio', 'Personio', [22, 0], [0, 0], 0, null),
     ],
+    waiting: [
+      {
+        name: 'Northwind Robotics',
+        source: 'Workable',
+        failed: 3,
+        until: new Date(Date.now() + 5 * 3600_000).toISOString(),
+      },
+      { name: 'Acme Health', source: 'Lever', failed: 5, until: new Date(Date.now() + 40 * 3600_000).toISOString() },
+    ],
+    fresh: {
+      ...{ bar: 80, total: 14, newest: hoursAgo(1) },
+      sources: [
+        { name: 'Ashby', day: 6, near: 5, before: 4 },
+        { name: 'Greenhouse', day: 5, near: 3, before: 7 },
+        { name: 'Jobs by Workable', day: 2, near: 2, before: 0 },
+        { name: 'Lever', day: 1, near: 0, before: 2 },
+        { name: 'Hacker News', day: 0, near: 0, before: 1 },
+      ],
+    },
   },
   '/api/admin/users': {
     ...{ ready: true, flags },

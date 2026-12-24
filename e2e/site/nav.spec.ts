@@ -404,6 +404,29 @@ for (const [width, height] of [
     await expect(nav(page).getByRole('link', { name: /ZERO-DAY/ })).toHaveAttribute('href', '/zero-day');
   });
 
+test("the patch bay's plug sits on the open section's socket, and its box stays inside the cable's run", async ({
+  page,
+}) => {
+  await open(page, 1366, 768);
+  await expect(root(page)).toHaveAttribute('data-deck', 'patch');
+  await settled(page);
+  const at = await nav(page).evaluate((deck) => {
+    const box = (sel: string) => deck.querySelector(sel)!.getBoundingClientRect();
+    const [plug, wire, socket] = [box('.dk-plug'), box('.dk-wire'), box('[aria-current="page"] .dk-sock')];
+    return {
+      // The plug's knob is drawn round the right end of its box.
+      offSocket: Math.abs(plug.right - (socket.left + socket.width / 2)),
+      pastRun: plug.right - wire.right,
+      pastScreen: plug.right - innerWidth,
+    };
+  });
+  expect(at.offSocket).toBeLessThan(3);
+  // A box that reaches past the run reaches past the screen while a section is added: the page then read as 8 px too
+  // wide for a third of a second, which failed the header test two runs in five.
+  expect(at.pastRun).toBeLessThanOrEqual(0.5);
+  expect(at.pastScreen).toBeLessThanOrEqual(0);
+});
+
 test('on a laptop each change of section hands the deck to its next look, and the fifth brings the first one back', async ({
   page,
 }) => {
@@ -704,7 +727,14 @@ test('on a phone the status is one line, and it opens into a list with one edge 
       oneLine: Math.round(edge(name).top) === Math.round(edge(values[i]).top),
     }));
   });
-  expect(rows.map((row) => row.name)).toEqual(['LAST SCAN', 'AUTO-VAULT', 'SIGNALS', 'JOBS REFRESHED', 'OPERATOR']);
+  expect(rows.map((row) => row.name)).toEqual([
+    'LAST SCAN',
+    'AUTO-VAULT',
+    'SIGNALS',
+    'NEW 24 H',
+    'JOBS REFRESHED',
+    'OPERATOR',
+  ]);
   expect(new Set(rows.map((row) => row.nameAt)).size, 'names start on one edge').toBe(1);
   expect(new Set(rows.map((row) => row.valueAt)).size, 'values start on one edge').toBe(1);
   for (const row of rows) {

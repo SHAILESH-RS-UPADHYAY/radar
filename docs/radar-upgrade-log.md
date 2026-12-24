@@ -3162,3 +3162,72 @@ a first word. It cannot know that two unlike names are one employer, and such a 
 - The new line in Settings was not looked at in a browser. It is drawn by the same code as the lines beside it, and
   the Settings tests pass.
 - Still open in phase 7: a way to bring back a job that a rule holds back, from its card.
+
+Commit: `39045ce`. CI and deploy: success; `/api/health` answered version `39045ce`.
+
+## Batch 17 · Phase 8 · the count of new matches, the 12-hour warnings, the boards that wait
+
+24 December 2026.
+
+### What was there
+
+The dashboard warned when the automatic loop had not finished a run for 48 hours, and its text still named the old
+host. Nothing said how many new matches a day brought or from where. The admin sources page listed reads and
+failures per source over 7 days, and not which boards phase 2 had put on hold.
+
+### What changed
+
+- **New matches.** `discovery/fresh.ts` counts your matches first seen in the last 48 hours at or above your Vault
+  bar, per source: the last 24 hours, how many of those are in Europe or the Gulf (by the job's place, else the
+  board's country), and the day before. One query, no model.
+- **Dashboard.** The status strip has one more readout, NEW 24 H: "14 AT 80%+ · ASHBY 6" is the count, the bar and
+  the largest source. Under 1280 px the strip keeps only "NEW 14" so that it stays on one line; a phone's list has
+  the whole of it.
+- **Warnings at 12 hours.** PIPELINE://STALE now comes after 12 hours without a finished run (the loop runs every
+  3 hours), and says that in plain words. PIPELINE://QUIET is new: the loop runs, and no match of any score has
+  reached you for 12 hours. Someone who has no match at all gets neither.
+- **Admin page.** Two more panels. ADMIN://NEW MATCHES is the table above for the admin's own account, which is
+  the table the 48-hour proof needs. ADMIN://WAITING lists each board that waits after three failed reads or more,
+  with its failures in a row and when it is read again. `sittingOut` now returns that with each board.
+
+### The page that was 8 px too wide
+
+The header test that failed two runs in five has a cause. The patch bay's plug was the left end of a box as wide as
+the cable's run, moved right along the run. The box always reached past the run. When the dashboard's data arrived
+and the deck took one more section, the box slid left by 8 px over 0.38 s, and for that time it reached past the
+right edge of a 1366 px screen. The page cannot scroll sideways, so nothing showed, but the measured width was 2 to
+8 px over, depending on the moment a test looked.
+
+Found by reading the page's widths on every frame of a load and listing the animations at the frame that was wide.
+The plug is now the right end of its box, so the box reaches left of the run, where nothing scrolls. It looks the
+same: the knob sits on the open section's socket, which a new test measures.
+
+### Seen to fail
+
+| Planted fault                                       | Tests that failed |
+| --------------------------------------------------- | ----------------- |
+| the day before counted as the last 24 hours         | 1                 |
+| the job's own place ignored for Europe and the Gulf | 2                 |
+| the Vault bar left out of the query                 | 1                 |
+| the warning back at 48 hours                        | 2 (browser)       |
+| the plug back at the left end of its box            | 1 (browser)       |
+| the strip with the full count at 1024 px            | 1 (browser)       |
+
+### Checks
+
+- `npm run check`: 105 files, 1249 tests.
+- `npm run test:site`: 116 of 116. Eight are new: the strip at 1366, 1024 and 360 px, the two warnings, the admin
+  page at 1366 and 360 px, and the plug.
+- Looked at in screenshots: the strip and the QUIET line at 1366 px, the admin page at 1366 and 360 px, the phone's
+  status list.
+
+### Not done here, and why
+
+- **Database size.** Reading it needs a database function, so a migration. It waits for the first migration this
+  batch needs. The rule "nothing new above 450 MB" is not built: 500 MB was the limit of the earlier host, the
+  database was already above it on 13 December, and the rule would have stopped every new job on its first day.
+  The limit today is the server's disk, which the owner can read.
+- **A source's position.** No source has a saved position yet. That comes with the rotating readers of phase 3.
+- **"Fits" is the Vault bar.** The count takes every match at or above it, also the ones Discovery later holds back
+  for a rule. The 30 matches looked at by hand in phase 9 are the check on that.
+- No mail or push: the count and the warnings are on the dashboard and the admin page.

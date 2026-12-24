@@ -329,7 +329,12 @@ describe('sittingOut', () => {
         data: failedOnly ? rows.filter((r) => r.status === 'failed') : rows.filter((r) => r.company_id !== 'once'),
       };
     });
-    expect([...(await sittingOut(g.db))]).toEqual(['broken']);
+    const out = await sittingOut(g.db);
+    expect([...out.keys()]).toEqual(['broken']);
+    // Three failures in a row: read again 12 hours after the last of them.
+    expect(out.get('broken')?.failed).toBe(3);
+    expect(Date.parse(out.get('broken')!.until)).toBeGreaterThan(Date.now());
+    expect(Date.parse(out.get('broken')!.until)).toBeLessThanOrEqual(Date.now() + 12 * 3600_000);
     expect(called(g.log[1], 'in', 'company_id', ['broken', 'mended'])).toBe(true);
   });
 

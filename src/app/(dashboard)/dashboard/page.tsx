@@ -93,7 +93,8 @@ interface VaultSettings {
 
 const VAULT_FILTERS_KEY = 'radar:vault-filters';
 const DISCOVERY_FILTERS_KEY = 'radar:discovery-filters';
-const STALE_MS = 48 * 3600_000;
+// The loop runs every 3 hours: 12 hours without a run, or without one new job, is worth saying (was 48 until 2026-12-24).
+const STALE_MS = 12 * 3600_000;
 /** Where to look: everywhere (default), remote roles, the cities in Preferences, or one city. */
 type Place = 'global' | 'remote' | 'mine' | `city:${string}`;
 
@@ -359,6 +360,15 @@ export default function DashboardPage() {
   const [place, setPlaceState] = useState<Place>('global');
   const [briefingId, setBriefingId] = useState<string | null>(null);
   const [pipeline, setPipeline] = useState<{ at: string | null; stale: boolean } | null>(null);
+  /** The new matches of the last 24 hours at or above the Vault bar, by source, and when the newest of any score came. */
+  const [fresh, setFresh] = useState<{
+    bar: number;
+    total: number;
+    newest: string | null;
+    /** No job of any score for 12 hours, as of the load. */
+    quiet: boolean;
+    sources: { name: string; day: number }[];
+  } | null>(null);
   const autoScanned = useRef(false);
   const closeNotice = useCallback(() => setNotice(null), []);
 
@@ -497,6 +507,8 @@ export default function DashboardPage() {
       setOpsReady(data.opsReady !== false);
       setRecon(data.recon ?? null);
       setPipeline({ at, stale: !at || Date.now() - Date.parse(at) > STALE_MS });
+      const newest: string | null = data.fresh?.newest ?? null;
+      setFresh(data.fresh ? { ...data.fresh, quiet: !!newest && Date.now() - Date.parse(newest) > STALE_MS } : null);
       loadedAt.current = Date.now();
     } catch (err) {
       console.warn('[DASHBOARD] load failed:', err);
@@ -1090,10 +1102,28 @@ export default function DashboardPage() {
   // The status readouts: one strip under the header from lg up. Below that they fold into one line, the link and the
   // last scan, and the line opens the rest as a list.
   const linkLight = <StatusLight tone={scanning ? 'warn' : 'ok'}>{scanning ? 'SCANNING' : 'LINK ACTIVE'}</StatusLight>;
-  const readouts: { label: string; value: string; warn?: boolean }[] = [
+  // The loop runs, yet nothing new has reached you for 12 hours. Someone with no match at all is not told so.
+  const quiet = !!fresh?.quiet && !pipeline?.stale;
+  /** `span` and `more` end the name and the value where there is room: the strip from 1280 px, and a phone's list. */
+  const readouts: { label: string; span?: string; value: string; more?: string; warn?: boolean }[] = [
     { label: 'LAST SCAN', value: timeAgo(vaultSettings?.last_matched_at ?? null) ?? 'never' },
     { label: 'AUTO-VAULT', value: autoVault ? '≥ ' + minScore + '%' : 'OFF' },
     { label: 'SIGNALS', value: String(matches.length) },
+    ...(fresh
+      ? [
+          {
+            label: 'NEW',
+            span: '24 H',
+            value: String(fresh.total),
+            // The bar and the largest source. The strip has room for them from 1280 px; a phone's list always has.
+            more: [
+              `AT ${fresh.bar}%+`,
+              ...fresh.sources.slice(0, 1).map((s) => `${s.name.toUpperCase()} ${s.day}`),
+            ].join(' · '),
+            warn: quiet,
+          },
+        ]
+      : []),
     ...(pipeline ? [{ label: 'JOBS REFRESHED', value: timeAgo(pipeline.at) ?? 'never', warn: pipeline.stale }] : []),
     ...(user?.firstName ? [{ label: 'OPERATOR', value: user.firstName.toUpperCase() }] : []),
   ];
@@ -1221,7 +1251,12 @@ export default function DashboardPage() {
           {linkLight}
           {readouts.map((r) => (
             <span key={r.label} className={r.label === 'OPERATOR' ? 'ml-auto' : undefined}>
-              {r.label} <span className={r.warn ? 'text-hud-amber' : 'text-phosphor-low'}>{r.value}</span>
+              {r.label}
+              {r.span && <span className="max-xl:hidden"> {r.span}</span>}{' '}
+              <span className={r.warn ? 'text-hud-amber' : 'text-phosphor-low'}>
+                {r.value}
+                {r.more && <span className="max-xl:hidden"> {r.more}</span>}
+              </span>
             </span>
           ))}
         </div>
@@ -1242,8 +1277,14 @@ export default function DashboardPage() {
         <dl className="grid grid-cols-[auto_auto] justify-start gap-x-8 gap-y-2 px-4 pb-3.5 sm:px-6">
           {readouts.map((r) => (
             <Fragment key={r.label}>
-              <dt>{r.label}</dt>
-              <dd className={r.warn ? 'text-hud-amber' : 'text-phosphor-low'}>{r.value}</dd>
+              <dt>
+                {r.label}
+                {r.span && ' ' + r.span}
+              </dt>
+              <dd className={r.warn ? 'text-hud-amber' : 'text-phosphor-low'}>
+                {r.value}
+                {r.more && ' ' + r.more}
+              </dd>
             </Fragment>
           ))}
         </dl>
@@ -1253,8 +1294,16 @@ export default function DashboardPage() {
         <div className="relative border-b border-hud-amber/30 bg-hud-amber/[0.06]">
           <p className="mx-auto max-w-[1440px] px-4 py-2.5 font-mono text-label leading-relaxed text-hud-amber sm:px-6 lg:px-10">
             ⚠ PIPELINE://STALE · jobs were {pipeline.at ? 'last refreshed ' + timeAgo(pipeline.at) : 'never refreshed'}.
-            SCAN only re-scores what is stored. The automatic loop needs CRON_SECRET set in Vercel (then redeploy);
-            until then jobs can go out of date.
+            The automatic loop reads the job sources every 3 hours and has missed its turns. SCAN only re-scores what is
+            stored, so jobs can go out of date until the loop runs again.
+          </p>
+        </div>
+      )}
+      {quiet && (
+        <div className="relative border-b border-hud-amber/30 bg-hud-amber/[0.06]">
+          <p className="mx-auto max-w-[1440px] px-4 py-2.5 font-mono text-label leading-relaxed text-hud-amber sm:px-6 lg:px-10">
+            ⚠ PIPELINE://QUIET · the loop last ran {timeAgo(pipeline?.at ?? null) ?? 'a while ago'}, and your newest job
+            came {timeAgo(fresh?.newest ?? null)}. The sources had nothing new for you, or one of them has stopped.
           </p>
         </div>
       )}
