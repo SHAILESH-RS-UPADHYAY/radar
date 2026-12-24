@@ -1,0 +1,2217 @@
+/* The dashboard's navigation (SectionNav.tsx). A laptop or a tablet gets the deck, in five looks that take turns. A
+   phone gets the bar at the bottom of the screen, in four. The page's root carries the names of the two looks in turn
+   (data-deck, data-bar), and every part of every look is in the page all the time. A change of look is those two
+   attributes: no element is made or dropped, so the section that was opened keeps the focus.
+   A look takes none of a theme's dressing (looks.css resets the items) and all of its colours: every shade below is
+   the theme's accent mixed into its panel colour. tokens.test.ts reads the shades and checks the text on them. */
+
+.nav-root {
+  --nv-ease: cubic-bezier(0.2, 0, 0, 1);
+  --nv-mono: var(--font-jetbrains), monospace;
+  --nv-soft: color-mix(in srgb, var(--color-ink) 82%, var(--color-void));
+  --nv-2: color-mix(in srgb, var(--color-phosphor) 2%, var(--color-black));
+  --nv-4: color-mix(in srgb, var(--color-phosphor) 4%, var(--color-black));
+  --nv-8: color-mix(in srgb, var(--color-phosphor) 8%, var(--color-black));
+  --nv-10: color-mix(in srgb, var(--color-phosphor) 10%, var(--color-black));
+  --nv-12: color-mix(in srgb, var(--color-phosphor) 12%, var(--color-black));
+  --nv-14: color-mix(in srgb, var(--color-phosphor) 14%, var(--color-black));
+  --nv-17: color-mix(in srgb, var(--color-phosphor) 17%, var(--color-black));
+  --nv-20: color-mix(in srgb, var(--color-phosphor) 20%, var(--color-black));
+  --nv-24: color-mix(in srgb, var(--color-phosphor) 24%, var(--color-black));
+  --nv-27: color-mix(in srgb, var(--color-phosphor) 27%, var(--color-black));
+  --nv-30: color-mix(in srgb, var(--color-phosphor) 30%, var(--color-black));
+  --nv-36: color-mix(in srgb, var(--color-phosphor) 36%, var(--color-black));
+  --nv-48: color-mix(in srgb, var(--color-phosphor) 48%, var(--color-black));
+  /* The top bar's height, and the room a look takes from the page: a band under the top bar, a band or a bar at the
+     bottom of the screen, a rail down the left edge. The page's column, its sticky sidebar and its toast read these. */
+  --nav-head: calc(3.5rem + 1px);
+  --nav-top: 0px;
+  --nav-bottom: 0px;
+  --nav-left: 0px;
+}
+/* Everything under the top bar moves over for the rail. The top bar keeps the whole width of the screen. */
+.nav-root {
+  padding-left: var(--nav-left);
+}
+.nav-root > header {
+  margin-left: calc(var(--nav-left) * -1);
+}
+
+/* ---- Which navigation a screen gets ---- */
+/* The deck needs a tablet's width and some height under it. A short screen gets the bar, however wide it is: there a
+   rail, a honeycomb or a band at the bottom would run out of room. */
+@media (max-width: 767.98px), (max-height: 599.98px) {
+  .on-deck {
+    display: none;
+  }
+  .nav-root {
+    --nav-bottom: calc(60px + env(safe-area-inset-bottom));
+  }
+  .nav-root[data-bar='tags'] {
+    --nav-bottom: calc(88px + env(safe-area-inset-bottom));
+  }
+  .nav-root[data-bar='horizon'] {
+    --nav-bottom: calc(90px + env(safe-area-inset-bottom));
+  }
+  html:has(.nav-root) {
+    scroll-padding-block: 4.5rem 6.5rem;
+  }
+}
+@media (min-width: 768px) and (min-height: 600px) {
+  .on-bar {
+    display: none;
+  }
+  /* The page's own side padding, so a band's content starts where the page's does. */
+  .nav-root {
+    --nv-pad: 1.5rem;
+  }
+  .nav-root[data-deck='patch'] {
+    --nav-top: 104px;
+  }
+  .nav-root[data-deck='hive'] {
+    --nav-top: 84px;
+  }
+  .nav-root[data-deck='tags'] {
+    --nav-top: 86px;
+  }
+  .nav-root[data-deck='odo'] {
+    --nav-bottom: 82px;
+  }
+  .nav-root[data-deck='rail'] {
+    --nav-left: 72px;
+  }
+  /* What the keyboard brings into view stops clear of the top bar and of a band. */
+  html:has(.nav-root) {
+    scroll-padding-block: 4.5rem 1rem;
+  }
+  html:has(.nav-root:is([data-deck='patch'], [data-deck='hive'], [data-deck='tags'])) {
+    scroll-padding-top: 11rem;
+  }
+  html:has(.nav-root[data-deck='odo']) {
+    scroll-padding-bottom: 8rem;
+  }
+}
+@media (min-width: 1024px) and (min-height: 600px) {
+  .nav-root {
+    --nv-pad: 2.5rem;
+  }
+}
+@media (min-width: 1280px) and (min-height: 600px) {
+  .nav-root[data-deck='tags'] {
+    --nav-top: 96px;
+  }
+  .nav-root[data-deck='odo'] {
+    --nav-bottom: 114px;
+  }
+  .nav-root[data-deck='rail'] {
+    --nav-left: 108px;
+  }
+}
+
+/* ---- The icons (components/hud/NavIcon.tsx): the part of each that moves under a pointer ---- */
+.nv-ic {
+  overflow: visible;
+}
+.nv-mv,
+.nv-mv2 {
+  transform-box: view-box;
+  transform-origin: 12px 12px;
+  transition:
+    transform 0.25s cubic-bezier(0.2, 0, 0, 1),
+    stroke 0.2s ease-out;
+}
+.nv-ic-chevrons :is(.nv-mv, .nv-mv2) {
+  transition-duration: 0.2s;
+}
+/* Only where there is a pointer: a finger leaves the last thing it touched hovered. */
+@media (hover: hover) {
+  :is(.dk-it, .sec-item, .nv-host):is(:hover, :focus-visible) .nv-dot {
+    stroke: var(--color-hud-amber);
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :is(.dk-it, .sec-item, .nv-host):is(:hover, :focus-visible) {
+    & .nv-ic-radar .nv-mv {
+      transform: rotate(360deg);
+      transition-duration: 0.7s;
+    }
+    & .nv-ic-vault .nv-mv {
+      transform: rotate(90deg);
+      transition-duration: 0.45s;
+    }
+    & .nv-ic-bolt .nv-mv {
+      transform: translateY(-1.5px) scale(1.14);
+      transition-duration: 0.15s;
+    }
+    & .nv-ic-chevrons .nv-mv {
+      transform: translateY(-3px);
+    }
+    & .nv-ic-chevrons .nv-mv2 {
+      transform: translateY(-1.5px);
+    }
+    & .nv-ic-binoculars .nv-mv {
+      transform: rotate(-9deg) translateX(1px);
+    }
+    & .nv-ic-crosshair .nv-mv {
+      transform: scale(0.8);
+    }
+    & .nv-ic-crosshair .nv-mv2 {
+      transform: rotate(90deg);
+      transition-duration: 0.4s;
+    }
+    & .nv-ic-cog .nv-mv {
+      transform: rotate(60deg);
+      transition-duration: 0.35s;
+    }
+    & .nv-ic-menu .nv-mv {
+      transform: scaleX(0.55);
+    }
+    /* The two checks are drawn one after the other: a sequence that runs once. */
+    & .nv-ic-checks :is(.nv-mv, .nv-mv2) {
+      stroke-dasharray: 9;
+      animation: nv-draw 0.32s cubic-bezier(0.2, 0, 0, 1) backwards;
+    }
+    & .nv-ic-checks .nv-mv2 {
+      animation-delay: 0.14s;
+    }
+  }
+}
+@keyframes nv-draw {
+  from {
+    stroke-dashoffset: 9;
+  }
+}
+
+/* ================================ THE DECK ================================ */
+/* What every look shares. The item is a plain box that a pointer or a thumb has all of. The body inside it carries
+   the look, so a theme's dressing for buttons has nothing to hold on to. */
+.deck {
+  z-index: 30;
+  font-family: var(--nv-mono);
+  font-variant-numeric: tabular-nums;
+}
+.dk-in {
+  position: relative;
+}
+.dk-it {
+  position: relative;
+  display: grid;
+  color: var(--nv-soft);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.dk-body {
+  position: relative;
+}
+.dk-face {
+  transition: color 0.15s ease-out;
+}
+.dk-win {
+  display: contents;
+}
+.dk-lamp {
+  position: relative;
+  display: grid;
+  place-items: center;
+  transition: color 0.15s ease-out;
+}
+.dk-lamp svg {
+  position: relative;
+  width: 16px;
+  height: 16px;
+}
+.dk-ct {
+  transition: color 0.15s ease-out;
+}
+/* The parts only some looks have. A look turns on its own. */
+.dk-src,
+.dk-wire,
+.dk-pin,
+.dk-sock,
+.dk-reel,
+.dk-fly,
+.dk-short,
+.dk-sep {
+  display: none;
+}
+/* The honeycomb's place at the top of the page, kept by a mark nobody sees: once the mark has gone under the top bar,
+   the honeycomb's sections are a row under that bar. It stands in every look, so what it says is never stale. */
+.dk-mark {
+  position: absolute;
+  left: 0;
+  width: 1px;
+  height: 291px;
+  margin-top: 2rem;
+  visibility: hidden;
+  pointer-events: none;
+}
+/* The three looks that are a band under the top bar. Its content starts and ends where the page's does. */
+:is([data-deck='patch'], [data-deck='hive'], [data-deck='tags']) .deck {
+  position: sticky;
+  top: var(--nav-head);
+  padding-inline: var(--nv-pad);
+  background: color-mix(in srgb, var(--color-black) 85%, transparent);
+  backdrop-filter: blur(12px);
+}
+:is([data-deck='patch'], [data-deck='hive'], [data-deck='tags']) .dk-in {
+  max-width: calc(1440px - 2 * var(--nv-pad));
+  margin-inline: auto;
+}
+
+/* ---- PATCH BAY: one faceplate of sockets. A cable runs from SIGNAL into the open section's socket, and a dashed
+   one swings to the socket under the pointer. ---- */
+[data-deck='patch'] .deck {
+  height: 104px;
+  padding-top: 10px;
+  border-bottom: 1px solid rgb(var(--glow) / 0.15);
+}
+/* SIGNAL's column is 0.6 of a section's, and nothing else takes width: the cable's run is worked out from that. */
+[data-deck='patch'] .dk-in {
+  display: grid;
+  grid-template-columns: minmax(0, 0.6fr) repeat(var(--n), minmax(0, 1fr));
+  height: 84px;
+  padding-inline: 22px;
+  border: 1px solid rgb(var(--glow) / 0.3);
+  border-radius: 8px;
+  --screw: rgb(var(--glow) / 0.55) 0 2px, var(--color-black) 2.5px 3.5px, transparent 4px;
+  background:
+    radial-gradient(circle at 10px 10px, var(--screw)), radial-gradient(circle at calc(100% - 10px) 10px, var(--screw)),
+    radial-gradient(circle at 10px calc(100% - 10px), var(--screw)),
+    radial-gradient(circle at calc(100% - 10px) calc(100% - 10px), var(--screw)),
+    linear-gradient(180deg, var(--nv-12), var(--nv-4));
+  box-shadow:
+    inset 0 1px 0 rgb(var(--glow) / 0.25),
+    inset 0 -14px 26px color-mix(in srgb, var(--color-black) 55%, transparent);
+  /* From the plate's middle down to a socket's middle: half of a name's row (16 px, its icon) and of the gap under
+     it. SIGNAL's row is as tall, so every socket stands on one line and the cable's ends meet them. */
+  --drop: 13px;
+}
+[data-deck='patch'] :is(.dk-src, .dk-body) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 100%;
+}
+[data-deck='patch'] .dk-src {
+  border-right: 1px solid rgb(var(--glow) / 0.16);
+  color: var(--color-dim);
+  font: 500 12px/16px var(--nv-mono);
+  letter-spacing: 0.05em;
+}
+[data-deck='patch'] .dk-face {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 700 13px/1 var(--nv-mono);
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+[data-deck='patch'] :is(.dk-lamp, .dk-ct) {
+  color: var(--color-phosphor-low);
+}
+[data-deck='patch'] .dk-ct {
+  font: 500 12px/1 var(--nv-mono);
+  letter-spacing: 0;
+}
+[data-deck='patch'] .dk-sock {
+  display: block;
+}
+.dk-sock {
+  position: relative;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border: 2px solid rgb(var(--glow) / 0.45);
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--color-black) 0 5px, var(--nv-17) 6px 8px, var(--color-black) 9px);
+  box-shadow:
+    0 0 0 1px var(--color-black),
+    inset 0 0 6px var(--color-black);
+  transition:
+    border-color 0.15s ease-out,
+    box-shadow 0.2s ease-out,
+    scale 0.15s ease-out;
+}
+/* A plug: SIGNAL's stays in its socket, the other one rides the end of the cable. */
+.dk-src .dk-sock::after,
+.dk-plug::before {
+  content: '';
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border: 3px solid var(--color-phosphor);
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--color-hud-amber) 0 3.5px, var(--nv-10) 4px);
+  box-shadow: 0 0 8px rgb(var(--glow) / 0.7);
+}
+.dk-src .dk-sock::after {
+  inset: 2px;
+}
+.dk-plug::before {
+  inset: -11px auto auto -11px;
+}
+[data-deck='patch'] .dk-sep {
+  display: block;
+  position: absolute;
+  grid-area: 1 / var(--sep);
+  inset: 14px auto 14px 0;
+  width: 1px;
+  background: rgb(var(--glow) / 0.22);
+}
+/* The cable's box spans the plate's columns, from the middle of SIGNAL's socket to the middle of the last one. The
+   cable is drawn across all of it and scaled back to the socket it ends in, and its stroke keeps its width. */
+[data-deck='patch'] .dk-wire {
+  display: block;
+  position: absolute;
+  z-index: 2;
+  grid-area: 1 / 1 / 2 / -1;
+  top: calc(50% + var(--drop));
+  left: calc(0.3 / (var(--n) + 0.6) * 100%);
+  width: calc((var(--n) - 0.2) / (var(--n) + 0.6) * 100%);
+  height: 30px;
+  pointer-events: none;
+  /* How far along the run the open socket is, and the one under the pointer. */
+  --to: calc((var(--a) + 0.8) / (var(--n) - 0.2));
+  --at: calc((var(--h, var(--a)) + 0.8) / (var(--n) - 0.2));
+}
+.dk-wire svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  filter: drop-shadow(0 0 5px rgb(var(--glow) / 0.8));
+}
+.dk-wire path {
+  vector-effect: non-scaling-stroke;
+  transform-box: view-box;
+  transform-origin: 0 0;
+  stroke-linecap: round;
+}
+/* A longer cable hangs lower. */
+.dk-shade,
+.dk-cable {
+  scale: var(--to) calc(0.7 + 0.3 * var(--to));
+  transition: scale 0.38s var(--nv-ease);
+}
+.dk-shade {
+  stroke: var(--color-black);
+  stroke-width: 8;
+  stroke-opacity: 0.75;
+}
+.dk-cable {
+  stroke: var(--color-phosphor);
+  stroke-width: 3.5;
+}
+.dk-ghost {
+  scale: var(--at) calc(0.7 + 0.3 * var(--at));
+  stroke: rgb(var(--glow) / 0.6);
+  stroke-width: 2;
+  stroke-dasharray: 3 6;
+  opacity: 0;
+  transition:
+    scale 0.26s var(--nv-ease),
+    opacity 0.2s ease-out;
+}
+.dk-plug {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 100%;
+  height: 0;
+  translate: calc(var(--to) * 100%) 0;
+  transition: translate 0.38s var(--nv-ease);
+}
+[data-deck='patch'] .dk-in:has(.dk-it:is(:hover, :focus-visible)) .dk-ghost {
+  opacity: 1;
+}
+[data-deck='patch'] .dk-in:has([data-i='0']:is(:hover, :focus-visible)) {
+  --h: 0;
+}
+[data-deck='patch'] .dk-in:has([data-i='1']:is(:hover, :focus-visible)) {
+  --h: 1;
+}
+[data-deck='patch'] .dk-in:has([data-i='2']:is(:hover, :focus-visible)) {
+  --h: 2;
+}
+[data-deck='patch'] .dk-in:has([data-i='3']:is(:hover, :focus-visible)) {
+  --h: 3;
+}
+[data-deck='patch'] .dk-in:has([data-i='4']:is(:hover, :focus-visible)) {
+  --h: 4;
+}
+[data-deck='patch'] .dk-in:has([data-i='5']:is(:hover, :focus-visible)) {
+  --h: 5;
+}
+[data-deck='patch'] .dk-in:has([data-i='6']:is(:hover, :focus-visible)) {
+  --h: 6;
+}
+[data-deck='patch'] .dk-it:is(:hover, :focus-visible) .dk-face {
+  color: var(--color-white);
+}
+/* The focus frame stays on the plate. */
+[data-deck='patch'] .dk-it:focus-visible {
+  outline-offset: -3px;
+}
+[data-deck='patch'] .dk-it:is(:hover, :focus-visible) .dk-sock {
+  border-color: var(--color-phosphor);
+  box-shadow:
+    0 0 0 1px var(--color-black),
+    0 0 14px rgb(var(--glow) / 0.6);
+}
+[data-deck='patch'] .dk-it:active .dk-sock {
+  scale: 0.96;
+}
+[data-deck='patch'] [aria-current='page'] :is(.dk-face, .dk-lamp, .dk-ct) {
+  color: var(--color-phosphor);
+}
+
+/* ---- HIVE: a honeycomb. Where the page has a left column, DISCOVERY is the middle cell at its top and the other
+   sections are the ring round it. Anywhere else, and once that has scrolled away, the cells stand in a row. ---- */
+[data-deck='hive'] .deck {
+  height: 84px;
+  border-bottom: 1px solid rgb(var(--glow) / 0.15);
+}
+[data-deck='hive'] .dk-in {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(2px, 1.4vw, 26px);
+  height: 100%;
+}
+[data-deck='hive'] .dk-it {
+  flex: none;
+  width: 80px;
+}
+/* The glow follows the cell's shape, so it sits on the body and the cut sits on the cell inside it. */
+[data-deck='hive'] .dk-body {
+  display: block;
+  filter: drop-shadow(0 0 0 rgb(var(--glow) / 0));
+  transition:
+    scale 0.2s var(--nv-ease),
+    filter 0.2s ease-out;
+}
+[data-deck='hive'] .dk-face {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  font: 700 12px/14px var(--nv-mono);
+  white-space: nowrap;
+}
+/* A cell's border is its own colour, and its face is a second cell cut 1.5 px inside it. */
+[data-deck='hive'] .dk-lamp {
+  width: 52px;
+  height: 58px;
+  padding-bottom: 14px;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  background: rgb(var(--glow) / 0.34);
+  color: var(--color-phosphor-low);
+  transition:
+    background-color 0.15s ease-out,
+    color 0.15s ease-out;
+}
+[data-deck='hive'] .dk-lamp::before {
+  content: '';
+  position: absolute;
+  inset: 1.5px;
+  clip-path: inherit;
+  background: linear-gradient(180deg, var(--nv-14), var(--nv-4));
+}
+[data-deck='hive'] .dk-lamp svg {
+  width: 18px;
+  height: 18px;
+}
+/* In the row the count stands inside the cell, under the icon. */
+[data-deck='hive'] .dk-ct {
+  position: absolute;
+  inset: 37px 0 auto;
+  font: 500 12px/14px var(--nv-mono);
+  color: var(--color-phosphor-low);
+  text-align: center;
+  pointer-events: none;
+}
+[data-deck='hive'] .dk-it:is(:hover, :focus-visible) .dk-body {
+  filter: drop-shadow(0 0 10px rgb(var(--glow) / 0.5));
+}
+[data-deck='hive'] .dk-it:is(:hover, :focus-visible) .dk-lamp {
+  background: var(--color-phosphor);
+  color: var(--color-phosphor);
+}
+[data-deck='hive'] .dk-it:is(:hover, :focus-visible) .dk-face {
+  color: var(--color-white);
+}
+[data-deck='hive'] .dk-it:active .dk-body {
+  scale: 0.96;
+}
+[data-deck='hive'] [aria-current='page'] .dk-body {
+  filter: drop-shadow(0 0 12px rgb(var(--glow) / 0.55));
+}
+[data-deck='hive'] [aria-current='page'] .dk-lamp {
+  background: var(--color-phosphor);
+  color: var(--color-white);
+}
+[data-deck='hive'] [aria-current='page'] .dk-lamp::before {
+  background: linear-gradient(180deg, var(--nv-36), var(--nv-17));
+}
+[data-deck='hive'] [aria-current='page'] .dk-face {
+  color: var(--color-phosphor);
+}
+[data-deck='hive'] [aria-current='page'] .dk-ct {
+  color: var(--color-white);
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-deck='hive'] .dk-it:not(:active):is(:hover, :focus-visible) .dk-body {
+    scale: 1.07;
+  }
+}
+
+/* The honeycomb itself: from lg, on a section with a left column, while nothing is parked above the list. Each cell
+   is 108 by 93.5 px and 5 px from the next, which makes the seven of them 279 px wide: the column's width. */
+@media (min-width: 1024px) and (min-height: 600px) {
+  .nav-root[data-deck='hive'][data-side]:not(:has(.nav-parked > *)) {
+    /* The column starts under the honeycomb, and the loader keeps clear of it. */
+    & .nav-side {
+      margin-top: 307px;
+    }
+    & .bt {
+      margin-left: 296px;
+    }
+    /* Scrolled away: the row, held under the top bar. */
+    & .deck[data-stuck] {
+      position: fixed;
+      inset: var(--nav-head) 0 auto;
+    }
+    /* It stands where the mark does, out of the page's flow, so the list beside it starts at the top. */
+    & .deck:not([data-stuck]) {
+      position: absolute;
+      top: auto;
+      left: max(var(--nv-pad), 50% - 720px + var(--nv-pad));
+      width: 279px;
+      height: 291px;
+      margin-top: 2rem;
+      padding: 0;
+      border: 0;
+      background: none;
+      backdrop-filter: none;
+
+      & .dk-in {
+        display: block;
+        max-width: none;
+      }
+      /* The slot of a section this account does not have (RECON): a dim cell, so the ring stays whole. */
+      & .dk-in:not(:has([data-k='RECON']))::before {
+        content: '';
+        position: absolute;
+        left: calc(50% - 85.33px - 54px);
+        top: calc(50% + 49.25px - 46.75px);
+        width: 108px;
+        height: 93.5px;
+        clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
+        background: rgb(var(--glow) / 0.14);
+      }
+      /* A cell's box overlaps its neighbours' boxes, so only the cell itself takes the pointer. */
+      & .dk-it {
+        position: absolute;
+        left: calc(50% + var(--cx, 0) * 85.33px - 54px);
+        top: calc(50% + var(--cy, 0) * 98.5px - 46.75px);
+        width: 108px;
+        height: 93.5px;
+        pointer-events: none;
+      }
+      /* Round the ring in the order the keyboard walks it: from the top, clockwise. */
+      & [data-k='VAULT'] {
+        --cy: -1;
+      }
+      & [data-k='OVERCLOCK'] {
+        --cx: 1;
+        --cy: -0.5;
+      }
+      & [data-k='OPS'] {
+        --cx: 1;
+        --cy: 0.5;
+      }
+      & [data-k='UPSKILL'] {
+        --cy: 1;
+      }
+      & [data-k='RECON'] {
+        --cx: -1;
+        --cy: 0.5;
+      }
+      & [data-k='ZERO-DAY'] {
+        --cx: -1;
+        --cy: -0.5;
+      }
+      & .dk-body {
+        height: 100%;
+      }
+      & .dk-face {
+        position: absolute;
+        inset: 0;
+        justify-content: center;
+        gap: 4px;
+        clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
+        background: rgb(var(--glow) / 0.34);
+        font-size: 13px;
+        pointer-events: auto;
+        transition:
+          background-color 0.15s ease-out,
+          color 0.15s ease-out;
+      }
+      & .dk-face::before {
+        content: '';
+        position: absolute;
+        inset: 1.5px;
+        clip-path: inherit;
+        background: linear-gradient(180deg, var(--nv-14), var(--nv-4));
+      }
+      & :is(.dk-name, .dk-ct) {
+        position: relative;
+      }
+      /* Here the icon stands free: the cell is the whole face. */
+      & .dk-lamp {
+        width: auto;
+        height: auto;
+        margin-bottom: 2px;
+        padding: 0;
+        clip-path: none;
+        background: none;
+        color: var(--color-phosphor-low);
+      }
+      & .dk-lamp::before {
+        content: none;
+      }
+      & .dk-lamp svg {
+        width: 20px;
+        height: 20px;
+      }
+      & .dk-ct {
+        inset: auto;
+      }
+      & .dk-it:is(:hover, :focus-visible) {
+        z-index: 2;
+      }
+      & .dk-it:is(:hover, :focus-visible) .dk-face {
+        background: var(--color-phosphor);
+        color: var(--color-white);
+      }
+      & .dk-it:is(:hover, :focus-visible) .dk-lamp {
+        background: none;
+        color: var(--color-phosphor);
+      }
+      /* The focus ring is the cell's own border, thick and in the page's brightest colour: a box round a cell would
+         cross its neighbours. */
+      & .dk-it:focus-visible {
+        outline: none;
+      }
+      & .dk-it:focus-visible .dk-face {
+        background: var(--color-white);
+      }
+      & .dk-it:focus-visible .dk-face::before {
+        inset: 3px;
+      }
+      & [aria-current='page'] .dk-face {
+        background: var(--color-phosphor);
+        color: var(--color-white);
+      }
+      & [aria-current='page'] .dk-face::before {
+        background: linear-gradient(180deg, var(--nv-36), var(--nv-17));
+      }
+      & [aria-current='page'] .dk-face::after {
+        content: '';
+        position: absolute;
+        top: 9px;
+        left: calc(50% - 3px);
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--color-hud-amber);
+        box-shadow: 0 0 8px var(--color-hud-amber);
+      }
+      /* The open cell is the brightest ground in the deck, so everything on it is in the page's strongest ink. */
+      & [aria-current='page'] :is(.dk-lamp, .dk-ct) {
+        background: none;
+        color: var(--color-white);
+      }
+      & .dk-it:active .dk-body {
+        scale: 1.02;
+      }
+    }
+  }
+}
+
+/* ---- ODOMETER: every section is a counter with its number on wheels, in a band at the bottom of the screen. The
+   wheels roll under a pointer and come back to the same number. ---- */
+[data-deck='odo'] .deck {
+  position: fixed;
+  inset: auto 0 0;
+  height: 114px;
+  padding-top: 18px;
+  border-top: 1px solid rgb(var(--glow) / 0.2);
+  background: var(--color-black);
+  --ch: 36px;
+}
+/* The page goes dark as it meets the band, so no line of text is cut in half there. */
+[data-deck='odo'] .deck::before {
+  content: '';
+  position: absolute;
+  inset: -44px 0 100%;
+  background: linear-gradient(transparent, var(--color-black));
+  pointer-events: none;
+}
+[data-deck='odo'] .dk-in {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 22px;
+}
+[data-deck='odo'] .dk-face {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+}
+/* The wheels say the count here. */
+[data-deck='odo'] .dk-ct {
+  display: none;
+}
+[data-deck='odo'] .dk-win {
+  position: relative;
+  display: flex;
+  gap: 1px;
+  padding: 3px;
+  border: 1px solid rgb(var(--glow) / 0.35);
+  border-radius: 5px;
+  background: var(--color-black);
+  transition:
+    border-color 0.15s ease-out,
+    box-shadow 0.2s ease-out,
+    scale 0.15s ease-out;
+}
+/* The glass over the wheels. */
+[data-deck='odo'] .dk-win::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--color-white) 9%, transparent),
+    transparent 36%,
+    transparent 66%,
+    color-mix(in srgb, var(--color-black) 40%, transparent)
+  );
+  pointer-events: none;
+}
+[data-deck='odo'] .dk-lamp {
+  width: 34px;
+  height: var(--ch);
+  background: var(--nv-8);
+  color: var(--color-phosphor-low);
+}
+[data-deck='odo'] .dk-reel {
+  display: flex;
+  gap: 1px;
+}
+.dk-cell {
+  position: relative;
+  display: block;
+  width: 24px;
+  height: var(--ch);
+  overflow: hidden;
+  background: linear-gradient(
+    180deg,
+    var(--color-black) 0%,
+    var(--nv-14) 42%,
+    var(--nv-14) 58%,
+    var(--color-black) 100%
+  );
+  font: 700 20px / var(--ch) var(--nv-mono);
+  color: var(--color-ink);
+  text-align: center;
+}
+.dk-zero {
+  color: var(--color-dim);
+}
+.dk-roll {
+  display: block;
+  font-style: normal;
+  transition: translate 0.5s var(--nv-ease) calc(var(--i) * 60ms);
+}
+.dk-roll b {
+  display: block;
+  height: var(--ch);
+  font-weight: inherit;
+}
+[data-deck='odo'] :is(.dk-name, .dk-short) {
+  padding: 4px 8px;
+  font: 700 13px/1 var(--nv-mono);
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  transition:
+    background-color 0.15s ease-out,
+    color 0.15s ease-out;
+}
+[data-deck='odo'] .dk-sep {
+  display: block;
+  width: 1px;
+  height: 44px;
+  background: rgb(var(--glow) / 0.2);
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-deck='odo'] :is(.dk-it:is(:hover, :focus-visible), [aria-current='page']) .dk-roll {
+    translate: 0 calc(var(--ch) * -2);
+  }
+}
+[data-deck='odo'] .dk-it:is(:hover, :focus-visible) .dk-win {
+  border-color: rgb(var(--glow) / 0.8);
+}
+[data-deck='odo'] .dk-it:is(:hover, :focus-visible) :is(.dk-name, .dk-short) {
+  color: var(--color-white);
+}
+[data-deck='odo'] .dk-it:active .dk-win {
+  scale: 0.96;
+}
+[data-deck='odo'] [aria-current='page'] .dk-win {
+  border-color: var(--color-phosphor);
+  box-shadow: 0 0 20px rgb(var(--glow) / 0.4);
+}
+/* The mark over the open counter. */
+[data-deck='odo'] [aria-current='page'] .dk-win::before {
+  content: '';
+  position: absolute;
+  top: -8px;
+  left: calc(50% - 5px);
+  width: 10px;
+  height: 6px;
+  background: var(--color-hud-amber);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+[data-deck='odo'] [aria-current='page'] .dk-cell {
+  background: linear-gradient(180deg, var(--nv-2) 0%, var(--nv-30) 42%, var(--nv-30) 58%, var(--nv-2) 100%);
+  color: var(--color-white);
+  text-shadow: 0 0 10px rgb(var(--glow) / 0.9);
+}
+[data-deck='odo'] [aria-current='page'] .dk-zero {
+  color: var(--color-phosphor-low);
+  text-shadow: none;
+}
+[data-deck='odo'] [aria-current='page'] .dk-lamp {
+  color: var(--color-phosphor);
+}
+[data-deck='odo'] [aria-current='page'] :is(.dk-name, .dk-short) {
+  background: var(--color-phosphor);
+  color: var(--color-black);
+}
+
+/* ---- TAGS: signs that hang on two strings from a pin in the top bar's lower edge. A sign swings when it is
+   touched, and the open one hangs lower. ---- */
+/* Above the top bar, so a pin sits on that bar's edge and not behind it. Nothing else of the band reaches it. */
+[data-deck='tags'] .deck {
+  z-index: 41;
+  height: 96px;
+  /* How far under the edge a sign hangs, the strings' length, and how much lower the open sign hangs. */
+  --tg-top: 20;
+  --tg-len: 28;
+  --tg-low: 12;
+  /* Where an eyelet is, from the sign's top corner: a string ends there. */
+  --ex: 12px;
+  --ey: 7px;
+}
+[data-deck='tags'] .dk-in {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 14px;
+}
+[data-deck='tags'] .dk-it {
+  margin-top: calc(var(--tg-top) * 1px);
+}
+/* The body turns on the pin, so the strings and the sign swing as one thing. */
+[data-deck='tags'] .dk-body {
+  display: block;
+  transform-origin: 50% calc(var(--tg-top) * -1px);
+}
+[data-deck='tags'] .dk-pin {
+  display: block;
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  height: 0;
+}
+/* The two strings: a line from the pin to each eyelet, each the diagonal of its half. */
+.dk-pin::before,
+.sec-pin::before {
+  content: '';
+  position: absolute;
+  inset: calc(var(--tg-top) * -1px) calc(var(--ex) + 1px) auto;
+  height: calc(var(--tg-len) * 1px);
+  transform-origin: 50% 0;
+  --s: rgb(var(--glow) / 0.6);
+  background:
+    linear-gradient(
+        to top left,
+        transparent calc(50% - 0.6px),
+        var(--s) calc(50% - 0.6px) calc(50% + 0.6px),
+        transparent calc(50% + 0.6px)
+      )
+      left / 50% 100% no-repeat,
+    linear-gradient(
+        to top right,
+        transparent calc(50% - 0.6px),
+        var(--s) calc(50% - 0.6px) calc(50% + 0.6px),
+        transparent calc(50% + 0.6px)
+      )
+      right / 50% 100% no-repeat;
+  pointer-events: none;
+  transition: scale 0.25s var(--nv-ease);
+}
+.dk-pin::after,
+.sec-pin::after {
+  content: '';
+  position: absolute;
+  top: calc((var(--tg-top) + 4) * -1px);
+  left: calc(50% - 4px);
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--color-phosphor-low);
+  border-radius: 50%;
+  background: var(--nv-17);
+  box-shadow: 0 0 0 2px var(--color-black);
+  transition:
+    background-color 0.15s ease-out,
+    border-color 0.15s ease-out,
+    box-shadow 0.2s ease-out;
+}
+/* A sign, with an eyelet in each top corner. The shine on it leans to the theme's light and dark, whichever they are. */
+[data-deck='tags'] .dk-face,
+[data-bar='tags'] .sec-face {
+  --eye: var(--color-black) 0 2px, rgb(var(--glow) / 0.65) 2.2px 3.2px, transparent 3.6px;
+  border: 1px solid rgb(var(--glow) / 0.32);
+  border-radius: 3px;
+  background-color: var(--nv-10);
+  background-image:
+    radial-gradient(circle at var(--ex) var(--ey), var(--eye)),
+    radial-gradient(circle at calc(100% - var(--ex)) var(--ey), var(--eye)),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--color-white) 4%, transparent),
+      color-mix(in srgb, var(--color-black) 30%, transparent)
+    );
+  color: var(--nv-soft);
+  white-space: nowrap;
+  transition:
+    translate 0.25s var(--nv-ease),
+    scale 0.15s ease-out,
+    border-color 0.15s ease-out,
+    background-color 0.15s ease-out,
+    color 0.15s ease-out,
+    box-shadow 0.2s ease-out;
+}
+[data-deck='tags'] .dk-face {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+  padding: 8px 12px 0;
+  font: 700 13px/1 var(--nv-mono);
+  letter-spacing: 0.04em;
+}
+[data-deck='tags'] .dk-lamp {
+  color: var(--color-phosphor-low);
+}
+[data-deck='tags'] .dk-ct {
+  padding: 3px 6px;
+  border-radius: 2px;
+  background: var(--nv-4);
+  font: 500 12px/1 var(--nv-mono);
+  letter-spacing: 0;
+  color: var(--color-phosphor);
+}
+[data-deck='tags'] .dk-sep {
+  display: block;
+  width: 1px;
+  height: 30px;
+  margin-top: 30px;
+  background: rgb(var(--glow) / 0.2);
+}
+[data-deck='tags'] .dk-it:is(:hover, :focus-visible) .dk-face {
+  border-color: rgb(var(--glow) / 0.75);
+  color: var(--color-white);
+}
+[data-deck='tags'] .dk-it:is(:hover, :focus-visible) .dk-lamp {
+  color: var(--color-phosphor);
+}
+/* The ring goes round the sign, which hangs lower than its box when it is the open one. */
+[data-deck='tags'] .dk-it:focus-visible {
+  outline: none;
+}
+[data-deck='tags'] .dk-it:focus-visible .dk-face {
+  outline: 1px solid var(--color-phosphor);
+  outline-offset: 3px;
+}
+[data-deck='tags'] .dk-it:active .dk-face {
+  scale: 0.96;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* SectionNav.tsx puts dk-swing on a sign that is touched and takes it off 0.9 s later, so the swing ends by itself. */
+  [data-deck='tags'] .dk-swing .dk-body {
+    animation: dk-swing 0.9s ease-in-out;
+  }
+}
+@keyframes dk-swing {
+  20% {
+    rotate: 4deg;
+  }
+  45% {
+    rotate: -2.6deg;
+  }
+  68% {
+    rotate: 1.4deg;
+  }
+  86% {
+    rotate: -0.5deg;
+  }
+}
+[data-deck='tags'] [aria-current='page'] .dk-face,
+[data-bar='tags'] [aria-current='page'] .sec-face {
+  translate: 0 calc(var(--tg-low) * 1px);
+  border-color: var(--color-phosphor);
+  background-color: var(--nv-27);
+  color: var(--color-white);
+  box-shadow: 0 0 22px rgb(var(--glow) / 0.35);
+}
+[data-deck='tags'] [aria-current='page'] .dk-lamp {
+  color: var(--color-phosphor);
+}
+[aria-current='page'] > .dk-body > .dk-pin::before,
+[aria-current='page'] > .sec-pin::before {
+  scale: 1 calc((var(--tg-len) + var(--tg-low)) / var(--tg-len));
+}
+[aria-current='page'] > .dk-body > .dk-pin::after,
+[aria-current='page'] > .sec-pin::after {
+  border-color: var(--color-hud-amber);
+  background: var(--color-hud-amber);
+  box-shadow:
+    0 0 0 2px var(--color-black),
+    0 0 8px var(--color-hud-amber);
+}
+
+/* ---- SCOPE RAIL: the laptop's partner of the phone's round scopes, down the left edge. The open scope is lit and
+   a ray goes round it. What a short name stands for is said beside the scope under the pointer. ---- */
+[data-deck='rail'] .deck {
+  position: fixed;
+  inset: var(--nav-head) auto 0 0;
+  width: 108px;
+  padding: 10px 0 8px;
+  border-right: 1px solid rgb(var(--glow) / 0.18);
+  background: var(--nv-2);
+}
+[data-deck='rail'] .dk-in {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+[data-deck='rail'] .dk-it {
+  flex: none;
+  width: 96px;
+  height: 66px;
+}
+[data-deck='rail'] .dk-body {
+  display: grid;
+  place-items: center;
+  height: 100%;
+}
+[data-deck='rail'] .dk-face {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font: 700 12px/1 var(--nv-mono);
+  white-space: nowrap;
+}
+[data-deck='rail'] .dk-name {
+  display: none;
+}
+[data-deck='rail'] .dk-short {
+  display: block;
+}
+[data-deck='rail'] .dk-lamp {
+  width: 40px;
+  height: 40px;
+  border: 1px solid rgb(var(--glow) / 0.38);
+  border-radius: 50%;
+  background-color: var(--color-black);
+  background-image:
+    radial-gradient(circle, transparent 0 11px, rgb(var(--glow) / 0.2) 11px 12px, transparent 12.5px),
+    radial-gradient(circle, var(--nv-24) 0%, var(--nv-10) 60%, var(--color-black) 100%);
+  color: var(--color-phosphor-low);
+  transition:
+    border-color 0.15s ease-out,
+    background-color 0.15s ease-out,
+    color 0.15s ease-out,
+    box-shadow 0.2s ease-out,
+    scale 0.15s ease-out;
+}
+[data-deck='rail'] .dk-lamp svg {
+  z-index: 1;
+  width: 18px;
+  height: 18px;
+}
+/* The beam inside a scope, and the gold job it passes. */
+[data-deck='rail'] .dk-lamp::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg 230deg,
+    rgb(var(--glow) / 0.08) 290deg,
+    rgb(var(--glow) / 0.3) 345deg,
+    rgb(var(--glow) / 0.6) 359deg,
+    transparent 360deg
+  );
+  opacity: 0;
+  transition: opacity 0.15s ease-out;
+}
+[data-deck='rail'] .dk-lamp::after {
+  content: '';
+  position: absolute;
+  top: calc(50% - 15px);
+  left: calc(50% + 9px);
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--color-hud-amber);
+  box-shadow: 0 0 6px var(--color-hud-amber);
+  opacity: 0;
+}
+[data-deck='rail'] .dk-ct {
+  position: absolute;
+  top: 3px;
+  left: calc(50% + 13px);
+  padding: 1px 5px;
+  border: 1px solid rgb(var(--glow) / 0.35);
+  border-radius: 9px;
+  background: var(--nv-4);
+  font: 500 12px/1.2 var(--nv-mono);
+  color: var(--color-phosphor-low);
+  transition:
+    border-color 0.15s ease-out,
+    color 0.15s ease-out;
+}
+[data-deck='rail'] .dk-sep {
+  display: block;
+  flex: none;
+  width: 40px;
+  height: 1px;
+  margin: 5px 0;
+  background: rgb(var(--glow) / 0.22);
+}
+[data-deck='rail'] .dk-fly {
+  display: block;
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 2px);
+  z-index: 6;
+  translate: -6px -50%;
+  padding: 10px 14px;
+  border: 1px solid rgb(var(--glow) / 0.45);
+  background: var(--nv-4);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.7);
+  white-space: nowrap;
+  text-align: left;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.15s ease-out,
+    translate 0.15s ease-out;
+}
+.dk-fly b {
+  display: block;
+  font: 700 13px/1.3 var(--nv-mono);
+  letter-spacing: 0.05em;
+  color: var(--color-white);
+}
+.dk-fly small {
+  display: block;
+  margin-top: 3px;
+  font:
+    400 14px/1.4 var(--look-body, var(--font-inter)),
+    sans-serif;
+  color: var(--nv-soft);
+}
+[data-deck='rail'] .dk-it:is(:hover, :focus-visible) .dk-face {
+  color: var(--color-white);
+}
+[data-deck='rail'] .dk-it:is(:hover, :focus-visible) .dk-lamp {
+  border-color: var(--color-phosphor);
+  color: var(--color-phosphor);
+}
+[data-deck='rail'] .dk-it:focus-visible .dk-fly {
+  translate: 6px -50%;
+  opacity: 1;
+}
+/* A finger leaves the last thing it touched hovered, and the note would stay open beside it. */
+@media (hover: hover) {
+  [data-deck='rail'] .dk-it:hover .dk-fly {
+    translate: 6px -50%;
+    opacity: 1;
+    transition-delay: 0.12s;
+  }
+}
+/* The rail can arrive under a pointer that was on another look's section: for a moment that section still counts
+   as hovered. The note starts from nothing and waits a moment, so it never flashes beside the rail. */
+@starting-style {
+  [data-deck='rail'] .dk-it:is(:hover, :focus-visible) .dk-fly {
+    translate: -6px -50%;
+    opacity: 0;
+  }
+}
+[data-deck='rail'] .dk-it:active .dk-lamp {
+  scale: 0.96;
+}
+[data-deck='rail'] [aria-current='page'] .dk-face {
+  color: var(--color-phosphor);
+}
+[data-deck='rail'] [aria-current='page'] .dk-lamp {
+  border-color: var(--color-phosphor);
+  background: var(--color-phosphor);
+  color: var(--color-black);
+  box-shadow: 0 0 16px rgb(var(--glow) / 0.6);
+}
+[data-deck='rail'] [aria-current='page'] .dk-lamp::before {
+  inset: -6px;
+  background: conic-gradient(from 0deg, transparent 0deg 200deg, rgb(var(--glow) / 0.9) 359deg, transparent 360deg);
+  mask: radial-gradient(circle closest-side, transparent calc(100% - 2px), #000 calc(100% - 2px));
+  opacity: 1;
+}
+[data-deck='rail'] [aria-current='page'] .dk-lamp::after {
+  top: calc(50% - 21px);
+  left: calc(50% - 21px);
+  opacity: 1;
+}
+[data-deck='rail'] [aria-current='page'] .dk-ct {
+  border-color: var(--color-phosphor);
+  color: var(--color-phosphor);
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-deck='rail'] .dk-it:not([aria-current]):is(:hover, :focus-visible) .dk-lamp::before {
+    opacity: 1;
+    animation: radar-spin 1.4s linear infinite;
+  }
+  [data-deck='rail'] .dk-it:not([aria-current]):is(:hover, :focus-visible) .dk-lamp::after {
+    animation: sec-blip 1.4s ease-out infinite;
+  }
+  [data-deck='rail'] [aria-current='page'] .dk-lamp::before {
+    animation: radar-spin 3.2s linear infinite;
+  }
+}
+
+/* ---- Under 1280 px: the same five, each drawn smaller. Names are the short ones, and a sign or a socket stacks its
+   icon and its name. ---- */
+@media (max-width: 1279.98px) {
+  :is([data-deck='patch'], [data-deck='tags'], [data-deck='odo']) .dk-name {
+    display: none;
+  }
+  :is([data-deck='patch'], [data-deck='tags'], [data-deck='odo']) .dk-short {
+    display: block;
+  }
+
+  [data-deck='patch'] .dk-in {
+    --drop: 12.5px;
+  }
+  [data-deck='patch'] :is(.dk-src, .dk-body) {
+    gap: 9px;
+  }
+  [data-deck='patch'] .dk-src {
+    letter-spacing: 0;
+  }
+  [data-deck='patch'] .dk-face {
+    gap: 6px;
+    font-size: 12px;
+    letter-spacing: 0;
+  }
+  /* The count moves beside the socket, which stays in the middle of its column: the cable ends there. */
+  [data-deck='patch'] .dk-ct {
+    position: absolute;
+    top: calc(50% + var(--drop) - 6px);
+    left: calc(50% + 21px);
+  }
+
+  [data-deck='odo'] .deck {
+    height: 82px;
+    padding-top: 12px;
+    --ch: 28px;
+  }
+  [data-deck='odo'] .dk-in {
+    gap: clamp(8px, 1.6vw, 22px);
+  }
+  [data-deck='odo'] .dk-face {
+    gap: 6px;
+  }
+  [data-deck='odo'] .dk-win {
+    padding: 2px;
+  }
+  [data-deck='odo'] .dk-win::after {
+    inset: 2px;
+  }
+  [data-deck='odo'] .dk-lamp {
+    width: 22px;
+  }
+  [data-deck='odo'] .dk-lamp svg {
+    width: 14px;
+    height: 14px;
+  }
+  [data-deck='odo'] .dk-cell {
+    width: 16px;
+    font-size: 15px;
+  }
+  [data-deck='odo'] .dk-short {
+    padding: 3px 4px;
+    font-size: 12px;
+    letter-spacing: 0;
+  }
+
+  [data-deck='tags'] .deck {
+    height: 86px;
+    --tg-top: 13;
+    --tg-len: 20;
+    --tg-low: 6;
+    --ex: 10px;
+    --ey: 6px;
+  }
+  [data-deck='tags'] .dk-in {
+    gap: clamp(6px, 1.8vw, 22px);
+  }
+  [data-deck='tags'] .dk-face {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-content: center;
+    gap: 5px 4px;
+    min-width: 68px;
+    height: 54px;
+    padding: 9px 5px 0;
+    font-size: 12px;
+    letter-spacing: 0;
+  }
+  [data-deck='tags'] .dk-lamp {
+    justify-self: start;
+    padding-left: 5px;
+  }
+  [data-deck='tags'] .dk-face:not(:has(.dk-ct)) .dk-lamp {
+    grid-column: 1 / -1;
+    justify-self: center;
+    padding: 0;
+  }
+  [data-deck='tags'] .dk-ct {
+    grid-area: 1 / 2;
+    justify-self: end;
+    padding: 0 3px 0 0;
+    background: none;
+    color: var(--color-phosphor-low);
+  }
+  [data-deck='tags'] .dk-short {
+    grid-column: 1 / -1;
+    text-align: center;
+  }
+  /* On the lit sign the number is in the name's ink: the accent on its own bright shade is too faint in a light look. */
+  [data-deck='tags'] [aria-current='page'] .dk-ct {
+    color: var(--color-white);
+  }
+  [data-deck='tags'] .dk-sep {
+    margin-top: 25px;
+  }
+
+  [data-deck='rail'] .deck {
+    width: 72px;
+  }
+  [data-deck='rail'] .dk-it {
+    width: 64px;
+    height: 62px;
+  }
+  [data-deck='rail'] .dk-lamp {
+    width: 36px;
+    height: 36px;
+  }
+  /* The count keeps to the rail: it grows toward the scope, not over the page. */
+  [data-deck='rail'] .dk-ct {
+    top: -2px;
+    right: 0;
+    left: auto;
+  }
+}
+
+/* ---- A change of look. The deck that takes its turn opens; the one a page arrives with is simply there (nav-turn
+   comes with the first change). Each look has keyframes under a name of its own, because a new name is what starts an
+   animation again on an element that stays. All of it is transform and opacity. ---- */
+@media (prefers-reduced-motion: no-preference) {
+  .nav-turn[data-deck='patch'] .dk-in {
+    animation: dk-open-patch 0.28s var(--nv-ease);
+  }
+  .nav-turn[data-deck='patch'] :is(.dk-shade, .dk-cable) {
+    animation: dk-run-patch 0.38s var(--nv-ease) 0.1s backwards;
+  }
+  .nav-turn[data-deck='patch'] .dk-plug {
+    animation: dk-plug-patch 0.38s var(--nv-ease) 0.1s backwards;
+  }
+  .nav-turn[data-deck='hive'] .dk-body {
+    animation: dk-open-hive 0.3s var(--nv-ease) calc(var(--i) * 30ms) backwards;
+  }
+  .nav-turn[data-deck='odo'] .deck {
+    animation: dk-open-odo 0.28s var(--nv-ease);
+  }
+  .nav-turn[data-deck='odo'] .dk-roll {
+    animation: dk-roll-odo 0.5s var(--nv-ease) calc(0.1s + var(--i) * 60ms) backwards;
+  }
+  .nav-turn[data-deck='tags'] .dk-face {
+    animation: dk-open-tags 0.32s var(--nv-ease) calc(var(--i) * 25ms) backwards;
+  }
+  .nav-turn[data-deck='rail'] .deck {
+    animation: dk-open-rail 0.26s var(--nv-ease);
+  }
+}
+/* The honeycomb's row comes down from the top bar as the honeycomb leaves the screen. */
+@media (min-width: 1024px) and (min-height: 600px) and (prefers-reduced-motion: no-preference) {
+  .nav-root[data-deck='hive'][data-side]:not(:has(.nav-parked > *)) .deck[data-stuck] {
+    animation: dk-stuck 0.2s ease-out;
+  }
+}
+/* A first frame is half open, never empty: the screen can stay on it for a tenth of a second while the next section
+   is drawn. */
+@keyframes dk-open-patch {
+  from {
+    opacity: 0.45;
+    transform: translateY(-10px);
+  }
+}
+@keyframes dk-run-patch {
+  from {
+    scale: 0.02 0.7;
+  }
+}
+@keyframes dk-plug-patch {
+  from {
+    translate: 2% 0;
+  }
+}
+@keyframes dk-open-hive {
+  from {
+    opacity: 0.45;
+    scale: 0.7;
+  }
+}
+@keyframes dk-open-odo {
+  from {
+    opacity: 0.45;
+    transform: translateY(40px);
+  }
+}
+@keyframes dk-roll-odo {
+  from {
+    translate: 0 calc(var(--ch) * -1);
+  }
+}
+@keyframes dk-open-tags {
+  from {
+    opacity: 0.45;
+    transform: translateY(-14px);
+  }
+}
+@keyframes dk-open-rail {
+  from {
+    opacity: 0.45;
+    transform: translateX(-28px);
+  }
+}
+@keyframes dk-stuck {
+  from {
+    opacity: 0.45;
+    transform: translateY(-16px);
+  }
+}
+
+/* ================================ THE PHONE'S BAR ================================ */
+/* Five sections at the bottom of the screen, clear of the system's own bar. The bar keeps its place; the row inside
+   it is what opens when the look changes. */
+.sec-nav {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 40;
+  padding-bottom: env(safe-area-inset-bottom);
+  font: 700 0.75rem/1 var(--nv-mono);
+}
+:is([data-bar='scope'], [data-bar='dossier'], [data-bar='tags']) .sec-nav {
+  border-top: 1px solid color-mix(in srgb, var(--color-phosphor) 20%, transparent);
+  background: color-mix(in srgb, var(--color-black) 85%, transparent);
+  backdrop-filter: blur(12px);
+}
+.sec-bar {
+  position: relative;
+  height: 60px;
+}
+/* The row is as wide as the bar, and on a wide phone its five sections keep to the middle 36rem. */
+.sec-row {
+  display: flex;
+  gap: 4px;
+  height: 100%;
+  padding-inline: max(6px, (100% - 36rem) / 2);
+}
+/* The line a new look opens along: across the middle for the scopes, at the top for the tabs. */
+.sec-bar::after {
+  content: '';
+  position: absolute;
+  inset: 50% 6px auto;
+  height: 1px;
+  background: var(--color-phosphor);
+  box-shadow: 0 0 8px rgb(var(--glow) / 0.8);
+  opacity: 0;
+  pointer-events: none;
+}
+/* The item is the whole height of the bar, so a thumb has all of it. The face inside carries the look. */
+.sec-item {
+  display: flex;
+  flex: 1 1 auto;
+  justify-content: center;
+  color: var(--color-dim);
+  -webkit-tap-highlight-color: transparent;
+}
+.sec-item[aria-current='page'] {
+  color: var(--color-phosphor);
+}
+.sec-face {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 100%;
+  min-width: 44px;
+  height: 48px;
+  line-height: 1;
+  white-space: nowrap;
+  transition: scale 0.15s ease-out;
+}
+.sec-item:active .sec-face {
+  scale: 0.96;
+}
+.sec-top {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.sec-lamp {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.sec-ct {
+  font-weight: 500;
+  color: var(--color-phosphor-low);
+}
+/* The parts only one look has. */
+.sec-pin,
+.sec-dome {
+  display: none;
+}
+
+/* ---- SCOPE: every section is a small radar scope, and the one in view is lit. The five stand at even steps. ---- */
+[data-bar='scope'] .sec-item {
+  flex-basis: 0;
+  align-items: center;
+}
+[data-bar='scope'] .sec-lamp {
+  width: 30px;
+  height: 30px;
+  border: 1px solid rgb(var(--glow) / 0.35);
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--nv-20) 0%, var(--nv-8) 60%, var(--color-black) 100%);
+  color: var(--color-phosphor-low);
+}
+[data-bar='scope'] .sec-lamp svg {
+  position: relative;
+  z-index: 1;
+}
+/* The footer scope's beam, and the gold job it passes 45 degrees after north. */
+[data-bar='scope'] .sec-lamp::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 230deg,
+    rgb(var(--glow) / 0.08) 290deg,
+    rgb(var(--glow) / 0.3) 345deg,
+    rgb(var(--glow) / 0.6) 359deg,
+    transparent 360deg
+  );
+  opacity: 0;
+  transition: opacity 0.15s ease-out;
+}
+[data-bar='scope'] .sec-lamp::after {
+  content: '';
+  position: absolute;
+  top: calc(50% - 12px);
+  left: calc(50% + 8px);
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--color-hud-amber);
+  box-shadow: 0 0 6px var(--color-hud-amber);
+  opacity: 0;
+}
+[data-bar='scope'] [aria-current='page'] .sec-lamp {
+  border-color: var(--color-phosphor);
+  background: var(--color-phosphor);
+  box-shadow: 0 0 12px rgb(var(--glow) / 0.6);
+  color: var(--color-black);
+}
+/* On the lit scope the beam's place is taken by a ring, which leaves it once as the bar opens. */
+[data-bar='scope'] [aria-current='page'] .sec-lamp::before {
+  inset: -1px;
+  border: 1px solid var(--color-phosphor);
+  background: none;
+}
+[data-bar='scope'] [aria-current='page'] .sec-lamp::after {
+  content: none;
+}
+
+/* ---- DOSSIER: the sections are a file's tabs. They hang from the bar's top line, tucked 6 px down, and the one in
+   view is drawn out and joins the page. The face is the tab's border; the box inside it is the tab's paper. ---- */
+[data-bar='dossier'] .sec-bar::before {
+  content: '';
+  position: absolute;
+  inset: -1px 0 auto;
+  height: 1px;
+  background: rgb(var(--glow) / 0.45);
+}
+[data-bar='dossier'] .sec-bar::after {
+  inset: -1px 0 auto;
+}
+[data-bar='dossier'] .sec-row {
+  transform-origin: top;
+}
+[data-bar='dossier'] .sec-item {
+  align-items: flex-start;
+}
+[data-bar='dossier'] .sec-face {
+  padding-inline: 5px;
+  background: rgb(var(--glow) / 0.24);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
+  transform: translateY(6px);
+}
+[data-bar='dossier'] .sec-face::before {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  background: var(--nv-4);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9.4px), calc(100% - 9.4px) 100%, 0 100%);
+}
+[data-bar='dossier'] .sec-face > * {
+  position: relative;
+}
+[data-bar='dossier'] .sec-lamp svg {
+  width: 18px;
+  height: 18px;
+}
+[data-bar='dossier'] [aria-current='page'] .sec-face {
+  background: var(--color-phosphor);
+  transform: none;
+}
+[data-bar='dossier'] [aria-current='page'] .sec-face::before {
+  inset: 0 1px 1px;
+  background: linear-gradient(0deg, var(--nv-14) 0%, var(--color-void) 78%);
+}
+
+/* ---- TAGS: five signs hang from the bar's top line, as the deck's do from the top bar. The sign and its strings
+   are drawn by the deck's rules above. ---- */
+[data-bar='tags'] .sec-nav {
+  border-top: 2px solid rgb(var(--glow) / 0.35);
+  background: color-mix(in srgb, var(--color-black) 90%, transparent);
+  --tg-top: 13;
+  --tg-len: 20;
+  --tg-low: 6;
+  --ex: 10px;
+  --ey: 6px;
+}
+[data-bar='tags'] .sec-bar {
+  height: 86px;
+}
+[data-bar='tags'] .sec-row {
+  align-items: flex-start;
+  padding-inline: max(8px, (100% - 36rem) / 2);
+}
+[data-bar='tags'] .sec-item {
+  position: relative;
+  flex-basis: 0;
+  margin-top: 13px;
+}
+[data-bar='tags'] .sec-pin {
+  display: block;
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  height: 0;
+}
+[data-bar='tags'] .sec-face {
+  gap: 5px;
+  height: 54px;
+  padding: 9px 2px 0;
+}
+/* The icon by one eyelet and the count by the other. An icon with no count stands in the middle. */
+[data-bar='tags'] .sec-top {
+  justify-content: space-between;
+  width: 100%;
+  padding-inline: 8px 5px;
+}
+[data-bar='tags'] .sec-top > :only-child {
+  margin-inline: auto;
+}
+[data-bar='tags'] .sec-lamp {
+  color: var(--color-phosphor-low);
+}
+[data-bar='tags'] [aria-current='page'] .sec-lamp {
+  color: var(--color-phosphor);
+}
+/* On the lit sign the number is in the name's ink: the accent on its own bright shade is too faint in a light look. */
+[data-bar='tags'] [aria-current='page'] .sec-ct {
+  color: var(--color-white);
+}
+
+/* ---- HORIZON: a radar dome rises over the bottom edge. The sections are lamps on its rim, and a beam from the
+   middle of the dome points at the one in view. ---- */
+[data-bar='horizon'] .sec-nav {
+  /* The dome's radius: 700 px on a 360 px phone, and in step with the screen from 320 to 430 px. Each lamp stands one
+     step along the rim from the next: 68 px on that phone. */
+  --hz-r: clamp(622px, 194.44vw, 836px);
+  --hz-step: 5.57deg;
+  --hz-w: calc(var(--hz-r) * sin(var(--hz-step)));
+}
+/* What the page shows under the dome fades out, so the names are read against the panel colour. */
+[data-bar='horizon'] .sec-nav::before {
+  content: '';
+  position: absolute;
+  inset: -26px 0 0;
+  background: linear-gradient(transparent, var(--color-black) 26px);
+  pointer-events: none;
+}
+/* The dome is cut to the bar, the system's strip under it included. */
+[data-bar='horizon'] .sec-dome {
+  display: block;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.sec-disc {
+  position: absolute;
+  top: 24px;
+  left: calc(50% - var(--hz-r));
+  width: calc(var(--hz-r) * 2);
+  height: calc(var(--hz-r) * 2);
+  overflow: hidden;
+  border: 1px solid rgb(var(--glow) / 0.6);
+  border-radius: 50%;
+  background:
+    radial-gradient(
+      circle closest-side,
+      transparent calc(100% - 23px),
+      rgb(var(--glow) / 0.22) calc(100% - 23px) calc(100% - 22px),
+      transparent calc(100% - 22px) calc(100% - 47px),
+      rgb(var(--glow) / 0.13) calc(100% - 47px) calc(100% - 46px),
+      transparent calc(100% - 46px)
+    ),
+    radial-gradient(circle closest-side, var(--nv-4) calc(100% - 90px), var(--nv-24) 100%);
+  box-shadow: 0 0 34px rgb(var(--glow) / 0.3);
+}
+/* The scale on the rim. */
+.sec-disc::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: repeating-conic-gradient(rgb(var(--glow) / 0.6) 0 0.14deg, transparent 0.14deg 1.5deg);
+  mask: radial-gradient(circle closest-side, transparent calc(100% - 8px), #000 calc(100% - 8px));
+}
+.sec-beam {
+  position: absolute;
+  bottom: 50%;
+  left: calc(50% - 50px);
+  width: 100px;
+  height: var(--hz-r);
+  transform-origin: 50% 100%;
+  rotate: calc(var(--hv, var(--a)) * var(--hz-step));
+  clip-path: polygon(50% 100%, 0 0, 100% 0);
+  background: linear-gradient(rgb(var(--glow) / 0.42), rgb(var(--glow) / 0.08) 70px, transparent 120px);
+  transition:
+    rotate 0.35s var(--nv-ease),
+    opacity 0.2s ease-out;
+}
+.sec-beam::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: calc(50% - 1px);
+  width: 2px;
+  height: 120px;
+  background: linear-gradient(var(--color-phosphor-soft), transparent);
+}
+/* The section in view is one the bar has no lamp for (it is behind MORE): the beam is off. */
+[data-none] .sec-beam {
+  opacity: 0;
+}
+[data-bar='horizon'] .sec-bar {
+  height: 90px;
+}
+[data-bar='horizon'] .sec-row {
+  position: relative;
+  display: block;
+  padding: 0;
+}
+/* --k is the lamp's place: steps left or right of the middle one. */
+[data-bar='horizon'] .sec-item {
+  position: absolute;
+  top: calc(5px + var(--hz-r) * (1 - cos(var(--k) * var(--hz-step))));
+  left: calc(50% + var(--hz-r) * sin(var(--k) * var(--hz-step)) - var(--hz-w) / 2);
+  display: block;
+  width: var(--hz-w);
+  color: var(--nv-soft);
+}
+[data-bar='horizon'] .sec-face {
+  min-width: 0;
+  height: auto;
+  line-height: 14px;
+}
+[data-bar='horizon'] .sec-top {
+  position: relative;
+}
+/* A name stands on a plate of one solid shade. The dome under it is tinted, and the beam crosses the name of the
+   section in view: on either, a look's lighter inks fell under 4.5:1. */
+[data-bar='horizon'] .sec-name {
+  padding: 2px 3px 1px;
+  border-radius: 3px;
+  background: var(--nv-4);
+}
+[data-bar='horizon'] .sec-lamp {
+  width: 38px;
+  height: 38px;
+  border: 1px solid rgb(var(--glow) / 0.45);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, var(--nv-17), var(--nv-4) 72%);
+  box-shadow: 0 0 0 3px var(--color-black);
+  color: var(--color-phosphor-low);
+  transition:
+    border-color 0.15s ease-out,
+    color 0.15s ease-out,
+    box-shadow 0.2s ease-out;
+}
+/* The ring a pointer opens round a lamp. */
+[data-bar='horizon'] .sec-lamp::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border: 1px solid var(--color-phosphor);
+  border-radius: 50%;
+  opacity: 0;
+  transition:
+    scale 0.3s var(--nv-ease),
+    opacity 0.2s ease-out;
+}
+[data-bar='horizon'] .sec-ct {
+  position: absolute;
+  top: -6px;
+  left: calc(50% + 5px);
+  padding: 1px 5px;
+  border: 1px solid rgb(var(--glow) / 0.35);
+  border-radius: 9px;
+  background: var(--nv-4);
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--color-phosphor-low);
+}
+[data-bar='horizon'] .sec-item[aria-current='page'] {
+  color: var(--color-phosphor);
+}
+[data-bar='horizon'] [aria-current='page'] .sec-name {
+  text-shadow: 0 0 12px rgb(var(--glow) / 0.6);
+}
+[data-bar='horizon'] [aria-current='page'] .sec-lamp {
+  border-color: var(--color-phosphor);
+  background: radial-gradient(circle at 50% 35%, var(--nv-48), var(--nv-14) 75%);
+  box-shadow:
+    0 0 0 3px var(--color-black),
+    0 0 22px rgb(var(--glow) / 0.65);
+  color: var(--color-white);
+}
+[data-bar='horizon'] [aria-current='page'] .sec-lamp::before {
+  content: '';
+  position: absolute;
+  top: -2px;
+  right: 1px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-hud-amber);
+  box-shadow: 0 0 8px var(--color-hud-amber);
+}
+[data-bar='horizon'] [aria-current='page'] .sec-ct {
+  border-color: var(--color-phosphor);
+  color: var(--color-phosphor);
+}
+
+/* The narrowest phones: five names and five counts still fit. A scope gets the width its name needs. */
+@media (max-width: 339px) {
+  .sec-row {
+    gap: 2px;
+    padding-inline: 4px;
+  }
+  [data-bar='scope'] .sec-item {
+    flex-basis: auto;
+  }
+  [data-bar='scope'] .sec-lamp {
+    width: 26px;
+    height: 26px;
+  }
+  [data-bar='dossier'] .sec-face {
+    padding-inline: 3px;
+  }
+  [data-bar='tags'] .sec-row {
+    padding-inline: 4px;
+  }
+  [data-bar='tags'] .sec-face {
+    padding-inline: 1px;
+  }
+  [data-bar='tags'] .sec-top {
+    gap: 2px;
+    padding-inline: 3px 2px;
+  }
+  /* The last lamp's count opens toward the middle: on the other side is the edge of the screen. */
+  [data-bar='horizon'] .sec-item:last-child .sec-ct {
+    right: -9px;
+    left: auto;
+  }
+}
+
+/* A change of look: a line is drawn and the row opens along it, or the signs drop, or the dome rises. All of it runs
+   off the main thread, so the section that is being put on the page at that moment cannot hold it up. Without
+   nav-turn nothing runs: the bar a page arrives with is simply there. */
+@media (prefers-reduced-motion: no-preference) {
+  .nav-turn[data-bar='scope'] .sec-row {
+    animation: sec-open-scope 0.2s var(--nv-ease);
+  }
+  .nav-turn[data-bar='dossier'] .sec-row {
+    animation: sec-open-dossier 0.2s var(--nv-ease);
+  }
+  .nav-turn[data-bar='tags'] .sec-row {
+    animation: sec-open-tags 0.24s var(--nv-ease);
+  }
+  .nav-turn[data-bar='horizon'] .sec-row {
+    animation: sec-open-horizon 0.26s var(--nv-ease);
+  }
+  .nav-turn[data-bar='horizon'] .sec-disc {
+    animation: sec-rise-horizon 0.3s var(--nv-ease);
+  }
+  .nav-turn[data-bar='scope'] .sec-bar::after {
+    animation: sec-line-scope 0.22s ease-out;
+  }
+  .nav-turn[data-bar='dossier'] .sec-bar::after {
+    animation: sec-line-dossier 0.28s ease-out;
+  }
+  /* The section in view: a ring leaves the lit scope; the tab is drawn out and its name is written. */
+  .nav-turn[data-bar='scope'] [aria-current='page'] .sec-lamp::before {
+    animation: sec-ping 0.6s ease-out 0.1s backwards;
+  }
+  .nav-turn[data-bar='dossier'] [aria-current='page'] .sec-face {
+    animation: sec-draw 0.2s var(--nv-ease) 0.06s backwards;
+  }
+  .nav-turn[data-bar='dossier'] [aria-current='page'] .sec-name {
+    animation: sec-write 0.18s ease-out 0.08s backwards;
+  }
+}
+/* A pointer over a section: its scope sweeps, its tab comes half way out, its sign lights, or the dome's beam swings
+   to its lamp. A finger leaves no hover behind. */
+@media (hover: hover) {
+  [data-bar='tags'] .sec-item:hover .sec-face {
+    border-color: rgb(var(--glow) / 0.75);
+    color: var(--color-white);
+  }
+  [data-bar='horizon'] .sec-item:hover {
+    color: var(--color-white);
+  }
+  [data-bar='horizon'] .sec-item:hover .sec-lamp {
+    border-color: var(--color-phosphor);
+    color: var(--color-phosphor);
+  }
+  [data-bar='horizon'] .sec-item:hover .sec-lamp::after {
+    scale: 1.4;
+    opacity: 0.5;
+  }
+  [data-bar='horizon'] .sec-nav:has(.sec-item:nth-child(1):hover) {
+    --hv: -2;
+  }
+  [data-bar='horizon'] .sec-nav:has(.sec-item:nth-child(2):hover) {
+    --hv: -1;
+  }
+  [data-bar='horizon'] .sec-nav:has(.sec-item:nth-child(3):hover) {
+    --hv: 0;
+  }
+  [data-bar='horizon'] .sec-nav:has(.sec-item:nth-child(4):hover) {
+    --hv: 1;
+  }
+  [data-bar='horizon'] .sec-nav:has(.sec-item:nth-child(5):hover) {
+    --hv: 2;
+  }
+  [data-bar='horizon'] .sec-nav:has(.sec-item:hover) .sec-beam {
+    opacity: 1;
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  [data-bar='scope'] .sec-item:not([aria-current]):hover .sec-lamp::before {
+    opacity: 1;
+    animation: radar-spin 1.4s linear infinite;
+  }
+  [data-bar='scope'] .sec-item:not([aria-current]):hover .sec-lamp::after {
+    animation: sec-blip 1.4s ease-out infinite;
+  }
+  /* Only where there is a pointer: on a phone a tab's place and colour change with the look, and that is no slide. */
+  [data-bar='dossier'] .sec-face {
+    transition:
+      scale 0.15s ease-out,
+      transform 0.16s var(--nv-ease),
+      background-color 0.16s ease-out;
+  }
+  [data-bar='dossier'] .sec-item:not([aria-current]):hover .sec-face {
+    background: rgb(var(--glow) / 0.55);
+    transform: translateY(3px);
+  }
+}
+/* The first frame is half open and not a bare line: the screen can stay on it for a tenth of a second while the next
+   section is drawn, and the bar must not look empty for that long. */
+@keyframes sec-open-scope {
+  from {
+    opacity: 0.45;
+    transform: scaleY(0.5);
+  }
+}
+@keyframes sec-open-dossier {
+  from {
+    opacity: 0.45;
+    transform: scaleY(0.5);
+  }
+}
+@keyframes sec-open-tags {
+  from {
+    opacity: 0.45;
+    transform: translateY(-10px);
+  }
+}
+@keyframes sec-open-horizon {
+  from {
+    opacity: 0.45;
+    transform: translateY(14px);
+  }
+}
+@keyframes sec-rise-horizon {
+  from {
+    opacity: 0.45;
+    transform: translateY(28px);
+  }
+}
+@keyframes sec-line-scope {
+  from {
+    opacity: 1;
+    transform: scaleX(0.3);
+  }
+  45% {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes sec-line-dossier {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes sec-ping {
+  from {
+    opacity: 0.8;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+@keyframes sec-draw {
+  from {
+    transform: translateY(6px);
+  }
+}
+@keyframes sec-write {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes sec-blip {
+  0%,
+  10% {
+    opacity: 0;
+    transform: scale(1);
+  }
+  13% {
+    opacity: 1;
+    transform: scale(1.9);
+  }
+  32% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  90%,
+  100% {
+    opacity: 0.15;
+    transform: scale(1);
+  }
+}
+
+/* Less motion: nothing travels. What changes place with the section in view (the cable and its plug, the open sign
+   and its strings, the dome's beam) is simply in its new place, and colours still change. The press stays: it is
+   feedback, not travel. What a pointer or a change of look sets moving is asked for above, where motion is allowed. */
+@media (prefers-reduced-motion: reduce) {
+  .dk-shade,
+  .dk-cable,
+  .dk-plug,
+  .dk-pin::before,
+  .sec-pin::before {
+    transition: none;
+  }
+  .dk-ghost,
+  .sec-beam,
+  [data-deck='rail'] .dk-fly,
+  [data-bar='horizon'] .sec-lamp::after {
+    transition: opacity 0.2s ease-out;
+  }
+  [data-deck='tags'] .dk-face,
+  [data-bar='tags'] .sec-face {
+    transition:
+      scale 0.15s ease-out,
+      border-color 0.15s ease-out,
+      background-color 0.15s ease-out,
+      color 0.15s ease-out,
+      box-shadow 0.2s ease-out;
+  }
+}

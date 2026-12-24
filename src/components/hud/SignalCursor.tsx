@@ -642,6 +642,17 @@ export default function SignalCursor() {
       if (!raf) raf = requestAnimationFrame(draw);
     };
 
+    // What the pointer is on: the control to lock on to, or nothing.
+    const aim = (el: Element | null, now: number) => {
+      const hit = el?.closest(LOCKABLE);
+      const next = hit && !hit.matches(':disabled') ? hit : null;
+      if (next === target) return;
+      target = next;
+      label = next ? nameOf(next) : '';
+      lockedAt = now;
+    };
+    let reaim: number[] = [];
+
     const onMove = (e: PointerEvent) => {
       if (e.pointerType !== 'mouse') return;
       const now = performance.now();
@@ -664,13 +675,7 @@ export default function SignalCursor() {
         lastBitsKey = letter.key;
         emitBits(letter.ch, now);
       }
-      const hit = el?.closest(LOCKABLE);
-      const next = hit && !hit.matches(':disabled') ? hit : null;
-      if (next !== target) {
-        target = next;
-        label = next ? nameOf(next) : '';
-        lockedAt = now;
-      }
+      aim(el, now);
       wake();
     };
     const onDown = (e: PointerEvent) => {
@@ -682,9 +687,19 @@ export default function SignalCursor() {
       pings.push({ x: e.clientX, y: e.clientY, born: now });
       wake();
     };
-    const onUp = () => {
+    const onUp = (e: PointerEvent) => {
       mouse.dragging = false;
       down = null;
+      // A click can change the page under a pointer that stays where it is (a section opens, the section bar takes its
+      // next look): read again what is there, once the page has redrawn and once its opening has played.
+      if (e.pointerType !== 'mouse') return;
+      reaim.forEach(clearTimeout);
+      reaim = [80, 500].map((ms) =>
+        window.setTimeout(() => {
+          if (mouse.inside) aim(document.elementFromPoint(mouse.x, mouse.y), performance.now());
+          wake();
+        }, ms),
+      );
     };
     // Scrolling spins the sweep faster. Smooth scrolling moves a few px per event, so the spin grows with its momentum.
     const onScroll = () => {
@@ -714,6 +729,7 @@ export default function SignalCursor() {
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('mouseout', onLeave);
+      reaim.forEach(clearTimeout);
       cancelAnimationFrame(raf);
     };
   }, []);

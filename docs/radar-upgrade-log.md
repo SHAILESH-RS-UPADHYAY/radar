@@ -2676,3 +2676,197 @@ test:extension` with 35.
 - `src/app/globals.css`: the bar's two looks, the change between them, and the guard on the page's root.
 - `src/app/looks.css`: a look's dressing for buttons kept off the bar's sections.
 - `e2e/site/nav.spec.ts`, and one line each in `keys`, `logo`, `onboarding`, `questions` and `recon`.
+
+Commit: `0ab9a3e`. CI and deploy: run 51403556348, success; `/api/health` answered version `0ab9a3e` at 05:09 UTC on 24
+December, database and vectors ok. In the installed app on the owner's phone the bar stayed on the bottom edge through
+the changes of section.
+
+## Phase 2f · five looks for the laptop's deck, four for the phone's bar
+
+The owner liked none of the first five laptop bars and asked for at least ten more looks for the laptop and the phone.
+Twelve were drawn on a second local page, `design-options/nav-options-2.html`, which stays out of the repo. Each one
+differs from the others in structure: where the navigation sits, what a section is made of, and how the one in view is
+marked.
+
+### The owner's pick
+
+For the laptop: "PATCH BAY / HIVE ODOMETER TAGS / SCOPE RAIL to ye pancho kafi ache lage hai mujhe aur mai web page ke
+liye baat kr rha to hr kch der me i mean tab change krne pr ya fir kch mins me ye change hua kare aur kafi optimal
+backend ke saath dekhna ho aisa". All five stay and take turns, on a change of tab or after some minutes, and the work
+under it has to be light.
+
+For the phone: "HORIZON aur tags main hai jisme horizion sbse best hai to isme horizon ko main rkho aur tags ko aur baki
+do ko bhi thoda thoda time me dikha dena pr jayda yahi dono rhe". HORIZON leads, TAGS comes second, and the two looks of
+phase 2e, SCOPE and DOSSIER, show now and then.
+
+The owner also asked for the PREFERENCES and SCAN NOW buttons of the top bar to become two pretty pills. Five pairs are
+drawn on `design-options/key-options.html`. The owner has not picked yet, so the two buttons are unchanged in this
+phase.
+
+### What changed
+
+- A laptop or a tablet (768 px wide and 600 px tall, or more) has a deck with every section and page in it: DISCOVERY,
+  THE VAULT, OVERCLOCK, C2 · OPS, LEVEL UP, RECON and ZERO-DAY. PREFERENCES stays in the top bar. The deck has five
+  looks.
+  - PATCH BAY: a panel of sockets under the top bar. A cable runs from SIGNAL to the socket of the section in view.
+  - HIVE: seven six-sided cells. Beside the list they stand as a flower with DISCOVERY in the middle. Once the page has
+    scrolled, with a job parked above the list, or in a section with no side column, they are one row under the top bar.
+  - ODOMETER: a band at the bottom of the screen. Each section is a counter whose wheels roll to its count.
+  - TAGS: signs that hang from pins on two strings. The sign of the section in view is lit and hangs lower.
+  - SCOPE RAIL: a rail of round scopes down the left edge. A pointer or the keyboard brings out a card with the
+    section's full name and what is in it.
+- A phone, or a screen under 600 px tall however wide, has the bar of five sections and MORE. The bar has four looks:
+  HORIZON, a dome with five lamps on its arc and a beam that points at the section in view, TAGS, and the SCOPE and
+  DOSSIER of phase 2e.
+- A change of section hands the navigation to its next look. The deck goes PATCH BAY, HIVE, ODOMETER, TAGS, SCOPE RAIL
+  and round again. The bar goes through twelve turns: HORIZON every other time, TAGS four times, SCOPE and DOSSIER once
+  each.
+- A look also changes by itself once nobody has touched the page for four minutes. It never changes under a hand, behind
+  an open dialog, while a field has the focus, in a tab that is out of view, or with motion reduced. One 30 s timer and
+  the tab's own visibility event do this. Nothing is asked of the server.
+- A page that is loaded afresh starts in PATCH BAY on a laptop and in HORIZON on a phone.
+- The page keeps clear of the navigation wherever it stands: under a band at the top, beside the rail, over the
+  counters and over a phone's bar. A toast stands over the counters and over the bar. The tour's card stands clear of
+  all nine looks.
+- The navigation's stylesheet is its own file, `section-nav.css`, and the 330 lines of the phone's bar left
+  `globals.css`.
+
+### Research and tools
+
+What was read, and what was taken from each:
+
+| Source                                                                                | Taken                                               |
+| ------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| https://code.visualstudio.com/api/ux-guidelines/activity-bar                          | a rail of icons with the full name on hover         |
+| https://developer.android.com/develop/ui/compose/components/navigation-rail           | the rail from tablet width, the bar under it        |
+| https://developer.android.com/develop/ui/compose/components/navigation-bar            | three to five places in a phone's bar               |
+| https://developer.apple.com/design/human-interface-guidelines/tab-bars.md             | short names, one line                               |
+| https://vercel.com/changelog/dashboard-navigation-redesign-rollout                    | a navigation that moves from a row to a side column |
+| https://www.nngroup.com/articles/hamburger-menus/                                     | visible sections over a hidden menu                 |
+| https://www.nngroup.com/articles/animation-duration/                                  | 100 to 400 ms for a change the eye follows          |
+| https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html                  | targets, here 44 px each way                        |
+| https://teenage.engineering/guides/ep-133/screen                                      | counters and segments as a display's language       |
+| https://scifiinterfaces.com/tag/fuigetry/                                             | which film-screen detail reads and which is noise   |
+| https://territorystudio.com/project/the-martian/                                      | instruments that carry one reading each             |
+| https://gmunk.com/OBLIVION-GFX                                                        | arcs and a horizon as a frame for a few readings    |
+| https://motion.dev/docs/css, https://ui.aceternity.com/components                     | what hover effects exist; none copied               |
+| https://web.dev/blog/web-platform-01-2026, https://caniuse.com/css-anchor-positioning | which CSS is safe to use today                      |
+| https://mobbin.com/compare/best-design-mcps                                           | which design tools to look at                       |
+
+Used: the installed better-motion, impeccable, better-layout, better-colors and frontend-design skills, 21st.dev's
+search and check, better-icons, and Playwright. Left out: SCIFICN/UI (no licence), Motion AI Kit and the Mobbin MCP
+(paid), agentation (not needed). Nothing new was installed or cloned.
+
+### A fault in the build that this phase found
+
+A look dresses every button of the page: Arcade lifts it under a pointer, Moodboard swells it, Cottage raises it. The
+navigation's sections have to stay clear of that, and phase 2e's reset wrote `transform: none; scale: none; translate:
+none` in one rule. The CSS compiler folds the separate properties into `transform` when they share a rule, and what
+came out was `transform: translate3d(0px, 0px, 0px)` with `scale` and `translate` gone. So a theme's lift reached the
+sections after all. The three properties are in a rule of their own now, and a test reads the computed `translate`,
+`scale`, `rotate` and `transform` of a section at rest, hovered and pressed in three looks.
+
+### Contrast in 22 themes
+
+A script took each of the nine looks in each of the 22 themes, and measured every name, count and icon against the
+pixels behind it.
+
+| Where                                        | Before                | After             |
+| -------------------------------------------- | --------------------- | ----------------- |
+| Laptop, 1366 px, findings under the bar      | 129                   | 0                 |
+| Laptop, 1024 px                              | 13                    | 0                 |
+| Tablet, 768 px                               | 2                     | 0                 |
+| Phone, 360 px                                | 72                    | 0                 |
+| TAGS, a count in six light themes            | 4.25 to 4.45          | 4.5 or more       |
+| TAGS, the lit sign's count                   | 3.27 to 3.88          | 4.5 or more       |
+| HIVE, the open cell in Mochi and Soda        | icon 2.85, count 3.93 | 3 and 4.5 or more |
+| HORIZON, the open name under the beam, RADAR | 1.17                  | 4.5 or more       |
+
+The bar is 4.5:1 for text and 3:1 for an icon. The fixes are solid shades and stronger inks. A count on a sign stands
+in a well of one shade. On a lit sign and in the open cell the count is in the theme's strongest ink. HORIZON's names
+stand on small plates, since the dome behind them is tinted and the beam crosses the open one. The open cell of the
+honeycomb is 36% accent where it was 48%: at 48% white ink read 3.59 in Blueprint and Lofi. The after runs were at
+1366, 1024, 1920 and 768 px for the deck and at 360, 320 and 430 px for the bar.
+
+The pixel script stays out of the repo. What the repo keeps is in `tokens.test.ts`: it reads the navigation's
+stylesheet, checks that every shade is the accent mixed into the panel colour and that every text colour is one of the
+theme's inks, then computes 46 ink and shade pairs in each of the 22 themes. The leading zeros of a counter are held to
+3:1: they are padding and say nothing.
+
+### What the slow replay showed
+
+Each look's opening, a hover, a press and the keyboard's ring were replayed at a tenth of the speed. One fault showed.
+When the rail arrived after a click, the card of the section just opened flashed beside it. That section is the same
+element in every look, and for a moment after the change the browser still takes it for hovered. The card now starts
+from nothing and waits 0.12 s before it shows, so a hover that is over in a frame shows nothing.
+
+The cursor's ring had the same kind of fault earlier in the phase: after a click that changed the look it stayed where
+the section had been. It takes aim again 80 ms and 500 ms after a click. That one is checked by picture only.
+
+### Tests
+
+`e2e/site/nav.spec.ts` was written again for the new navigation: 38 tests. Each one was seen to fail once, with the
+thing it guards broken on purpose and put back.
+
+| Broken on purpose                                         | Tests that failed                       |
+| --------------------------------------------------------- | --------------------------------------- |
+| the reset's three properties back beside `transform`      | no lift in Arcade, Moodboard, Cottage   |
+| two deck looks swapped                                    | the deck's order, focus, reduced motion |
+| SCOPE's turn given to TAGS                                | the bar's twelve turns                  |
+| the rest of four minutes made eight                       | both timed turns                        |
+| no check for a hand on the page                           | never under a hand                      |
+| no check for an open dialog, no stop under reduced motion | the bar's timed turn                    |
+| the honeycomb never told it has scrolled                  | a row under the top bar                 |
+| a new deck element on every look                          | the focus stays                         |
+| less room kept under, beside or over the page             | the page is clear of the navigation     |
+| a 40 px lamp                                              | 44 px each way                          |
+| MORE shown on a laptop                                    | MORE hidden                             |
+| a hover loop outside the motion rule                      | nothing moves under reduced motion      |
+| the tour's card placed as before                          | the card is clear of the nine looks     |
+| the rail's card kept at nothing                           | the card on hover and on focus          |
+| the flower shown while a job is parked, or in OPS         | a row there                             |
+| the beam left on with LEVEL UP open                       | MORE and the beam                       |
+| no rule for a short screen                                | 800 by 400 gets the bar                 |
+| 20 px counts                                              | four digits at 320 px                   |
+| the flower's top edge fixed                               | it starts under the status strip        |
+| the toast at its old height                               | a toast over the bar and the counters   |
+| the card's start from nothing removed                     | no flash when the rail arrives          |
+
+For `tokens.test.ts` five more: a lit count back in the accent (13 themes fail), the open cell back at 48% (Blueprint and
+Lofi fail), a rule renamed, a literal colour, and a shade given another share.
+
+Two things the tests had to work round. Under Playwright's stopped clock a sheet's closing animation never ends after
+a jump in time, so the clock test opens a sheet and does not close one. And `next dev` draws its own mark in the bottom
+left corner, over a phone's first section, so the tests tap VAULT and OPS there.
+
+Gates: `npm run check` passed with 104 test files and 1226 tests, `npm run test:site` with 108 page tests on the
+production build, and `npm run test:extension` with 35.
+
+### Decisions taken without asking
+
+1. "Kch mins" is four minutes without a touch. A shorter rest is one number.
+2. The look never changes under a hand, behind a dialog or under reduced motion.
+3. A page that is loaded afresh starts in PATCH BAY and in HORIZON. The turn is kept only while the app stays open,
+   since the server and the browser have to draw the same first look.
+4. The flower shows from 1024 px, on DISCOVERY, THE VAULT and OVERCLOCK, while nothing is parked. Elsewhere the
+   honeycomb is a row.
+5. A screen under 600 px tall gets the phone's bar: a rail, a flower or a band at the bottom would run out of room.
+6. HORIZON's names stand on plates, and the open cell is less bright than drawn, both for contrast.
+7. The two header pills wait for the owner's pick.
+
+### Not done here
+
+- The PREFERENCES and SCAN NOW pills.
+- The new navigation in the installed app on the owner's phone. It is looked at after the deploy.
+- Back does not close the More sheet yet. Phase 3 adds it to every sheet together.
+- The tour's first stop still says "Your four rooms".
+
+### Files
+
+- `src/components/dashboard/section-nav.css`: the nine looks, the change between them, and the room each one keeps.
+- `src/components/dashboard/SectionNav.tsx`: the deck, the bar, the More sheet, and whose turn it is.
+- `src/app/(dashboard)/dashboard/page.tsx`: the deck and the bar in the page.
+- `src/app/globals.css`: the old bar's rules removed.
+- `src/app/looks.css`: the reset in two rules.
+- `src/components/hud/NavIcon.tsx`, `SignalCursor.tsx`, `Toast.tsx`, `src/components/dashboard/Tour.tsx`.
+- `src/app/tokens.test.ts`, `e2e/site/nav.spec.ts`.

@@ -66,6 +66,16 @@ The owner sent these on 23 December, in these words. Each stays open until its p
     both stay and take turns each time a tab is changed: phase 2e. None of the five laptop bars was right, so at least
     ten more looks are drawn for the laptop and the phone, with the research and the search for tools done first:
     phase 2f.
+23. "PATCH BAY / HIVE ODOMETER TAGS / SCOPE RAIL to ye pancho kafi ache lage hai mujhe aur mai web page ke liye baat kr
+    rha to hr kch der me i mean tab change krne pr ya fir kch mins me ye change hua kare aur kafi optimal backend ke
+    saath dekhna ho aisa". On a laptop all five looks stay and take turns, on a change of tab or after some minutes,
+    with light work under it. Phase 2f.
+24. "baki phone ke liye dekho HORIZON aur tags main hai jisme horizion sbse best hai to isme horizon ko main rkho aur
+    tags ko aur baki do ko bhi thoda thoda time me dikha dena pr jayda yahi dono rhe". On a phone HORIZON leads, TAGS
+    is second, and SCOPE and DOSSIER show now and then. Phase 2f.
+25. "baki preferences and settings i mean scan now ye dono ka pills sundar sa kr dena jo bahut hi pretty and haath se
+    kai mahino me canva and figma ka use krke creativity ke saath bana do aisa krna". PREFERENCES and SCAN NOW become
+    two pretty pills. Five pairs are drawn on a local page, and the owner picks. Open until the pick is built.
 
 Asks 11 and 12 change one line of the brief. The brief left the desktop untouched in phase 3, and the tabs now get
 their new look on a laptop too. That reading is this plan's, and the owner can overrule it.
@@ -252,6 +262,11 @@ This one is worked on before phase 2c, since no job form gets filled until it is
   section is made of, how the one in view is marked. The first five were one layout in five skins.
 - Every look is screenshotted at 1366 px and 360 px and looked at before the page goes to the owner.
 - The owner picks, and only the pick is built.
+- The pick (asks 23, 24): five looks for the laptop's deck and four for the phone's bar, taking turns on a change of
+  section and after four minutes without a touch. The two header pills (ask 25) follow when the owner has picked.
+- Check: every look in all 22 themes at 4.5:1 for text and 3:1 for icons, measured on the pixels and kept as a unit
+  test; 768, 1024, 1366 and 1920 px for the deck and 320, 360 and 412 px for the bar; the timed turn with a stopped
+  clock; a replay at a tenth of the speed; every test seen to fail once.
 
 ### Phase 3: Discovery on a phone, under 768 px only
 
@@ -333,6 +348,11 @@ files are removed, the adb server and the keep-awake loop are stopped, and the r
     bottom out of sight. The guard is on the page's root for every look. A fix in those four would leave the next
     look with a tilting card open to the same fault.
 17. Ask 19 waits for the owner's yes. Until it comes no application is sent from this laptop.
+18. "Kch mins" in ask 23 is four minutes without a touch. The look never changes under a hand, behind an open dialog
+    or under reduced motion.
+19. A page that is loaded afresh starts in PATCH BAY on a laptop and in HORIZON on a phone.
+20. The owner's brief of 24 December on job sources runs after phase 2f and before phase 2c, as its first line asks.
+    It has a plan of its own, `docs/batch-17-plan.md`.
 
 ## What can go wrong
 

@@ -35,7 +35,7 @@ const STOPS: { target: string; title: string; text: string }[] = [
   },
 ];
 
-// The first copy on screen: the sections are drawn three times, for a laptop, a tablet and a phone.
+// The copy on screen: the sections are drawn twice, as a laptop's deck and as a phone's bar.
 const find = (target: string) =>
   [...document.querySelectorAll<HTMLElement>(`[data-tour="${target}"]`)]
     .map((el) => el.getBoundingClientRect())
@@ -104,12 +104,21 @@ export function Tour({ hold = false }: { hold?: boolean }) {
   const last = shown[shown.length - 1] === stop;
   const pad = 6;
   const cardW = Math.min(340, window.innerWidth - 24);
-  const left = Math.max(12, Math.min(rect.left + rect.width / 2 - cardW / 2, window.innerWidth - cardW - 12));
-  // The card goes under its control, or over it when the control is in the lower half (the phone's bar).
-  const edge =
-    rect.top > window.innerHeight / 2
+  // About the tallest card: a title, four lines and the buttons.
+  const cardH = 240;
+  const under = rect.bottom + pad + 14;
+  // A control as tall as the screen (the sections as a rail, or as a honeycomb on a short screen) has no room under
+  // it or over it: the card stands beside it.
+  const beside = under + cardH > window.innerHeight && rect.top - pad - 14 - cardH < 0;
+  const left = beside
+    ? Math.min(rect.right + pad + 14, window.innerWidth - cardW - 12)
+    : Math.max(12, Math.min(rect.left + rect.width / 2 - cardW / 2, window.innerWidth - cardW - 12));
+  // Otherwise the card goes under its control, or over it when the control is in the lower half (the phone's bar).
+  const edge = beside
+    ? { top: Math.max(12, Math.min(rect.top, window.innerHeight - cardH - 12)) }
+    : rect.top > window.innerHeight / 2
       ? { bottom: window.innerHeight - rect.top + pad + 14 }
-      : { top: rect.bottom + pad + 14 };
+      : { top: under };
 
   return (
     <div className="fixed inset-0 z-[70]" role="dialog" aria-modal="true" aria-label={'Tour: ' + stop.title}>

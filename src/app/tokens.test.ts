@@ -148,6 +148,136 @@ describe('text colours', () => {
     expect(low).toEqual([]);
   });
 
+  // The navigation (section-nav.css) takes every colour from the look. Its shades are the look's accent mixed into
+  // its panel colour, and the lit ones run past the tint above: a lit sign is 27% accent, the honeycomb's open cell
+  // 36%. Each row is something read there: the rule that inks it, the rules that put a shade behind it (none: its own
+  // rule does), and the ratio it needs. An icon needs 3:1, and so do the dim zeros a lit counter is padded with.
+  const navCss = readFileSync('src/components/dashboard/section-nav.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const plate = ["[data-deck='patch'] .dk-in"];
+  const cell = ["[data-deck='hive'] .dk-lamp::before"];
+  const openCell = ["[data-deck='hive'] [aria-current='page'] .dk-lamp::before"];
+  const petal = ['& .dk-face::before'];
+  const openPetal = ["& [aria-current='page'] .dk-face::before"];
+  const sign = ["[data-bar='tags'] .sec-face"];
+  const litSign = ["[data-bar='tags'] [aria-current='page'] .sec-face"];
+  const NAV: [what: string, ink: string, grounds: string[], need?: number][] = [
+    ['patch bay: a name', '.dk-it', plate],
+    ['patch bay: an icon and a count', "[data-deck='patch'] :is(.dk-lamp, .dk-ct)", plate],
+    ['patch bay: the open section', "[data-deck='patch'] [aria-current='page'] :is(.dk-face, .dk-lamp, .dk-ct)", plate],
+    ['patch bay: SIGNAL', "[data-deck='patch'] .dk-src", plate],
+    ["honeycomb: a cell's icon", "[data-deck='hive'] .dk-lamp", cell, 3],
+    ["honeycomb: a cell's count", "[data-deck='hive'] .dk-ct", [...cell, ...petal]],
+    ["honeycomb: the open cell's icon", "[data-deck='hive'] [aria-current='page'] .dk-lamp", openCell, 3],
+    ["honeycomb: the open cell's count", "[data-deck='hive'] [aria-current='page'] .dk-ct", openCell],
+    ["flower: a cell's name", '.dk-it', petal],
+    ["flower: a cell's icon", '& .dk-lamp', petal, 3],
+    ["flower: the open cell's name", "& [aria-current='page'] .dk-face", openPetal],
+    ["flower: the open cell's icon and count", "& [aria-current='page'] :is(.dk-lamp, .dk-ct)", openPetal],
+    ['counters: a wheel', '.dk-cell', []],
+    ["counters: a wheel's leading zero", '.dk-zero', ['.dk-cell']],
+    ["counters: the open one's wheels", "[data-deck='odo'] [aria-current='page'] .dk-cell", []],
+    [
+      "counters: the open one's leading zero",
+      "[data-deck='odo'] [aria-current='page'] .dk-zero",
+      ["[data-deck='odo'] [aria-current='page'] .dk-cell"],
+      3,
+    ],
+    ['counters: an icon', "[data-deck='odo'] .dk-lamp", [], 3],
+    [
+      "counters: the open one's icon",
+      "[data-deck='odo'] [aria-current='page'] .dk-lamp",
+      ["[data-deck='odo'] .dk-lamp"],
+      3,
+    ],
+    ["counters: the open one's name", "[data-deck='odo'] [aria-current='page'] :is(.dk-name, .dk-short)", []],
+    ["signs: a sign's name", sign[0], []],
+    ["signs: the lit sign's name", litSign[0], []],
+    ["signs: a sign's icon", "[data-deck='tags'] .dk-lamp", sign, 3],
+    ["signs: the lit sign's icon", "[data-deck='tags'] [aria-current='page'] .dk-lamp", litSign, 3],
+    // In its own well on a laptop, on the sign itself where the sign is small.
+    ["signs: a sign's count", "[data-deck='tags'] .dk-ct", ["[data-deck='tags'] .dk-ct", ...sign]],
+    ["signs: the lit sign's count", "[data-deck='tags'] [aria-current='page'] .dk-ct", litSign],
+    ["signs on a phone: a sign's count", '.sec-ct', sign],
+    ["signs on a phone: the lit sign's count", "[data-bar='tags'] [aria-current='page'] .sec-ct", litSign],
+    ["signs on a phone: the lit sign's icon", "[data-bar='tags'] [aria-current='page'] .sec-lamp", litSign, 3],
+    ['rail: a count', "[data-deck='rail'] .dk-ct", []],
+    ['rail: the open count', "[data-deck='rail'] [aria-current='page'] .dk-ct", ["[data-deck='rail'] .dk-ct"]],
+    ['rail: a name', '.dk-it', ["[data-deck='rail'] .deck"]],
+    ['rail: the open name', "[data-deck='rail'] [aria-current='page'] .dk-face", ["[data-deck='rail'] .deck"]],
+    ["rail: the open scope's icon", "[data-deck='rail'] [aria-current='page'] .dk-lamp", [], 3],
+    ["rail: the card's name", '.dk-fly b', ["[data-deck='rail'] .dk-fly"]],
+    ["rail: the card's line", '.dk-fly small', ["[data-deck='rail'] .dk-fly"]],
+    ["scopes: a scope's icon", "[data-bar='scope'] .sec-lamp", [], 3],
+    ["scopes: the open scope's icon", "[data-bar='scope'] [aria-current='page'] .sec-lamp", [], 3],
+    ["file tabs: a tab's name", '.sec-item', ["[data-bar='dossier'] .sec-face::before"]],
+    [
+      "file tabs: the open tab's name",
+      ".sec-item[aria-current='page']",
+      ["[data-bar='dossier'] [aria-current='page'] .sec-face::before"],
+    ],
+    ['horizon: a name', "[data-bar='horizon'] .sec-item", ["[data-bar='horizon'] .sec-name"]],
+    [
+      'horizon: the open name',
+      "[data-bar='horizon'] .sec-item[aria-current='page']",
+      ["[data-bar='horizon'] .sec-name"],
+    ],
+    ["horizon: a lamp's icon", "[data-bar='horizon'] .sec-lamp", [], 3],
+    ["horizon: the open lamp's icon", "[data-bar='horizon'] [aria-current='page'] .sec-lamp", [], 3],
+    ['horizon: a count', "[data-bar='horizon'] .sec-ct", []],
+    ['horizon: the open count', "[data-bar='horizon'] [aria-current='page'] .sec-ct", ["[data-bar='horizon'] .sec-ct"]],
+  ];
+  /** What the rules with exactly this selector set for a property, in this look's colours. */
+  const navColours = (look: Record<string, string>, selector: string, property: 'color' | 'background') => {
+    const exact = selector.replace(/[$()*+.?[\\\]^{|}]/g, '\\$&');
+    const rules = [...navCss.matchAll(new RegExp(`^ *${exact} \\{([^{}]*)\\}`, 'gm'))].map((rule) => rule[1]);
+    const set = property === 'color' ? 'color' : 'background(?:-color)?';
+    return [...rules.join(';').matchAll(new RegExp(`(?<![\\w-])${set}:([^;]+)`, 'g'))].flatMap((value) =>
+      [...value[1].matchAll(/var\(--(color-[\w-]+|nv-soft|nv-(\d+))\)/g)].map((shade) =>
+        shade[1] === 'nv-soft'
+          ? mix(look['--color-ink'], 0.82, look['--color-void'])
+          : shade[2]
+            ? mix(look['--color-phosphor'], +shade[2] / 100, look['--color-black'])
+            : look['--' + shade[1]],
+      ),
+    );
+  };
+  /** A row's inks and the shades behind them. */
+  const navPair = (look: Record<string, string>, [, ink, grounds]: (typeof NAV)[number]) => ({
+    inks: navColours(look, ink, 'color'),
+    shades: (grounds.length ? grounds : [ink]).flatMap((rule) => navColours(look, rule, 'background')),
+  });
+
+  it("the navigation's shades are the accent in the panel colour, and its text is only ever one of the look's inks", () => {
+    // What navColours takes each name to mean.
+    const shades = [...navCss.matchAll(/(--nv-(\d+)): ([^;]+);/g)];
+    expect(shades.length).toBeGreaterThan(8);
+    for (const [, name, share, value] of shades)
+      expect(value, name).toBe(`color-mix(in srgb, var(--color-phosphor) ${share}%, var(--color-black))`);
+    expect(navCss).toContain('--nv-soft: color-mix(in srgb, var(--color-ink) 82%, var(--color-void));');
+    const inks = [...navCss.matchAll(/(?<![\w-])color:\s*([^;]+);/g)].map((set) => set[1]);
+    expect(inks.length).toBeGreaterThan(40);
+    expect(inks.filter((ink) => !/^var\(--(color-[\w-]+|nv-soft)\)$/.test(ink))).toEqual([]);
+    // Every row finds its ink and a shade behind it: a rule that was renamed fails here, and is not skipped below.
+    for (const row of NAV) {
+      const { inks: found, shades: behind } = navPair(radar, row);
+      expect(found.length, row[0] + ': ink').toBeGreaterThan(0);
+      expect(behind.length, row[0] + ': shade').toBeGreaterThan(0);
+    }
+  });
+
+  it.each(palettes)("%s: the navigation's text reaches 4.5:1 and its icons 3:1 on their shades", (_, look) => {
+    const low: string[] = [];
+    for (const row of NAV) {
+      const { inks, shades } = navPair(look, row);
+      for (const ink of inks)
+        for (const shade of shades) {
+          const ratio = contrast(ink, shade);
+          if (ratio < (row[3] ?? 4.5)) low.push(`${row[0]}: ${ink} on ${shade} is ${ratio.toFixed(2)}`);
+        }
+    }
+    expect(low).toEqual([]);
+  });
+
   it("RADAR's quieter ink (.ink-quiet) still reads inside the colours it is used in", () => {
     const quiet = parseFloat(globals.match(/:root\s*{[^}]*--quiet:\s*([\d.]+)%/)![1]) / 100;
     const soft = mix(theme['--color-ink'], 0.82, theme['--color-void']);

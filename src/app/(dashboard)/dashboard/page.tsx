@@ -31,7 +31,7 @@ const LANE_COLOR: Record<OpsLane, string> = {
 const wash = (color: string, percent: number) => `color-mix(in srgb, ${color} ${percent}%, transparent)`;
 import { RadarLogo } from '@/components/hud/RadarLogo';
 import { NavIcon } from '@/components/hud/NavIcon';
-import { MoreSheet, SectionBar, SectionRow, type NavItem } from '@/components/dashboard/SectionNav';
+import { MoreSheet, SectionBar, SectionDeck, useNavLooks, type NavItem } from '@/components/dashboard/SectionNav';
 import { HudPanel, SignalTrace, StatusLight } from '@/components/hud/Hud';
 import { RouteSwitch, type Route } from '@/components/dashboard/RouteSwitch';
 import { applyLane, postingKey, postingKeys } from '@/lib/apply/lane';
@@ -233,9 +233,11 @@ function PageTitle({
 const TAB_FRESH_MS = 10 * 60_000;
 
 // Below lg its panels join the page's own column (contents), so the ones marked AFTER_LIST can follow the list there
-// instead of pushing it two screens down a phone. Until xl the header has a second row of tabs, so it sits lower.
+// instead of pushing it two screens down a phone. From lg it stays under the top bar and the band the navigation may
+// have there, and clear of a band at the bottom (--nav-top and --nav-bottom, section-nav.css). nav-side: the
+// navigation's honeycomb stands at the top of this column.
 const SIDEBAR =
-  'space-y-panel max-lg:contents max-lg:space-y-0 lg:sticky lg:top-32 lg:max-h-[calc(100dvh-9rem)] lg:-mx-px lg:overflow-y-auto lg:overscroll-contain lg:p-px xl:top-24 xl:max-h-[calc(100dvh-7rem)]';
+  'nav-side space-y-panel max-lg:contents max-lg:space-y-0 lg:sticky lg:top-[calc(4.5rem+var(--nav-top))] lg:max-h-[calc(100dvh-5.5rem-var(--nav-top)-var(--nav-bottom))] lg:-mx-px lg:overflow-y-auto lg:overscroll-contain lg:p-px';
 /** A sidebar panel that reads after the list on phones and tablets. */
 const AFTER_LIST = 'max-lg:order-1';
 
@@ -333,6 +335,8 @@ export default function DashboardPage() {
   const [vaultExp, setVaultExp] = useState<Record<string, StatedExperience>>({});
   const [primaryTab, setPrimaryTab] = useState<PrimaryTab>('DISCOVERY');
   const [moreOpen, setMoreOpen] = useState(false);
+  // The looks the navigation wears. Opening a section hands it to the next ones.
+  const { deck, bar: phoneBar, turned, turn } = useNavLooks();
   // GHOST MODE (RADAR applies by itself) or MANUAL OVERRIDE (Indeed, LinkedIn, Workday, sites): one switch for every list.
   const [route, setRoute] = useState<Route>('auto');
   // Long lists render in pages: thousands of animated cards at once froze the tab.
@@ -596,9 +600,10 @@ export default function DashboardPage() {
     (next: PrimaryTab) => {
       if (next === primaryTab) return;
       setPrimaryTab(next);
+      turn();
       void showLoad(Date.now() - loadedAt.current > TAB_FRESH_MS);
     },
-    [primaryTab, showLoad],
+    [primaryTab, showLoad, turn],
   );
 
   useEffect(() => {
@@ -1031,6 +1036,7 @@ export default function DashboardPage() {
       short: 'LEVEL UP',
       icon: 'chevrons',
       count: null,
+      word: 'PLAN',
       hint: 'A plan for the skills your matches ask for.',
     },
   };
@@ -1051,13 +1057,14 @@ export default function DashboardPage() {
     short: 'ZERO-DAY',
     icon: 'crosshair',
     count: null,
+    word: 'AUTO',
     href: '/zero-day',
     hint: "Fills today's job forms one after another.",
     tour: 'zeroday',
   };
   const { DISCOVERY, VAULT, OVERCLOCK, OPS, UPSKILL } = rooms;
-  // Tablets and laptops show everything in one row.
-  const rowNav = [DISCOVERY, VAULT, OVERCLOCK, OPS, UPSKILL, ...(reconPage ? [reconPage] : []), zeroDayPage];
+  // Tablets and laptops show everything: the sections, then the pages.
+  const deckNav = [DISCOVERY, VAULT, OVERCLOCK, OPS, UPSKILL, ...(reconPage ? [reconPage] : []), zeroDayPage];
   // A phone's bar has five slots. With Recon on, Recon takes one and LEVEL UP moves behind MORE.
   const barNav = reconPage
     ? [DISCOVERY, reconPage, VAULT, OVERCLOCK, OPS]
@@ -1145,7 +1152,13 @@ export default function DashboardPage() {
   );
 
   return (
-    <div className="relative min-h-screen bg-void">
+    <div
+      data-deck={deck}
+      data-bar={phoneBar}
+      // The honeycomb takes the top of a section's left column, so it needs a section that has one.
+      data-side={primaryTab === 'DISCOVERY' || primaryTab === 'VAULT' || primaryTab === 'OVERCLOCK' ? '' : undefined}
+      className={'nav-root relative min-h-screen bg-void' + (turned ? ' nav-turn' : '')}
+    >
       <Tour hold={loading || noProfile || scanRun > 0} />
       <div className="hud-grid pointer-events-none fixed inset-0" aria-hidden="true" />
       <div
@@ -1154,7 +1167,7 @@ export default function DashboardPage() {
       />
 
       <header className="sticky top-0 z-40 border-b border-phosphor/15 bg-black/85 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-3 px-4 sm:px-6 lg:px-10 xl:gap-5">
+        <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-3 px-4 sm:px-6 lg:px-10">
           <Link
             href="/"
             aria-label="RADAR home"
@@ -1164,16 +1177,6 @@ export default function DashboardPage() {
             <RadarLogo word="max-[339px]:hidden" />
           </Link>
 
-          {/* From xl the sections sit in this row. Below it they get a row of their own, and a phone gets the bar at
-              the bottom of the screen. */}
-          <SectionRow
-            items={rowNav}
-            active={primaryTab}
-            onOpen={openSection}
-            fill="nav-fill-wide"
-            className="hidden min-w-0 flex-1 xl:flex"
-          />
-
           <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
             <button
               type="button"
@@ -1181,9 +1184,10 @@ export default function DashboardPage() {
               onClick={() => setMoreOpen(true)}
               aria-label="More"
               aria-haspopup="dialog"
-              // Lit while the section in view is one of the sheet's: the bar has no slot to light for it.
+              // Lit while the section in view is one of the sheet's: the bar has no slot to light for it. on-bar: only
+              // where the navigation is the phone's bar (section-nav.css).
               className={
-                'flex h-11 w-11 items-center justify-center border transition-colors hover:border-phosphor/60 hover:text-phosphor md:hidden ' +
+                'on-bar nv-host flex h-11 w-11 items-center justify-center border transition-colors hover:border-phosphor/60 hover:text-phosphor ' +
                 (moreNav.some((item) => item.key === primaryTab)
                   ? 'border-phosphor/60 bg-phosphor/[0.07] text-phosphor'
                   : 'border-phosphor/20 text-dim')
@@ -1191,30 +1195,21 @@ export default function DashboardPage() {
             >
               <NavIcon name="menu" />
             </button>
-            {/* The word goes where the row is tight: beside the sections until 2xl. */}
+            {/* on-deck: where the navigation is the deck. A phone has PREFERENCES behind MORE. */}
             <Link
               data-tour="prefs"
               href="/settings"
               aria-label="Preferences"
-              className="group hidden h-11 items-center gap-2 border border-phosphor/20 px-3 font-mono text-label tracking-label whitespace-nowrap text-dim transition-colors hover:border-phosphor/60 hover:text-phosphor md:flex"
+              className="on-deck group flex h-11 items-center gap-2 border border-phosphor/20 px-3 font-mono text-label tracking-label whitespace-nowrap text-dim transition-colors hover:border-phosphor/60 hover:text-phosphor"
             >
               <GearHint />
-              <span className="xl:max-2xl:hidden">PREFERENCES</span>
+              PREFERENCES
             </Link>
             {scanButton}
             <UserButton
               appearance={{ elements: { userButtonAvatarBox: 'h-8 w-8 rounded-none border border-phosphor/40' } }}
             />
           </div>
-        </div>
-        <div className="hidden border-t border-phosphor/10 md:block xl:hidden">
-          <SectionRow
-            items={rowNav}
-            active={primaryTab}
-            onOpen={openSection}
-            fill="nav-fill-mid"
-            className="mx-auto flex h-14 max-w-[1440px] px-4 sm:px-6 lg:px-10"
-          />
         </div>
       </header>
 
@@ -1261,8 +1256,12 @@ export default function DashboardPage() {
         </div>
       )}
 
-      <main className="relative mx-auto max-w-[1440px] px-4 py-8 max-md:pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-10">
-        <div className="mb-panel empty:hidden">
+      <SectionDeck items={deckNav} active={primaryTab} onOpen={openSection} look={deck} />
+
+      {/* The room under the list is the navigation's, when it has a bar or a band down there. */}
+      <main className="relative mx-auto max-w-[1440px] px-4 pt-8 pb-[calc(2rem+var(--nav-bottom))] sm:px-6 lg:px-10">
+        {/* nav-parked: with something parked here, the honeycomb is a row. */}
+        <div className="nav-parked mb-panel empty:hidden">
           <ParkedPanel onApplied={() => void fetchMatches()} />
         </div>
         <AnimatePresence mode="wait">

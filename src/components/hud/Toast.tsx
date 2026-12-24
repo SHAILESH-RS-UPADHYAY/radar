@@ -13,8 +13,8 @@ const TONE = {
 
 /**
  * Bottom-right status toast. Success/info fade out on their own; errors stay until dismissed.
- * `raised` lifts it above a bottom bar (the settings save bar); `aboveNav` lifts it above the dashboard's bar, which
- * only a phone has.
+ * `raised` lifts it above a bottom bar (the settings save bar); `aboveNav` lifts it above what the dashboard's
+ * navigation has at the bottom: a phone's bar, or a laptop's row of counters (--nav-bottom, section-nav.css).
  */
 export function Toast({
   notice,
@@ -47,7 +47,7 @@ export function Toast({
             (raised
               ? 'bottom-36 sm:bottom-24 '
               : aboveNav
-                ? 'bottom-5 max-md:bottom-[calc(4.5rem+env(safe-area-inset-bottom))] '
+                ? 'bottom-[calc(1.25rem+var(--nav-bottom,0px))] '
                 : 'bottom-5 ') +
             'fixed left-4 right-4 z-[60] border bg-black/95 px-4 py-3 font-mono text-xs shadow-[0_0_30px_rgba(0,0,0,0.6)] backdrop-blur sm:left-auto sm:max-w-sm ' +
             tone.box
