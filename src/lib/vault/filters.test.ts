@@ -130,11 +130,13 @@ describe('internships and low pay', () => {
     expect(isInternship('Internal Tools Engineer')).toBe(false);
   });
 
-  it('reads monthly INR pay and keeps the ₹70k a month floor', () => {
+  it('reads monthly INR pay and keeps the ₹80k a month floor', () => {
     expect(payLpa(job({ pay: [30_000, 60_000, 'INR'] }))).toBeCloseTo(7.2);
     expect(belowPayFloor(job({ pay: [30_000, 60_000, 'INR'] }))).toBe(true);
     expect(belowPayFloor(job({ pay: [250_000, null, 'INR'] }))).toBe(true);
-    expect(belowPayFloor(job({ pay: [70_000, null, 'INR'] }))).toBe(false);
+    expect(belowPayFloor(job({ pay: [70_000, null, 'INR'] }))).toBe(true);
+    expect(belowPayFloor(job({ pay: [80_000, null, 'INR'] }))).toBe(false);
+    expect(belowPayFloor(job({ pay: [60_000, 80_000, 'INR'] }))).toBe(false);
     expect(belowPayFloor(job({ pay: [1_000_000, 1_400_000, 'INR'] }))).toBe(false);
     expect(belowPayFloor(job({}))).toBe(false);
     expect(belowPayFloor(job({ pay: [40_000, 50_000, 'USD'] }))).toBe(false);

@@ -199,14 +199,17 @@ export async function GET(req: NextRequest) {
   );
   // ponytail: JDs read on every load, 4 reads at a time; store the offer per job at scrape time if this gets slow.
   await mapLimit(chunks, 4, async (ids) => {
-    const { data, error: jdError } = await supabase.from('jobs').select('id, description, location').in('id', ids);
+    const { data, error: jdError } = await supabase
+      .from('jobs')
+      .select('id, title, description, location')
+      .in('id', ids);
     if (jdError) console.error('[DASHBOARD] reading JDs of jobs abroad failed:', jdError.message);
     for (const j of data || []) {
       offers.set(j.id, abroadOffer(`${j.location || ''}\n${j.description || ''}`));
       // ponytail: read with the JDs of jobs abroad only; a remote job with no country named is not checked.
       if (citizensOnly(j.description || '')) barred.add(j.id);
       // ponytail: English is taken as the one language spoken; read the Kit's languages here when someone needs more.
-      const why = pushedDown(j.description || '');
+      const why = pushedDown(j.description || '', j.title || '');
       if (why) down.set(j.id, why);
     }
   });

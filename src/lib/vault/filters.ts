@@ -239,10 +239,10 @@ export function payLpa(m: { job: PayFields }): number | null {
 }
 
 /**
- * The lowest pay worth an application: ₹70k a month (8.4 LPA). Only pay the posting discloses counts; a job that does
+ * The lowest pay worth an application: ₹80k a month (9.6 LPA; ₹70k until 2026-12-24). Only pay the posting discloses counts; a job that does
  * not say stays. ponytail: one floor for every account; a Preferences field when someone needs another.
  */
-export const PAY_FLOOR_LPA = 8.4;
+export const PAY_FLOOR_LPA = 9.6;
 export const belowPayFloor = (m: { job: PayFields }, floor = PAY_FLOOR_LPA) => {
   const lpa = payLpa(m);
   return lpa !== null && lpa < floor;

@@ -3038,3 +3038,37 @@ with a visa on offer stayed in the main feed whatever language it asked for.
   with a way to bring it back, the alias list for one employer under two names, and scoring by keywords when a job
   has no vector. These are the rest of phase 7.
 - The card was not looked at in a browser with a real pushed-down job. The page's tests pass.
+
+Commit: `c780c6f`. Phase 2's deploy: run 51561095331, success; `/api/health` answered version `480c7ee`.
+
+## Batch 17 · Phase 7, second part · years above four, and pay from INR 80,000 a month
+
+24 December 2026.
+
+### What changed
+
+- A job abroad whose JD asks for a range of years that ends above four ("3 to 6 years") goes to the bottom of MAYBE
+  with "asks for 3–6 yrs" as its reason. A range that ends at four or less, and "2+ years", stay where they were. The
+  lowest year asked is still held to Preferences > Max experience required, as before.
+- The order of reasons on a card: no sponsorship first, then a language, then the years.
+- The pay floor is INR 80,000 a month (9.6 LPA). It was 70,000. Only pay that a posting states counts, and the top of
+  a stated range is what is compared, so "60,000 to 80,000 a month" stays.
+
+### Seen to fail
+
+| Planted fault             | Tests that failed |
+| ------------------------- | ----------------- |
+| the years limit at six    | 1                 |
+| the years limit at three  | 1                 |
+| the floor back at 8.4 LPA | 1                 |
+
+### Checks
+
+- `npm run check`: 104 files, 1241 tests. `npm run test:site`: 108 of 108.
+
+### Not done here
+
+- The years rule above four is read for jobs abroad only, with their JDs. Jobs in India keep the Preferences rule.
+- The pay floor is one number for every account, as it was.
+- Still open in phase 7: the reason on every held-back job with a way to bring it back, the alias list for one
+  employer under two names, and scoring by keywords when a job has no vector.

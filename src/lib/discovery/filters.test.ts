@@ -200,7 +200,19 @@ describe('pushedDown', () => {
     expect(pushedDown('Fluent German is required for this role.')).toBe('asks for German');
     expect(pushedDown('Native French speaker. Dutch is a must.')).toBe('asks for French and Dutch');
     expect(pushedDown('We sell to the German market. Fluent English.')).toBeNull();
-    expect(pushedDown('Fluent German is required.', ['english', 'german'])).toBeNull();
+    expect(pushedDown('Fluent German is required.', '', ['english', 'german'])).toBeNull();
+  });
+});
+
+describe('pushedDown, the years asked', () => {
+  it('names a range that ends above four years, and lets a lower one and an open one pass', () => {
+    expect(pushedDown('You have 3-6 years of experience in backend work.', 'Software Engineer')).toMatch(
+      /^asks for 3.6 yrs$/,
+    );
+    expect(pushedDown('You have 1-3 years of experience in backend work.', 'Software Engineer')).toBeNull();
+    expect(pushedDown('You have 2-4 years of experience in backend work.', 'Software Engineer')).toBeNull();
+    expect(pushedDown('You have 2+ years of experience in backend work.', 'Software Engineer')).toBeNull();
+    expect(pushedDown('We build search for lawyers.', 'Software Engineer')).toBeNull();
   });
 });
 

@@ -4,7 +4,7 @@
 
 import { belowPayFloor, isInternship } from '@/lib/vault/filters';
 import { tooSeniorFor } from '@/lib/ai/matcher';
-import { overMaxStored } from '@/lib/experience';
+import { overMaxStored, requiredYears } from '@/lib/experience';
 import { locatedInIndia } from '@/lib/geo/city-companies';
 import type { AbroadOffer } from '@/lib/geo/sponsorship';
 import { requiredLanguages } from '@/lib/vault/posting-guard';
@@ -63,21 +63,28 @@ export const maybeReason = (
   why = 'sponsorship not mentioned',
 ) => (remote ? `Remote, ${place} only` : `${workType === 'hybrid' ? 'Hybrid' : 'On-site'} in ${place}`) + ', ' + why;
 
+/** The top of a years range a job may ask for before it is pushed down (owner, 2026-12-24). */
+const MOST_YEARS = 4;
+
 // The employer will not sponsor, or takes only people who may work there already.
 const NO_SPONSOR =
   /\b(?:no|not|unable to|cannot|can't|won't|do not|does not|will not)\b[^.\n]{0,40}\bsponsor|\bwithout (?:visa |employer |company )?sponsorship\b|\b(?:must|need to|should) (?:already )?(?:have|hold|possess)\b[^.\n]{0,30}\bright to work\b|\b(?:existing|valid|current|full|unrestricted) right to work\b|\bmust be (?:legally )?(?:authori[sz]ed|eligible|entitled|permitted) to work\b|\b(?:eu|eea|uk|gcc|saudi|emirati|uae|qatari|kuwaiti) (?:citizens?|nationals?) only\b/i;
 
 /**
  * Why a job abroad goes to the bottom of MAYBE, or null: its JD says no sponsorship, or asks for a language that is
- * not among `spoken` (lowercase). A question ("Do you need sponsorship?") says nothing. The job is still listed, with
+ * not among `spoken` (lowercase), or asks for a range of years that ends above four. A question ("Do you need sponsorship?") says nothing. The job is still listed, with
  * this as its reason, so it can be opened and applied to all the same. Pure.
  */
-export function pushedDown(jd: string, spoken: string[] = ['english']): string | null {
+export function pushedDown(jd: string, title = '', spoken: string[] = ['english']): string | null {
   const text = jd.replace(/[’‘]/g, "'");
   if (text.split(/(?<=[\n.!?;•])/).some((s) => !s.trim().endsWith('?') && NO_SPONSOR.test(s)))
     return 'says no sponsorship';
   const asked = requiredLanguages(text).filter((l) => !spoken.includes(l));
-  return asked.length ? 'asks for ' + asked.map((l) => l[0].toUpperCase() + l.slice(1)).join(' and ') : null;
+  if (asked.length) return 'asks for ' + asked.map((l) => l[0].toUpperCase() + l.slice(1)).join(' and ');
+  // "3–6 yrs": a range that ends above four years is written for someone further on, whatever it starts at.
+  const years = requiredYears(title, jd).text;
+  const top = Number(/[–-]\s*(\d+)/.exec(years || '')?.[1] ?? 0);
+  return top > MOST_YEARS ? 'asks for ' + years : null;
 }
 
 /** A link to a site's front page is no posting (DocsDocs opened its homepage, 2026-12-19). Gmail-only jobs stay. */
