@@ -2873,3 +2873,49 @@ production build, and `npm run test:extension` with 35.
 
 Commit: `904072a`. CI and deploy: run 51542759562, success; `/api/health` answered version `904072a` on 24 December,
 database and vectors ok.
+
+## Batch 17 · Phase 1 · 181 more company boards, Europe and the Gulf first
+
+24 December 2026. The plan is `docs/batch-17-plan.md`.
+
+### What changed
+
+`src/lib/scraper/companies.ts` holds 465 entries, up from 284. The 181 new ones are company boards on ATS that RADAR
+already reads, so no reader changed.
+
+| Provider   | Before | After |
+| ---------- | ------ | ----- |
+| Ashby      | 75     | 174   |
+| Greenhouse | 105    | 147   |
+| Lever      | 29     | 47    |
+| Workable   | 2      | 9     |
+| Teamtailor | 0      | 7     |
+| Recruitee  | 0      | 5     |
+| Personio   | 0      | 3     |
+
+Where the new boards hire most: UK 46, Germany 24, USA 22, France 14, Global 10, the Netherlands 8, Switzerland 6,
+Denmark 5, Sweden 5, Poland 4, the UAE 3, Greece 3, Hungary 3, Malta 3, and one or two each in Bulgaria, Canada,
+Czechia, Estonia, Ireland, Italy, Lithuania, Portugal, Romania, Spain, Belgium, Israel and Latvia, with two entered
+as Europe. A board in the USA is on the list when it also hires in Europe.
+
+### How each board was checked
+
+- Each board's public API was asked once, one board at a time, with 1.5 s between requests and 2.5 s for Greenhouse.
+  A 429 would have stopped that provider. None came.
+- 181 boards answered with open roles, 7,597 between them. Two did not answer and were left out.
+- An employer's name comes from the API where it carries one, and from the board's own page where it does not.
+- The place is where most of a board's open roles are. 40 open roles or more is entered as Growth, and the large
+  employers as MNC.
+- One board from each provider that had no entry before (Recruitee, Personio, Teamtailor) and one each on Workable
+  and Lever's EU host were read through RADAR's own reader. Each gave jobs with a title, a place and the full text.
+
+### Checks
+
+- `seed.test.ts` already fails on a name or a board that is entered twice. It passes: 465 names, 419 boards, none
+  twice.
+- `npm run check`: 104 files, 1226 tests. `npm run test:site`: 108 of 108.
+
+### Not done here
+
+- A new board is read at the next scrape, since unread boards go first. How often it is read after that is phase 2.
+- The server's numbers before and after (active boards, jobs per run) are read in phase 2.
