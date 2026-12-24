@@ -53,6 +53,7 @@ const GROUPS: { title: string; fields: [TextKey, string, string][] }[] = [
     fields: [
       ['deal_breakers', 'DEAL-BREAKERS', 'crypto, night shift, unpaid'],
       ['languages', 'LANGUAGES I WORK IN', 'English, Hindi'],
+      ['same_employers', 'SAME EMPLOYER, TWO NAMES', 'Wexler = Spur; Acme = Acme Labs'],
     ],
   },
   {

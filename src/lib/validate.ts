@@ -67,6 +67,7 @@ const EMPTY_KIT: ApplicationKit = {
   cover_letter: '',
   deal_breakers: '',
   languages: '',
+  same_employers: '',
   education_start: '',
   education_end: '',
 };
@@ -133,9 +134,11 @@ export function cleanKit(input: unknown): ApplicationKit {
           ? 5000
           : k === 'voice_notes' || k === 'my_story'
             ? 1500
-            : k === 'work_authorization' || k === 'deal_breakers'
-              ? 200
-              : 120,
+            : k === 'same_employers'
+              ? 600
+              : k === 'work_authorization' || k === 'deal_breakers'
+                ? 200
+                : 120,
       );
   }
   for (const k of ['education_start', 'education_end'] as const)

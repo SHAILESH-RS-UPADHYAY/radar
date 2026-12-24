@@ -155,6 +155,8 @@ export interface ApplicationKit {
   deal_breakers: string;
   /** Comma-separated languages you work in; a posting demanding another is ruled out. Empty = gate off. */
   languages: string;
+  /** One employer under two names, "Wexler = Spur; Acme = Acme Labs": a role sent to one is never new under the other. */
+  same_employers: string;
   /** When your degree began and ended, as "2022-08". Fills every form's education dates. */
   education_start: string;
   education_end: string;

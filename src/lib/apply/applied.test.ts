@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fakeDb } from '@/lib/supabase/fake';
-import { appliedTo, loadApplied, repeatOf, type Applied, type Listing } from './applied';
+import { appliedTo, loadApplied, otherNames, repeatOf, type Applied, type Listing } from './applied';
 
 const held = (apps: Applied[], company: string, title: string) => !!appliedTo(apps, company, title);
 
@@ -116,5 +116,43 @@ describe('repeatOf', () => {
   it('holds nothing for an application known only from a mail that named no role', async () => {
     const mail = await sentTo(listing('Application', 'https://mail.google.com/'));
     expect(repeatOf(mail, listing('AI Engineer', 'https://acme.com/1'))).toBeNull();
+  });
+});
+
+describe('one employer under two names', () => {
+  const other = otherNames('Wexler = Spur; Acme = Acme Labs = Northwind\n = ; Lonely');
+  it('reads the list of names from the Kit', () => {
+    expect(other('Wexler')).toEqual(['Spur']);
+    expect(other('Spur Inc.')).toEqual(['Wexler']);
+    expect(other('Acme')).toEqual(['Northwind']);
+    expect(other('Northwind')).toEqual(['Acme', 'Acme Labs']);
+    expect(other('Lonely')).toEqual([]);
+    expect(otherNames(null)('Wexler')).toEqual([]);
+  });
+
+  it('holds a role sent to one name when it comes back under the other', () => {
+    const apps = [{ company: 'Wexler', title: 'AI Engineer', also: other('Wexler') }];
+    expect(held(apps, 'Spur', 'AI Engineer')).toBe(true);
+    expect(held(apps, 'Spur', 'Data Engineer')).toBe(false);
+    expect(held(apps, 'Northwind', 'AI Engineer')).toBe(false);
+    expect(held([{ company: 'Wexler', title: 'AI Engineer' }], 'Spur', 'AI Engineer')).toBe(false);
+  });
+
+  it('is read with your applications', async () => {
+    const job = {
+      title: 'AI Engineer',
+      employer: null,
+      external_id: '1',
+      apply_url: 'https://jobs.ashbyhq.com/wexler/1',
+      companies: { name: 'Wexler', ats_provider: 'ashby', ats_identifier: 'wexler' },
+    };
+    const { db } = fakeDb((q) =>
+      q.table === 'user_profiles'
+        ? { data: { application_kit: { same_employers: 'Wexler = Spur' } } }
+        : { data: [{ id: 'm0', job_id: 'j0', jobs: job }] },
+    );
+    const apps = await loadApplied(db, 'ua');
+    expect(apps).toHaveLength(1);
+    expect(held(apps, 'Spur', 'AI Engineer')).toBe(true);
   });
 });

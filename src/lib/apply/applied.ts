@@ -21,6 +21,8 @@ export interface Applied {
   applied_at?: string | null;
   /** The links its posting is reached by (postingKeys), for repeatOf. */
   keys?: string[];
+  /** Other names its employer goes by, from the Kit (see otherNames). */
+  also?: string[];
 }
 
 /** What repeatOf reads of a job, as a read of `jobs` gives it. */
@@ -96,6 +98,30 @@ const loose = (x: Role, y: Role) =>
 const sameFirm = (x: Firm, y: Firm) =>
   x.key === y.key || x.bare === y.bare || (!!x.head && x.head === y.head && (x.single || y.single));
 
+/**
+ * The other names of an employer, from the Kit's list of the same employer under two names: "Wexler = Spur; Acme =
+ * Acme Labs". A role sent to one name is then held under the others too: Wexler's role came back as new under
+ * "Spur" and was sent twice (2026-12-24). Pure.
+ */
+export function otherNames(same: string | null | undefined) {
+  const groups = (same || '')
+    .split(/[;\n]/)
+    .map((g) => g.split('=').flatMap((n) => (n.trim() ? [{ name: n.trim(), f: firm(n) }] : [])))
+    .filter((g) => g.length > 1);
+  return (company: string): string[] => {
+    const f = firm(company);
+    return groups.flatMap((g) =>
+      g.some((x) => sameFirm(x.f, f)) ? g.filter((x) => !sameFirm(x.f, f)).map((x) => x.name) : [],
+    );
+  };
+}
+/** The Kit's list for otherNames; '' when it cannot be read (the names then stand as they are). */
+export async function sameEmployers(supabase: SupabaseClient, userId: string): Promise<string> {
+  const { data } = await supabase.from('user_profiles').select('application_kit').eq('id', userId).maybeSingle();
+  const same = (data as { application_kit?: { same_employers?: unknown } } | null)?.application_kit?.same_employers;
+  return typeof same === 'string' ? same : '';
+}
+
 type Entry = Role & Firm & { a: Applied };
 const indexes = new WeakMap<readonly Applied[], Map<string, Entry[]>>();
 
@@ -103,14 +129,16 @@ function indexOf(apps: readonly Applied[]) {
   const index = new Map<string, Entry[]>();
   const put = (k: string, e: Entry) => index.set(k, [...(index.get(k) ?? []), e]);
   for (const a of apps) {
-    const e = { a, ...role(a.title), ...firm(a.company) };
-    for (const key of a.keys ?? []) put('#' + key, e);
-    // A mail that named no role says you applied there, not to which role: it holds nothing back.
-    if (a.title === 'Application') continue;
-    if (!e.title || !e.key) continue;
-    put(e.key, e);
-    if (e.head) put('^' + e.head, e);
-    put('=' + e.bare, e);
+    for (const company of [a.company, ...(a.also ?? [])]) {
+      const e = { a, ...role(a.title), ...firm(company) };
+      if (company === a.company) for (const key of a.keys ?? []) put('#' + key, e);
+      // A mail that named no role says you applied there, not to which role: it holds nothing back.
+      if (a.title === 'Application') continue;
+      if (!e.title || !e.key) continue;
+      put(e.key, e);
+      if (e.head) put('^' + e.head, e);
+      put('=' + e.bare, e);
+    }
   }
   return index;
 }
@@ -160,6 +188,7 @@ const one = <T>(x: T | T[]): T => (Array.isArray(x) ? x[0] : x);
 
 /** Every application you have, as appliedTo and repeatOf read them (1,000 a request, PostgREST's cap). */
 export async function loadApplied(supabase: SupabaseClient, userId: string): Promise<Applied[]> {
+  const other = otherNames(await sameEmployers(supabase, userId));
   const out: Applied[] = [];
   for (let from = 0; ; from += 1000) {
     const { data, error } = await supabase
@@ -184,6 +213,7 @@ export async function loadApplied(supabase: SupabaseClient, userId: string): Pro
         stage: m.stage,
         applied_at: m.applied_at,
         keys: postingKeys({ ...j, form_url: formUrlOf(j) }),
+        also: other(j.employer || j.companies.name),
       });
     }
     if (!data || data.length < 1000) break;

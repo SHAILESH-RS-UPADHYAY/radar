@@ -12,7 +12,7 @@ import { formUrlOf } from '@/lib/apply/form';
 import { ALERT_SOURCE_KEYS, capCompany, parseCursor, type Cursor } from '@/lib/vault/filters';
 import { every, newPage, NOTHING, TIERS } from '@/lib/discovery/reads';
 import { alertOwnership } from '@/lib/integrations/alert-owner';
-import { appliedTo, MAIL_JOB_URL, type Applied } from '@/lib/apply/applied';
+import { appliedTo, MAIL_JOB_URL, otherNames, type Applied } from '@/lib/apply/applied';
 import { PER_COMPANY, isOpenApplication } from '@/types';
 import { serverError } from '@/lib/api';
 import { abroadOffer, type AbroadOffer } from '@/lib/geo/sponsorship';
@@ -100,6 +100,13 @@ export async function GET(req: NextRequest) {
     .maybeSingle()
     .then((r) => r);
 
+  // The Kit, read apart so that a failure costs only the employer's other names and the languages spoken.
+  const kitRead = supabase
+    .from('user_profiles')
+    .select('application_kit')
+    .eq('id', userId)
+    .maybeSingle()
+    .then((r) => r);
   const ageSetting = supabase
     .from('user_profiles')
     .select('posting_max_age_days')
@@ -136,8 +143,18 @@ export async function GET(req: NextRequest) {
   // or rejected since (see appliedTo).
   const employerOf = (m: any): string =>
     m.jobs.companies.ats_provider === 'micro1' ? 'micro1:' + m.jobs.id : m.jobs.employer || m.jobs.companies.name;
+  const kit = (await kitRead).data?.application_kit as { same_employers?: string; languages?: string } | undefined;
+  const other = otherNames(kit?.same_employers);
+  // English, and the languages the Kit names: a JD that asks for one of them is not pushed down for it.
+  const spoken = [
+    'english',
+    ...String(kit?.languages || '')
+      .toLowerCase()
+      .split(/[,;]/),
+  ].map((l) => l.trim());
   const appliedList: Applied[] = appliedRows.map((m) => ({
     company: employerOf(m),
+    also: other(employerOf(m)),
     title: m.jobs.title,
     gmail: m.jobs.apply_url === MAIL_JOB_URL,
     stage: m.stage,
@@ -208,8 +225,7 @@ export async function GET(req: NextRequest) {
       offers.set(j.id, abroadOffer(`${j.location || ''}\n${j.description || ''}`));
       // ponytail: read with the JDs of jobs abroad only; a remote job with no country named is not checked.
       if (citizensOnly(j.description || '')) barred.add(j.id);
-      // ponytail: English is taken as the one language spoken; read the Kit's languages here when someone needs more.
-      const why = pushedDown(j.description || '', j.title || '');
+      const why = pushedDown(j.description || '', j.title || '', spoken);
       if (why) down.set(j.id, why);
     }
   });

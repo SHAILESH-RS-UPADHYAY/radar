@@ -3119,3 +3119,46 @@ is not known. The test now names what stands past the right edge when it fails, 
 - The cause of the header test's rare failure.
 - Still open in phase 7: the reason on every held-back job with a way to bring it back, and the alias list for one
   employer under two names.
+
+Commit: `e3c0e60`.
+
+## Batch 17 · Phase 7, fourth part · one employer under two names
+
+24 December 2026.
+
+### What was there
+
+A role you applied to is never shown as new: the match is on the employer's name and the role, and on the posting's
+link when a job is opened (`apply/applied.ts`). The name match knows "Mistral AI" and "Mistral", a board's handle and
+a first word. It cannot know that two unlike names are one employer, and such a role was sent twice.
+
+### What changed
+
+- The Kit has a new line under GATE · NEVER SHOW ME: SAME EMPLOYER, TWO NAMES. It takes pairs such as
+  "Wexler = Spur; Acme = Acme Labs", up to 600 characters. It is saved inside the Kit, so no migration is needed.
+- `otherNames` reads that line. Each application carries its employer's other names, and the one index that answers
+  "have you applied to this role" holds the role under every name. The scan, Discovery, the Vault, ZERO-DAY, HACK,
+  OVERCLOCK and Gmail all ask that index.
+- The count of applications is unchanged: the other names are kept on the application, not as extra rows.
+- The Kit's LANGUAGES I WORK IN now reaches the pushed-down rule of the first part: a JD that asks for a language
+  listed there is no longer marked "asks for German".
+
+### Seen to fail
+
+| Planted fault                              | Tests that failed |
+| ------------------------------------------ | ----------------- |
+| the other names are not put in the index   | 2                 |
+| the list is not read with the applications | 1                 |
+| the list gives no names                    | 3                 |
+
+### Checks
+
+- `applied.test.ts`: 14 tests, 3 new.
+- `npm run check`: 104 files, 1245 tests. `npm run test:site`: 108 of 108.
+
+### Not done here
+
+- The list is typed by hand. RADAR does not guess that two names are one employer.
+- The new line in Settings was not looked at in a browser. It is drawn by the same code as the lines beside it, and
+  the Settings tests pass.
+- Still open in phase 7: a way to bring back a job that a rule holds back, from its card.
