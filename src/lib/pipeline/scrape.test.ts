@@ -9,7 +9,10 @@ import {
   failedReadAt,
   keepStoredIds,
   pruneClosedJobs,
+  readRank,
   runScrape,
+  sitsOut,
+  sittingOut,
   staysClosed,
 } from './scrape';
 
@@ -255,5 +258,84 @@ describe('runScrape', () => {
       },
     );
     expect(await runScrape(untouchable as SupabaseClient, { companyIds: [] })).toMatchObject({ totalCompanies: 0 });
+  });
+});
+
+describe('readRank', () => {
+  const now = Date.parse('2026-12-24T12:00:00Z');
+  const ago = (h: number) => new Date(now - h * 3600_000).toISOString();
+  const board = (over: object) => ({ id: 'a', name: 'A', ats_provider: 'ashby', ats_identifier: 'a', ...over });
+  const rank = (over: object, ai = false) =>
+    readRank(board(over) as never, { alerts: new Set(['linkedin_email']), ai }, now);
+
+  it('puts a Europe or Gulf board ahead once it is 20 hours unread, or never read', () => {
+    expect(rank({ country: 'Germany', last_scraped_at: ago(21) })).toBe(1);
+    expect(rank({ country: 'UAE', last_scraped_at: null })).toBe(1);
+    expect(rank({ country: ' united kingdom ', last_scraped_at: ago(30) })).toBe(1);
+    expect(rank({ country: 'Germany', last_scraped_at: ago(19) })).toBe(0);
+  });
+
+  it('leaves other countries and the public list in the queue', () => {
+    expect(rank({ country: 'India', last_scraped_at: ago(40) })).toBe(0);
+    expect(rank({ country: null, last_scraped_at: null })).toBe(0);
+    expect(rank({ country: 'Germany', last_scraped_at: ago(40), source: 'jba' })).toBe(0);
+  });
+
+  it('keeps alert mails first and the AI companies with them', () => {
+    expect(rank({ ats_provider: 'linkedin_email', country: 'India', last_scraped_at: ago(1) })).toBe(2);
+    expect(rank({ country: 'India', last_scraped_at: ago(1) }, true)).toBe(1);
+  });
+});
+
+describe('sitsOut', () => {
+  const now = Date.parse('2026-12-24T12:00:00Z');
+  const read = (status: string, h: number) => ({ status, scraped_at: new Date(now - h * 3600_000).toISOString() });
+  const failed = (n: number, lastHoursAgo: number) =>
+    Array.from({ length: n }, (_, i) => read('failed', lastHoursAgo + i * 3));
+
+  it('lets a source with fewer than three failures in a row take its turn', () => {
+    expect(sitsOut([], now)).toBe(false);
+    expect(sitsOut(failed(2, 1), now)).toBe(false);
+    expect(sitsOut([read('failed', 1), read('failed', 4), read('success', 7), read('failed', 10)], now)).toBe(false);
+  });
+
+  it('waits 12 hours after three, 24 after four and 48 after five or more', () => {
+    expect(sitsOut(failed(3, 11), now)).toBe(true);
+    expect(sitsOut(failed(3, 13), now)).toBe(false);
+    expect(sitsOut(failed(4, 23), now)).toBe(true);
+    expect(sitsOut(failed(4, 25), now)).toBe(false);
+    expect(sitsOut(failed(9, 47), now)).toBe(true);
+    expect(sitsOut(failed(9, 49), now)).toBe(false);
+  });
+
+  it('counts only the failures since the last read that worked', () => {
+    expect(sitsOut([...failed(3, 1), read('partial', 12), ...failed(5, 15)], now)).toBe(true);
+    expect(sitsOut([read('success', 1), ...failed(5, 4)], now)).toBe(false);
+  });
+});
+
+describe('sittingOut', () => {
+  it('names the sources whose last three reads failed, from the read log', async () => {
+    const at = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
+    const rows = [
+      ...[1, 4, 7].map((h) => ({ company_id: 'broken', status: 'failed', scraped_at: at(h) })),
+      { company_id: 'mended', status: 'success', scraped_at: at(1) },
+      ...[4, 7, 10].map((h) => ({ company_id: 'mended', status: 'failed', scraped_at: at(h) })),
+      { company_id: 'once', status: 'failed', scraped_at: at(2) },
+    ];
+    const g = fakeDb((q) => {
+      const failedOnly = q.calls.some(([m, col, v]) => m === 'eq' && col === 'status' && v === 'failed');
+      return {
+        data: failedOnly ? rows.filter((r) => r.status === 'failed') : rows.filter((r) => r.company_id !== 'once'),
+      };
+    });
+    expect([...(await sittingOut(g.db))]).toEqual(['broken']);
+    expect(called(g.log[1], 'in', 'company_id', ['broken', 'mended'])).toBe(true);
+  });
+
+  it('asks the log once when nothing failed three times', async () => {
+    const g = fakeDb(() => ({ data: [{ company_id: 'once' }] }));
+    expect((await sittingOut(g.db)).size).toBe(0);
+    expect(g.log).toHaveLength(1);
   });
 });

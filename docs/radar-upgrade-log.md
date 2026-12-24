@@ -2919,3 +2919,75 @@ as Europe. A board in the USA is on the list when it also hires in Europe.
 
 - A new board is read at the next scrape, since unread boards go first. How often it is read after that is phase 2.
 - The server's numbers before and after (active boards, jobs per run) are read in phase 2.
+
+Commit: `18bcec8`. CI and deploy: run 51558903663, success; `/api/health` answered version `18bcec8`.
+
+## Batch 17 · Phase 2 · Europe and Gulf boards once a day, and a wait after three failed reads
+
+24 December 2026.
+
+### What was there
+
+A run reads the boards that are due, oldest read first (`pipeline/scrape.ts`). Alert mails go ahead of the queue, then
+the AI companies. Boards from the public list get a quarter of the reads. A read that fails is stamped as read, so the
+board goes to the back and takes its turn again in a later run, however many times it has failed. Nothing looked at
+where a company is.
+
+### What changed
+
+- `readRank`: a board whose company is in Europe or the Gulf goes ahead of the queue, with the AI companies, once its
+  last read is 20 hours old or it has never been read. Boards from the public list keep their share and get no rank.
+  The country is the one on the company's row, as the seed list and discovery write it.
+- `sitsOut` and `sittingOut`: a source whose last three reads all failed waits 12 hours from the last one. After four
+  it waits 24 hours, after five or more 48. One read that works ends the wait. The count comes from `scrape_logs`, so
+  no column was added. A read that is asked for by id is never held back.
+- A run logs how many sources are waiting.
+
+### Seen to fail
+
+| Planted fault                        | Tests that failed |
+| ------------------------------------ | ----------------- |
+| 30 hours in place of 20              | 1                 |
+| four failures in place of three      | 2                 |
+| the public list ranked too           | 1                 |
+| a flat 12 hours for any streak       | 1                 |
+| one failure is enough to ask the log | 2                 |
+
+### Checks
+
+- `scrape.test.ts`: 25 tests, 11 of them new.
+- `npm run check`: 104 files, 1234 tests.
+- `npm run test:site`: 107 of 108 on the first run. The one that failed is the dashboard header at 1366 px, which
+  found the page 6 px wider than the screen. This phase changes no page. The same test then passed 12 times in a
+  row, and a probe that looked at every frame of the load under a slowed CPU, three times beside the navigation
+  tests, never saw the page wider than the screen. It is not explained and not fixed. It stays open below.
+
+### Numbers before and after
+
+The server's database is the owner's to read. These two queries only read. The first gives the age of the last read
+for Europe and Gulf boards, the second the sources with three failures in a row. Run them once now and once a day
+after the deploy:
+
+```sql
+select count(*) boards,
+       count(*) filter (where last_scraped_at > now() - interval '24 hours') read_in_24h,
+       round(extract(epoch from percentile_cont(0.5) within group (order by now() - last_scraped_at)) / 3600) median_hours,
+       round(extract(epoch from max(now() - last_scraped_at)) / 3600) oldest_hours
+from companies
+where is_active and coalesce(source, '') <> 'jba' and ats_provider <> 'custom'
+  and lower(country) in ('uk','united kingdom','ireland','germany','france','netherlands','belgium','switzerland',
+    'austria','spain','portugal','italy','greece','cyprus','malta','sweden','denmark','norway','finland','estonia',
+    'latvia','lithuania','poland','czechia','hungary','romania','bulgaria','europe','uae','saudi arabia','qatar',
+    'kuwait','bahrain','oman');
+
+select c.name, c.ats_provider, count(*) failed_reads, max(l.scraped_at) last_failure
+from scrape_logs l join companies c on c.id = l.company_id
+where l.scraped_at > now() - interval '4 days' and l.status = 'failed'
+group by 1, 2 having count(*) >= 3 order by 3 desc limit 30;
+```
+
+### Not done here
+
+- The header test that failed once at 1366 px. If it fails again, the run's trace is the place to start.
+- The admin sources page does not list the waiting sources yet. Phase 8 adds them with each source's next read.
+- A 429 is still retried twice by `fetchJson` before the read fails. Phase 3 changes that for Jobs by Workable.

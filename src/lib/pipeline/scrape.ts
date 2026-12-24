@@ -47,6 +47,7 @@ interface CompanyRow {
   last_scraped_at: string | null;
   /** 'jba' for a board from the public list (board-import.ts). */
   source?: string | null;
+  country?: string | null;
 }
 
 // 8 since 2026-12-07: at 4, a run got through ~300 of 1,572 boards and a quarter went unread each day.
@@ -209,6 +210,66 @@ export function dueForScrape(company: Pick<CompanyRow, 'ats_provider' | 'last_sc
   const every = QUOTA_INTERVAL[company.ats_provider];
   return !every || !company.last_scraped_at || now - Date.parse(company.last_scraped_at) >= every;
 }
+// Europe and the Gulf, as the seed list and discovery write a company's country.
+const NEAR = new Set(
+  (
+    'uk|united kingdom|ireland|germany|france|netherlands|belgium|luxembourg|switzerland|austria|spain|portugal|italy|' +
+    'greece|cyprus|malta|sweden|denmark|norway|finland|iceland|estonia|latvia|lithuania|poland|czechia|czech republic|' +
+    'slovakia|slovenia|hungary|romania|bulgaria|croatia|serbia|europe|uae|united arab emirates|saudi arabia|qatar|' +
+    'kuwait|bahrain|oman'
+  ).split('|'),
+);
+/** A company in Europe or the Gulf is read at least once a day: past this age it goes ahead of the queue. */
+const NEAR_STALE_MS = 20 * HOUR;
+
+/**
+ * Who is read first in a run: alert mails (2), then the AI companies and the Europe and Gulf boards that are due (1),
+ * then the rest by age. A board from the public list keeps its share and gets no rank here. Pure.
+ */
+export function readRank(c: CompanyRow, opts: { alerts: ReadonlySet<string>; ai: boolean }, now = Date.now()): number {
+  if (opts.alerts.has(c.ats_provider)) return 2;
+  if (opts.ai) return 1;
+  const stale = !c.last_scraped_at || now - Date.parse(c.last_scraped_at) >= NEAR_STALE_MS;
+  return stale && c.source !== 'jba' && NEAR.has((c.country || '').trim().toLowerCase()) ? 1 : 0;
+}
+
+/**
+ * Whether a source is sitting out after failed reads. `reads` are its latest ones, newest first. Three failures in a
+ * row wait 12 h from the last, four 24 h, five or more 48 h, so a broken source stops taking a turn in every run. Pure.
+ */
+export function sitsOut(reads: { status: string; scraped_at: string }[], now = Date.now()): boolean {
+  const streak = reads.findIndex((r) => r.status !== 'failed');
+  const failed = streak < 0 ? reads.length : streak;
+  if (failed < 3) return false;
+  return now - Date.parse(reads[0].scraped_at) < Math.min(48, 12 * 2 ** (failed - 3)) * HOUR;
+}
+
+/** The sources that sit out this run (sitsOut), from the last four days of read logs. */
+export async function sittingOut(supabase: SupabaseClient): Promise<Set<string>> {
+  const since = new Date(Date.now() - 96 * HOUR).toISOString();
+  const { data: failed } = await supabase
+    .from('scrape_logs')
+    .select('company_id')
+    .eq('status', 'failed')
+    .gte('scraped_at', since)
+    .limit(1000);
+  const count = new Map<string, number>();
+  for (const r of failed ?? []) count.set(r.company_id, (count.get(r.company_id) ?? 0) + 1);
+  const ids = [...count].filter(([, n]) => n >= 3).map(([id]) => id);
+  if (!ids.length) return new Set();
+  // ponytail: 200 sources and 1,000 reads cover a bad day; page both if more ever fail at once.
+  const { data: reads } = await supabase
+    .from('scrape_logs')
+    .select('company_id, status, scraped_at')
+    .in('company_id', ids.slice(0, 200))
+    .gte('scraped_at', since)
+    .order('scraped_at', { ascending: false })
+    .limit(1000);
+  const by = new Map<string, { status: string; scraped_at: string }[]>();
+  for (const r of reads ?? []) by.set(r.company_id, [...(by.get(r.company_id) ?? []), r]);
+  return new Set([...by].filter(([, rows]) => sitsOut(rows)).map(([id]) => id));
+}
+
 /** One slow company (a hung API, a huge board) must never hold the whole run. */
 const COMPANY_TIMEOUT_MS = Number(process.env.RADAR_COMPANY_TIMEOUT_MS || 60_000);
 /** Search APIs run many queries (each country, each of your cities, paced to their rate limits): they get longer. */
@@ -627,7 +688,7 @@ export async function runScrape(
   for (let from = 0; ; from += 1000) {
     let query = supabase
       .from('companies')
-      .select('id, name, ats_provider, ats_identifier, last_scraped_at, source')
+      .select('id, name, ats_provider, ats_identifier, last_scraped_at, source, country')
       .eq('is_active', true)
       .not('ats_provider', 'is', null)
       .neq('ats_provider', 'custom')
@@ -640,16 +701,23 @@ export async function runScrape(
     all.push(...(data as CompanyRow[]));
     if (data.length < 1000) break;
   }
-  const companies = all.filter((c) => opts.companyIds?.length || dueForScrape(c));
+  // A source that failed three times in a row waits (sitsOut). A read someone asked for by id is never held back.
+  const out = opts.companyIds?.length
+    ? new Set<string>()
+    : await sittingOut(supabase).catch(
+        (e) => (console.error('[SCRAPE] backoff:', (e as Error).message), new Set<string>()),
+      );
+  if (out.size) console.log('[SCRAPE]', out.size, 'sources wait after three failed reads in a row');
+  const companies = all.filter((c) => opts.companyIds?.length || (dueForScrape(c) && !out.has(c.id)));
   // Your alert emails first: in a queue of 3,681 sources they waited their turn and went a day unread (2026-12-07).
   // Then the AI companies (ai_feeds flag): a run reads about 300 boards, so the rest wait their turn but these never do.
   const ai = flagOn('ai_feeds');
+  // A Europe or Gulf board unread for 20 hours goes with them, so each is read once a day at least.
   const rank = (c: CompanyRow) =>
-    ALERTS.has(c.ats_provider)
-      ? 2
-      : ai && isAiCompany({ provider: c.ats_provider, identifier: c.ats_identifier, name: c.name })
-        ? 1
-        : 0;
+    readRank(c, {
+      alerts: ALERTS,
+      ai: ai && isAiCompany({ provider: c.ats_provider, identifier: c.ats_identifier, name: c.name }),
+    });
   companies.sort((a, b) => rank(b) - rank(a));
   // Boards from the public list get a fixed share of the reads (board-import.ts), never the whole run.
   // With the flag off they stay in the table unread.
