@@ -2870,3 +2870,6 @@ production build, and `npm run test:extension` with 35.
 - `src/app/looks.css`: the reset in two rules.
 - `src/components/hud/NavIcon.tsx`, `SignalCursor.tsx`, `Toast.tsx`, `src/components/dashboard/Tour.tsx`.
 - `src/app/tokens.test.ts`, `e2e/site/nav.spec.ts`.
+
+Commit: `904072a`. CI and deploy: run 51542759562, success; `/api/health` answered version `904072a` on 24 December,
+database and vectors ok.
