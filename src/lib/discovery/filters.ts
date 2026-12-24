@@ -75,16 +75,17 @@ const NO_SPONSOR =
  * not among `spoken` (lowercase), or asks for a range of years that ends above four. A question ("Do you need sponsorship?") says nothing. The job is still listed, with
  * this as its reason, so it can be opened and applied to all the same. Pure.
  */
-export function pushedDown(jd: string, title = '', spoken: string[] = ['english']): string | null {
+export function pushedDown(jd: string, title = '', spoken: string[] = ['english'], mine = 0): string | null {
   const text = jd.replace(/[’‘]/g, "'");
   if (text.split(/(?<=[\n.!?;•])/).some((s) => !s.trim().endsWith('?') && NO_SPONSOR.test(s)))
     return 'says no sponsorship';
   const asked = requiredLanguages(text).filter((l) => !spoken.includes(l));
   if (asked.length) return 'asks for ' + asked.map((l) => l[0].toUpperCase() + l.slice(1)).join(' and ');
   // "3–6 yrs": a range that ends above four years is written for someone further on, whatever it starts at.
-  const years = requiredYears(title, jd).text;
-  const top = Number(/[–-]\s*(\d+)/.exec(years || '')?.[1] ?? 0);
-  return top > MOST_YEARS ? 'asks for ' + years : null;
+  const range = requiredYears(title, jd).text;
+  const top = Number(/[–-]\s*(\d+)/.exec(range || '')?.[1] ?? 0);
+  // The range may end three years above your own: four for someone a year in, twelve for someone nine years in.
+  return top > Math.max(MOST_YEARS, mine + 3) ? 'asks for ' + range : null;
 }
 
 /** A link to a site's front page is no posting (DocsDocs opened its homepage, 2026-12-19). Gmail-only jobs stay. */

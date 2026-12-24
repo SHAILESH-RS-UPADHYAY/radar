@@ -3231,3 +3231,53 @@ same: the knob sits on the open section's socket, which a new test measures.
 - **"Fits" is the Vault bar.** The count takes every match at or above it, also the ones Discovery later holds back
   for a rule. The 30 matches looked at by hand in phase 9 are the check on that.
 - No mail or push: the count and the warnings are on the dashboard and the admin page.
+
+Commit: `a0c33c2`. CI and deploy: success; `/api/health` answered version `a0c33c2`.
+
+## Batch 17 · Jobs for someone eight or nine years in
+
+24 December 2026. The owner added a second person with about nine years of experience, and few jobs came for
+that profile. Their profile could not be read from here: the local settings point at the database of the earlier
+host, where no such profile is. What follows comes from the code alone.
+
+### What the code did to such a profile
+
+- **The titles they look for were never stored.** `isRelevantTitle` left out every title with "manager",
+  "director", "head of", "vp" or "chief", for everyone, before a job reached the database. "Engineering Manager",
+  "Head of Engineering", "Director of Engineering", "Engineering Lead" and "Product Manager" were all dropped.
+  Senior, Staff, Principal and Architect titles were stored already.
+- **The years rule of this morning was written for one person.** A job abroad whose range of years ended above four
+  went to the bottom of MAYBE for every account.
+
+### What changed
+
+- A title that leads a software team is stored: a team word (engineering, software, data science, machine learning,
+  platform, security and the like) beside manager, director, head, VP or lead, in either order, and CTO. Product
+  managers and technical program managers are stored too. A title that also names another trade in the exclude
+  list ("Sales Engineering Manager", "Director of Sales, Data Platform") stays out.
+- `leaderTitle`: a title that leads a team is out for anyone under six years, whatever years the posting states.
+  With Max experience at 1 or 2 years the existing title rule hides them as well, and Product Manager with them.
+- The years rule takes the person's own years: the range may end three years above them, and never under four.
+  Someone a year in is as before. Someone nine years in keeps a "5 to 10 years" job where it was.
+
+### Seen to fail
+
+| Planted fault                                    | Tests that failed |
+| ------------------------------------------------ | ----------------- |
+| leadership titles dropped again                  | 1                 |
+| a team's leader shown to someone under six years | 1                 |
+| the range held to four years for everyone        | 1                 |
+| other trades let in beside a software word       | 1                 |
+
+### Checks
+
+- `npm run check`: 105 files, 1251 tests. `npm run test:site`: 116 of 116.
+
+### Not done here
+
+- The profile itself was not looked at. If their field is not software, data or AI, these changes do not reach
+  them: jobs of other fields are stored only with `RADAR_TITLE_FILTER=all` on the server, which multiplies the
+  stored jobs.
+- How many more jobs the new titles add to the database was not measured. The first runs after the deploy will
+  show it on the admin sources page.
+- Jobs already dropped are not brought back: a board gives them again at its next read.

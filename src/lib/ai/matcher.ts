@@ -133,9 +133,20 @@ export function tooSeniorFor(jobExperience: string | null | undefined, years: nu
   return (
     (jobExperience === '5+' && years < 4) ||
     (jobExperience === '3-5' && years < 3) ||
-    (!jobExperience && seniorTitlePenalty(title, years) > 0)
+    (!jobExperience && seniorTitlePenalty(title, years) > 0) ||
+    (leaderTitle(title) && years < 6)
   );
 }
+
+/**
+ * A title that leads a team or a function: "Engineering Manager", "Head of Data", "Director of Engineering", "VP
+ * Engineering", "CTO". Stored since 2026-12-24 for people with the years for it, and out for anyone under six,
+ * whatever years the posting states. "Product Manager" and "Program Manager" lead no team and are not among them.
+ */
+export const leaderTitle = (title: string) =>
+  /\b(?:director|head of|vp|vice president|chief|cto)\b|\b(?:engineering|software|development|data|analytics|ml|ai|platform|devops|infrastructure|cloud|security|qa|technology) manager\b/i.test(
+    title,
+  );
 
 // Most postings state no years; the title still says who they want. Senior usually means 4+, staff and up 7+.
 // "Engineer III", "Developer IV", "SDE L4" are senior levels too ("Software Engineer II" is the step after one year).

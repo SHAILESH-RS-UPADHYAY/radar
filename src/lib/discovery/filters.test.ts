@@ -214,6 +214,14 @@ describe('pushedDown, the years asked', () => {
     expect(pushedDown('You have 2+ years of experience in backend work.', 'Software Engineer')).toBeNull();
     expect(pushedDown('We build search for lawyers.', 'Software Engineer')).toBeNull();
   });
+  it('lets the range end three years above your own', () => {
+    const jd = 'You have 5-10 years of experience in backend work.';
+    expect(pushedDown(jd, 'Software Engineer', ['english'], 1)).toMatch(/^asks for 5.10 yrs$/);
+    expect(pushedDown(jd, 'Software Engineer', ['english'], 9)).toBeNull();
+    expect(pushedDown('You have 8-14 years of experience.', 'Software Engineer', ['english'], 9)).toMatch(/^asks for/);
+    // Years unknown (99): nothing is pushed down for them.
+    expect(pushedDown(jd, 'Software Engineer', ['english'], 99)).toBeNull();
+  });
 });
 
 describe('a job abroad that its JD pushes down', () => {

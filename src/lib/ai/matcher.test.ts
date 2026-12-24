@@ -193,6 +193,14 @@ describe('seniority after the cap', () => {
 describe('senior levels in the title', () => {
   it('reads III, IV and L4 as senior when the JD states no years', () => {
     expect(tooSeniorFor(null, 1, 'AI Engineer III - Core Technologies')).toBe(true);
+    // Whoever leads a team: out under six years, whatever years the posting states.
+    for (const title of ['Engineering Manager', 'Head of Data', 'Director of Engineering', 'VP Engineering', 'CTO']) {
+      expect(tooSeniorFor('3-5', 5, title), title).toBe(true);
+      expect(tooSeniorFor('5+', 9, title), title).toBe(false);
+      expect(tooSeniorFor(null, 9, title), title).toBe(false);
+    }
+    expect(tooSeniorFor('1-3', 3, 'Product Manager')).toBe(false);
+    expect(tooSeniorFor(null, 1, 'Manager of nothing in particular')).toBe(false);
     expect(tooSeniorFor(null, 1, 'FORWARD DEPLOYED ENGINEER L4')).toBe(true);
     expect(tooSeniorFor(null, 1, 'AI Engineer II')).toBe(false);
     expect(tooSeniorFor(null, 1, 'AI PLATFORM ENGINEER L1')).toBe(false);

@@ -607,10 +607,27 @@ const SOFTWARE_WORD = anyOf([...DEFAULT_TITLE_KEYWORDS.filter((k) => !ANY_FIELD.
 // keeps leadership titles out. Off by default: it multiplies the stored jobs, so the database needs room first.
 const LEADERSHIP_TITLES = ['director', 'vice president', 'vp', 'head of', 'chief', 'president', 'partner'];
 
+// The people who lead software teams, and product and program managers: what someone eight or nine years in looks
+// for. They were all left out by "manager", "director" and "head of" until 2026-12-24, so such a profile found
+// little. Whoever has fewer years does not see them (leaderTitle in ai/matcher). A title that also names one of the
+// other trades in the exclude list ("Sales Engineering Manager") stays out.
+const TEAM =
+  '(?:software|engineering|data science|data engineering|data platform|analytics|machine learning|ml|ai|platform|devops|sre|infrastructure|cloud|security|qa|quality|technology|development|mobile|frontend|backend|web)';
+const LEADER = '(?:manager|director|head|vp|vice president|lead)';
+const TEAM_LEADER = new RegExp(
+  `[^a-z](?:${TEAM} ${LEADER}|${LEADER},? (?:of |- )?${TEAM}|(?:technical )?(?:product|program) manager|cto|chief technology officer)[^a-z]`,
+);
+const OTHER_TRADES = DEFAULT_TITLE_EXCLUDE.filter(
+  (w) => !['manager', 'director', 'vice president', 'vp', 'head of', 'chief'].includes(w),
+);
+const leadsSoftware = (lower: string) => TEAM_LEADER.test(lower) && !hasWord(lower, OTHER_TRADES);
+
 export function isRelevantTitle(title: string): boolean {
   if (process.env.RADAR_TITLE_FILTER === 'off') return true;
   const lower = ' ' + title.toLowerCase() + ' ';
   if (process.env.RADAR_TITLE_FILTER === 'all') return !hasWord(lower, LEADERSHIP_TITLES);
+  if (!process.env.RADAR_TITLE_KEYWORDS?.trim() && !process.env.RADAR_TITLE_EXCLUDE?.trim() && leadsSoftware(lower))
+    return true;
   const exclude = process.env.RADAR_TITLE_EXCLUDE?.trim()
     ? splitEnvList(process.env.RADAR_TITLE_EXCLUDE.toLowerCase())
     : DEFAULT_TITLE_EXCLUDE;

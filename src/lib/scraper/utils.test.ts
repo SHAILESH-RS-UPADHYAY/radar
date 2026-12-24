@@ -170,14 +170,38 @@ describe('isRelevantTitle', () => {
     expect(isRelevantTitle('Director, Engineering')).toBe(false);
     expect(isRelevantTitle('VP Sales')).toBe(false);
   });
-  it('drops sales, management and leadership titles that only mention a tech word', () => {
+  it('keeps the people who lead software teams, and product and program managers', () => {
     for (const title of [
-      'Account Executive, AI Sales',
+      'Engineering Manager',
+      'Senior Engineering Manager, Payments',
       'Senior Manager - Data Science',
-      'Product Manager - Data Platform',
-      'Customer Success Engineer',
+      'Software Development Manager',
       'Director, Engineering - AI Studio',
+      'Director of Engineering',
+      'Head of Engineering',
+      'Head of Data Science',
+      'VP Engineering',
+      'VP of Engineering',
+      'Engineering Lead',
+      'Product Manager - Data Platform',
+      'Senior Technical Program Manager',
+      'CTO',
     ])
+      expect(isRelevantTitle(title), title).toBe(true);
+    // Other trades, also when they stand beside a software word.
+    for (const title of [
+      'Sales Engineering Manager',
+      'Head of Marketing',
+      'Director of Sales, Data Platform',
+      'Engineering Recruiting Manager',
+      'Office Manager',
+      'Restaurant Manager',
+      'Head of People',
+    ])
+      expect(isRelevantTitle(title), title).toBe(false);
+  });
+  it('drops sales and other trades that only mention a tech word', () => {
+    for (const title of ['Account Executive, AI Sales', 'Customer Success Engineer', 'Legal Counsel, AI'])
       expect(isRelevantTitle(title)).toBe(false);
     for (const title of ['Forward-Deployed AI Engineer', 'Payments Analyst', 'Staff Software Engineer'])
       expect(isRelevantTitle(title)).toBe(true);

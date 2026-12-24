@@ -226,7 +226,7 @@ export async function GET(req: NextRequest) {
       offers.set(j.id, abroadOffer(`${j.location || ''}\n${j.description || ''}`));
       // ponytail: read with the JDs of jobs abroad only; a remote job with no country named is not checked.
       if (citizensOnly(j.description || '')) barred.add(j.id);
-      const why = pushedDown(j.description || '', j.title || '', spoken);
+      const why = pushedDown(j.description || '', j.title || '', spoken, years);
       if (why) down.set(j.id, why);
     }
   });
