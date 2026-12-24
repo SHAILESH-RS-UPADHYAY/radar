@@ -2991,3 +2991,50 @@ group by 1, 2 having count(*) >= 3 order by 3 desc limit 30;
 - The header test that failed once at 1366 px. If it fails again, the run's trace is the place to start.
 - The admin sources page does not list the waiting sources yet. Phase 8 adds them with each source's next read.
 - A 429 is still retried twice by `fetchJson` before the read fails. Phase 3 changes that for Jobs by Workable.
+
+Commit: `480c7ee`.
+
+## Batch 17 · Phase 7, first part · a job abroad says why it is at the bottom of MAYBE
+
+24 December 2026. The decisions of 24 December put the ranking rules before the new readers.
+
+### What was there
+
+A job abroad with no visa or relocation in its JD goes to MAYBE with the reason "sponsorship not mentioned"
+(`discovery/filters.ts`). That was the reason even when the JD said the employer does not sponsor. A language was
+looked for at scoring time in the title, employer and place only, and only when the Kit lists languages. A job abroad
+with a visa on offer stayed in the main feed whatever language it asked for.
+
+### What changed
+
+- `pushedDown(jd, spoken)`: reads a JD for a sentence that refuses sponsorship or takes only people with the right to
+  work there ("unable to sponsor", "without sponsorship", "must be authorised to work", "existing right to work",
+  "EU citizens only"), and for a language the JD requires. A question says nothing. English is taken as spoken.
+- Such a job stays in MAYBE. Its card says "says no sponsorship" or "asks for German" in place of "sponsorship not
+  mentioned", and it is listed after the other MAYBE jobs. Nothing is hidden and it can be applied to as before.
+- A job abroad that offers a visa and asks for a language goes to MAYBE with that reason.
+- A job the owner saved is never moved.
+- The JDs are the ones the dashboard reads already for jobs abroad, so no request was added.
+
+### Seen to fail
+
+| Planted fault                                 | Tests that failed |
+| --------------------------------------------- | ----------------- |
+| a question counted as a refusal               | 1                 |
+| a visa on offer wins over a required language | 1                 |
+| the job is not marked for the bottom          | 1                 |
+| the spoken languages are ignored              | 1                 |
+
+### Checks
+
+- `filters.test.ts`: 18 tests, 6 of them new.
+- `npm run check`: 104 files, 1240 tests. `npm run test:site`: 108 of 108.
+
+### Not done here
+
+- The rule is read for jobs abroad only. A remote job that names no country is not read for it.
+- The Kit's languages are not read here yet, so someone who speaks German still sees "asks for German".
+- The years rule (highest asked 4 or less), the pay floor of INR 80,000 a month, the reason on every held-back job
+  with a way to bring it back, the alias list for one employer under two names, and scoring by keywords when a job
+  has no vector. These are the rest of phase 7.
+- The card was not looked at in a browser with a real pushed-down job. The page's tests pass.

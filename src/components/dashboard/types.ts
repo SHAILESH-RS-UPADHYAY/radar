@@ -21,6 +21,8 @@ export interface MatchedJob {
   notes: string | null;
   /** Why this job abroad is under MAYBE rather than the main feed (no visa or relocation stated). */
   maybe?: string | null;
+  /** Its JD says no sponsorship or asks for a language: listed at the bottom of MAYBE. */
+  maybe_low?: boolean;
   /** The posting gives no years, and Preferences set a maximum: the card says so. */
   exp_unstated?: boolean;
   /** At a company on the AI list, or a role only AI teams have (ai_feeds flag). */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { abroadPlace, bucket, citizensOnly, MAYBE_NOTE, type Rules } from './filters';
+import { abroadPlace, bucket, citizensOnly, MAYBE_NOTE, pushedDown, type Rules } from './filters';
 
 const NOW = Date.parse('2026-12-20T00:00:00Z');
 const rules = (over: Partial<Rules> = {}): Rules => ({
@@ -169,5 +169,58 @@ describe('jobs only a US citizen or a cleared person can take (Spear AI, 2026-12
     expect(to(match(us), rules({ barred, offers: new Map([['j1', 'visa']]) }))).toBe('citizensOnly');
     expect(to(match(us, { status: 'saved' }), rules({ barred }))).toBe('main');
     expect(to(match(us), rules())).toBe('maybe');
+  });
+});
+
+describe('pushedDown', () => {
+  it('reads a refusal to sponsor, and a demand for the right to work', () => {
+    for (const jd of [
+      'We are unable to sponsor visas for this role.',
+      'Please note we do not offer visa sponsorship.',
+      'Applicants must be authorised to work in the UK.',
+      'You must already have the right to work in Germany.',
+      'Candidates need an existing right to work in Ireland.',
+      'This position is open without sponsorship only.',
+      'EU citizens only.',
+    ])
+      expect(pushedDown(jd), jd).toBe('says no sponsorship');
+  });
+
+  it('says nothing for an offer, a question or a JD that does not mention it', () => {
+    for (const jd of [
+      'Visa sponsorship is available for the right candidate.',
+      'Can you work in the UK without sponsorship?',
+      'We build search for lawyers. Python, TypeScript, Postgres.',
+      'You will not be alone: a mentor works with you. Our sponsors include two funds.',
+    ])
+      expect(pushedDown(jd), jd).toBeNull();
+  });
+
+  it('names a required language that is not spoken, and lets English and a spoken one pass', () => {
+    expect(pushedDown('Fluent German is required for this role.')).toBe('asks for German');
+    expect(pushedDown('Native French speaker. Dutch is a must.')).toBe('asks for French and Dutch');
+    expect(pushedDown('We sell to the German market. Fluent English.')).toBeNull();
+    expect(pushedDown('Fluent German is required.', ['english', 'german'])).toBeNull();
+  });
+});
+
+describe('a job abroad that its JD pushes down', () => {
+  const berlin = match({ location: 'Berlin, Germany' });
+  it('stays in MAYBE, at the bottom, with what the JD says as the reason', () => {
+    expect(bucket(berlin, rules({ down: new Map([['j1', 'says no sponsorship']]) }))).toEqual({
+      to: 'maybe',
+      reason: 'On-site in Berlin, Germany, says no sponsorship',
+      low: true,
+    });
+  });
+
+  it('leaves the feed even with a visa on offer when it asks for a language', () => {
+    const r = rules({ offers: new Map([['j1', 'visa']]), down: new Map([['j1', 'asks for German']]) });
+    expect(bucket(berlin, r)).toMatchObject({ to: 'maybe', reason: 'On-site in Berlin, Germany, asks for German' });
+  });
+
+  it('never moves a job you saved yourself', () => {
+    const saved = match({ location: 'Berlin, Germany' }, { status: 'saved', auto_saved: false });
+    expect(bucket(saved, rules({ down: new Map([['j1', 'asks for German']]) }))).toMatchObject({ to: 'main' });
   });
 });

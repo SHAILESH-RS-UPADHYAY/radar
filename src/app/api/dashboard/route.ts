@@ -16,7 +16,15 @@ import { appliedTo, MAIL_JOB_URL, type Applied } from '@/lib/apply/applied';
 import { PER_COMPANY, isOpenApplication } from '@/types';
 import { serverError } from '@/lib/api';
 import { abroadOffer, type AbroadOffer } from '@/lib/geo/sponsorship';
-import { abroadPlace, ageDays, bucket, citizensOnly, HIDDEN_BY, type HiddenBy } from '@/lib/discovery/filters';
+import {
+  abroadPlace,
+  ageDays,
+  bucket,
+  citizensOnly,
+  HIDDEN_BY,
+  pushedDown,
+  type HiddenBy,
+} from '@/lib/discovery/filters';
 import { maxYears } from '@/lib/discovery/max-years';
 import { flagOn } from '@/lib/flags';
 import { reconBadge } from '@/lib/scout/scout';
@@ -146,6 +154,8 @@ export async function GET(req: NextRequest) {
   const offers = new Map<string, AbroadOffer | null>();
   const maybe = new Map<string, string>();
   const barred = new Set<string>();
+  const down = new Map<string, string>();
+  const low = new Set<string>();
   const rules = {
     years,
     yearsSet: !!me && (me.is_fresher || me.experience_years != null),
@@ -155,12 +165,16 @@ export async function GET(req: NextRequest) {
     repeats,
     offers,
     barred,
+    down,
   };
   /** Kept in the main feed or MAYBE; a hidden match is counted under the filter that hid it. */
   const fresh = (m: any) => {
     const b = bucket(m, rules);
     if (b.to === 'main') return true;
-    if (b.to === 'maybe') return !!maybe.set(m.id, b.reason);
+    if (b.to === 'maybe') {
+      if (b.low) low.add(m.id);
+      return !!maybe.set(m.id, b.reason);
+    }
     hidden[b.to] += 1;
     return false;
   };
@@ -191,6 +205,9 @@ export async function GET(req: NextRequest) {
       offers.set(j.id, abroadOffer(`${j.location || ''}\n${j.description || ''}`));
       // ponytail: read with the JDs of jobs abroad only; a remote job with no country named is not checked.
       if (citizensOnly(j.description || '')) barred.add(j.id);
+      // ponytail: English is taken as the one language spoken; read the Kit's languages here when someone needs more.
+      const why = pushedDown(j.description || '');
+      if (why) down.set(j.id, why);
     }
   });
   const shown = [...candidates.values()].filter(fresh);
@@ -244,6 +261,7 @@ export async function GET(req: NextRequest) {
     applied_at: m.applied_at ?? (m.status === 'applied' ? m.status_changed_at : null),
     notes: m.notes ?? null,
     maybe: maybe.get(m.id) ?? null,
+    ...(low.has(m.id) ? { maybe_low: true } : {}),
     ...(aiOn && aiJob(m.jobs) ? { ai: true } : {}),
     ...(max !== null && m.status !== 'applied' && !m.jobs.experience_required ? { exp_unstated: true } : {}),
     resume_version_id: m.resume_version_id ?? null,

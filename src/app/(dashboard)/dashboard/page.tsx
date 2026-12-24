@@ -799,7 +799,10 @@ export default function DashboardPage() {
   const briefing = briefingId ? (loaded.find((m) => m.id === briefingId) ?? null) : null;
 
   const available = shown.filter((m) => m.status === 'new' && !m.maybe);
-  const maybeList = shown.filter((m) => m.status === 'new' && !!m.maybe);
+  // What a JD pushes down (no sponsorship, a language) goes to the bottom of MAYBE, in the order it had.
+  const maybeList = shown
+    .filter((m) => m.status === 'new' && !!m.maybe)
+    .sort((a, b) => Number(!!a.maybe_low) - Number(!!b.maybe_low));
   // The Vault shows only postings that are still open; one the company took down simply drops out.
   // A job RADAR auto-saved whose score fell under your bar leaves the Vault (the next scan moves it back to
   // Discovery for good); what you saved yourself stays.

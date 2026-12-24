@@ -7,6 +7,7 @@ import { tooSeniorFor } from '@/lib/ai/matcher';
 import { overMaxStored } from '@/lib/experience';
 import { locatedInIndia } from '@/lib/geo/city-companies';
 import type { AbroadOffer } from '@/lib/geo/sponsorship';
+import { requiredLanguages } from '@/lib/vault/posting-guard';
 
 // Sales-track roles are skipped (owner, 2026-12-19); the card tag uses the same words.
 export const SALES =
@@ -30,7 +31,8 @@ export const HIDDEN_BY = [
   'remoteElsewhere',
 ] as const;
 export type HiddenBy = (typeof HIDDEN_BY)[number];
-export type Bucket = { to: 'main'; offer: AbroadOffer | null } | { to: 'maybe'; reason: string } | { to: HiddenBy };
+export type Bucket =
+  { to: 'main'; offer: AbroadOffer | null } | { to: 'maybe'; reason: string; low?: boolean } | { to: HiddenBy };
 
 /**
  * Where you apply (owner, 2026-12-19): remote open to anyone, and anything in India. Remote limited to another country,
@@ -54,10 +56,29 @@ export function abroadPlace(
   return locatedInIndia(place) === false ? { remote, place } : null;
 }
 
-/** "On-site in Berlin, Germany, sponsorship not mentioned". */
-export const maybeReason = ({ remote, place }: { remote: boolean; place: string }, workType: string | null) =>
-  (remote ? `Remote, ${place} only` : `${workType === 'hybrid' ? 'Hybrid' : 'On-site'} in ${place}`) +
-  ', sponsorship not mentioned';
+/** "On-site in Berlin, Germany, sponsorship not mentioned", or with what the JD says in place of the last part. */
+export const maybeReason = (
+  { remote, place }: { remote: boolean; place: string },
+  workType: string | null,
+  why = 'sponsorship not mentioned',
+) => (remote ? `Remote, ${place} only` : `${workType === 'hybrid' ? 'Hybrid' : 'On-site'} in ${place}`) + ', ' + why;
+
+// The employer will not sponsor, or takes only people who may work there already.
+const NO_SPONSOR =
+  /\b(?:no|not|unable to|cannot|can't|won't|do not|does not|will not)\b[^.\n]{0,40}\bsponsor|\bwithout (?:visa |employer |company )?sponsorship\b|\b(?:must|need to|should) (?:already )?(?:have|hold|possess)\b[^.\n]{0,30}\bright to work\b|\b(?:existing|valid|current|full|unrestricted) right to work\b|\bmust be (?:legally )?(?:authori[sz]ed|eligible|entitled|permitted) to work\b|\b(?:eu|eea|uk|gcc|saudi|emirati|uae|qatari|kuwaiti) (?:citizens?|nationals?) only\b/i;
+
+/**
+ * Why a job abroad goes to the bottom of MAYBE, or null: its JD says no sponsorship, or asks for a language that is
+ * not among `spoken` (lowercase). A question ("Do you need sponsorship?") says nothing. The job is still listed, with
+ * this as its reason, so it can be opened and applied to all the same. Pure.
+ */
+export function pushedDown(jd: string, spoken: string[] = ['english']): string | null {
+  const text = jd.replace(/[’‘]/g, "'");
+  if (text.split(/(?<=[\n.!?;•])/).some((s) => !s.trim().endsWith('?') && NO_SPONSOR.test(s)))
+    return 'says no sponsorship';
+  const asked = requiredLanguages(text).filter((l) => !spoken.includes(l));
+  return asked.length ? 'asks for ' + asked.map((l) => l[0].toUpperCase() + l.slice(1)).join(' and ') : null;
+}
 
 /** A link to a site's front page is no posting (DocsDocs opened its homepage, 2026-12-19). Gmail-only jobs stay. */
 export function notAJobPage(applyUrl: string): boolean {
@@ -95,6 +116,8 @@ export interface Rules {
   offers: Map<string, AbroadOffer | null>;
   /** Jobs whose JD asks for US citizenship or a clearance (read only for jobs abroad). */
   barred?: Set<string>;
+  /** Why a job abroad is pushed down (pushedDown), by job id. */
+  down?: Map<string, string>;
 }
 
 /** Where one match goes. Applications are always kept; what you saved yourself is never hidden by a product rule. */
@@ -115,7 +138,9 @@ export function bucket(m: any, r: Rules): Bucket {
     if (r.barred?.has(j.id)) return { to: 'citizensOnly' };
   }
   const offer = r.offers.get(j.id) ?? null;
-  if (yours || offer) return { to: 'main', offer };
+  const why = r.down?.get(j.id);
+  // A visa on offer keeps a job in the feed, unless it also asks for a language you do not speak.
+  if (yours || (offer && !why)) return { to: 'main', offer };
   // Remote, but open to one other country only: hidden, it cannot be taken from India (owner, 2026-12-21). The
   // country check writes its finding as a MAYBE note, and every such note is about a remote job.
   if (m.status === 'new' && typeof m.notes === 'string' && m.notes.startsWith(MAYBE_NOTE))
@@ -123,5 +148,8 @@ export function bucket(m: any, r: Rules): Bucket {
   const abroad = abroadPlace(j.location, j.work_type);
   if (!abroad) return { to: 'main', offer: null };
   if (m.status !== 'new') return { to: 'abroad' };
-  return abroad.remote ? { to: 'remoteElsewhere' } : { to: 'maybe', reason: maybeReason(abroad, j.work_type) };
+  if (abroad.remote) return { to: 'remoteElsewhere' };
+  return why
+    ? { to: 'maybe', reason: maybeReason(abroad, j.work_type, why), low: true }
+    : { to: 'maybe', reason: maybeReason(abroad, j.work_type) };
 }
