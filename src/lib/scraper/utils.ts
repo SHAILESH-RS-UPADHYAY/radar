@@ -622,12 +622,42 @@ const OTHER_TRADES = DEFAULT_TITLE_EXCLUDE.filter(
 );
 const leadsSoftware = (lower: string) => TEAM_LEADER.test(lower) && !hasWord(lower, OTHER_TRADES);
 
+// Onboarding offers roles outside software, and until 2026-12-25 none of their jobs was stored. Each such role has
+// its title words here. They count only while some account has chosen the role (setWantedRoles, at the start of a
+// scrape), so the stored jobs grow with the people who want them and not before.
+const ROLE_TITLES: Record<string, string[]> = {
+  'ui / ux designer': ['designer', 'ux', 'ui'],
+  'product designer': ['designer'],
+  'graphic designer': ['designer', 'illustrator'],
+  marketing: ['marketing', 'seo', 'brand', 'growth'],
+  'content writer': ['writer', 'copywriter', 'content', 'editor'],
+  sales: ['sales', 'account executive', 'business development', 'bdr', 'sdr'],
+  'customer success': ['customer success', 'customer support', 'customer experience', 'account manager'],
+  'finance & accounts': ['finance', 'accountant', 'accounting', 'financial analyst', 'controller', 'bookkeeper'],
+  'hr & recruiting': ['recruiter', 'recruiting', 'talent', 'hr', 'human resources', 'people'],
+  operations: ['operations', 'ops'],
+};
+let wantedWords: string[] = [];
+/** The roles accounts chose (user_profiles.current_role, comma lists). Sets which titles outside software are kept. */
+export function setWantedRoles(roles: (string | null | undefined)[]): string[] {
+  const chosen = new Set(roles.flatMap((r) => String(r || '').split(',')).map((r) => r.trim().toLowerCase()));
+  wantedWords = [
+    ...new Set(
+      Object.keys(ROLE_TITLES)
+        .filter((r) => chosen.has(r))
+        .flatMap((r) => ROLE_TITLES[r]),
+    ),
+  ];
+  return wantedWords;
+}
+
 export function isRelevantTitle(title: string): boolean {
   if (process.env.RADAR_TITLE_FILTER === 'off') return true;
   const lower = ' ' + title.toLowerCase() + ' ';
   if (process.env.RADAR_TITLE_FILTER === 'all') return !hasWord(lower, LEADERSHIP_TITLES);
   if (!process.env.RADAR_TITLE_KEYWORDS?.trim() && !process.env.RADAR_TITLE_EXCLUDE?.trim() && leadsSoftware(lower))
     return true;
+  if (wantedWords.length && hasWord(lower, wantedWords) && !hasWord(lower, LEADERSHIP_TITLES)) return true;
   const exclude = process.env.RADAR_TITLE_EXCLUDE?.trim()
     ? splitEnvList(process.env.RADAR_TITLE_EXCLUDE.toLowerCase())
     : DEFAULT_TITLE_EXCLUDE;

@@ -277,6 +277,12 @@ describe('a job abroad that its JD pushes down', () => {
     expect(to(pune)).toBe('main');
   });
 
+  it('hides sales titles, except for an account that chose a sales role', () => {
+    const sales = match({ title: 'Account Executive' });
+    expect(to(sales)).toBe('sales');
+    expect(to(sales, rules({ sales: true }))).toBe('main');
+  });
+
   it('never moves a job you saved yourself', () => {
     const saved = match({ location: 'Berlin, Germany' }, { status: 'saved', auto_saved: false });
     expect(bucket(saved, rules({ down: new Map([['j1', 'asks for German']]) }))).toMatchObject({ to: 'main' });

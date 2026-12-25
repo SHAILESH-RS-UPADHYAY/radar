@@ -138,6 +138,8 @@ export interface Rules {
   barred?: Set<string>;
   /** Why a job abroad is pushed down (pushedDown), by job id. */
   down?: Map<string, string>;
+  /** The account chose a sales-track role (Sales, Customer Success): those titles are not hidden for it. */
+  sales?: boolean;
   /** The account's home country (homeOf); India when left out. */
   home?: string;
   /** The places in Preferences. A job abroad in one of them is in the main feed, unless a reason pushes it down. */
@@ -160,7 +162,7 @@ export function bucket(m: any, r: Rules): Bucket {
     // The floor is in rupees: it holds for a home in India only.
     if (home === 'india' && belowPayFloor({ job: j } as any)) return { to: 'belowPayFloor' };
     if (notAJobPage(j.apply_url)) return { to: 'notAJobPage' };
-    if (SALES.test(j.title)) return { to: 'sales' };
+    if (!r.sales && SALES.test(j.title)) return { to: 'sales' };
     if (home !== 'usa' && r.barred?.has(j.id)) return { to: 'citizensOnly' };
   }
   const offer = r.offers.get(j.id) ?? null;

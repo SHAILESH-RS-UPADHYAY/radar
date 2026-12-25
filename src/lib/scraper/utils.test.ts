@@ -5,6 +5,7 @@ import {
   inferExperience,
   inferWorkType,
   isRelevantTitle,
+  setWantedRoles,
   jobKey,
   normalizeSkill,
   parseSalaryRange,
@@ -199,6 +200,21 @@ describe('isRelevantTitle', () => {
       'Head of People',
     ])
       expect(isRelevantTitle(title), title).toBe(false);
+  });
+  it('keeps titles outside software only for the roles some account chose', () => {
+    const design = ['Product Designer', 'Senior UX Designer'];
+    const others = ['Marketing Manager', 'Sales Operations Associate', 'Technical Recruiter', 'Accountant'];
+    for (const title of [...design, ...others]) expect(isRelevantTitle(title), title).toBe(false);
+    expect(setWantedRoles(['Software Engineer, Product Designer', null, 'Other'])).toEqual(['designer']);
+    for (const title of design) expect(isRelevantTitle(title), title).toBe(true);
+    for (const title of others) expect(isRelevantTitle(title), title).toBe(false);
+    setWantedRoles(['Marketing', 'Operations, HR & Recruiting', 'Finance & Accounts']);
+    for (const title of others) expect(isRelevantTitle(title), title).toBe(true);
+    // A leadership title of another trade stays out, and software titles are as before.
+    expect(isRelevantTitle('VP Marketing')).toBe(false);
+    expect(isRelevantTitle('Backend Engineer')).toBe(true);
+    setWantedRoles([]);
+    for (const title of [...design, ...others]) expect(isRelevantTitle(title), title).toBe(false);
   });
   it('drops sales and other trades that only mention a tech word', () => {
     for (const title of ['Account Executive, AI Sales', 'Customer Success Engineer', 'Legal Counsel, AI'])

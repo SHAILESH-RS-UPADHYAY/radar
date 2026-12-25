@@ -98,7 +98,9 @@ export async function GET(req: NextRequest) {
   // Query builders are lazy; .then() starts this one now so it runs alongside the match queries.
   const profile = supabase
     .from('user_profiles')
-    .select('vault_min_score, auto_vault, last_matched_at, location, experience_years, is_fresher, email, country')
+    .select(
+      'vault_min_score, auto_vault, last_matched_at, location, experience_years, is_fresher, email, country, current_role',
+    )
     .eq('id', userId)
     .maybeSingle()
     .then((r) => r);
@@ -190,6 +192,7 @@ export async function GET(req: NextRequest) {
     // The owner's own rule stays: for that account every job abroad without a visa offer is MAYBE's.
     picked: isAdminEmail(me?.email) ? [] : String(me?.location || '').split(','),
     home,
+    sales: /\b(sales|customer success)\b/i.test(me?.current_role || ''),
   };
   /** Kept in the main feed or MAYBE; a hidden match is counted under the filter that hid it. */
   const fresh = (m: any) => {

@@ -3403,3 +3403,52 @@ both held for all.
   limited to India is not caught.
 - Recon's inbox and the form answers still read India (`scout.ts`, `apply/answers.ts`).
 - No pay floor for homes outside India: the floor is a rupee figure.
+
+## For every account · phase 2: roles outside software
+
+25 December 2026.
+
+### What was there
+
+Onboarding offers 22 roles, ten of them outside software: designers, marketing, content, sales, customer success,
+finance, HR and operations. The title rule at ingest kept none of their jobs, and Discovery hid sales titles for
+every account.
+
+### What changed
+
+- Each of the ten roles has its title words. They count only while some account has chosen the role: the scrape
+  reads the chosen roles at its start. A leadership title of another trade ("VP Marketing") stays out.
+- Discovery no longer hides sales titles for an account that chose Sales or Customer Success.
+
+### Measured before shipping
+
+2,099 open titles of six public company boards, read once from their public feeds:
+
+| Roles chosen          | Titles kept | Against today |
+| --------------------- | ----------- | ------------- |
+| none outside software | 971         |               |
+| Operations            | 1,049       | +8%           |
+| Product Designer      | 997         | +3%           |
+| Sales                 | 1,374       | +41%          |
+| all ten               | 1,615       | +66%          |
+
+One account of today chose Operations, so the stored jobs grow by about 8% at the next reads. Sales is the costly
+one, and it starts only when someone picks it.
+
+### Seen to fail
+
+| Planted fault                               | Tests that failed |
+| ------------------------------------------- | ----------------- |
+| every role's words kept, chosen or not      | 3                 |
+| leadership titles of other trades let in    | 2                 |
+| sales titles hidden for a sales account too | 1                 |
+
+### Checks
+
+- `npm run check`: 105 files, 1257 tests. `npm run test:site`: 116 of 116.
+
+### Not done here
+
+- A role typed by hand, outside onboarding's list, adds no title words.
+- The score for these roles leans on the resume's vector and the title match; skills are a list made for software.
+- A new role's jobs come at the boards' next reads, not at once.

@@ -8,7 +8,7 @@
 import { createHash } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { scrapeCompany, type ScrapedJob } from '@/lib/scraper/adapters';
-import { jobKey, mapLimit, tidyLocation } from '@/lib/scraper/utils';
+import { jobKey, mapLimit, setWantedRoles, tidyLocation } from '@/lib/scraper/utils';
 import { ALERT_PROVIDERS, BOARD_PROVIDERS } from '@/types';
 import { ensureCompaniesSeeded } from '@/lib/scraper/seed';
 import { upsertJobVectors } from '@/lib/ai/embeddings';
@@ -675,6 +675,10 @@ export async function runScrape(
   if (opts.companyIds && !opts.companyIds.length)
     return { totalCompanies: 0, scraped: 0, failed: 0, skippedForTime: 0, totalJobs: 0, embedded: 0, results: [] };
   const boards = await ensureCompaniesSeeded(supabase);
+  // Titles outside software are kept for the roles some account chose. A failed read keeps the list of the last run.
+  const { data: roles, error: rolesError } = await supabase.from('user_profiles').select('current_role');
+  if (rolesError) console.error('[SCRAPE] the chosen roles could not be read:', rolesError.message);
+  else setWantedRoles((roles || []).map((r: { current_role: string | null }) => r.current_role));
   let pruned: PruneReport | null | undefined;
   // Housekeeping belongs to the full loop; a targeted run (a few sources, on request) skips it.
   if (!opts.companyIds?.length) {
