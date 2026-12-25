@@ -3452,3 +3452,61 @@ one, and it starts only when someone picks it.
 - A role typed by hand, outside onboarding's list, adds no title words.
 - The score for these roles leans on the resume's vector and the title match; skills are a list made for software.
 - A new role's jobs come at the boards' next reads, not at once.
+
+Commit: `2c0c621`. CI and deploy: success; `/api/health` answered version `2c0c621`. Phase 1 before it: `b7d580c`,
+success.
+
+## For every account · phase 3: sources, the sure parts
+
+25 December 2026.
+
+### Workable's feed, measured and left out
+
+Batch 17's decision 3 was to measure Workable's documented feed of all open jobs before building a reader that goes
+country by country. One request, sent with compression as the feed asks:
+
+| What                                              | Number                                       |
+| ------------------------------------------------- | -------------------------------------------- |
+| Size                                              | 496 MB, 78 MB on the wire                    |
+| Time to read it from this laptop                  | 62 s                                         |
+| Jobs                                              | 102,938                                      |
+| With a software, data or AI title                 | 14,846                                       |
+| Of those, in the 23 European countries            | 3,062                                        |
+| Of those, in Saudi Arabia, Qatar, Kuwait, Bahrain | 752                                          |
+| Largest months by date                            | Oct 18,479, Sep 12,942, Aug 9,226, Nov 7,636 |
+| Kept by a reader that goes 30 days back           | 32                                           |
+
+A reader was written and run over the saved copy. It kept 32 jobs: the feed is made of listings that have been open
+for months, and almost nothing of the last 30 days is in it. Discovery shows 14 days by default, so the feed would
+fill the database with jobs nobody sees. The reader was removed again and the saved copy deleted. Jobs by Workable
+for Europe and the Gulf stays a search per country, one slow reader, and waits for the 48-hour count as decision 4
+says.
+
+### What changed
+
+- **Personio on `.com`.** A company's page is on `personio.de` or `personio.com` with the same feed. Discovery
+  stores the subdomain for both, and the reader asked `.de` only. It now asks `.com` when `.de` does not answer,
+  and builds the apply link from the host that did.
+- **Teamtailor's regional hosts.** A link on `acme.na.teamtailor.com` is recognised as a Teamtailor site. Only
+  `acme.teamtailor.com` was.
+
+### Seen to fail
+
+| Planted fault                                  | Tests that failed |
+| ---------------------------------------------- | ----------------- |
+| `.de` asked twice, `.com` never                | 1                 |
+| the regional part of a Teamtailor host refused | 1                 |
+
+### Checks
+
+- `npm run test:site`: 116 of 116.
+- `npm run check`: 1257 of 1258 in three runs in a row. The one that failed is a timing test, "a job alert made to
+  be slow is read at once": 3.4 to 4.0 s against a limit of 3 s. It touches no code of this phase. Run alone it
+  passes in 2.6 s for its six texts, with and without this phase's changes. The whole suite took 37 s in these
+  runs against 13 s two hours earlier: other sessions are working on this machine. The deploy's own run decides.
+
+### Not done here
+
+- Jobs by Workable for Europe and the Gulf, the SmartRecruiters search, employer names from public feeds, and new
+  adapters: after the 48-hour count.
+- A way on the card to bring back a job a rule holds back.

@@ -303,7 +303,12 @@ async function scrapeRecruitee(subdomain: string): Promise<ScrapedJob[]> {
 
 // ---------- Personio (XML feed) ----------
 export async function scrapePersonio(subdomain: string): Promise<ScrapedJob[]> {
-  const xml = await fetchText('https://' + subdomain + '.jobs.personio.de/xml?language=en');
+  // A company's page is on personio.de or on personio.com, with the same feed (checked 2026-12-24). Discovery stores
+  // the subdomain for both, so .com is tried when .de does not answer.
+  let host = subdomain + '.jobs.personio.de';
+  const xml = await fetchText('https://' + host + '/xml?language=en').catch(() =>
+    fetchText('https://' + (host = subdomain + '.jobs.personio.com') + '/xml?language=en'),
+  );
   const tag = xmlTag;
   const positions = xml.match(/<position>[\s\S]*?<\/position>/g) || [];
   return positions.map((block) => {
@@ -317,7 +322,7 @@ export async function scrapePersonio(subdomain: string): Promise<ScrapedJob[]> {
       title: tag(block, 'name'),
       description: sections + (years ? '\n\nExperience: ' + years + ' years' : ''),
       location: tag(block, 'office'),
-      apply_url: 'https://' + subdomain + '.jobs.personio.de/job/' + id,
+      apply_url: 'https://' + host + '/job/' + id,
       department: tag(block, 'department') || null,
       salary_min: null,
       salary_max: null,

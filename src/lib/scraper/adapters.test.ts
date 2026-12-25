@@ -168,6 +168,14 @@ describe('scrapeAshby', () => {
 });
 
 describe('scrapePersonio', () => {
+  it('reads a company whose page is on personio.com', async () => {
+    mockFetch({
+      'globex.jobs.personio.com/xml': `<?xml version="1.0"?><workzag-jobs><position><id>9</id><name>Backend Engineer</name><office>Lisbon</office>
+        <createdAt>2026-12-01T10:00:00+00:00</createdAt></position></workzag-jobs>`,
+    });
+    const [job] = await scrapePersonio('globex');
+    expect(job).toMatchObject({ external_id: '9', apply_url: 'https://globex.jobs.personio.com/job/9' });
+  });
   it('parses the XML feed', async () => {
     mockFetch({
       'acme.jobs.personio.de/xml': `<?xml version="1.0"?><workzag-jobs><position><id>7</id><name>Data Engineer</name><office>Munich</office>

@@ -64,7 +64,8 @@ export function atsFromUrl(raw: string): AtsRef | null {
   if (host.endsWith('.recruitee.com') && !RESERVED_SUBDOMAINS.has(sub)) return ref('recruitee', sub);
   if (/\.jobs\.personio\.(de|com)$/.test(host)) return ref('personio', sub);
   if (host.endsWith('.breezy.hr') && !RESERVED_SUBDOMAINS.has(sub)) return ref('breezy', sub);
-  if (host.endsWith('.teamtailor.com') && host.split('.').length === 3 && !RESERVED_SUBDOMAINS.has(sub))
+  // Also a regional host: "acme.na.teamtailor.com" serves the same feed (checked 2026-12-24).
+  if (/^[a-z0-9-]+(\.[a-z]{2})?\.teamtailor\.com$/.test(host) && !RESERVED_SUBDOMAINS.has(sub))
     return { provider: 'teamtailor', identifier: host };
   // Rippling links can open with a locale ("/en-GB/hyperlayer/jobs"): the board is the part after it.
   if (host === 'ats.rippling.com') {

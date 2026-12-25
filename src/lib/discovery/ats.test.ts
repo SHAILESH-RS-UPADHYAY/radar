@@ -26,6 +26,8 @@ describe('atsFromUrl', () => {
       ['https://ats.rippling.com/en-US/jobs', null],
       ['https://acme.bamboohr.com/careers/42', 'bamboohr:acme'],
       ['https://chip.teamtailor.com/jobs/8429681-senior-data-analyst', 'teamtailor:chip.teamtailor.com'],
+      ['https://acme.na.teamtailor.com/jobs/77-backend-engineer', 'teamtailor:acme.na.teamtailor.com'],
+      ['https://a.b.c.teamtailor.com/jobs/1-x', null],
       [
         'https://nvidia.wd5.myworkdayjobs.com/en-US/NVIDIAExternalCareerSite/job/x',
         'workday:nvidia/wd5/NVIDIAExternalCareerSite',
