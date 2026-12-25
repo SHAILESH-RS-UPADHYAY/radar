@@ -11,7 +11,6 @@ import { checkKey } from '@/lib/ai/check';
 import { keysReady, last4, OLD_PROVIDERS, savedKeys, sealKey } from '@/lib/ai/keys';
 import { keyName, PROVIDER_IDS, PROVIDERS, type ProviderId, type SavedKey } from '@/lib/ai/providers';
 import { TailorError } from '@/lib/ai/tailor';
-import { readEnv } from '@/lib/env';
 import { rateLimited } from '@/lib/guard';
 import { publicUrl } from '@/lib/net/public';
 import { flagFor } from '@/lib/user-flags';
@@ -97,8 +96,6 @@ export async function GET() {
     /** false until migration 048: Gemini and Anthropic only, in that order. */
     full: !old,
     keys: rows.map(shown),
-    /** Whether RADAR's own free AI answers when none of these does. */
-    shared: !!readEnv('GEMINI_API_KEY'),
   });
 }
 

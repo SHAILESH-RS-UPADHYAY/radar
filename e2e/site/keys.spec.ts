@@ -140,10 +140,11 @@ test('the order changes with the buttons, the keyboard and by dragging', async (
 
 test('each key has its switch, its model and a delete that asks first', async ({ page }) => {
   const { panel, calls, names, broken } = await open(page, three());
-  // Off: it loses its number and RADAR's own AI moves up.
+  // Off: it loses its number and the ones after it move up.
   await panel.getByRole('switch', { name: 'Use the Groq key ending in aaa1' }).click();
   await expect(panel.locator('ol > li').first()).toContainText('Off. RADAR skips it.');
-  await expect(panel.getByText('3', { exact: true })).toBeVisible();
+  await expect(panel.getByText('2', { exact: true })).toBeVisible();
+  await expect(panel.getByText('3', { exact: true })).toHaveCount(0);
 
   await panel.getByRole('button', { name: /^Model of the Google Gemini key/ }).click();
   const dialog = page.getByRole('dialog', { name: 'MODEL · GOOGLE GEMINI' });

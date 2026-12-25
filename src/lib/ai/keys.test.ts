@@ -20,7 +20,7 @@ import { DELETE, GET, PATCH, POST } from '@/app/api/settings/ai-keys/route';
 import { GET as MODELS } from '@/app/api/settings/ai-keys/models/route';
 import { chatModels } from './check';
 import { PROVIDERS } from './providers';
-import { engines, paidGemini, withAccount } from './route';
+import { engines, withAccount } from './route';
 import { completeJson } from './tailor';
 
 const SECRET = 'test-secret-0123456789abcdef';
@@ -69,11 +69,7 @@ beforeEach(() => {
     vi.stubEnv(name, '');
   vi.stubEnv('GEMINI_API_KEY', 'server-gemini');
   vi.stubEnv('ANTHROPIC_API_KEY', 'server-claude');
-  vi.stubEnv('GEMINI_PAID_API_KEY', 'server-paid');
-  vi.stubEnv('RADAR_ADMIN_EMAIL', 'owner@example.com');
   const f = fakeDb((q) => {
-    if (q.table === 'user_profiles')
-      return { data: { email: q.calls.some((c) => c[2] === 'owner') ? 'owner@example.com' : 'a@example.com' } };
     if (q.table !== 'user_ai_keys') return {};
     const columns = selects(q);
     if (columns)
@@ -101,22 +97,18 @@ const order = (user: string, task?: 'tailor' | 'quick') =>
   as(user, async () => engines(task).map((e) => e.key), task === 'tailor' ? task : undefined);
 
 describe('which AI a call goes to', () => {
-  it('is the server chain outside an account, and with the flag off', async () => {
+  it('is the server chain with the flag off, and nobody outside an account with it on', async () => {
     state.rows = [row(1, 'groq')];
-    expect(engines().map((e) => e.key)).toEqual(['server-gemini', 'server-claude']);
+    expect(engines()).toEqual([]);
     vi.stubEnv('RADAR_FLAGS', '');
+    expect(engines().map((e) => e.key)).toEqual(['server-gemini', 'server-claude']);
     expect(await order('ua')).toEqual(['server-gemini', 'server-claude']);
   });
 
-  it("is the account's own keys in its order, then RADAR's free Gemini and nothing else of the server", async () => {
-    expect(await order('ua')).toEqual(['server-gemini']);
+  it("is the account's own keys in its order and nothing of the server", async () => {
+    expect(await order('ua')).toEqual([]);
     state.rows = [row(1, 'mistral'), row(2, 'custom', server), row(3, 'gemini')];
-    expect(await order('ua')).toEqual([
-      'own-mistral-secret-key1',
-      'own-custom-secret-key2',
-      'own-gemini-secret-key3',
-      'server-gemini',
-    ]);
+    expect(await order('ua')).toEqual(['own-mistral-secret-key1', 'own-custom-secret-key2', 'own-gemini-secret-key3']);
   });
 
   it('leaves out a key that is switched off or does not open', async () => {
@@ -126,23 +118,13 @@ describe('which AI a call goes to', () => {
       row(2, 'openai', { key_enc: encryptSecret('sealed elsewhere', 'another-secret-0123456789') }),
       row(3, 'xai'),
     ];
-    expect(await order('ua')).toEqual(['own-xai-secret-key3', 'server-gemini']);
+    expect(await order('ua')).toEqual(['own-xai-secret-key3']);
   });
 
   it('puts the key pinned to the task first and keeps the rest in order', async () => {
     state.rows = [row(1, 'groq', { pin_quick: true }), row(2, 'gemini'), row(3, 'anthropic', { pin_tailor: true })];
-    expect((await order('ua', 'tailor')).map((k) => k.slice(-4))).toEqual(['key3', 'key1', 'key2', 'mini']);
-    expect((await order('ua', 'quick')).map((k) => k.slice(-4))).toEqual(['key1', 'key2', 'key3', 'mini']);
-  });
-
-  it("is the admin's own keys, then the whole server chain with Claude first for tailoring", async () => {
-    state.rows = [row(1, 'groq')];
-    expect(await order('owner')).toEqual(['own-groq-secret-key1', 'server-gemini', 'server-claude']);
-    expect(await order('owner', 'tailor')).toEqual(['own-groq-secret-key1', 'server-claude', 'server-gemini']);
-    // The paid key is for the admin's own runs, and only in place of the server's free one.
-    const paid = (user: string) => as(user, async () => engines().map((e) => paidGemini(e)?.key));
-    expect(await paid('owner')).toEqual([undefined, 'server-paid', 'server-paid']);
-    expect(await paid('ua')).toEqual([undefined, undefined]);
+    expect((await order('ua', 'tailor')).map((k) => k.slice(-4))).toEqual(['key3', 'key1', 'key2']);
+    expect((await order('ua', 'quick')).map((k) => k.slice(-4))).toEqual(['key1', 'key2', 'key3']);
   });
 
   it('works on the table as it was before migration 048: Gemini, then Anthropic', async () => {
@@ -153,7 +135,7 @@ describe('which AI a call goes to', () => {
       { provider: a, key_enc: ka, last4: 'aaaa' },
       { provider: g, key_enc: kg, last4: 'gggg' },
     ];
-    expect(await order('ua')).toEqual(['own-gemini-secret-key2', 'own-anthropic-secret-key1', 'server-gemini']);
+    expect(await order('ua')).toEqual(['own-gemini-secret-key2', 'own-anthropic-secret-key1']);
   });
 });
 
@@ -180,7 +162,13 @@ describe('when a key cannot answer', () => {
     ]);
     // Settings gets both sides of it.
     expect(notes()).toEqual([
-      [id(1), { last_error: "Groq's limit for this key is used up for now.", last_error_at: expect.any(String) }],
+      [
+        id(1),
+        {
+          last_error: 'Your Groq key hit its limit. Try again later or add another key.',
+          last_error_at: expect.any(String),
+        },
+      ],
       [id(2), { last_used_at: expect.any(String) }],
     ]);
     // The log names who answered, and no key is in it.
@@ -200,8 +188,8 @@ describe('when a key cannot answer', () => {
     expect(used(fetch.mock.calls[0])).toBe('api.groq.com own-groq-secret-key1');
   });
 
-  it("goes on past a dead key, an empty account and a server error to RADAR's Gemini", async () => {
-    state.rows = [row(4, 'openai'), row(5, 'deepseek'), row(6, 'together')];
+  it('goes on past a dead key, an empty account and a server error to the next key', async () => {
+    state.rows = [row(4, 'openai'), row(5, 'deepseek'), row(6, 'together'), row(7, 'gemini')];
     const fetch = vi.fn(async (url: string) =>
       url.includes('openai')
         ? json(401, { error: { message: 'Incorrect API key provided: own-****key4' } })
@@ -213,9 +201,9 @@ describe('when a key cannot answer', () => {
     );
     vi.stubGlobal('fetch', fetch);
     expect((await as('ua', () => completeJson('s', 'u'))).model).toBe('gemini:gemini-3.8-flash');
-    expect(used(fetch.mock.calls.at(-1)!)).toBe('generativelanguage.googleapis.com server-gemini');
+    expect(used(fetch.mock.calls.at(-1)!)).toBe('generativelanguage.googleapis.com own-gemini-secret-key7');
     // Our own sentences: a provider may repeat part of the key in its answer.
-    expect(notes().map(([, n]) => n.last_error)).toEqual([
+    expect(notes().flatMap(([, n]) => n.last_error ?? [])).toEqual([
       'OpenAI did not accept this key.',
       "DeepSeek says there is no credit left on this key's account.",
       'Together AI is down or too busy (error 502).',
@@ -230,16 +218,17 @@ describe('when a key cannot answer', () => {
         ? json(429, { error: { message: 'Rate limit reached' } })
         : url.includes('openai')
           ? json(401, { error: { message: 'Incorrect API key provided' } })
-          : json(403, { error: { message: 'API key not valid' } }),
+          : json(500, {}),
     );
     vi.stubGlobal('fetch', fetch);
     // No time left for a second round.
     const asked = as('ua', () => completeJson('s', 'u', { deadline: Date.now() + 6_000 }));
     await expect(asked).rejects.toMatchObject({
       status: 429,
-      message: "Groq's limit for this key is used up for now.",
+      code: 'key_failed',
+      message: 'Your Groq key hit its limit. Try again later or add another key.',
     });
-    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 
   it('starts the next key when one takes too long: 20 seconds, or a minute for a resume', async () => {
@@ -303,7 +292,7 @@ describe('when a key cannot answer', () => {
     'moves on from a custom server whose answer has the wrong form, and repeats nothing of it: %s',
     async (_, said) => {
       // A row of its own each time: a key that just failed goes last for a minute.
-      state.rows = [row(said.length % 10, 'custom', server)];
+      state.rows = [row(said.length % 10, 'custom', server), row(9, 'gemini')];
       custom.mockResolvedValue({ status: 200, text: JSON.stringify(chat(said)) });
       vi.stubGlobal(
         'fetch',
@@ -434,7 +423,6 @@ describe('Settings > AI keys', () => {
     expect(JSON.parse(out[0])).toMatchObject({
       available: true,
       full: true,
-      shared: true,
       keys: [{ last4: 'key1' }, server],
     });
     vi.stubGlobal(

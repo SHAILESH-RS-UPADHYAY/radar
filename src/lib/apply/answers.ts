@@ -8,7 +8,8 @@
 // neither is anything your materials do not say: those stay empty for you to decide.
 
 import { z } from 'zod';
-import { completeJson, parseJsonReply, Prose } from '@/lib/ai/tailor';
+import type { KeyCode } from '@/lib/ai/providers';
+import { completeJson, parseJsonReply, Prose, TailorError } from '@/lib/ai/tailor';
 import type { FormField } from './form';
 import type { ApplicationKit } from '@/types';
 import { CURRENT_PAY, JOB_SPECIFIC, learnKey, yearlyLakhs } from '@/lib/validate';
@@ -1793,6 +1794,8 @@ export async function answerForm(
   fields: FilledField[];
   model: string | null;
   aiError: string | null;
+  /** The account's keys are why something here was not written: none saved, or none that answers. */
+  aiCode?: KeyCode;
   humanized: HumanizeReport | null;
   /** The letter written for this job when the form asks for one (a box or an upload), else null. */
   coverLetter: string | null;
@@ -1929,6 +1932,8 @@ export async function answerForm(
     .filter(Boolean)
     .join('\n\n');
 
+  let aiCode: KeyCode | undefined;
+  const keyless = (e: unknown) => (aiCode ??= e instanceof TailorError ? e.code : undefined);
   const job = `${ctx.job.company} ${ctx.job.title}`;
   const materials = [ctx.resumeText, ctx.sources, candidate.join('\n')].filter(Boolean).join('\n');
   const noteDrafts = Promise.all(
@@ -1939,6 +1944,7 @@ export async function answerForm(
       })
         .then((r) => Note.parse(parseJsonReply(r.text)).note.trim())
         .catch((e) => {
+          keyless(e);
           console.error('[NOTE] no note:', e instanceof Error ? e.message : e);
           return '';
         }),
@@ -1956,6 +1962,7 @@ export async function answerForm(
             return '';
           })
           .catch((e) => {
+            keyless(e);
             console.error('[COVER] no letter:', e instanceof Error ? e.message : e);
             return '';
           })
@@ -2055,11 +2062,13 @@ export async function answerForm(
       fields: filled,
       model,
       aiError: null,
+      aiCode,
       humanized: prose.length || draft || noted.some(Boolean) ? report : null,
       coverLetter,
     };
   } catch (err) {
     const aiError = err instanceof Error ? err.message : String(err);
-    return { fields: filled, model: null, aiError, humanized: null, coverLetter: null };
+    keyless(err);
+    return { fields: filled, model: null, aiError, aiCode, humanized: null, coverLetter: null };
   }
 }

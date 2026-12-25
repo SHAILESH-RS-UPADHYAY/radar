@@ -25,7 +25,7 @@ export async function mockKeys(page: Page, keys: SavedKey[], { full = true, refu
   );
   await page.route(/\/api\/settings\/ai-keys(\?.*)?$/, async (route) => {
     const q = route.request();
-    if (q.method() === 'GET') return route.fulfill({ json: { available: true, full, shared: true, keys } });
+    if (q.method() === 'GET') return route.fulfill({ json: { available: true, full, keys } });
     const body = q.postDataJSON();
     calls.push(q.method() === 'DELETE' ? { deleted: new URL(q.url()).searchParams.get('id') } : body);
     if (refuse) return route.fulfill({ status: 500, json: { error: refuse } });

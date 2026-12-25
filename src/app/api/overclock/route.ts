@@ -7,7 +7,7 @@ import { aiEngine, TailorError } from '@/lib/ai/tailor';
 import { overclockMatch, OverclockError } from '@/lib/autopilot/overclock';
 import { guard } from '@/lib/guard';
 import { z } from 'zod';
-import { bodyOf } from '@/lib/api';
+import { aiFailed, bodyOf } from '@/lib/api';
 import { withAccount } from '@/lib/ai/route';
 import { flagOn } from '@/lib/flags';
 import { planOf } from '@/lib/plans';
@@ -28,7 +28,7 @@ export async function GET() {
       .from('tailored_resumes')
       .select('id, job_id, base_score, projected_score, created_at, jobs(title, employer, companies(name))')
       .eq('user_id', userId),
-    // Which AI writes the next tailoring, for the OVERCLOCK tab: your own first key, else RADAR's.
+    // Which AI writes the next tailoring, for the OVERCLOCK tab: your own first key.
     withAccount(supabase, userId, async () => aiEngine(), 'tailor'),
   ]);
   if (isSchemaMissing(error)) return NextResponse.json({ ready: false, items: [], engine });
@@ -55,7 +55,7 @@ async function handlePost(req: NextRequest) {
     });
     return NextResponse.json({ ...view, movedToVault });
   } catch (err) {
-    if (err instanceof OverclockError || err instanceof TailorError) return fail(err.message, err.status);
+    if (err instanceof OverclockError || err instanceof TailorError) return aiFailed(err);
     console.error('[OVERCLOCK]', err);
     return fail(err instanceof Error ? err.message : String(err), 500);
   }

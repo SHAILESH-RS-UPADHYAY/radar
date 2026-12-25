@@ -32,6 +32,8 @@ const db = () => {
   log = f.log;
   return f.db;
 };
+/** The answer that was written. */
+const kept = () => log.find((q) => q.table === 'answer_bank')!.calls[0][1];
 /** Memory's answer for one field. */
 const recallAnswer = async (
   d: ReturnType<typeof db>,
@@ -119,7 +121,7 @@ describe('the answer bank', () => {
     expect(await recallAnswer(db(), 'ua', field)).toMatchObject({ mode: 'fill', answer: '3' });
     expect((log[0].calls[0][1] as { ftype: string }).ftype).toBe('text');
     expect(await rememberAnswer(db(), 'ua', { field, answer: '3' })).toBe(true);
-    expect((log[0].calls[0][1] as { field_type: string }).field_type).toBe('text');
+    expect((kept() as { field_type: string }).field_type).toBe('text');
     answer = '30 days';
   });
 
@@ -127,7 +129,7 @@ describe('the answer bank', () => {
     expect(
       await rememberAnswer(db(), 'ua', { field: { label: 'Notice period', type: 'text' }, answer: '30 days' }),
     ).toBe(true);
-    expect((log[0].calls[0][1] as { user_id: string }).user_id).toBe('ua');
+    expect((kept() as { user_id: string }).user_id).toBe('ua');
     vi.stubEnv('RADAR_FLAGS', '');
     expect(await rememberAnswer(db(), 'ua', { field: { label: 'Notice period', type: 'text' }, answer: 'x' })).toBe(
       false,

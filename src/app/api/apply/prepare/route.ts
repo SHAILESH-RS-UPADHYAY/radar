@@ -14,7 +14,7 @@ import { usdRates } from '@/lib/apply/fx';
 import { renderLetterPdf } from '@/lib/resume/pdf';
 import { Resume, resumeToText, type TailorOutput } from '@/lib/ai/tailor';
 import { historyOf } from '@/lib/apply/history';
-import { serverError } from '@/lib/api';
+import { keyHeader, serverError } from '@/lib/api';
 import { guard } from '@/lib/guard';
 import { withAccount } from '@/lib/ai/route';
 import { recallAnswers, usedAnswer } from '@/lib/apply/answer-bank';
@@ -244,7 +244,7 @@ async function handlePost(req: NextRequest) {
     if (e) console.error('[SOURCES] found facts not kept:', e.message);
   }
 
-  return NextResponse.json({
+  const answer = {
     source: form.source,
     applyUrl: job.apply_url,
     formUrl: applicationFormUrl({
@@ -281,7 +281,8 @@ async function handlePost(req: NextRequest) {
             ).toString('base64'),
           }
         : null,
-  });
+  };
+  return NextResponse.json(answer, { headers: keyHeader(result.aiCode) });
 }
 
 // Each AI call inside runs on this account's own key (byo_keys flag; route.ts).

@@ -739,7 +739,12 @@ export async function runScrape(
   // With the flag off they stay in the table unread.
   const queue = opts.companyIds?.length ? companies : shareReads(companies, flagOn('board_import') ? importShare() : 0);
 
-  const embedBudget = { left: Number(process.env.RADAR_MAX_EMBEDS_PER_RUN || 2000), until: deadline - 25_000 };
+  // Only the full loop makes vectors. A targeted run is part of someone's scan or sync, and those never use RADAR's own
+  // Gemini key: its new jobs are scored by their title until the embed job reaches them, within 20 minutes or so.
+  const embedBudget = {
+    left: opts.companyIds ? 0 : Number(process.env.RADAR_MAX_EMBEDS_PER_RUN || 2000),
+    until: deadline - 25_000,
+  };
   // Read once per run, and only when a job board is scraped in it.
   let keys: Promise<Set<string>> | null = null;
   const atsKeys = () => (keys ??= atsJobKeys(supabase));

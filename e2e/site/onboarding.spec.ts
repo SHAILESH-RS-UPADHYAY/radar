@@ -76,7 +76,7 @@ for (const width of [360, 1366])
       body: await page.screenshot({ path: process.env.SHOTS && `${process.env.SHOTS}-${width}.png` }),
       contentType: 'image/png',
     });
-    await page.getByRole('button', { name: "Skip, use RADAR's free AI" }).click();
+    await page.getByRole('button', { name: 'Look around without AI' }).click();
     await expect(title(page, "You're in.")).toBeVisible();
     await expect.poll(() => calls).toEqual([]);
   });

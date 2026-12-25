@@ -1965,7 +1965,7 @@ export default function DashboardPage() {
                       <Link href="/settings#ai-keys" className="underline underline-offset-4 hover:text-white">
                         Settings
                       </Link>{' '}
-                      (Groq and Google Gemini have free ones), or set GEMINI_API_KEY on the server.
+                      (Groq and Google Gemini have free ones).
                     </p>
                   )}
                   {engine && <p className="font-mono text-label tracking-label text-dim">MODEL · {engine.model}</p>}

@@ -1074,8 +1074,9 @@ export default function OnboardingPage() {
                 <div className="font-sans normal-case">
                   <h1 className="text-3xl font-bold font-mono text-phosphor mb-2 tracking-tight uppercase">AI keys</h1>
                   <p className="text-sm mb-8 max-w-2xl" style={{ color: 'var(--color-phosphor-mid)' }}>
-                    RADAR's AI works best on a key of your own, because nobody else uses up its limit. You can skip this
-                    and add one later in Settings.
+                    RADAR's AI runs on a key of your own. Groq and Google Gemini give you one for free. Without a key
+                    you can look around, but scans, resume tailoring and written form answers stay off until you add one
+                    in Settings.
                   </p>
                   <AiKeyDesk desk={aiKeys} onNotice={setNotice} />
                 </div>
@@ -1178,7 +1179,7 @@ export default function OnboardingPage() {
                   : { border: '1px solid var(--color-phosphor)', color: 'var(--color-phosphor)' }
               }
             >
-              {hasKey ? 'Continue' : aiKeys.state?.shared ? "Skip, use RADAR's free AI" : 'Skip for now'}
+              {hasKey ? 'Continue' : 'Look around without AI'}
             </button>
           ) : step === DONE ? (
             <button

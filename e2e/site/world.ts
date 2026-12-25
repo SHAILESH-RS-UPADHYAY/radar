@@ -584,6 +584,7 @@ const flags = [
 const user = (n: number, email: string, plan: string, on: string[], today: number[], over: Row = {}) => ({
   ...{ id: 'user_' + n, email, full_name: null, plan, plan_requested_at: null, flags: on },
   ...{ today: { fill: today[0], ai: today[1], scout: today[2] }, created_at: at(n, '08:00') },
+  keys: n === 2 ? [] : ['groq', 'gemini'],
   ...over,
 });
 
@@ -897,7 +898,7 @@ Object.assign(world, {
     ],
   },
   '/api/settings/ai-keys': {
-    ...{ available: true, full: true, shared: true },
+    ...{ available: true, full: true },
     keys: [
       key(1, 'custom', {
         ...{ label: 'Home server', base_url: 'https://llm.example.com/v1', model: 'llama-4-scout' },

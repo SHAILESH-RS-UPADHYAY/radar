@@ -2,8 +2,8 @@
 // RADAR — COACH: everything around the application that decides whether it lands
 // ============================
 // Interview prep, mock interviews, follow-ups, the referral kit, offer negotiation, the upskill plan and the LinkedIn
-// rewrite. Each kind is one JSON reply from the same AI chain as OVERCLOCK (completeJson: your own keys first, then
-// RADAR's), checked with zod, built only from the resume, the profile and the posting. Answers are cached per user, job
+// rewrite. Each kind is one JSON reply from the same AI chain as OVERCLOCK (completeJson: your own keys), checked
+// with zod, built only from the resume, the profile and the posting. Answers are cached per user, job
 // and kind in coach_notes (migrations 015, 016); kinds that depend on what you type (a mock interview turn, the offer
 // you got) are never cached.
 

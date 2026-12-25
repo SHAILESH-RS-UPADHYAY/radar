@@ -1,18 +1,15 @@
 import { readEnv } from '@/lib/env';
 import { createServerClient } from '@/lib/supabase/client';
+import { noteKey } from './keys';
+import { currentAccount, engineOf, ownKeysOnly } from './route';
+import { GEMINI_URL, send, TailorError } from './tailor';
 
 // One vector space: gemini-embedding-001 (free tier), 768 dims, the JD up to JD_CHARS characters. Job vectors live in
 // job_vectors as halfvec(768) (migration 021); a resume's vector is user_profiles.resume_embedding_v2.
+// Two callers: the shared job pool, on RADAR's own key (embedGemini, backfillEmbeddings), and one account's own texts,
+// on that account's Gemini key (embedText, embedQueries). Both use this one model, so the vectors can be compared.
 // The first space (llama-text-embed-v2 through Pinecone, `jobs.embedding`) was removed on 2026-12-02: it had not been
 // the active one since 2026-10-28 and held 121 MB of a 500 MB database.
-
-/** A missing or rejected key is a deployment problem, not the user's: name the variable to fix. */
-export function explainVectorError(err: unknown): string | null {
-  const message = (err as { message?: string } | null)?.message || '';
-  if (/GEMINI_API_KEY is not set|API key not valid|API_KEY_INVALID/i.test(message))
-    return "Job search is offline: the server's GEMINI_API_KEY is missing or rejected. Set it in Vercel → Settings → Environment Variables → Production, then redeploy.";
-  return null;
-}
 
 export function toVectorLiteral(values: number[]): string {
   return '[' + values.join(',') + ']';
@@ -106,11 +103,29 @@ function paceDelay(tokens: number, now = Date.now()): number {
   return used + tokens <= GEMINI_TPM ? 0 : 60_000;
 }
 
-export class EmbedQuotaError extends Error {}
+export class EmbedQuotaError extends Error {
+  /** `seconds`: how long Google asks to wait. 0 when RADAR's own pacing said no and Google was not asked. */
+  constructor(
+    message: string,
+    public seconds = 0,
+  ) {
+    super(message);
+  }
+}
+
+const requestFor = (texts: string[], taskType: string) => ({
+  requests: texts.map((text) => ({
+    model: 'models/' + GEMINI_EMBED_MODEL,
+    content: { parts: [{ text }] },
+    taskType,
+    outputDimensionality: 768,
+  })),
+});
 
 /**
- * Gemini vectors for texts, in order. `wait: false` (the scrape) gives up at once when the minute's budget is spent or
- * Google answers 429, leaving those jobs to the backfill; `wait: true` paces and retries a 429 up to three times.
+ * Gemini vectors for texts on RADAR's own key, in order: the job pool, and with byo_keys off everything else too.
+ * `wait: false` (the scrape) gives up at once when the minute's budget is spent or Google answers 429, leaving those
+ * jobs to the backfill; `wait: true` paces and retries a 429 up to three times.
  * `paced: false` skips the minute's budget: a few short texts fit in the room it leaves under Google's own limit.
  */
 export async function embedGemini(
@@ -134,39 +149,30 @@ export async function embedGemini(
       if (delay && !wait) throw new EmbedQuotaError('Gemini embedding budget for this minute is spent');
       if (delay) await new Promise((r) => setTimeout(r, delay));
       sent.push({ at: Date.now(), tokens });
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_EMBED_MODEL}:batchEmbedContents`,
-        {
-          method: 'POST',
-          signal,
-          headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-          body: JSON.stringify({
-            requests: group.map((text) => ({
-              model: 'models/' + GEMINI_EMBED_MODEL,
-              content: { parts: [{ text }] },
-              taskType,
-              outputDimensionality: 768,
-            })),
-          }),
-        },
-      );
+      const res = await fetch(`${GEMINI_URL}/models/${GEMINI_EMBED_MODEL}:batchEmbedContents`, {
+        method: 'POST',
+        signal,
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify(requestFor(group, taskType)),
+      });
       if (res.ok) {
         const body = (await res.json()) as { embeddings: { values: number[] }[] };
         out.push(...body.embeddings.map((e) => e.values));
         break;
       }
       const text = await res.text();
+      const seconds = Number(/"retryDelay":\s*"(\d+)/.exec(text)?.[1] || 30);
       if (res.status !== 429 || !wait || attempt >= 3) {
-        if (res.status === 429) throw new EmbedQuotaError('Gemini embedding quota: ' + text.slice(0, 200));
+        if (res.status === 429) throw new EmbedQuotaError('Gemini embedding quota: ' + text.slice(0, 200), seconds);
         throw new Error(`Gemini embedding failed (HTTP ${res.status}): ${text.slice(0, 200)}`);
       }
       // Google says how long to wait: seconds when the minute's tokens are used ("retryDelay": "23s"), hours when the
       // free tier's 1,000 requests of the day are ("60017s", 2026-12-23). Asking again in a minute gains nothing then,
       // and three such waits held every caller for 195 s.
-      const seconds = Number(/"retryDelay":\s*"(\d+)/.exec(text)?.[1] || 30);
       if (seconds > 60)
         throw new EmbedQuotaError(
           `Gemini embedding quota for today is spent: Google asks to wait ${Math.ceil(seconds / 3600)} h`,
+          seconds,
         );
       await new Promise((r) => setTimeout(r, (seconds + 1) * 1_000));
     }
@@ -176,9 +182,38 @@ export async function embedGemini(
 
 const queryText = (text: string) => text.replace(/\s+/g, ' ').trim().substring(0, 8000);
 
+/**
+ * Vectors for one account's own texts, on its own Gemini keys in its order: a key that cannot answer passes the texts
+ * to the next. No other provider has this model, and vectors of two models cannot be compared, so without a Gemini key
+ * this throws `no_key` and the caller goes on without vectors. One request, and `ms` for all of it.
+ */
+async function embedOwn(texts: string[], ms: number): Promise<number[][]> {
+  const account = currentAccount();
+  const until = Date.now() + ms;
+  let last = new TailorError('This needs a Google Gemini key. It is free.', 503, 'no_key');
+  for (const key of account?.keys ?? []) {
+    if (key.provider !== 'gemini') continue;
+    try {
+      const { embeddings } = await send<{ embeddings: { values: number[] }[] }>(
+        engineOf(key),
+        `${GEMINI_URL}/models/${GEMINI_EMBED_MODEL}:batchEmbedContents`,
+        { 'x-goog-api-key': key.key },
+        { body: requestFor(texts, 'RETRIEVAL_QUERY'), timeout: Math.max(1, until - Date.now()) },
+      );
+      return embeddings.map((e) => e.values);
+    } catch (err) {
+      if (!(err instanceof TailorError)) throw err;
+      noteKey(createServerClient(), account!.userId, key.id, err.message);
+      last = err;
+    }
+  }
+  throw last;
+}
+
 /** A resume's (or any query text's) vector. */
 export async function embedText(text: string): Promise<number[]> {
-  return (await embedGemini([queryText(text)], 'RETRIEVAL_QUERY'))[0];
+  const texts = [queryText(text)];
+  return (ownKeysOnly() ? await embedOwn(texts, 30_000) : await embedGemini(texts, 'RETRIEVAL_QUERY'))[0];
 }
 
 /**
@@ -187,6 +222,7 @@ export async function embedText(text: string): Promise<number[]> {
  * when Google says no or is slow, and the caller goes on without.
  */
 export function embedQueries(texts: string[], ms = 5_000): Promise<number[][]> {
+  if (ownKeysOnly()) return embedOwn(texts.map(queryText), ms);
   return embedGemini(texts.map(queryText), 'RETRIEVAL_QUERY', {
     wait: false,
     paced: false,
@@ -228,9 +264,18 @@ async function saveVectors(rows: { id: string; values: number[] }[]) {
   }
 }
 
-/** Embed jobs and store the vectors. Returns the ids that got one; `wait: false` stops at the first quota answer. */
+// After Google's 429 the pool's key rests: as long as Google asks, and 20 minutes, 40, 80... up to 6 hours while the
+// embed job keeps getting one. Open jobs without a vector wait in the table meanwhile.
+// ponytail: in memory, so a restart asks once more; RADAR runs as one process.
+const MAX_REST_S = 6 * 3600;
+let pool = { until: 0, misses: 0 };
+/** When the pool's key may be asked again (epoch ms), or 0 for now. */
+export const poolRestsUntil = () => (pool.until > Date.now() ? pool.until : 0);
+
+/** Embed jobs and store the vectors. Returns the ids that got one: a spent quota ends the run, and is no error. */
 async function embedJobs(jobs: JobForVector[], wait: boolean): Promise<string[]> {
   const done: string[] = [];
+  if (poolRestsUntil()) return done;
   for (let i = 0; i < jobs.length; i += 50) {
     const batch = jobs.slice(i, i + 50);
     let vectors: number[][];
@@ -241,9 +286,15 @@ async function embedJobs(jobs: JobForVector[], wait: boolean): Promise<string[]>
         { wait },
       );
     } catch (err) {
-      if (err instanceof EmbedQuotaError && (done.length || !wait)) return done; // the backfill does the rest
-      throw err;
+      if (!(err instanceof EmbedQuotaError)) throw err;
+      if (err.seconds) {
+        const misses = pool.misses + Number(wait);
+        const rest = Math.max(err.seconds, wait ? 1200 * 2 ** (misses - 1) : 0);
+        pool = { until: Date.now() + Math.min(rest, MAX_REST_S) * 1000, misses };
+      }
+      return done; // the backfill does the rest
     }
+    pool = { until: 0, misses: 0 };
     await saveVectors(batch.map((j, idx) => ({ id: j.id, values: vectors[idx] })));
     done.push(...batch.map((j) => j.id));
     console.log('[EMBED] stored', done.length, 'of', jobs.length);

@@ -3,6 +3,7 @@
 
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { KEY_HEADER, type KeyCode } from '@/lib/ai/providers';
 import { log } from '@/lib/log';
 
 export const SERVER_ERROR = 'Something went wrong on our side. Try again in a minute.';
@@ -13,6 +14,15 @@ export function serverError(where: string, err: unknown): NextResponse {
   log('error', where, String(detail));
   return NextResponse.json({ error: SERVER_ERROR }, { status: 500 });
 }
+
+/** Tells useApi that the account's keys stopped the AI, so the page shows AddKeyDialog. */
+export const keyHeader = (code?: KeyCode): Record<string, string> => (code ? { [KEY_HEADER]: code } : {});
+/** useApi sends a 503 again, for a deploy that is restarting. A key that is missing or refused stays so: 409. */
+export const keyStatus = (e: { status: number; code?: KeyCode }) => (e.code && e.status === 503 ? 409 : e.status);
+
+/** An AI step that failed, in its own plain words (TailorError and its like). */
+export const aiFailed = (e: { message: string; status: number; code?: KeyCode }) =>
+  NextResponse.json({ error: e.message, code: e.code }, { status: keyStatus(e), headers: keyHeader(e.code) });
 
 /**
  * The request body, checked against a schema. A body that is not JSON or does not fit answers 400 with the first

@@ -4,8 +4,8 @@
 // The model never writes the resume. It reads the master resume (word for word, see resume/master.ts) and the
 // posting and returns a plan: which projects, bullets and skills go first, and a few words to say in the posting's
 // terms. applyPlan carries the plan out with a fact check, so a free model is enough and the page keeps its look.
-// completeJson, used by every AI call in RADAR, tries the engines route.ts lists, in order: the account's own keys,
-// then the server's. Gemini Flash and Groq have free tiers, so they come first there unless AI_PROVIDER says otherwise.
+// completeJson, used by every AI call in RADAR, tries the engines route.ts lists, in order: the account's own keys (or,
+// with byo_keys off, the server's).
 
 import Anthropic from '@anthropic-ai/sdk';
 import type { Portfolio } from '@/types';
@@ -16,9 +16,9 @@ import { matchInput, profileSkills, type ScoringJob, type ScoringProfile } from 
 import { extractSkills } from '@/lib/scraper/utils';
 import { guardPosting } from '@/lib/vault/posting-guard';
 import { numbered, resumeToText } from '@/lib/resume/master';
-import { currentAccount, engines, paidGemini, serverKeyName, type Engine } from './route';
+import { currentAccount, engines, ownKeysOnly, serverKeyName, type Engine } from './route';
 import { noteKey } from './keys';
-import { PROVIDERS, type Task } from './providers';
+import { NO_KEY, PROVIDERS, type KeyCode, type Task } from './providers';
 import { log, redact } from '@/lib/log';
 import { PrivateAddressError, publicRequest } from '@/lib/net/public';
 import { takeUsage } from '@/lib/usage';
@@ -128,6 +128,8 @@ export class TailorError extends Error {
   constructor(
     message: string,
     public status: number,
+    /** Set when the account's keys are the reason, so the page can offer to add one. */
+    public code?: KeyCode,
   ) {
     super(message);
   }
@@ -178,10 +180,11 @@ function httpError(e: Engine, status: number, detail: string, code = ''): Tailor
   }
   // Your own key. 503: it cannot be used as it is. 400: this request was not taken. Neither is worth another round.
   // Refusals are never quoted: some providers repeat part of the key in them, and a custom server can say anything.
-  if (badKey) return new TailorError(`${e.name} did not accept this key.`, 503);
+  if (badKey) return new TailorError(`${e.name} did not accept this key.`, 503, 'key_failed');
   if (status === 402 || /insufficient_quota|insufficient[ _]balance|credit_balance|spend_limit/i.test(code + detail))
-    return new TailorError(`${e.name} says there is no credit left on this key's account.`, 503);
-  if (status === 429) return new TailorError(`${e.name}'s limit for this key is used up for now.`, 429);
+    return new TailorError(`${e.name} says there is no credit left on this key's account.`, 503, 'key_failed');
+  if (status === 429)
+    return new TailorError(`Your ${e.name} key hit its limit. Try again later or add another key.`, 429, 'key_failed');
   if (status >= 500 || status === 408) return new TailorError(`${e.name} is down or too busy (error ${status}).`, 502);
   if (status < 400) return new TailorError(`${e.name} sends this address on to another one. Use that one.`, 400);
   if (e.base && status === 404)
@@ -191,8 +194,12 @@ function httpError(e: Engine, status: number, detail: string, code = ''): Tailor
     );
   if (status === 404 || /(in)?valid model|model.{0,120}(not (exist|found)|decommissioned)/i.test(detail))
     return new TailorError(`${e.name} has no model "${modelOf(e)}" for this key.`, 400);
-  const said = e.base ? '' : String(redact(detail.split(e.key).join('…'))).slice(0, 160);
-  return new TailorError(`${e.name} did not take the request (error ${status})${said ? ': ' + said : '.'}`, 400);
+  // For the log only.
+  if (!e.base) {
+    const said = String(redact(detail.split(e.key).join('…'))).slice(0, 160);
+    log('warn', 'AI', 'request refused', { provider: e.provider, status, said });
+  }
+  return new TailorError(`${e.name} did not take the request (error ${status}).`, 400);
 }
 
 /** No answer at all: too slow, or out of reach. `late` is the time it had, in ms, when that ran out. */
@@ -445,12 +452,7 @@ async function replyFrom(
   const left = () => Math.max(1, Math.min(e.base ? CUSTOM_TIMEOUT_MS : TIMEOUT_MS, deadline - Date.now()));
   if (e.provider === 'gemini') {
     if (left() < 5_000) throw new TailorError(`${e.name} is busy. Try again shortly.`, 502);
-    return geminiReply(e, geminiModels(e), system, user, left, cancel).catch((err) => {
-      // The admin's free Gemini quota is spent: the paid key gets one more pass over the models.
-      const paid = err instanceof TailorError && err.status === 429 && !cancel?.aborted && paidGemini(e);
-      if (paid) return replyFrom(paid, system, user, deadline, cancel);
-      throw err;
-    });
+    return geminiReply(e, geminiModels(e), system, user, left, cancel);
   }
   if (e.provider === 'anthropic') return claudeText(e, system, user, left(), cancel);
   return { text: await chatJson(e, system, user, left, cancel), model: e.provider + ':' + modelOf(e) };
@@ -567,7 +569,7 @@ function firstReply(
 }
 
 /**
- * One JSON reply for any prompt: your own keys in your order, then RADAR's (route.ts). The caller checks the JSON. When
+ * One JSON reply for any prompt, from your own keys in your order (route.ts). The caller checks the JSON. When
  * every engine is busy or rate limited, it waits and goes round again until `deadline` (epoch ms); a refusal or a
  * rejected key is not retried. `task` picks the pinned key; the account's own task counts when it is left out. With a
  * `schema`, a reply from your own key that misses it sends the call on to the next one.
@@ -583,12 +585,12 @@ export async function completeJson(
   const task = opts.task ?? who?.task ?? 'quick';
   const list = engines(task);
   if (!list.length)
-    throw new TailorError(
-      who && !who.admin
-        ? 'Add an AI key in Settings > AI keys to use AI.'
-        : 'AI is not configured. Set GROQ_API_KEY, GEMINI_API_KEY, ANTHROPIC_API_KEY or XAI_API_KEY on the server.',
-      503,
-    );
+    throw ownKeysOnly()
+      ? new TailorError(NO_KEY, 503, 'no_key')
+      : new TailorError(
+          'AI is not configured. Set GROQ_API_KEY, GEMINI_API_KEY, ANTHROPIC_API_KEY or XAI_API_KEY on the server.',
+          503,
+        );
   if (who) void takeUsage(createServerClient(), who.userId, 'ai_call').catch(() => {});
   for (let round = 0; ; round++) {
     // One that just rate limited goes last (sort is stable, so the order otherwise holds).

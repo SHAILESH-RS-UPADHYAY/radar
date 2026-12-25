@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { createServerClient } from '@/lib/supabase/client';
 import { isUuid } from '@/lib/validate';
-import { serverError, bodyOf } from '@/lib/api';
+import { aiFailed, serverError, bodyOf } from '@/lib/api';
 import { TailorError } from '@/lib/ai/tailor';
 import { COACH_KINDS, CoachError, JOBLESS, runCoach, type CoachKind, type MockLine } from '@/lib/autopilot/coach';
 import { guard } from '@/lib/guard';
@@ -40,7 +40,7 @@ async function handlePost(req: NextRequest) {
     });
     return NextResponse.json(result);
   } catch (err) {
-    if (err instanceof CoachError || err instanceof TailorError) return fail(err.message, err.status);
+    if (err instanceof CoachError || err instanceof TailorError) return aiFailed(err);
     return serverError('COACH', err);
   }
 }

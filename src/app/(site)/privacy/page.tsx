@@ -66,7 +66,7 @@ export default function PrivacyPage() {
               ['SUPABASE', 'The database that holds your profile and matches.'],
               [
                 'GOOGLE GEMINI',
-                'Turns resume and job text into vectors for matching; your resume text is sent to it for that.',
+                'Turns job text into vectors for matching. Your resume text is sent to it for that only when you save a Google Gemini key of your own.',
               ],
               ['VERCEL', 'Hosts the app and runs the scheduled scans.'],
             ]}

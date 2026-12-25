@@ -31,7 +31,8 @@ export function vectorToScore(similarity: number): number {
 export interface MatchInput {
   userSkills: string[];
   jobSkills: string[];
-  vectorSimilarity: number;
+  /** null: no vector for the resume, so the title and the listed skills stand in for it (keyword matching). */
+  vectorSimilarity: number | null;
   isDreamCompany: boolean;
   companyCategory: string;
   userIsFresher: boolean;
@@ -174,7 +175,11 @@ export function computeMatchScore(input: MatchInput): MatchResult {
 
   // Without skills on both sides there is nothing to compare, so rank on semantics alone.
   // (A fixed "neutral" skill score used to lift non-tech jobs, which list no tech skills, above real matches.)
-  const vectorScore = vectorToScore(input.vectorSimilarity);
+  const role = matchedRole(input.targetRoles, input.jobTitle);
+  const keywords = input.vectorSimilarity === null;
+  // ponytail: two fixed values for "your role is in the title" and "it is not"; weigh the JD's words if keyword scores
+  // turn out too coarse.
+  const vectorScore = input.vectorSimilarity === null ? (role ? 65 : 25) : vectorToScore(input.vectorSimilarity);
   const comparable = jobSkills.length > 0 && userSkills.size > 0;
   // Skills count fully from three listed: "1 of 1" is thin evidence, and it put a finance analyst at 89%.
   const skillWeight = (0.4 * Math.min(jobSkills.length, 3)) / 3;
@@ -182,7 +187,6 @@ export function computeMatchScore(input: MatchInput): MatchResult {
     ? vectorScore * (1 - skillWeight) + (matchingSkills.length / jobSkills.length) * 100 * skillWeight
     : vectorScore;
 
-  const role = matchedRole(input.targetRoles, input.jobTitle);
   if (role) score += 10;
 
   // Seniority fit. The penalty comes off after the bonuses are capped at 100: a strong match with every bonus used
@@ -242,7 +246,8 @@ export function computeMatchScore(input: MatchInput): MatchResult {
   if (role) parts.push('Title matches ' + role);
   if (comparable) parts.push('Matches ' + matchingSkills.length + '/' + jobSkills.length + ' listed skills');
   if (missingSkills.length > 0 && missingSkills.length <= 4) parts.push('Missing: ' + missingSkills.join(', '));
-  if (vectorScore >= 70) parts.push('Strong resume-JD alignment');
+  if (keywords) parts.push('Matched by keywords');
+  else if (vectorScore >= 70) parts.push('Strong resume-JD alignment');
   else if (vectorScore >= 45) parts.push('Good resume-JD alignment');
   else parts.push('Weak resume-JD alignment');
   if (seniorityNote) parts.push(seniorityNote);

@@ -5,6 +5,7 @@
 import { createHash } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { embedQueries, embedText, toVectorLiteral } from '@/lib/ai/embeddings';
+import { withAccount } from '@/lib/ai/route';
 import { isSchemaMissing } from '@/lib/supabase/errors';
 import { flagFor } from '@/lib/user-flags';
 import { learnKey } from '@/lib/validate';
@@ -61,7 +62,8 @@ export async function rememberAnswer(
   if (!mayRemember(a.field.label) || !fitsField(a.field, a.answer)) return false;
   // The server-wide flag, or this account's own from /admin/users. importLearned has checked it already.
   if (a.source !== 'import' && !(await flagFor(supabase, userId, 'answer_memory'))) return false;
-  const embedding = await embedText(a.field.label).catch(() => null);
+  // Without a Gemini key of your own the answer is kept all the same, only not found again by meaning.
+  const embedding = await withAccount(supabase, userId, () => embedText(a.field.label)).catch(() => null);
   const { error } = await supabase.from('answer_bank').upsert(
     {
       user_id: userId,

@@ -57,7 +57,11 @@ export type OwnKey = Omit<Row, 'key_enc'> & { key: string };
 export async function loadKeys(supabase: SupabaseClient, userId: string): Promise<OwnKey[]> {
   if (!keysReady()) return [];
   const { rows, error } = await savedKeys(supabase, userId);
-  if (error && !isSchemaMissing(error)) log('error', 'KEYS', 'read failed', { user: userId, error: error.message });
+  if (error && !isSchemaMissing(error)) {
+    log('error', 'KEYS', 'read failed', { user: userId, error: error.message });
+    // Not "you have no key": a retry helps, and the Recon queue makes one for a 502.
+    throw Object.assign(new Error('Your AI keys could not be read. Try again in a minute.'), { status: 502 });
+  }
   return rows.flatMap(({ key_enc, ...row }) => {
     if (!row.enabled || !(row.provider === 'custom' || row.provider in PROVIDERS)) return [];
     try {

@@ -15,7 +15,7 @@ frame-ancestors 'none'…`, `x-content-type-options: nosniff` (`curl -sI https:/
 
 - [ ] `RADAR_ADMIN_EMAIL` = your sign-in email (admin page, owner-only answers).
 - [ ] `RADAR_KEY_ENC_KEY` = 32+ random characters (`openssl rand -base64 32`), before `byo_keys`.
-- [ ] Optional: `JSEARCH_API_KEY`, `RADAR_JSEARCH_DAILY`, `RADAR_JSEARCH_USER_DAILY`, `GEMINI_PAID_API_KEY`,
+- [ ] Optional: `JSEARCH_API_KEY`, `RADAR_JSEARCH_DAILY`, `RADAR_JSEARCH_USER_DAILY`,
       `RADAR_IMPORT_PER_RUN`, `RADAR_IMPORT_SHARE`, `RADAR_RECON_EVERY_H`, `RADAR_TIME_ZONE`.
 - [ ] Remove `PINECONE_API_KEY` and `PINECONE_INDEX_NAME` (unused since pgvector).
 
@@ -27,6 +27,7 @@ For each: switch it on, reload the page it touches, check it, watch `pm2 logs ra
 - [ ] `ai_feeds`, `more_sources`, `board_import`, `jsearch` → /admin/sources shows rows per provider after a run.
 - [ ] `byo_keys` → Settings > AI keys (`/settings#ai-keys`) saves a key, shows its last 4 only, and keeps the order you
       give the keys. An OVERCLOCK then moves "Last used" on the first one.
+      From then on an account without a key has no AI (docs/batch-16-plan.md).
 - [ ] `answer_memory` → Settings > My answers lists your kit's answers once.
 - [ ] `scout` → Recon (internal name: scout): the dashboard shows ◎ RECON, /recon saves a search (old /scout links
       redirect there), with every filter once 045 is applied;

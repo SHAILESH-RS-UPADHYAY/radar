@@ -100,7 +100,7 @@ describe('computeMatchScore', () => {
   it('does not rank a job that lists no skills above an equally similar job you partly match', () => {
     const copywriter = computeMatchScore({ ...base, jobSkills: [] });
     const engineer = computeMatchScore({ ...base, jobSkills: ['react', 'python', 'go', 'rust'] });
-    expect(copywriter.score).toBe(Math.round(vectorToScore(base.vectorSimilarity)));
+    expect(copywriter.score).toBe(Math.round(vectorToScore(base.vectorSimilarity!)));
     expect(copywriter.reasoning).not.toContain('listed skills');
     expect(engineer.matchingSkills).toEqual(['react']);
     // Without skills on the profile, only similarity counts.

@@ -2,6 +2,7 @@
 
 import { useAuth } from '@clerk/nextjs';
 import { useCallback } from 'react';
+import { KEY_EVENT, KEY_HEADER } from '@/lib/ai/providers';
 
 const TOKEN_MS = 6_000;
 // The retry after a 401 waits longer: a busy tab (several forms filling) can take a while to refresh the session.
@@ -45,6 +46,16 @@ export function useApi() {
           await new Promise((r) => setTimeout(r, wait));
           res = await send(false);
         }
+        // The AI did not run because of this account's keys: AddKeyDialog says so, whichever page asked.
+        const code = res.headers.get(KEY_HEADER);
+        if (code)
+          void res
+            .clone()
+            .json()
+            .catch(() => ({}))
+            .then((d) =>
+              window.dispatchEvent(new CustomEvent(KEY_EVENT, { detail: { code, text: d.error || d.aiError } })),
+            );
         return res;
       };
       if (!isGet) return once();

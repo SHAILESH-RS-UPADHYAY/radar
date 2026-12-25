@@ -3,7 +3,10 @@ import { auth } from '@clerk/nextjs/server';
 import { createServerClient } from '@/lib/supabase/client';
 import { matchUser, MatchError } from '@/lib/pipeline/match';
 import { retireClosedMatches, reviveReopenedMatches } from '@/lib/pipeline/verify';
-import { explainVectorError } from '@/lib/ai/embeddings';
+import { NO_KEY } from '@/lib/ai/providers';
+import { canAskAi } from '@/lib/ai/route';
+import { TailorError } from '@/lib/ai/tailor';
+import { keyStatus } from '@/lib/api';
 import type { ScanEvent } from '@/lib/autopilot/scan-events';
 import { readAlertsIfStale, runScrape } from '@/lib/pipeline/scrape';
 import { ensureCompaniesSeeded } from '@/lib/scraper/seed';
@@ -16,12 +19,13 @@ export const dynamic = 'force-dynamic';
 // A scan scores hundreds of jobs; a double click or a stuck button should not run it twice.
 const COOLDOWN_MS = 15_000;
 
+/** What the console shows of a failed scan: our own sentences only. Anything else (a provider's or a database's words)
+ * goes to the log. The key's code is in the body and not in a header: SCAN://LIVE shows the panel itself. */
 const failure = (err: unknown) => {
-  const config = explainVectorError(err);
-  const status = config ? 503 : err instanceof MatchError ? err.status : 500;
-  const error = config || (err instanceof Error ? err.message : String(err));
-  console.error('[MATCH]', error);
-  return { error, status };
+  console.error('[MATCH]', err instanceof Error ? err.message : err);
+  if (err instanceof TailorError) return { error: err.message, code: err.code, status: keyStatus(err) };
+  if (err instanceof MatchError) return { error: err.message, status: err.status };
+  return { error: 'The scan did not finish. Try again in a minute.', status: 500 };
 };
 
 // POST /api/match — rescore every open job for you. With ?stream=1 the answer is one JSON event per line, sent as each
@@ -31,6 +35,9 @@ export async function POST(req: NextRequest) {
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   const supabase = createServerClient();
+  // No key, no scan (the owner's rule, batch 16), also when a vector made earlier would do. The pipeline still scores new
+  // jobs for the account every 3 hours, without any AI, so Discovery has something to look at.
+  if (!(await canAskAi(supabase, userId))) return NextResponse.json({ error: NO_KEY, code: 'no_key' }, { status: 409 });
   const { data: last } = await supabase.from('user_profiles').select('last_matched_at').eq('id', userId).maybeSingle();
   const since = last?.last_matched_at ? Date.now() - Date.parse(last.last_matched_at) : Infinity;
   if (since < COOLDOWN_MS) {
@@ -138,7 +145,7 @@ export async function POST(req: NextRequest) {
       retired,
     });
   } catch (err) {
-    const { error, status } = failure(err);
-    return NextResponse.json({ error }, { status });
+    const { status, ...body } = failure(err);
+    return NextResponse.json(body, { status });
   }
 }

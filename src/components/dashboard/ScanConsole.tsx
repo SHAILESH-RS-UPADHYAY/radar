@@ -1,9 +1,11 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Modal } from '@/components/hud/Modal';
 import { Decrypt } from '@/components/hud/Decrypt';
+import { AddKeyPanel } from '@/components/settings/AddKey';
 import { useApi } from '@/lib/hooks/use-api';
 import { drawWords } from '@/lib/ui/status-words';
 import { SCAN_STAGES, type ScanEvent, type ScanStage } from '@/lib/autopilot/scan-events';
@@ -36,9 +38,11 @@ function metric(got: Got, stage: ScanStage): string {
       return `${p.skills} skills · ${p.roles} roles · ${p.cities} places`;
     }
     case 'vector':
+      if (got.vector!.keywords) return 'no Gemini key: matching by keywords';
       return `${got.vector!.cached ? 'cached' : 'embedded'} · ${got.vector!.dims}-d`;
     case 'search': {
       const s = got.search!;
+      if (got.vector?.keywords) return 'not needed for keywords';
       return `${s.candidates} closest jobs · cos ${pct(s.min)}–${pct(s.max)}`;
     }
     case 'load':
@@ -78,7 +82,8 @@ export function ScanConsole({
   const [got, setGot] = useState<Got>({});
   const [log, setLog] = useState<{ id: number; text: string; value: string }[]>([]);
   const [done, setDone] = useState<ScanDone | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState<Extract<ScanEvent, { stage: 'error' }> | null>(null);
+  const error = failed?.error;
   const [elapsed, setElapsed] = useState(0);
   const [tick, setTick] = useState(0);
   const [words] = useState(() => drawWords(24));
@@ -112,7 +117,7 @@ export function ScanConsole({
         handlers.current.onFinished(e);
       } else if (e.stage === 'error') {
         over = true;
-        setError(e.error);
+        setFailed(e);
         handlers.current.onFailed(e.error);
       } else {
         setGot((g) => {
@@ -133,6 +138,7 @@ export function ScanConsole({
             stage: 'error',
             error: d.error || 'Scan failed (HTTP ' + res.status + ').',
             status: res.status,
+            code: d.code,
           });
           return;
         }
@@ -166,7 +172,7 @@ export function ScanConsole({
         if (!alive) return;
         if (res.ok) {
           queue.push({ stage: 'done', total: d.total, vaulted: d.vaulted, retired: d.retired, message: d.message });
-        } else if (res.status === 429) {
+        } else if (res.status === 429 && !d.code) {
           queue.push({
             stage: 'done',
             total: 0,
@@ -179,6 +185,7 @@ export function ScanConsole({
             stage: 'error',
             error: d.error || 'Scan failed (HTTP ' + res.status + ').',
             status: res.status,
+            code: d.code,
           });
         }
       } catch {
@@ -227,7 +234,13 @@ export function ScanConsole({
       label="SCAN://LIVE"
       status={
         <span className={error ? 'text-hud-red' : done ? 'text-phosphor' : 'text-hud-amber'}>
-          {error ? 'FAILED' : done ? 'COMPLETE · T+' + seconds + 's' : SPIN[tick % 4] + ' T+' + seconds + 's'}
+          {failed?.code === 'no_key'
+            ? 'NO AI KEY'
+            : error
+              ? 'FAILED'
+              : done
+                ? 'COMPLETE · T+' + seconds + 's'
+                : SPIN[tick % 4] + ' T+' + seconds + 's'}
         </span>
       }
     >
@@ -456,6 +469,21 @@ export function ScanConsole({
         </div>
       </div>
 
+      {failed?.code && (
+        <div className="mt-6">
+          <AddKeyPanel code={failed.code} text={failed.error} />
+        </div>
+      )}
+      {done && got.vector?.keywords && (
+        <p className="mt-6 text-sm leading-relaxed text-dim">
+          These scores compare your target roles and skills with each job.{' '}
+          <Link href="/settings#ai-keys" className="text-phosphor underline underline-offset-4 hover:text-white">
+            Add a Google Gemini key
+          </Link>{' '}
+          and RADAR also compares what your resume and the job mean. The key is free.
+        </p>
+      )}
+
       {/* Log */}
       <div className="mt-6 border border-phosphor/15 bg-black/70 px-4 py-3 font-mono text-label leading-6">
         {log.length === 0 && running && <p className="text-dim">λ connecting to the pipeline…</p>}
@@ -491,7 +519,7 @@ export function ScanConsole({
                 <span className="text-hud-amber">{done.message || 'No jobs to score yet.'}</span>
               )
             ) : (
-              <span className="text-hud-red">SCAN FAILED</span>
+              <span className="text-hud-red">{failed?.code === 'no_key' ? 'NOT STARTED' : 'SCAN FAILED'}</span>
             )}
           </p>
           <button

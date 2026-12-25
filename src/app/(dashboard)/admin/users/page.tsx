@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { HudPanel } from '@/components/hud/Hud';
+import { PROVIDERS, type ProviderId } from '@/lib/ai/providers';
 import { FLAG_LABEL, type Flag } from '@/lib/flags';
 import { useApi } from '@/lib/hooks/use-api';
 
@@ -14,6 +15,8 @@ interface User {
   plan_requested_at: string | null;
   flags: string[];
   today: Record<string, number>;
+  /** The providers it has a key for. null: could not be read. */
+  keys: string[] | null;
 }
 const PLANS = ['free', 'overclock', 'admin'];
 // Product name where it differs from the key: the scout flag and usage show as Recon, the key stays beside it.
@@ -55,7 +58,7 @@ export default function AdminUsers() {
       </Link>
       <h1 className="mt-4 text-2xl font-bold text-white">Accounts</h1>
       <p className="mt-1 text-sm text-dim">
-        Plans, Overclock requests, features switched on per account, and today&apos;s use.
+        Plans, Overclock requests, features switched on per account, saved AI keys, and today&apos;s use.
       </p>
       <HudPanel label="ADMIN://USERS" className="mt-6" bodyClassName="p-0">
         {!state && <p className="p-5 text-sm text-phosphor-mid">Loading…</p>}
@@ -111,6 +114,18 @@ export default function AdminUsers() {
                   );
                 })}
               </div>
+              <p className="mt-2 text-label text-dim">
+                AI key:{' '}
+                {!u.keys ? (
+                  'could not be read'
+                ) : u.keys.length ? (
+                  <span className="text-phosphor">
+                    yes · {u.keys.map((k) => PROVIDERS[k as ProviderId]?.name ?? 'own server').join(', ')}
+                  </span>
+                ) : (
+                  <span className="text-hud-amber">none saved</span>
+                )}
+              </p>
               <p className="mt-2 text-label text-dim">
                 Today:{' '}
                 {Object.entries(u.today)

@@ -12,6 +12,8 @@ import { alertOwnership } from '@/lib/integrations/alert-owner';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { calibrate, embedText, parseEmbedding, resumeShift, similarityAll, toVectorLiteral } from '@/lib/ai/embeddings';
 import { computeMatchScore, tooSeniorFor, type MatchInput } from '@/lib/ai/matcher';
+import { withAccount } from '@/lib/ai/route';
+import { TailorError } from '@/lib/ai/tailor';
 import { overMaxStored } from '@/lib/experience';
 import { maxYears } from '@/lib/discovery/max-years';
 import { extractSkills, mapLimit } from '@/lib/scraper/utils';
@@ -299,13 +301,13 @@ export const profileSkills = (p: ScoringProfile): string[] =>
   p.skills?.length ? p.skills : extractSkills(p.resume_text || '');
 
 /**
- * Everything computeMatchScore needs for one user and job at a given similarity.
+ * Everything computeMatchScore needs for one user and job at a given similarity (null: keyword matching).
  * Shared by scans and OVERCLOCK projections, so a projection is scored exactly like a scan.
  */
 export function matchInput(
   profile: ScoringProfile,
   job: ScoringJob,
-  similarity: number,
+  similarity: number | null,
   opts: { isDreamCompany: boolean; companyCategory: string; userSkills?: string[] },
 ): MatchInput {
   return {
@@ -368,25 +370,32 @@ export async function matchUser(
     const source =
       (profile.resume_text as string) || [profile.skills, profile.location].flat().filter(Boolean).join(' ');
     if (!source.trim()) throw new MatchError('No resume uploaded. Upload your resume first.', 400);
-    embedding = await embedText(source);
-    await supabase
-      .from('user_profiles')
-      .update({ resume_embedding_v2: toVectorLiteral(embedding) })
-      .eq('id', userId);
+    // On your own Gemini key. Without one the jobs are matched by keywords; a key that cannot answer now fails the scan
+    // with its reason, because scoring every job another way for a while would move them all in and out of the Vault.
+    embedding = await withAccount(supabase, userId, () => embedText(source)).catch((err) => {
+      if (err instanceof TailorError && err.code === 'no_key') return null;
+      throw err;
+    });
+    if (embedding)
+      await supabase
+        .from('user_profiles')
+        .update({ resume_embedding_v2: toVectorLiteral(embedding) })
+        .eq('id', userId);
   }
-  report({ stage: 'vector', cached, dims: embedding.length });
+  const keywords = !embedding;
+  report({ stage: 'vector', cached, dims: embedding?.length ?? 0, keywords });
 
   const empty = { userId, total: 0, vaulted: 0, sections: { dream: 0, recommended: 0, startup: 0 } };
   // Every open job is scored, in memory: its similarity to the resume (one call), then the full formula. Before
   // 2026-12-02 only the 400 closest by vector were, plus "your cities" and "your alerts" queries that PostgREST cut
   // at 1,000 rows of 4,711 and 4,275, so which local jobs got a score was down to chance.
   const [sims, jobsOpen, { data: dreamRows }, owns] = await Promise.all([
-    similarityAll(embedding),
+    embedding ? similarityAll(embedding) : new Map<string, number>(),
     pool ?? loadOpenJobs(supabase),
     supabase.from('user_dream_companies').select('company_id').eq('user_id', userId),
     alertOwnership(supabase, userId),
   ]);
-  if (sims.size === 0) return { ...empty, message: 'No jobs indexed yet. Run a scrape first.' };
+  if (!keywords && sims.size === 0) return { ...empty, message: 'No jobs indexed yet. Run a scrape first.' };
   const dreamIds = new Set((dreamRows || []).map((d: { company_id: string }) => d.company_id));
   const shift = resumeShift(sims.values());
 
@@ -394,9 +403,9 @@ export async function matchUser(
   const sample = closest.slice(0, SCOPE_SAMPLE);
   report({
     stage: 'search',
-    candidates: sims.size,
-    min: closest[closest.length - 1],
-    max: closest[0],
+    candidates: keywords ? jobsOpen.length : sims.size,
+    min: closest[closest.length - 1] ?? 0,
+    max: closest[0] ?? 0,
     sims: sample.map((x) => Math.round(calibrate(x, shift) * 1000) / 1000),
   });
 
@@ -419,10 +428,12 @@ export async function matchUser(
     // gets its own vector when the embed cron reaches it (newest first). An estimate never reaches the Vault.
     const own = sims.get(job.id);
     const sim = own ?? twinSim(job.title) ?? (dream ? floorSim : undefined);
-    if (sim === undefined) return []; // no vector and no job with its title: nothing to compare it by
-    const estimated = own === undefined;
+    if (sim === undefined && !keywords) return []; // no vector and no job with its title: nothing to compare it by
+    const estimated = own === undefined && !keywords;
+    // By keywords alone, a job that lists no skills has too little to go by for the Vault.
+    const thin = keywords && !job.skills?.length;
     const result = computeMatchScore(
-      matchInput(profile, job, calibrate(sim, shift), {
+      matchInput(profile, job, sim === undefined ? null : calibrate(sim, shift), {
         isDreamCompany: dream,
         companyCategory: job.companies?.category || '',
         userSkills,
@@ -439,7 +450,7 @@ export async function matchUser(
           job_id: job.id,
           score: blocked
             ? Math.min(result.score, GATED_SCORE)
-            : estimated
+            : estimated || thin
               ? Math.min(result.score, bar - 1)
               : result.score,
           reasoning: [blocked, estimated && ESTIMATE, result.reasoning].filter(Boolean).join(' · '),
@@ -536,9 +547,9 @@ export async function matchUser(
     'scored;',
     vaulted,
     'new in vault; similarity',
-    closest[closest.length - 1].toFixed(3),
+    closest[closest.length - 1]?.toFixed(3),
     '-',
-    closest[0].toFixed(3),
+    closest[0]?.toFixed(3),
     'shift',
     shift.toFixed(3),
   );

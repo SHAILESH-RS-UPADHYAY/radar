@@ -23,11 +23,17 @@ beforeEach(() => {
   const f = fakeDb((q) =>
     q.table === 'user_profiles'
       ? {
-          data: q.calls.some((c) => c[0] === 'maybeSingle') ? { plan: s.plan, email: s.email, flags: ['jsearch'] } : [],
+          data: q.calls.some((c) => c[0] === 'maybeSingle')
+            ? { plan: s.plan, email: s.email, flags: ['jsearch'] }
+            : [{ id: 'ua' }, { id: 'ub' }],
         }
-      : q.rpc === 'take_usage'
-        ? { data: true }
-        : {},
+      : q.table === 'user_ai_keys'
+        ? {
+            data: ['groq', 'gemini', 'gemini'].map((provider) => ({ user_id: 'ub', provider, key_enc: 'v1:sealed' })),
+          }
+        : q.rpc === 'take_usage'
+          ? { data: true }
+          : {},
   );
   s.db = f.db;
   s.log = f.log;
@@ -48,6 +54,17 @@ describe('the Overclock tier', () => {
     const q = s.log.find((x) => x.calls[0][0] === 'update')!;
     expect(q.calls).toContainEqual(['update', { plan: 'overclock', plan_requested_at: null }]);
     expect(q.calls).toContainEqual(['eq', 'id', 'ub']);
+  });
+
+  it('shows whose account has an AI key and for which provider, and nothing of the key', async () => {
+    s.email = 'owner@example.com';
+    const text = await (await users()).text();
+    expect(JSON.parse(text).users).toMatchObject([
+      { id: 'ua', keys: [] },
+      { id: 'ub', keys: ['groq', 'gemini'] },
+    ]);
+    expect(text).not.toContain('sealed');
+    expect(s.log.find((q) => q.table === 'user_ai_keys')!.calls[0]).toEqual(['select', 'user_id, provider']);
   });
 
   it('records a request for your own account only', async () => {

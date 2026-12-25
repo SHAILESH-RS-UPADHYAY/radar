@@ -18,8 +18,6 @@ interface State {
   available: boolean;
   /** false until migration 048: Gemini and Anthropic only, one key each, no order. */
   full?: boolean;
-  /** RADAR has a free AI of its own to fall back on. */
-  shared?: boolean;
   keys?: SavedKey[];
 }
 
@@ -73,13 +71,14 @@ export function AiKeys({ desk, onNotice }: { desk: Desk; onNotice: (n: Notice) =
     <HudPanel
       id="ai-keys"
       label="CONFIG://14 · AI KEYS"
-      status={on ? on + (on > 1 ? ' KEYS ON' : ' KEY ON') : 'FREE AI'}
-      tone={on ? 'ok' : 'info'}
+      status={on ? on + (on > 1 ? ' KEYS ON' : ' KEY ON') : 'NO KEY'}
+      tone={on ? 'ok' : 'warn'}
       className="min-w-0 scroll-mt-24 xl:col-span-2"
     >
       <p className="-mt-1 mb-6 max-w-3xl text-sm leading-relaxed text-dim">
-        RADAR asks your keys from the top down. When one is out of quota, busy or too slow, the next one answers. Keys
-        are stored encrypted, and after saving only their last 4 characters are shown.
+        RADAR&apos;s AI runs only on your own keys and asks them from the top down. When one is out of quota, busy or
+        too slow, the next one answers. Keys are stored encrypted, and after saving only their last 4 characters are
+        shown.
       </p>
       <AiKeyDesk desk={desk} onNotice={onNotice} />
     </HudPanel>
@@ -165,7 +164,7 @@ export function AiKeyDesk({ desk, onNotice }: { desk: Desk; onNotice: (n: Notice
                     key={k.id}
                     k={k}
                     rank={rank.get(k.id)}
-                    linked={i < shown.length - 1 || !!state?.shared}
+                    linked={i < shown.length - 1}
                     full={full}
                     fresh={k.id === fresh}
                     onUp={i > 0 ? () => move(k.id, -1) : undefined}
@@ -193,21 +192,15 @@ export function AiKeyDesk({ desk, onNotice }: { desk: Desk; onNotice: (n: Notice
                 <Node>+</Node>
                 <p className="border border-dashed border-phosphor/25 p-3 pl-9 text-sm leading-relaxed text-dim @md:p-3.5">
                   <span className="block text-sm font-semibold text-ink">Your first key goes here</span>
-                  It answers before RADAR&apos;s free AI does.
+                  Scans, resume tailoring and written form answers start working once it is saved.
                 </p>
               </div>
             )}
-            {state?.shared && (
-              <motion.div layout="position" className={PLACE + ' mt-4 @md:mt-3'}>
-                <Node>{rank.size + 1}</Node>
-                <div className="flex min-w-0 items-center gap-3 border border-dashed border-phosphor/35 p-3 @md:p-3.5">
-                  <RadarDial className="h-10 w-10" />
-                  <p className="min-w-0 text-sm leading-relaxed text-dim">
-                    <span className="block text-sm font-semibold text-white">RADAR&apos;s free AI</span>
-                    {rank.size ? 'Answers when none of your keys can.' : 'Answers everything until you add a key.'}
-                  </p>
-                </div>
-              </motion.div>
+            {rank.size > 0 && !keys.some((k) => k.enabled && k.provider === 'gemini') && (
+              <p className="mt-4 text-sm leading-relaxed text-dim">
+                Without a Google Gemini key, RADAR matches jobs to a new resume by keywords: your target roles and your
+                skills. With one it compares what the texts mean.
+              </p>
             )}
             {full && keys.length > 1 && (
               <div className="mt-7 grid gap-4 @md:grid-cols-2">
@@ -280,7 +273,7 @@ function KeyCard({
 }: {
   k: SavedKey;
   rank?: number;
-  /** Another key or RADAR's own AI comes after it. */
+  /** Another key comes after it. */
   linked: boolean;
   full: boolean;
   /** Saved a moment ago: it lights up and comes into view. */

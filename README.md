@@ -159,7 +159,9 @@ XAI_API_KEY=…                 # optional XAI_MODEL       (default grok-4.7)
 With `byo_keys` in `RADAR_FLAGS`, every account can add its own keys under Settings › AI keys: Groq, Google Gemini,
 OpenRouter, Anthropic, OpenAI, Mistral, DeepSeek, Together AI, Cerebras, xAI, or any server with an OpenAI-style API
 behind a public https address. RADAR asks them in the account's own order and moves on when one is out of quota, busy or
-too slow; the server's free Gemini key comes last. Keys are sealed with AES-256-GCM (`RADAR_KEY_ENC_KEY`).
+too slow. With the flag on, nothing done for one account runs on the server's keys: `GEMINI_API_KEY` makes the vectors
+of the shared job pool and nothing else, and an account without a key is asked to add one. Keys are sealed with
+AES-256-GCM (`RADAR_KEY_ENC_KEY`).
 
 → `src/lib/ai/route.ts` · `src/lib/ai/tailor.ts` · `src/lib/autopilot/overclock.ts`. Auto-OVERCLOCK runs daily under the
 cap you set in Preferences.
@@ -278,7 +280,7 @@ values live in `.env.production` on the server, **without quotes**.
 | ------------------------------------------------------------------------------------------ | ----------- | -------------------------------------------------------------------------------- |
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` · `CLERK_SECRET_KEY` · `CLERK_WEBHOOK_SIGNING_SECRET`  | ✅          | Clerk dashboard (webhook: `https://<domain>/api/webhook/clerk`)                  |
 | `NEXT_PUBLIC_SUPABASE_URL` · `NEXT_PUBLIC_SUPABASE_ANON_KEY` · `SUPABASE_SERVICE_ROLE_KEY` | ✅          | Supabase → Project Settings → API                                                |
-| `GEMINI_API_KEY`                                                                           | ✅          | aistudio.google.com: vectors for every job and resume, and OVERCLOCK by default  |
+| `GEMINI_API_KEY`                                                                           | ✅          | aistudio.google.com: job vectors, and all AI with `byo_keys` off                 |
 | `CRON_SECRET`                                                                              | ✅          | any long random string (`openssl rand -hex 32`); without it every run is refused |
 | `AI_PROVIDER` + `GROQ_API_KEY` / `ANTHROPIC_API_KEY` / `XAI_API_KEY`                       | AI          | optional: who writes OVERCLOCK first (Groq is free); the others become fallbacks |
 | `GOOGLE_CLIENT_ID` · `GOOGLE_CLIENT_SECRET` · `GMAIL_TOKEN_KEY`                            | Gmail link  | Google Cloud OAuth (redirect `https://<domain>/api/gmail/callback`)              |

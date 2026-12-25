@@ -98,6 +98,13 @@ export const PROVIDER_IDS = Object.keys(PROVIDERS) as ProviderId[];
 /** What an AI call is for. A key can be pinned to either: resume tailoring with cover letters, or everything else. */
 export type Task = 'tailor' | 'quick';
 
+/** Why an account's AI could not run: it has no key, or none of its keys could answer (limit, credit, refused). */
+export type KeyCode = 'no_key' | 'key_failed';
+/** The response header that carries it, and the event useApi makes of it: AddKeyDialog answers that one. */
+export const KEY_HEADER = 'x-radar-key';
+export const KEY_EVENT = 'radar:add-key';
+export const NO_KEY = 'Add your free AI key in Settings to use this.';
+
 /** One saved key as Settings sees it: never the key, only its last 4 characters. */
 export interface SavedKey {
   id: string;

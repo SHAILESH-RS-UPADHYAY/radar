@@ -1,6 +1,8 @@
 // What a scan reports while it runs (POST /api/match?stream=1 sends one JSON event per line).
 // Shared by the match pipeline and the SCAN://LIVE console, so no server-only imports here.
 
+import type { KeyCode } from '@/lib/ai/providers';
+
 export interface ScanTop {
   company: string;
   title: string;
@@ -20,7 +22,8 @@ export type ScanEvent =
   | { stage: 'inbox'; linked: boolean; minutes: number | null; mails: number; found: number; error?: string }
   | { stage: 'retire'; closed: number }
   | { stage: 'profile'; skills: number; roles: number; cities: number }
-  | { stage: 'vector'; cached: boolean; dims: number }
+  /** `keywords`: no Gemini key for a resume vector, so jobs are matched by title and skills. */
+  | { stage: 'vector'; cached: boolean; dims: number; keywords?: boolean }
   /** The closest jobs by meaning; `sims` is a sample (best first) the console plots as blips. */
   | { stage: 'search'; candidates: number; min: number; max: number; sims: number[] }
   | { stage: 'load'; jobs: number; dream: number }
@@ -31,7 +34,8 @@ export type ScanEvent =
   | { stage: 'gate'; strong: number; waiting: number; closed: number }
   | { stage: 'vault'; vaulted: number }
   | { stage: 'done'; total: number; vaulted: number; retired: number; message?: string }
-  | { stage: 'error'; error: string; status: number };
+  /** `code`: the account's AI keys are the reason. */
+  | { stage: 'error'; error: string; status: number; code?: KeyCode };
 
 export type ScanStage = Exclude<ScanEvent['stage'], 'done' | 'error'>;
 

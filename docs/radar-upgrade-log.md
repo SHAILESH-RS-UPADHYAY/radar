@@ -3712,3 +3712,20 @@ slowest case sat at the test's limit of one second. The limit is ten seconds now
 takes 58.
 
 Checks: `npm run check` 1375 of 1375; `npm run test:site` 143 of 143; the migration tests pass.
+
+Commit: `69b5674`.
+
+## 2026-12-25: each account's AI runs on its own keys (batch 16)
+
+- Thirteen kinds of AI call made for one account could fall back on the server's key. None can now. The list is in
+  `docs/batch-16-plan.md`.
+- The server's `GEMINI_API_KEY` stays for the shared pool: the vectors of jobs that every account reads.
+- An account without a key, an admin's included, cannot scan, tailor, use the coach, get written answers or tailor from
+  Recon until it adds one in Settings. The page says so and links to the free Gemini and Groq keys.
+- The scoring every three hours goes on for everyone. Without a Gemini key it goes by keywords.
+- When a key reaches its limit, the message names the provider. What the provider itself said is not shown.
+
+There is no migration. `RADAR_KEY_ENC_KEY` has to be set on the server, as before, for a key to be saved.
+`GEMINI_PAID_API_KEY` is not read any more.
+
+Checks: `npm run check` 1385 of 1385; `npm run test:site` 147 of 147.

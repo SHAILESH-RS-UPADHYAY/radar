@@ -11,9 +11,10 @@ import { z } from 'zod';
 import { createServerClient } from '@/lib/supabase/client';
 import { isSchemaMissing } from '@/lib/supabase/errors';
 import { flagFor } from '@/lib/user-flags';
-import { serverError, bodyOf } from '@/lib/api';
+import { keyHeader, serverError, bodyOf } from '@/lib/api';
 import { isUuid } from '@/lib/validate';
-import { withAccount } from '@/lib/ai/route';
+import { NO_KEY } from '@/lib/ai/providers';
+import { canAskAi, withAccount } from '@/lib/ai/route';
 import { overclockMatch } from '@/lib/autopilot/overclock';
 import { guard } from '@/lib/guard';
 import { flagOn } from '@/lib/flags';
@@ -55,6 +56,7 @@ async function noTailoring(supabase: ReturnType<typeof createServerClient>, user
   // Same rule as OVERCLOCK: tailoring is on the Overclock plan.
   if (flagOn('plans') && (await planOf(supabase, userId)) === 'free')
     return 'tailoring is on the Overclock plan, ask for it in Settings';
+  if (!(await canAskAi(supabase, userId))) return NO_KEY;
   const limited = await guard(userId, 'ai', 30);
   return limited ? ((await limited.json()).error as string) : null;
 }
@@ -113,14 +115,19 @@ export async function PATCH(req: NextRequest) {
     tailor_tries: 0,
     tailor_error: stopped,
   }).or('tailor_state.is.null,tailor_state.eq.failed'); // no select: PostgREST 12 cannot answer one after an `or`
-  if (!error) return NextResponse.json({ ok: true, state: stopped ? 'failed' : 'queued', error: stopped ?? undefined });
+  const headers = keyHeader(stopped === NO_KEY ? 'no_key' : undefined);
+  if (!error)
+    return NextResponse.json(
+      { ok: true, state: stopped ? 'failed' : 'queued', error: stopped ?? undefined },
+      { headers },
+    );
   if (!isSchemaMissing(error)) return serverError('API /scout/inbox', error);
 
   // Before migration 049.
   const { error: yesError } = await mine({ status: 'yes', decided_at: now });
   if (yesError) return serverError('API /scout/inbox', yesError);
   const done = (ready: boolean, why?: string) =>
-    NextResponse.json({ ok: true, ready, matchId: item.match_id, error: why });
+    NextResponse.json({ ok: true, ready, matchId: item.match_id, error: why }, { headers });
   if (stopped) return done(false, stopped);
   try {
     await withAccount(
