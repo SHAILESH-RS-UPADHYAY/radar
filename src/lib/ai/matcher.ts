@@ -207,6 +207,17 @@ export function computeMatchScore(input: MatchInput): MatchResult {
   } else if (titlePenalty) {
     penalty = titlePenalty;
     seniorityNote = titlePenalty >= 40 ? 'Staff-level title' : 'Senior title';
+  } else if (years >= 6 && input.jobExperience === '1-3') {
+    // Six years in and more, a role written for someone two years in is a step back: it lists under your level.
+    penalty = 15;
+    seniorityNote = 'Asks for 1–3 yrs';
+  } else if (
+    years >= 5 &&
+    (input.jobExperience === '5+' || SENIOR_TITLE.test(input.jobTitle || '') || STAFF_TITLE.test(input.jobTitle || ''))
+  ) {
+    // The other half: with five years and more, senior roles are the ones written for you, so they list first.
+    score += 6;
+    seniorityNote = 'At your level';
   }
 
   // You asked for startups first: a small lift for startups and growth companies over large corporations.

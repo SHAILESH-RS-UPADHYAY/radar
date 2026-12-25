@@ -32,6 +32,29 @@ describe('vectorToScore', () => {
 });
 
 describe('computeMatchScore', () => {
+  it('lists senior roles above mid-level ones for someone eight years in, and changes nothing for a year in', () => {
+    const at = (years: number, title: string, jobExperience: MatchInput['jobExperience']) =>
+      computeMatchScore({
+        ...base,
+        vectorSimilarity: SIM_FLOOR + 0.5 * (SIM_CEIL - SIM_FLOOR),
+        userIsFresher: false,
+        userExperienceYears: years,
+        jobTitle: title,
+        jobExperience,
+      });
+    const plain = at(8, 'Backend Engineer', '3-5');
+    const senior = at(8, 'Senior Backend Engineer', '5+');
+    const staff = at(8, 'Staff Engineer', null);
+    const mid = at(8, 'Backend Engineer', '1-3');
+    expect(senior.score).toBe(plain.score + 6);
+    expect(senior.reasoning).toContain('At your level');
+    expect(staff.score).toBe(plain.score + 6);
+    expect(mid.score).toBe(plain.score - 15);
+    expect(mid.reasoning).toContain('Asks for 1–3 yrs');
+    // Four years in: neither.
+    expect(at(4, 'Backend Engineer', '1-3').score).toBe(at(4, 'Backend Engineer', '3-5').score);
+    expect(at(4, 'Senior Backend Engineer', '3-5').reasoning).not.toContain('At your level');
+  });
   it('normalizes skill spellings before comparing', () => {
     const r = computeMatchScore(base);
     expect(r.matchingSkills).toEqual(['react', 'typescript', 'node.js']);
@@ -257,12 +280,12 @@ describe('seniority works both ways', () => {
     }
   });
 
-  it('leaves senior and unstated roles alone for a senior, and entry roles alone for a fresher', () => {
+  it('lifts senior roles a little for a senior, and leaves entry roles alone for a fresher', () => {
     const plain = computeMatchScore({ ...senior, jobTitle: 'Software Engineer' });
     expect(computeMatchScore({ ...senior, jobTitle: 'Senior Software Engineer', jobExperience: '5+' }).score).toBe(
-      plain.score,
+      plain.score + 6,
     );
-    expect(computeMatchScore({ ...senior, jobTitle: 'Staff Engineer' }).score).toBe(plain.score);
+    expect(computeMatchScore({ ...senior, jobTitle: 'Staff Engineer' }).score).toBe(plain.score + 6);
     const fresher = computeMatchScore({ ...base, jobTitle: 'Software Engineering Intern', jobExperience: 'fresher' });
     expect(fresher.reasoning).toContain('Entry-level friendly');
     expect(fresher.reasoning).not.toContain('Entry-level role');

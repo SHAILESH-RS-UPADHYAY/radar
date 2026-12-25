@@ -3281,3 +3281,46 @@ host, where no such profile is. What follows comes from the code alone.
 - How many more jobs the new titles add to the database was not measured. The first runs after the deploy will
   show it on the admin sources page.
 - Jobs already dropped are not brought back: a board gives them again at its next read.
+
+Commit: `b374455`. CI and deploy: success; `/api/health` answered version `b374455`.
+
+## Batch 17 · A senior person's feed follows their level
+
+25 December 2026. The owner ran the read-only query on the second profile: 8 years, software, AI and product
+roles, places in India and abroad, 46,430 scored jobs and 599 of them at 70% or more. So the jobs are scored. What
+was missing is the order: nothing in the score told a role written for eight years from one written for two.
+
+### What the score did
+
+- For someone a year in, a senior role lost 25 to 40 points. For someone eight years in, a senior role and a
+  mid-level one with the same text scored the same.
+- A role asking for 1 to 3 years lost nothing, however many years the person had. Only internships and entry roles
+  did.
+
+### What changed
+
+- With five years or more, a role that asks for 6 years and up, or whose title is a senior or staff one, gains 6
+  points and says "At your level".
+- With six years or more, a role that asks for 1 to 3 years loses 15 points and says "Asks for 1–3 yrs". It still
+  lists, lower down.
+- Nothing changes under five years. An older test said a senior role scores the same as a plain one for a senior;
+  it now expects the 6 points.
+
+### Seen to fail
+
+| Planted fault                          | Tests that failed |
+| -------------------------------------- | ----------------- |
+| the 1 to 3 years rule switched off     | 2                 |
+| the lift for senior roles switched off | 1                 |
+
+### Checks
+
+- `npm run check`: 105 files, 1252 tests. `npm run test:site`: 116 of 116.
+
+### Not done here
+
+- Scores change at the account's next scan, not before.
+- Discovery's lanes are as they were: a job abroad with no visa offer goes to MAYBE, and a remote job open to one
+  other country is hidden. That rule was written for one account. This profile lists the USA, Europe, the UAE and
+  Singapore among its places, so many of its 599 may sit in MAYBE. A second read-only query counts them; the rule
+  is changed only when the owner says so.
