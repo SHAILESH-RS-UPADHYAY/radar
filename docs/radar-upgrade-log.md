@@ -3729,3 +3729,5 @@ There is no migration. `RADAR_KEY_ENC_KEY` has to be set on the server, as befor
 `GEMINI_PAID_API_KEY` is not read any more.
 
 Checks: `npm run check` 1385 of 1385; `npm run test:site` 147 of 147.
+
+Commit: `06ce26c`. After it, the open UPLINK panel got the two pixels its last line was missing.

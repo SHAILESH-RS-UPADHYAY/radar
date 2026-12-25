@@ -307,6 +307,13 @@ test('at the edge three looks take turns, one for each visit, clear of the page'
       // The keyboard opens it, with the numbers.
       await tab.focus();
       await expect(tab.getByText('Follow-ups due', { exact: true })).toBeInViewport();
+      // All of it: nothing of the open panel is cut off by the box it opens in.
+      const [end, panel] = await tab.evaluate((el) =>
+        [el.closest('.up-edge')!, el.querySelector('.up-panel, .up-letter')!].map(
+          (x) => x.getBoundingClientRect().bottom,
+        ),
+      );
+      expect(panel, `${look} at ${width}`).toBeLessThanOrEqual(end);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     }
   }

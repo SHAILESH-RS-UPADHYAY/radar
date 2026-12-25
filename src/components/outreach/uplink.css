@@ -13,8 +13,8 @@
     z-index: 30;
     display: block;
     width: 300px;
-    height: 330px;
-    margin-top: -165px;
+    height: 350px;
+    margin-top: -175px;
     overflow: hidden;
     pointer-events: none;
     font-family: var(--font-mono);
