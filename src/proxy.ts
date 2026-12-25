@@ -13,6 +13,8 @@ const isProtectedRoute = createRouteMatcher([
   '/recon(.*)',
   '/share(.*)',
   '/assist(.*)',
+  // The page alone: /outreach/agent-guide is public.
+  '/outreach',
 ]);
 
 /**

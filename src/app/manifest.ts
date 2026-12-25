@@ -29,6 +29,7 @@ export default function manifest(): MetadataRoute.Manifest {
     shortcuts: [
       { name: 'Dashboard', url: '/dashboard' },
       { name: 'Zero-Day', url: '/zero-day' },
+      { name: 'Outreach', url: '/outreach' },
       { name: 'Recon', url: '/recon' },
       { name: 'Preferences', url: '/settings' },
     ],

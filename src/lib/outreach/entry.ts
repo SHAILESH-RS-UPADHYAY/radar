@@ -30,6 +30,12 @@ export type Status = (typeof STATUSES)[number];
 /** Nothing went out yet: such a row is a plan, and the act may still be done. */
 export const NOT_DONE: readonly Status[] = ['planned', 'drafted'];
 export const APPLIES: readonly Kind[] = ['linkedin_apply', 'yc_apply', 'careers_apply'];
+/** What a row without a status is taken for. */
+export const defaultStatus = (kind: Kind): Status =>
+  APPLIES.includes(kind) ? 'applied' : kind === 'gmail_draft' ? 'drafted' : 'sent';
+/** The act happened. A row closed without a send date was dropped before anything went out. */
+export const wentOut = (e: { status: Status; sent_at: string | null }) =>
+  !NOT_DONE.includes(e.status) && (e.status !== 'closed' || !!e.sent_at);
 
 export const KIND_LABEL: Record<Kind, string> = {
   linkedin_dm: 'LinkedIn DM',

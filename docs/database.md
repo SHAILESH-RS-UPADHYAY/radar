@@ -1,6 +1,6 @@
 # Database
 
-Postgres on Supabase. Migrations live in `supabase/migrations/` and are applied **in order** (001 → 049) in the
+Postgres on Supabase. Migrations live in `supabase/migrations/` and are applied **in order** (001 → 052) in the
 Supabase SQL editor. Every migration is safe to re-run. Never edit an applied migration; add a new numbered file.
 
 | Migration  | Adds                                                                                                                                                                                  |
@@ -35,7 +35,7 @@ Supabase SQL editor. Every migration is safe to re-run. Never edit an applied mi
 | 033        | Backfill of `salary_period` for older rows (written, applied only on the owner's word)                                                                                                |
 | 034        | `legacy_clerk_users` and `claim_legacy_profile`: rows of an old Clerk id move to the new one                                                                                          |
 | 035        | Closed and reopened matches handled in one statement each (`retire_closed_matches`, `revive_reopened_matches`), the index the Vault read uses, and an index for jobs with an end date |
-| 036 to 049 | Batches 08 to 12: the first lines of each file say what it adds, and the server steps are in `docs/radar-upgrade-log.md`                                                              |
+| 036 to 052 | Batches 08 on: the first lines of each file say what it adds, and the server steps are in `docs/radar-upgrade-log.md`                                                                 |
 
 | Table                  | Key columns                                                                                                                                                                                                                                   | Notes                                                                                                                                                                                                                             |
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

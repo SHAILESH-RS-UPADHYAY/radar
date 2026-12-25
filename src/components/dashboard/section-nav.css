@@ -159,6 +159,9 @@
       transform: rotate(90deg);
       transition-duration: 0.4s;
     }
+    & .nv-ic-send .nv-mv {
+      transform: translate(2px, -2px);
+    }
     & .nv-ic-cog .nv-mv {
       transform: rotate(60deg);
       transition-duration: 0.35s;
@@ -240,7 +243,7 @@
   position: absolute;
   left: 0;
   width: 1px;
-  height: 291px;
+  height: 340px;
   margin-top: 2rem;
   visibility: hidden;
   pointer-events: none;
@@ -450,6 +453,9 @@
 [data-deck='patch'] .dk-in:has([data-i='6']:is(:hover, :focus-visible)) {
   --h: 6;
 }
+[data-deck='patch'] .dk-in:has([data-i='7']:is(:hover, :focus-visible)) {
+  --h: 7;
+}
 [data-deck='patch'] .dk-it:is(:hover, :focus-visible) .dk-face {
   color: var(--color-white);
 }
@@ -572,12 +578,13 @@
 }
 
 /* The honeycomb itself: from lg, on a section with a left column, while nothing is parked above the list. Each cell
-   is 108 by 93.5 px and 5 px from the next, which makes the seven of them 279 px wide: the column's width. */
+   is 108 by 93.5 px and 5 px from the next, which makes the ring of seven 279 px wide: the column's width. OUTREACH
+   hangs under the ring at the left, and a dim cell at the right keeps the two sides alike. */
 @media (min-width: 1024px) and (min-height: 600px) {
   .nav-root[data-deck='hive'][data-side]:not(:has(.nav-parked > *)) {
     /* The column starts under the honeycomb, and the loader keeps clear of it. */
     & .nav-side {
-      margin-top: 307px;
+      margin-top: 356px;
     }
     & .bt {
       margin-left: 296px;
@@ -593,7 +600,7 @@
       top: auto;
       left: max(var(--nv-pad), 50% - 720px + var(--nv-pad));
       width: 279px;
-      height: 291px;
+      height: 340px;
       margin-top: 2rem;
       padding: 0;
       border: 0;
@@ -605,21 +612,26 @@
         max-width: none;
       }
       /* The slot of a section this account does not have (RECON): a dim cell, so the ring stays whole. */
-      & .dk-in:not(:has([data-k='RECON']))::before {
+      & .dk-in:not(:has([data-k='RECON']))::before,
+      & .dk-in::after {
         content: '';
         position: absolute;
         left: calc(50% - 85.33px - 54px);
-        top: calc(50% + 49.25px - 46.75px);
+        top: 148px;
         width: 108px;
         height: 93.5px;
         clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
         background: rgb(var(--glow) / 0.14);
       }
-      /* A cell's box overlaps its neighbours' boxes, so only the cell itself takes the pointer. */
+      & .dk-in::after {
+        left: calc(50% + 85.33px - 54px);
+        top: 246.5px;
+      }
+      /* The ring's middle is 145.5 px down. A cell's box overlaps its neighbours' boxes, so only the cell itself takes the pointer. */
       & .dk-it {
         position: absolute;
         left: calc(50% + var(--cx, 0) * 85.33px - 54px);
-        top: calc(50% + var(--cy, 0) * 98.5px - 46.75px);
+        top: calc(145.5px + var(--cy, 0) * 98.5px - 46.75px);
         width: 108px;
         height: 93.5px;
         pointer-events: none;
@@ -638,6 +650,10 @@
       }
       & [data-k='UPSKILL'] {
         --cy: 1;
+      }
+      & [data-k='OUTREACH'] {
+        --cx: -1;
+        --cy: 1.5;
       }
       & [data-k='RECON'] {
         --cx: -1;
@@ -1311,6 +1327,13 @@
   }
   [data-deck='rail'] [aria-current='page'] .dk-lamp::before {
     animation: radar-spin 3.2s linear infinite;
+  }
+}
+
+/* Eight scopes on the shortest screen that has the deck. */
+@media (max-height: 639.98px) {
+  [data-deck='rail'] .dk-it {
+    height: 62px;
   }
 }
 

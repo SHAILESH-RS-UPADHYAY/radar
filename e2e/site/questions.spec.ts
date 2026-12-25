@@ -163,7 +163,7 @@ test.describe('NEEDS YOU on the dashboard', () => {
   test.use({
     api: {
       '/api/settings': { profile, dreamCompanies: [], recon: null },
-      '/api/dashboard': { hasProfile: true, matches: [], recon: { waiting: 0 } },
+      // The dashboard keeps its made-up jobs: with an empty feed RADAR starts a scan by itself, over whatever is open.
       '/api/autopilot': { parked: [parked] },
       '/api/settings/questions': { available: true, questions: three() },
     },

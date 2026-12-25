@@ -1092,15 +1092,30 @@ export default function DashboardPage() {
     hint: "Fills today's job forms one after another.",
     tour: 'zeroday',
   };
+  const outreachPage: NavItem = {
+    key: 'OUTREACH',
+    label: 'OUTREACH',
+    short: 'OUTREACH',
+    icon: 'send',
+    count: null,
+    word: 'LOG',
+    href: '/outreach',
+    hint: 'Every message, mail and application, logged once.',
+  };
   const { DISCOVERY, VAULT, OVERCLOCK, OPS, UPSKILL } = rooms;
   // Tablets and laptops show everything: the sections, then the pages.
-  const deckNav = [DISCOVERY, VAULT, OVERCLOCK, OPS, UPSKILL, ...(reconPage ? [reconPage] : []), zeroDayPage];
+  const deckNav = [
+    ...[DISCOVERY, VAULT, OVERCLOCK, OPS, UPSKILL, outreachPage],
+    ...(reconPage ? [reconPage] : []),
+    zeroDayPage,
+  ];
   // A phone's bar has five slots. With Recon on, Recon takes one and LEVEL UP moves behind MORE.
   const barNav = reconPage
     ? [DISCOVERY, reconPage, VAULT, OVERCLOCK, OPS]
     : [DISCOVERY, VAULT, OVERCLOCK, OPS, UPSKILL];
   const moreNav: NavItem[] = [
     ...(reconPage ? [UPSKILL] : []),
+    outreachPage,
     zeroDayPage,
     {
       key: 'PREFERENCES',

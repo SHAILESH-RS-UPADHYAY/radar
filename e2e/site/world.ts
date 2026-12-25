@@ -707,7 +707,64 @@ const coach = {
   call_script: ['Thank them for the offer.', 'State 13.5 LPA and the posted range.', 'Ask when they can confirm.'],
 };
 
+// A row of the outreach log.
+const act = (n: number, kind: string, status: string, over: Row = {}): Row => ({
+  ...{ id: id(600 + n), kind, status, person_name: null, person_role: null, person_profile_url: null },
+  ...{ person_email: null, company: null, company_domain: null, company_careers_url: null, job_title: null },
+  ...{ job_url: null, message_summary: null, message_hash: null, sent_at: at(22), followup_due: null },
+  ...{ last_reply_at: null, notes: null, tags: [], done_by: 'me', created_at: at(22), updated_at: at(22) },
+  ...over,
+});
+const dueOn = (daysAgo: number) => hoursAgo(24 * daysAgo).slice(0, 10);
+export const outreach: Row[] = [
+  act(1, 'linkedin_dm', 'sent', {
+    ...{ person_name: 'Asha Menon', person_role: 'Engineering Manager', company: 'Acme' },
+    ...{ person_profile_url: 'https://www.linkedin.com/in/asha-menon-example', followup_due: dueOn(3) },
+    ...{ message_summary: 'Asked about the backend opening', done_by: 'laptop agent' },
+  }),
+  act(2, 'cold_mail', 'replied', {
+    ...{ person_name: 'Ravi Iyer', person_email: 'ravi@example.com', company: 'Birch Health' },
+    ...{ sent_at: at(21), last_reply_at: at(22) },
+  }),
+  act(3, 'linkedin_apply', 'applied', {
+    ...{ company: 'Cedar Robotics', job_title: 'Backend Engineer, Search', sent_at: at(20) },
+    job_url: 'https://www.linkedin.com/jobs/view/4000000001',
+  }),
+  act(4, 'yc_apply', 'interview', {
+    ...{ company: 'Dogwood', job_title: 'Founding Engineer', sent_at: at(19) },
+    job_url: 'https://jobs.example.com/dogwood/founding-engineer',
+  }),
+  act(5, 'careers_apply', 'rejected', {
+    ...{ company: 'Elm Street Software and Data Services Private Limited', sent_at: at(18) },
+    ...{ job_title: 'Associate Full-Stack Engineer, Developer Tools and Platforms', done_by: 'desktop agent two' },
+    job_url: 'https://jobs.example.com/elm/associate',
+  }),
+  act(6, 'linkedin_connect', 'planned', {
+    ...{ person_name: 'Meera Joshi', company: 'Hazelmere Pay', sent_at: null },
+    // Not a web address: it must never become a link.
+    person_profile_url: 'javascript:alert(1)',
+  }),
+  act(7, 'careers_apply', 'applied', {
+    ...{ company: 'Alder Labs', job_title: 'AI Engineer', sent_at: at(12), followup_due: dueOn(0) },
+    job_url: 'https://jobs.example.com/alder/ai-engineer',
+  }),
+];
+const tally = (today: number, week: number, total: number) => ({ today, week, total });
+export const outreachStats = {
+  ...tally(3, 21, 148),
+  byKind: {
+    ...{ dm: tally(2, 9, 64), mail: tally(1, 4, 23), linkedin_apply: tally(0, 5, 31) },
+    ...{ yc_apply: tally(0, 1, 8), careers_apply: tally(0, 2, 19) },
+  },
+  ...{ replies: 12, due: 2 },
+};
+
 Object.assign(world, {
+  '/api/outreach': { ready: true, entries: outreach, total: outreach.length, stats: outreachStats },
+  '/api/settings/agent-keys': {
+    available: true,
+    keys: [{ id: id(701), name: 'laptop agent', last4: 'x7Qa', created_at: at(20), last_used_at: hoursAgo(2) }],
+  },
   '/api/dashboard': {
     // The loop ran two hours ago and a job came an hour ago, whenever the tests run: no stale or quiet banner.
     ...{ hasProfile: true, pipelineRunAt: hoursAgo(2), years: 1, tooSenior: 212, alreadyApplied: 5 },
@@ -985,6 +1042,7 @@ Object.assign(world, {
 export const pages: { name: string; path: string; ready: string }[] = [
   { name: 'dashboard', path: '/dashboard', ready: 'AI Engineer, Document Search' },
   { name: 'zero-day', path: '/zero-day', ready: 'Quince & Rowan Analytics' },
+  { name: 'outreach', path: '/outreach', ready: 'Cedar Robotics' },
   { name: 'recon', path: '/recon', ready: 'Backend Engineer, Search' },
   { name: 'settings', path: '/settings', ready: '3 WAITING' },
   { name: 'onboarding', path: '/onboarding', ready: 'STEP 1/8' },

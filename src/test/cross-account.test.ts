@@ -34,6 +34,8 @@ const OWNED: Record<string, string> = {
   resume_versions: 'user_id',
   saved_searches: 'user_id',
   scout_items: 'user_id',
+  outreach_log: 'user_id',
+  agent_keys: 'user_id',
   user_profiles: 'id',
 };
 // Routes that are not one account's: the scheduler (CRON_SECRET), Clerk's webhook (signed), the health check, and
@@ -52,6 +54,11 @@ const body = {
   url: 'https://x.io/j/1',
   name: 'x',
 };
+
+// The outreach routes take a row and nothing else, so the body above would stop at their schema.
+const entry = { kind: 'linkedin_dm', status: 'sent', company: 'x' };
+const bodyFor = (path: string) =>
+  !path.includes('/api/outreach/') ? body : path.includes('/import/') ? { entries: [entry] } : entry;
 
 function pinned(q: Recorded): string | null {
   const col = OWNED[q.table];
@@ -106,9 +113,12 @@ describe('no route reaches another account’s rows', () => {
           const fake = fakeDb(() => ({ data: null, error: null }));
           db.current = fake.db;
           log.current = fake.log;
-          const url = `https://radar.test/api/x?matchId=${B_ID}&id=${B_ID}`;
-          const req = new NextRequest(url, method === 'GET' ? { method } : { method, body: JSON.stringify(body) });
-          await handler(req, { params: Promise.resolve({ id: B_ID }) }).catch(() => null);
+          const url = `https://radar.test/api/x?matchId=${B_ID}&id=${B_ID}&company=x&stats=1`;
+          const req = new NextRequest(
+            url,
+            method === 'GET' ? { method } : { method, body: JSON.stringify(bodyFor(path)) },
+          );
+          await (async () => handler(req, { params: Promise.resolve({ id: B_ID }) }))().catch(() => null);
           const bad = fake.log.map(pinned).filter(Boolean);
           expect(bad, `${method} ${path}`).toEqual([]);
         }

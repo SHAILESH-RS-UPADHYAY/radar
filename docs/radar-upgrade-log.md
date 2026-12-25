@@ -3622,3 +3622,42 @@ not named a number and was told that design 1 is built unless they name another.
   and five site tests failed on it. The colour rule for the navigation's text caught four fixed colours too.
 
 Checks: `npm run check` 1258 of 1258; `npm run test:site` 121 of 121.
+
+Commit: `5f6e2fe`. Its own CI run failed: one site test (open questions, on a phone) timed out after 30 seconds. It went
+live with the next commit, `a694d28`, where all of CI passed.
+
+## Outreach: one list of every message, mail and application
+
+25 December 2026. A page, `/outreach`, that holds what was sent and to whom, so that no person is written to twice and no
+job is applied to twice, whichever agent or tool does the work.
+
+- **Table** (migration 052, `outreach_log` and `agent_keys`). Each row has one key made from its links, or from names
+  when there is no link, and the database refuses a second row with the same key. A plan that is then done moves
+  forward in the same row. Commit `a694d28`.
+- **API**: check, list, log, change, import and export under `/api/outreach`. It answers a signed-in browser or an
+  agent key. An agent key opens these addresses and nothing else, cannot delete a row, and has 60 calls a minute.
+  RADAR stores a SHA-256 of the key and shows the key once.
+- **Page**: counts by day, week and in all, follow-ups due, the log with search, filters and sort, a status that
+  changes in its row, and a form. The import takes a Markdown table or a CSV and shows what each line becomes before
+  anything is saved. OUTREACH stands after LEVEL UP in the navigation and behind MORE on a phone.
+- **Settings**: CONFIG://17 makes and revokes agent keys.
+- **Guide for agents**: `/outreach/agent-guide`, and the same words as plain text at `/api/outreach/guide`. Both are
+  public and hold no data.
+
+Marking replies from Gmail was built and taken out again. The Gmail link only opens mails that look like job
+applications, so it missed plain replies and took automatic answers for replies.
+
+Every account sees its own rows only.
+
+Seen to fail with a fault planted: six tests when a second log of the same act was let through, two when the account's
+id was left out of a query. The store ran against a real Postgres and PostgREST in docker, races and more than 1,000
+rows included.
+
+A review of the code found 16 faults before this went live. Three were in the Gmail part that was taken out. The others
+are fixed, most with a test: among them, "Applied (Easy Apply)" was read as a plan, "to be sent" as sent, and a closed
+plan counted as done.
+
+The site test that timed out in CI on `5f6e2fe` failed once in 15 repeats here. Its made-up account had no jobs, so
+RADAR started a first scan by itself and the scan window covered the link. The test now has jobs.
+
+Checks: `npm run check` 1360 of 1360; `npm run test:site` 139 of 139.

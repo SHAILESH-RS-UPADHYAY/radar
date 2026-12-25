@@ -26,6 +26,7 @@ import { ResumeAuditView } from '@/components/settings/ResumeAuditView';
 import { ApplicationKitSection } from '@/components/settings/ApplicationKitSection';
 import { ExtensionAnswers } from '@/components/settings/ExtensionAnswers';
 import { JsearchSource } from '@/components/settings/JsearchSource';
+import { AgentKeys } from '@/components/settings/AgentKeys';
 import { AiKeys, useAiKeys } from '@/components/settings/AiKeys';
 import { PlanCard } from '@/components/settings/PlanCard';
 import { MyAnswers } from '@/components/settings/MyAnswers';
@@ -253,6 +254,7 @@ const INDEX = [
   ['gmail', 'GMAIL_LINK'],
   ['targets', 'TARGETS'],
   ['ai-keys', 'AI_KEYS'],
+  ['agent-keys', 'AGENT_KEYS'],
 ];
 
 export default function SettingsPage() {
@@ -1124,6 +1126,7 @@ export default function SettingsPage() {
               <PlanCard onNotice={setNotice} />
               <JsearchSource onNotice={setNotice} />
               <AiKeys desk={aiKeys} onNotice={setNotice} />
+              <AgentKeys onNotice={setNotice} />
               <OpenQuestions onNotice={setNotice} onSaved={() => setAnswered((n) => n + 1)} />
               <MyAnswers key={answered} onNotice={setNotice} />
 
