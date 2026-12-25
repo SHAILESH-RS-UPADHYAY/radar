@@ -31,7 +31,15 @@ const LANE_COLOR: Record<OpsLane, string> = {
 const wash = (color: string, percent: number) => `color-mix(in srgb, ${color} ${percent}%, transparent)`;
 import { RadarLogo } from '@/components/hud/RadarLogo';
 import { NavIcon } from '@/components/hud/NavIcon';
-import { MoreSheet, SectionBar, SectionDeck, useNavLooks, type NavItem } from '@/components/dashboard/SectionNav';
+import { UplinkEdge } from '@/components/outreach/UplinkEdge';
+import {
+  MoreSheet,
+  passTurn,
+  SectionBar,
+  SectionDeck,
+  useNavLooks,
+  type NavItem,
+} from '@/components/dashboard/SectionNav';
 import { HudPanel, SignalTrace, StatusLight } from '@/components/hud/Hud';
 import { RouteSwitch, type Route } from '@/components/dashboard/RouteSwitch';
 import { applyLane, postingKey, postingKeys } from '@/lib/apply/lane';
@@ -325,7 +333,7 @@ export default function DashboardPage() {
   const [primaryTab, setPrimaryTab] = useState<PrimaryTab>('DISCOVERY');
   const [moreOpen, setMoreOpen] = useState(false);
   // The looks the navigation wears. Opening a section hands it to the next ones.
-  const { deck, bar: phoneBar, turned, turn } = useNavLooks();
+  const { deck, bar: phoneBar, turns, turned, turn } = useNavLooks();
   // GHOST MODE (RADAR applies by itself) or MANUAL OVERRIDE (Indeed, LinkedIn, Workday, sites): one switch for every list.
   const [route, setRoute] = useState<Route>('auto');
   // Long lists render in pages: thousands of animated cards at once froze the tab.
@@ -1092,30 +1100,26 @@ export default function DashboardPage() {
     hint: "Fills today's job forms one after another.",
     tour: 'zeroday',
   };
-  const outreachPage: NavItem = {
-    key: 'OUTREACH',
-    label: 'OUTREACH',
-    short: 'OUTREACH',
+  // On wide screens it stands at the right edge (UplinkEdge), so only a phone lists it.
+  const uplinkPage: NavItem = {
+    key: 'UPLINK',
+    label: 'UPLINK',
+    short: 'UPLINK',
     icon: 'send',
     count: null,
-    word: 'LOG',
     href: '/outreach',
-    hint: 'Every message, mail and application, logged once.',
+    hint: 'Every message, mail and application you sent, logged once.',
   };
   const { DISCOVERY, VAULT, OVERCLOCK, OPS, UPSKILL } = rooms;
   // Tablets and laptops show everything: the sections, then the pages.
-  const deckNav = [
-    ...[DISCOVERY, VAULT, OVERCLOCK, OPS, UPSKILL, outreachPage],
-    ...(reconPage ? [reconPage] : []),
-    zeroDayPage,
-  ];
+  const deckNav = [DISCOVERY, VAULT, OVERCLOCK, OPS, UPSKILL, ...(reconPage ? [reconPage] : []), zeroDayPage];
   // A phone's bar has five slots. With Recon on, Recon takes one and LEVEL UP moves behind MORE.
   const barNav = reconPage
     ? [DISCOVERY, reconPage, VAULT, OVERCLOCK, OPS]
     : [DISCOVERY, VAULT, OVERCLOCK, OPS, UPSKILL];
   const moreNav: NavItem[] = [
     ...(reconPage ? [UPSKILL] : []),
-    outreachPage,
+    uplinkPage,
     zeroDayPage,
     {
       key: 'PREFERENCES',
@@ -1347,7 +1351,7 @@ export default function DashboardPage() {
       <SectionDeck items={deckNav} active={primaryTab} onOpen={openSection} look={deck} />
 
       {/* The room under the list is the navigation's, when it has a bar or a band down there. */}
-      <main className="relative mx-auto max-w-[1440px] px-4 pt-4 pb-[calc(2rem+var(--nav-bottom))] md:pt-8 sm:px-6 lg:px-10">
+      <main className="relative mx-auto max-w-[1440px] px-4 pt-4 pb-[calc(2rem+var(--nav-bottom))] md:pt-8 sm:px-6 md:pr-12 lg:px-10">
         {/* nav-parked: with something parked here, the honeycomb is a row. */}
         {/* A phone folds NEEDS YOU and Discovery's left column into two chips; each opens as a sheet from below. */}
         {primaryTab === 'DISCOVERY' && (
@@ -2316,6 +2320,7 @@ export default function DashboardPage() {
         </AnimatePresence>
       </main>
 
+      <UplinkEdge turns={turns} onLeave={passTurn} />
       <SectionBar items={barNav} active={primaryTab} onOpen={openSection} />
       <MoreSheet
         open={moreOpen}

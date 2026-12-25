@@ -209,16 +209,16 @@ export default function OutreachPage() {
       </header>
 
       <main className="relative mx-auto max-w-[1440px] px-4 py-10 sm:px-6 lg:px-10">
-        <p className="font-mono text-label tracking-label text-phosphor-mid">{'// OUTREACH'}</p>
+        <p className="font-mono text-label tracking-label text-phosphor-mid">{'// UPLINK'}</p>
         <div className="mt-2 flex flex-wrap items-end justify-between gap-x-6 gap-y-5">
           <div className="min-w-0">
             <div className="flex items-baseline gap-4">
               <h1 className="font-mono text-3xl font-bold tracking-tight text-white sm:text-4xl">
-                OUTREACH<span className="caret-blink text-phosphor">_</span>
+                UPLINK<span className="caret-blink text-phosphor">_</span>
               </h1>
               <SignalTrace />
             </div>
-            <p className="mt-2 text-sm text-dim">Every message, mail and application, logged once.</p>
+            <p className="mt-2 text-sm text-dim">Every message, mail and application you sent, logged once.</p>
           </div>
           {list?.ready && (
             <div className="grid w-full grid-cols-3 gap-2 sm:flex sm:w-auto sm:gap-3">
@@ -237,7 +237,7 @@ export default function OutreachPage() {
 
         {error && !list ? (
           <div className="mt-8 max-w-xl">
-            <HudPanel label="OUTREACH://ERROR" status="NOT LOADED" tone="alert">
+            <HudPanel label="UPLINK://ERROR" status="NOT LOADED" tone="alert">
               <p role="alert" className="text-sm text-hud-red">
                 {error}
               </p>
@@ -253,7 +253,7 @@ export default function OutreachPage() {
           </div>
         ) : !list.ready ? (
           <div className="mt-8 max-w-xl">
-            <HudPanel label="OUTREACH://SETUP" status="NOT READY" tone="warn">
+            <HudPanel label="UPLINK://SETUP" status="NOT READY" tone="warn">
               <p className="text-sm leading-relaxed text-ink">
                 The database update for this page is not applied yet. Run it on the server, then reload this page.
               </p>
@@ -268,7 +268,7 @@ export default function OutreachPage() {
 
             <div className="min-w-0 space-y-panel">
               {found && (
-                <HudPanel label="OUTREACH://ALREADY LOGGED" status="NOT ADDED" tone="warn" bodyClassName="">
+                <HudPanel label="UPLINK://ALREADY LOGGED" status="NOT ADDED" tone="warn" bodyClassName="">
                   <div role="status" ref={foundNote} className="flex items-center justify-between gap-4 px-4 pt-4">
                     <p className="text-sm text-ink">
                       Already logged on {showDay(found.sent_at ?? found.created_at)}. Nothing was added.
@@ -281,7 +281,7 @@ export default function OutreachPage() {
                 </HudPanel>
               )}
               <HudPanel
-                label="OUTREACH://LOG"
+                label="UPLINK://LOG"
                 status={busy ? 'READING' : total ? `${shown} OF ${total}` : 'EMPTY'}
                 tone={busy ? 'info' : 'idle'}
                 bodyClassName=""
@@ -423,10 +423,10 @@ export default function OutreachPage() {
         )}
       </main>
 
-      <Modal open={open === 'new'} onClose={() => setOpen(null)} label="OUTREACH://LOG ONE">
+      <Modal open={open === 'new'} onClose={() => setOpen(null)} label="UPLINK://LOG ONE">
         <EntryForm key={logged} onSave={log} />
       </Modal>
-      <Modal open={open === 'import'} onClose={() => setOpen(null)} label="OUTREACH://IMPORT" wide>
+      <Modal open={open === 'import'} onClose={() => setOpen(null)} label="UPLINK://IMPORT" wide>
         <ImportLog
           ask={ask}
           onDone={(created, merged) => {
@@ -436,7 +436,7 @@ export default function OutreachPage() {
           }}
         />
       </Modal>
-      <Modal open={!!editing} onClose={() => setEditing(null)} label="OUTREACH://DETAILS">
+      <Modal open={!!editing} onClose={() => setEditing(null)} label="UPLINK://DETAILS">
         {editing && (
           <EntryForm
             key={editing.id}

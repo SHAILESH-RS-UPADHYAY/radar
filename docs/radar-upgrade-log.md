@@ -3661,3 +3661,25 @@ The site test that timed out in CI on `5f6e2fe` failed once in 15 repeats here. 
 RADAR started a first scan by itself and the scan window covered the link. The test now has jobs.
 
 Checks: `npm run check` 1360 of 1360; `npm run test:site` 139 of 139.
+
+Commit: `48de900`.
+
+## 2026-12-25: UPLINK, the outreach page's place at the edge
+
+The outreach page is called UPLINK now, and its address is still `/outreach`. It left the row of sections, which is back
+to seven, and stands at the right edge of the screen from 768 px up. A phone lists it behind MORE.
+
+The owner turned down the first five designs as too plain, looked at five more, and took three from the two rounds:
+
+- a wheel of cards with the people you wrote to, which turns by one card at a time
+- a letter slot, where an envelope looks out and goes in again
+- a paper tape that runs past with today's numbers
+
+Each visit starts with the next of the three, and opening a section changes it too. A pointer or the keyboard opens it
+and shows what was sent today and in the last 7 days, the replies and the follow-ups due. Only a follow-up that is due
+blinks. With reduced motion nothing turns, runs or blinks.
+
+At rest it stays in the page's margin. Between 768 and 1023 px the dashboard's right margin grew to 48 px to make room.
+The cursor's lock label is off on this one control, because it lay over the numbers.
+
+Checks: `npm run check` of ; `npm run test:site` of .

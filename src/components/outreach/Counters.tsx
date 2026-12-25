@@ -28,7 +28,7 @@ export function Counters({ stats }: { stats: Stats }) {
     </tr>
   );
   return (
-    <HudPanel label="OUTREACH://COUNT" bodyClassName="px-inset py-4">
+    <HudPanel label="UPLINK://COUNT" bodyClassName="px-inset py-4">
       <table className="w-full font-mono text-sm">
         <thead className="text-label tracking-label text-dim">
           <tr>

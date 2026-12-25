@@ -38,7 +38,9 @@ const VIOLET = '199, 146, 234';
 const WHITE = '248, 248, 242';
 const DIM = '138, 138, 138';
 const RED = '255, 85, 85';
-const LOCKABLE = 'a[href], button, [role="button"], [role="tab"], [role="switch"], input, select, textarea, summary';
+// A control that opens a panel of its own beside the pointer opts out: the lock's label would lie on its numbers.
+const LOCKABLE =
+  'a[href]:not(.up-tab), button, [role="button"], [role="tab"], [role="switch"], input, select, textarea, summary';
 
 type Part = [text: string, rgb: string];
 

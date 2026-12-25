@@ -23,7 +23,6 @@ const DECK_ITEMS: [spoken: string, ...printed: string[]][] = [
   ['OVERCLOCK (BOOST), 3', 'OVERCLOCK', 'BOOST'],
   ['C2 · OPS, 4', 'C2 · OPS', 'OPS'],
   ['LEVEL UP', 'LEVEL UP'],
-  ['OUTREACH', 'OUTREACH'],
   ['RECON, 3', 'RECON'],
   ['ZERO-DAY', 'ZERO-DAY'],
 ];
@@ -328,7 +327,7 @@ test('on a phone the bar opens a section, and MORE holds what the bar has no roo
   const sheet = page.getByRole('dialog');
   await more.click();
   await expect(sheet.getByRole('link', { name: /ZERO-DAY/ })).toHaveAttribute('href', '/zero-day');
-  await expect(sheet.getByRole('link', { name: /OUTREACH/ })).toHaveAttribute('href', '/outreach');
+  await expect(sheet.getByRole('link', { name: /UPLINK/ })).toHaveAttribute('href', '/outreach');
   await expect(sheet.getByRole('link', { name: /PREFERENCES/ })).toHaveAttribute('href', '/settings');
   // Opening the sheet is no change of section.
   await expect(root(page)).toHaveAttribute('data-bar', 'tags');
@@ -576,12 +575,10 @@ test.describe('the honeycomb', () => {
       expect(flower.y).toBeGreaterThanOrEqual(strip.y + strip.height);
       await fits(page, 1366, 768);
       await clear(page);
-      // DISCOVERY, where a day starts, is the middle of the ring. OUTREACH hangs under it.
-      const all = await sections(page);
-      const cell = (spoken: string) => all.find((c) => c.spoken === spoken)!.box;
-      const [middle, top, low] = [cell('DISCOVERY, 8'), cell('THE VAULT, 4'), cell('LEVEL UP')];
+      // DISCOVERY, where a day starts, is its middle. The others stand round it.
+      const middle = (await sections(page)).find((cell) => cell.spoken === 'DISCOVERY, 8')!.box;
       expect(Math.abs(middle.left + middle.width / 2 - (flower.x + flower.width / 2))).toBeLessThanOrEqual(2);
-      expect(Math.abs(middle.top - (top.top + low.top) / 2)).toBeLessThanOrEqual(2);
+      expect(Math.abs(middle.top + middle.height / 2 - (flower.y + flower.height / 2))).toBeLessThanOrEqual(2);
 
       await page.mouse.wheel(0, 700);
       await expect(nav(page)).toHaveAttribute('data-stuck', 'true');

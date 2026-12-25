@@ -65,13 +65,13 @@ const open = async (page: Page, width = 1366, height = 768) => {
   await expect(log(page).getByRole('listitem').first()).toBeVisible();
 };
 
-test('the tab opens from the deck, with its counters and what is due', async ({ page }) => {
+test('the tab opens from the screen’s edge, with its counters and what is due', async ({ page }) => {
   await mockLog(page);
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('/dashboard');
-  await page.getByRole('navigation', { name: 'Dashboard sections' }).getByRole('link', { name: 'OUTREACH' }).click();
+  await page.getByRole('link', { name: /^UPLINK/ }).click();
   await expect(page).toHaveURL(/\/outreach$/);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('OUTREACH');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('UPLINK');
   await expect(page.getByRole('row', { name: 'DMs 2 9 64' })).toBeVisible();
   await expect(page.getByRole('row', { name: 'Careers applies 0 2 19' })).toBeVisible();
   await expect(page.getByRole('row', { name: 'Everything 3 21 148' })).toBeVisible();
@@ -255,7 +255,7 @@ test.describe('an empty log', () => {
     await page.goto('/outreach');
     await expect(page.getByText('Nothing is logged yet.')).toBeVisible();
     await page.getByRole('button', { name: 'IMPORT A TABLE' }).click();
-    await expect(page.getByRole('dialog', { name: 'OUTREACH://IMPORT' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'UPLINK://IMPORT' })).toBeVisible();
   });
 });
 
@@ -286,4 +286,39 @@ test('Preferences makes an agent key, shows it once and revokes it after a secon
   await panel.getByRole('button', { name: 'Revoke laptop agent' }).click();
   await panel.getByRole('button', { name: 'REVOKE', exact: true }).click();
   await expect(panel.getByText('laptop agent')).toHaveCount(0);
+});
+
+test('at the edge three looks take turns, one for each visit, clear of the page', async ({ page }) => {
+  await mockLog(page);
+  const edge = page.locator('.up-edge');
+  const tab = page.getByRole('link', { name: 'UPLINK, your outreach log, 2 follow-ups due' });
+  for (const [width, height] of [
+    [1366, 768],
+    [768, 1024],
+  ]) {
+    await page.setViewportSize({ width, height });
+    for (const look of ['wheel', 'slot', 'tape']) {
+      await page.goto('/dashboard');
+      await expect(edge).toHaveAttribute('data-look', look);
+      await expect(tab).toBeVisible();
+      const [box, main] = [(await tab.boundingBox())!, (await page.getByRole('main').boundingBox())!];
+      const pad = await page.getByRole('main').evaluate((m) => parseFloat(getComputedStyle(m).paddingRight));
+      expect(box.x, `${look} at ${width}`).toBeGreaterThanOrEqual(main.x + main.width - pad);
+      // The keyboard opens it, with the numbers.
+      await tab.focus();
+      await expect(tab.getByText('Follow-ups due', { exact: true })).toBeInViewport();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    }
+  }
+  // Opening a section passes the turn as well.
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('/dashboard');
+  await expect(edge).toHaveAttribute('data-look', 'wheel');
+  await page
+    .getByRole('navigation', { name: 'Dashboard sections' })
+    .getByRole('button', { name: /THE VAULT/ })
+    .click();
+  await expect(edge).toHaveAttribute('data-look', 'slot');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(edge).toBeHidden();
 });

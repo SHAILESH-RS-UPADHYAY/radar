@@ -1,0 +1,366 @@
+/* UPLINK at the right edge of the dashboard (UplinkEdge.tsx). At rest nothing stands out more than 38 px, which is the
+   page's own margin. The card, the paper and the steel are things, so they keep their colour in every look; what lies
+   on the page itself takes the look's. */
+
+.up-edge {
+  display: none;
+}
+@media (min-width: 768px) {
+  .up-edge {
+    position: fixed;
+    right: 0;
+    top: 50%;
+    z-index: 30;
+    display: block;
+    width: 300px;
+    height: 330px;
+    margin-top: -165px;
+    overflow: hidden;
+    pointer-events: none;
+    font-family: var(--font-mono);
+    --card: #f0eee4;
+    --type: #10140f;
+    --late: #facc15;
+    --wax: #b3301d;
+    --steel: linear-gradient(90deg, #cfd5d1, #8d958f 20%, #b3bab5 60%, #7d857f);
+    --go: 0.32s cubic-bezier(0.2, 0, 0, 1);
+  }
+}
+.up-tab {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 38px;
+  height: 100%;
+  pointer-events: auto;
+  outline: none;
+}
+.up-word {
+  writing-mode: vertical-rl;
+  font-size: 12px;
+  line-height: 1;
+  letter-spacing: 0.06em;
+}
+.up-rows div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 0;
+  font-size: 13px;
+}
+.up-rows dd {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+/* A pointer that only crosses the edge, on its way to the scroll bar, opens nothing. */
+.up-tab:is(:hover, :focus-visible) :is(.up-card, .up-panel, .up-letter, .up-paper, .up-plate, .up-seal) {
+  transition-delay: 0.12s;
+}
+
+/* ---- The card wheel ---- */
+[data-look='wheel'] .up-word {
+  position: absolute;
+  right: 11px;
+  top: 6px;
+  color: var(--color-phosphor);
+}
+.up-wheel {
+  position: absolute;
+  right: 0;
+  top: 64px;
+  width: 300px;
+  height: 200px;
+  perspective: 620px;
+  perspective-origin: 100% 50%;
+  pointer-events: none;
+}
+.up-turn {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transform: translateZ(-88px) rotateX(calc(var(--at) * 45deg));
+  transition: transform 0.7s cubic-bezier(0.3, 1.25, 0.5, 1);
+}
+.up-card {
+  position: absolute;
+  right: 0;
+  top: 80px;
+  display: flex;
+  align-items: center;
+  width: 34px;
+  height: 40px;
+  overflow: hidden;
+  background: var(--card);
+  color: var(--type);
+  border-left: 3px solid #1f7a3a;
+  clip-path: polygon(6px 0, 100% 0, 100% 100%, 0 100%, 0 6px);
+  backface-visibility: hidden;
+  transform: rotateX(calc(var(--i) * -45deg)) translateZ(88px);
+  transition:
+    width var(--go),
+    filter 0.7s;
+}
+.up-card[data-off='1'] {
+  filter: brightness(0.62);
+}
+.up-card:is([data-off='2'], [data-off='3']) {
+  filter: brightness(0.34);
+}
+.up-card[data-late] {
+  border-left-color: var(--late);
+  animation: up-late 1.5s steps(1) infinite;
+}
+@keyframes up-late {
+  50% {
+    border-left-color: #6b560a;
+  }
+}
+.up-card > b {
+  flex: 0 0 31px;
+  font-size: 13px;
+  text-align: center;
+}
+.up-card > span {
+  min-width: 0;
+  flex: 0 0 200px;
+  padding-left: 8px;
+}
+.up-card :is(strong, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.up-card strong {
+  font-size: 13px;
+  line-height: 17px;
+}
+.up-card small {
+  font-size: 12px;
+  line-height: 15px;
+}
+.up-knob {
+  position: absolute;
+  right: -13px;
+  top: 270px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(#e9ecea 0 8deg, #4a514c 8deg 20deg);
+  box-shadow: inset 0 0 0 5px #a9b1ab;
+}
+.up-panel {
+  position: absolute;
+  right: 0;
+  top: 192px;
+  width: 256px;
+  padding: 10px 16px;
+  border: 1px solid rgb(var(--glow) / 0.35);
+  border-right: 0;
+  background: var(--color-void);
+  color: var(--color-dim);
+  transform: translateX(100%);
+  visibility: hidden;
+  transition:
+    transform var(--go),
+    visibility 0.32s;
+}
+.up-panel dd {
+  color: var(--color-white);
+}
+.up-tab:is(:hover, :focus-visible) {
+  & .up-card[data-off='0'] {
+    width: 256px;
+  }
+  & .up-panel {
+    transform: none;
+    visibility: visible;
+  }
+}
+
+/* ---- The paper tape ---- */
+.up-tape {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 34px;
+  overflow: hidden;
+  border: 1px solid rgb(var(--glow) / 0.4);
+  border-right: 0;
+  background: var(--color-void);
+  color: var(--color-phosphor);
+}
+.up-tape > span {
+  position: absolute;
+  inset: 0 0 auto;
+  display: grid;
+  justify-items: center;
+  animation: up-run 26s linear infinite;
+}
+@keyframes up-run {
+  to {
+    transform: translateY(-50%);
+  }
+}
+.up-words {
+  display: grid;
+  justify-items: center;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.06em;
+}
+.up-words > * {
+  padding: 13px 0;
+  writing-mode: vertical-rl;
+  white-space: nowrap;
+}
+.up-words b {
+  color: var(--color-white);
+}
+.up-late {
+  color: var(--color-hud-amber);
+  animation: up-dim 1.5s steps(1) infinite;
+}
+@keyframes up-dim {
+  50% {
+    opacity: 0.35;
+  }
+}
+.up-tab:is(:hover, :focus-visible) :is(.up-tape > span, .up-late) {
+  animation-play-state: paused;
+}
+[data-look='tape'] .up-panel {
+  top: 84px;
+  padding-right: 50px;
+  width: 290px;
+}
+
+/* ---- The letter slot ---- */
+.up-plate {
+  position: absolute;
+  right: 0;
+  top: 90px;
+  display: grid;
+  width: 16px;
+  height: 150px;
+  place-items: center;
+  background:
+    radial-gradient(circle at 50% 9px, #2a302c 3px, transparent 3.5px),
+    radial-gradient(circle at 50% calc(100% - 9px), #2a302c 3px, transparent 3.5px), var(--steel);
+  color: #000;
+  transition:
+    height var(--go),
+    top var(--go);
+}
+.up-mouth {
+  position: absolute;
+  right: 16px;
+  top: 0;
+  width: 284px;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+.up-letter {
+  position: absolute;
+  left: 100%;
+  top: 122px;
+  width: 256px;
+  height: 86px;
+  overflow: hidden;
+  background:
+    repeating-linear-gradient(160deg, var(--wax) 0 7px, var(--card) 7px 11px, #2f5c8f 11px 18px, var(--card) 18px 22px)
+      0 0 / 5px 100% no-repeat,
+    var(--card);
+  color: var(--type);
+  animation: up-post 5.2s infinite;
+  transition:
+    transform var(--go),
+    height var(--go),
+    top var(--go);
+}
+/* It looks out, waits, and goes in again. */
+@keyframes up-post {
+  0%,
+  66%,
+  100% {
+    transform: translateX(0);
+  }
+  22%,
+  50% {
+    transform: translateX(-22px);
+  }
+}
+.up-seal {
+  position: absolute;
+  left: 8px;
+  top: 33px;
+  display: grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--wax);
+  color: #fff;
+  font: 700 12px/1 var(--font-mono);
+  animation: up-wax 1.5s steps(1) infinite;
+}
+@keyframes up-wax {
+  50% {
+    background: #6d2015;
+  }
+}
+.up-paper {
+  position: absolute;
+  inset: 0;
+  padding: 16px 18px 12px 22px;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.up-paper strong {
+  font-size: 16px;
+}
+.up-paper .up-rows {
+  margin-top: 8px;
+}
+.up-paper .up-rows div {
+  border-bottom: 1px solid rgb(60 50 20 / 0.22);
+}
+.up-tab:is(:hover, :focus-visible) {
+  & .up-letter {
+    top: 70px;
+    height: 190px;
+    transform: translateX(-256px);
+    animation: none;
+  }
+  & .up-paper {
+    opacity: 1;
+  }
+  & .up-plate {
+    top: 58px;
+    height: 214px;
+  }
+  & .up-seal {
+    left: auto;
+    right: 18px;
+    top: 16px;
+    animation: none;
+  }
+  & .up-card {
+    animation: none;
+  }
+}
+.up-tab:focus-visible :is(.up-plate, .up-panel) {
+  box-shadow: 0 0 0 2px var(--color-phosphor);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .up-edge * {
+    animation: none !important;
+    transition: none !important;
+  }
+  /* The letter stays where it can be seen. */
+  .up-tab:not(:hover, :focus-visible) .up-letter {
+    transform: translateX(-22px);
+  }
+}

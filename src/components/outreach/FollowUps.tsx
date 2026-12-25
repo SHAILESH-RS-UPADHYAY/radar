@@ -29,7 +29,7 @@ export function FollowUps({
   const [all, setAll] = useState(false);
   return (
     <HudPanel
-      label="OUTREACH://FOLLOW-UPS DUE"
+      label="UPLINK://FOLLOW-UPS DUE"
       status={total ? String(total) : 'CLEAR'}
       tone={total ? 'warn' : 'idle'}
       bodyClassName="px-inset py-4"

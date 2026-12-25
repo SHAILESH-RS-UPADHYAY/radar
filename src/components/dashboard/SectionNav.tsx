@@ -108,7 +108,13 @@ export function useNavLooks() {
     };
   }, [turn]);
 
-  return { deck: DECKS[n % DECKS.length], bar: BARS[n % BARS.length], turned: n !== born, turn };
+  return {
+    deck: DECKS[n % DECKS.length],
+    bar: BARS[n % BARS.length],
+    turns: n,
+    turned: n !== born,
+    turn,
+  };
 }
 
 /** A count as a round chip, in the More sheet. */
