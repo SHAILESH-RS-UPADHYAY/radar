@@ -255,6 +255,28 @@ describe('a job abroad that its JD pushes down', () => {
     });
   });
 
+  it('reads abroad against the home country of the account', () => {
+    const berlin = match({ location: 'Berlin, Germany' });
+    const pune = match({ location: 'Pune, India' });
+    expect(to(berlin, rules({ home: 'germany' }))).toBe('main');
+    expect(to(pune, rules({ home: 'germany' }))).toBe('maybe');
+    expect(to(match({ location: 'Remote, EMEA', work_type: 'remote' }), rules({ home: 'germany' }))).toBe('main');
+    expect(to(match({ location: 'Remote (APAC)', work_type: 'remote' }), rules({ home: 'germany' }))).toBe(
+      'remoteElsewhere',
+    );
+    expect(to(match({ location: 'Austin, TX' }), rules({ home: 'usa' }))).toBe('main');
+    // The floor is in rupees, and the citizenship rule is for people outside the USA.
+    const cheap = { salary_min: 300000, salary_max: 400000, salary_currency: 'INR', salary_period: 'year' };
+    expect(to(match(cheap))).toBe('belowPayFloor');
+    expect(to(match(cheap), rules({ home: 'germany' }))).toBe('maybe');
+    const barred = new Set(['j1']);
+    expect(to(match({ location: 'Austin, TX' }), rules({ barred }))).toBe('citizensOnly');
+    expect(to(match({ location: 'Austin, TX' }), rules({ barred, home: 'usa' }))).toBe('main');
+    // No home given: India, as before.
+    expect(to(berlin)).toBe('maybe');
+    expect(to(pune)).toBe('main');
+  });
+
   it('never moves a job you saved yourself', () => {
     const saved = match({ location: 'Berlin, Germany' }, { status: 'saved', auto_saved: false });
     expect(bucket(saved, rules({ down: new Map([['j1', 'asks for German']]) }))).toMatchObject({ to: 'main' });

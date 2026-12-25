@@ -3358,3 +3358,48 @@ change.
 
 - The Vault's own saves still leave out jobs abroad, for every account. They are for the person to decide.
 - A remote job that the country check marked "needs the right to work in" another country stays hidden.
+
+Commit: `64bca60`. CI and deploy: success; `/api/health` answered version `64bca60`.
+
+## For every account · the plan, and phase 1: the home country
+
+25 December 2026. The owner asked what keeps RADAR from working for any person, role and place, and then for all
+that can be done without them. The plan is `docs/production-plan.md`: six phases, the tools looked at, and what only
+the owner can do.
+
+### What was there
+
+"Abroad" meant outside India for every account. Someone who lives in Germany had jobs in Berlin in MAYBE and jobs
+in Pune in the main feed. The pay floor is in rupees and the US citizenship rule is for people outside the USA, and
+both held for all.
+
+### What changed
+
+- The country chosen in onboarding (India, USA, UK, Canada, Australia, Singapore, UAE) is the account's home.
+  "Other", or none, is India, so accounts of today keep their lanes unless they chose another country themselves.
+- Discovery's lanes, the Vault's own saves and the country check read abroad against the home. A remote job open
+  to the home's whole region ("Remote, EMEA" for the UK) is open; one for a region that leaves the home out
+  ("Remote (APAC)" for Germany) is not.
+- The pay floor holds for a home in India only. The US citizenship rule does not hold for a home in the USA.
+- For India the old pattern is kept letter for letter, so no job of an account in India changes lane.
+
+### Seen to fail
+
+| Planted fault                               | Tests that failed |
+| ------------------------------------------- | ----------------- |
+| the home ignored in the lanes               | 1                 |
+| the rupee floor for every home              | 1                 |
+| a region ("Europe") taken as a home country | 1                 |
+| "Remote (APAC)" open to a home in Germany   | 1                 |
+
+### Checks
+
+- `npm run check`: 105 files, 1255 tests. `npm run test:site`: 116 of 116.
+
+### Not done here
+
+- The country can be chosen in onboarding only. Settings has no field for it yet.
+- The country check reads a limit as "not India". For another home it lets a limit to that home through, and a job
+  limited to India is not caught.
+- Recon's inbox and the form answers still read India (`scout.ts`, `apply/answers.ts`).
+- No pay floor for homes outside India: the floor is a rupee figure.

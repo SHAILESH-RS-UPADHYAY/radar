@@ -27,6 +27,7 @@ import {
 } from '@/lib/discovery/filters';
 import { loadFresh } from '@/lib/discovery/fresh';
 import { isAdminEmail } from '@/lib/admin-email';
+import { homeOf } from '@/lib/geo/city-companies';
 import { maxYears } from '@/lib/discovery/max-years';
 import { flagOn } from '@/lib/flags';
 import { reconBadge } from '@/lib/scout/scout';
@@ -97,7 +98,7 @@ export async function GET(req: NextRequest) {
   // Query builders are lazy; .then() starts this one now so it runs alongside the match queries.
   const profile = supabase
     .from('user_profiles')
-    .select('vault_min_score, auto_vault, last_matched_at, location, experience_years, is_fresher, email')
+    .select('vault_min_score, auto_vault, last_matched_at, location, experience_years, is_fresher, email, country')
     .eq('id', userId)
     .maybeSingle()
     .then((r) => r);
@@ -165,6 +166,7 @@ export async function GET(req: NextRequest) {
   const repeats = (m: any) => !!appliedTo(appliedList, employerOf(m), m.jobs.title) && !!repeated.add(m.id);
   const me = (await profile).data;
   const years = me?.is_fresher ? 0 : (me?.experience_years ?? 99);
+  const home = homeOf(me?.country);
   // The posting age window is a setting (migration 031); without the column it is the default, 14 days.
   const { data: age } = await ageSetting;
   const maxAgeDays = ageDays(age?.posting_max_age_days);
@@ -187,6 +189,7 @@ export async function GET(req: NextRequest) {
     down,
     // The owner's own rule stays: for that account every job abroad without a visa offer is MAYBE's.
     picked: isAdminEmail(me?.email) ? [] : String(me?.location || '').split(','),
+    home,
   };
   /** Kept in the main feed or MAYBE; a hidden match is counted under the filter that hid it. */
   const fresh = (m: any) => {
@@ -211,7 +214,7 @@ export async function GET(req: NextRequest) {
   const abroadIds = [
     ...new Set(
       [...candidates.values(), ...((after ? [] : tracked.data) || [])]
-        .filter((m: any) => m.status !== 'applied' && abroadPlace(m.jobs.location, m.jobs.work_type))
+        .filter((m: any) => m.status !== 'applied' && abroadPlace(m.jobs.location, m.jobs.work_type, home))
         .map((m: any) => m.jobs.id as string),
     ),
   ];

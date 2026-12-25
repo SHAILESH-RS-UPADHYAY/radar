@@ -7,6 +7,7 @@
 // Everything at or above your bar goes in, GHOST MODE and MANUAL OVERRIDE alike (syncVault).
 
 import { abroadPlace, MAYBE_NOTE } from '@/lib/discovery/filters';
+import { homeCountry } from '@/lib/discovery/home';
 import { alertOwnership } from '@/lib/integrations/alert-owner';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { calibrate, embedText, parseEmbedding, resumeShift, similarityAll, toVectorLiteral } from '@/lib/ai/embeddings';
@@ -114,13 +115,14 @@ export function vaultMoves(
   years: number,
   applied: readonly Applied[],
   max: number | null = null,
+  home = 'india',
 ) {
   const senior = ({ jobs: j }: VaultRow) =>
     tooSeniorFor(j.experience_required, years, j.title) || !!overMaxStored(j.title, j.experience_required, max);
   // A job abroad (MAYBE) is yours to decide: never saved for GHOST. ponytail: one with a visa offer stays out too;
   // the offer is read from the JD, which this read does not load.
   const abroad = (r: VaultRow) =>
-    !!r.notes?.startsWith(MAYBE_NOTE) || !!abroadPlace(r.jobs.location ?? null, r.jobs.work_type ?? null);
+    !!r.notes?.startsWith(MAYBE_NOTE) || !!abroadPlace(r.jobs.location ?? null, r.jobs.work_type ?? null, home);
   return {
     add: rows.filter(
       (r) =>
@@ -190,7 +192,7 @@ export async function syncVault(
       throw new MatchError(e.message, 500);
     }));
   const { max } = await maxYears(supabase, userId);
-  const { add, drop } = vaultMoves(rows, bar, years, apps, max);
+  const { add, drop } = vaultMoves(rows, bar, years, apps, max, await homeCountry(supabase, userId));
   const open = gate
     ? await gateForVault(
         supabase,

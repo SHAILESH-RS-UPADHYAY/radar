@@ -273,6 +273,28 @@ export function regionOf(place: string): string | null {
   return key in REGIONS ? key : null;
 }
 
+/** An account's home as a country RADAR knows ("United States" is "usa"). India when it names none of them. */
+export const homeOf = (country: string | null | undefined): string => {
+  const key = regionOf(String(country || ''));
+  return key && COUNTRIES.includes(key) ? key : 'india';
+};
+
+/** locatedInIndia for any home: true, false (a place in another country), or null when the location names no place. */
+export function locatedIn(home: string, location: string | null | undefined): boolean | null {
+  const india = locatedInIndia(location);
+  if (home === 'india') return india;
+  return REGIONS[home](lowered(location)) ? true : india === true ? false : india;
+}
+
+/** A location open to the home country without naming it: "Worldwide", or its whole region ("Remote, EMEA"). */
+export const openTo = (home: string, location: string | null | undefined) =>
+  /\b(anywhere|worldwide|global)\b/.test(lowered(location)) ||
+  Object.keys(WHOLE_REGION).some((r) => WHOLE_REGION[r].test(lowered(location)) && REGIONS[r](home));
+
+/** A location that names a whole region the home country is not in: "Remote (APAC)" for a home in Germany. */
+export const otherRegion = (home: string, location: string | null | undefined) =>
+  Object.keys(WHOLE_REGION).some((r) => WHOLE_REGION[r].test(lowered(location)) && !REGIONS[r](home));
+
 export function canonicalCity(city: string): string {
   const lower = city.trim().toLowerCase();
   const cities = Object.keys(CITY_ALIASES);

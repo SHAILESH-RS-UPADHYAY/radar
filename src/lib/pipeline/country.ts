@@ -4,7 +4,8 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { readApplicationForm } from '@/lib/apply/form';
-import { locatedInIndia } from '@/lib/geo/city-companies';
+import { homeOf, locatedInIndia } from '@/lib/geo/city-companies';
+import { homeCountry } from '@/lib/discovery/home';
 import { countryLimit } from '@/lib/geo/country-limit';
 import { mapLimit } from '@/lib/scraper/utils';
 import { setMatchStatus } from '@/lib/vault/vault';
@@ -63,6 +64,7 @@ export async function hideCountryLimited(
   const rows = reads
     .flatMap((r) => (r.data || []) as unknown as Row[])
     .filter((m) => !m.notes && Date.parse(m.first_seen_at) >= Date.parse(since) && unsaid(m.jobs.location));
+  const home = await homeCountry(supabase, userId);
   const jds = new Map<string, string>();
   for (let i = 0; i < rows.length; i += 100) {
     const { data, error } = await supabase
@@ -88,6 +90,9 @@ export async function hideCountryLimited(
       });
       country = countryLimit(form.fields.map((f) => f.label).join('\n'));
     }
+    // ponytail: the limit is read as "not India". For another home, only a limit to that home is let through; a job
+    // limited to India is not caught for it.
+    if (country && homeOf(country.replace(/^the /, '')) === home && home !== 'india') return null;
     return country ? { id: m.id, title: j.title, company: j.companies.name, country } : null;
   });
   const hidden = found.filter((x) => !!x);

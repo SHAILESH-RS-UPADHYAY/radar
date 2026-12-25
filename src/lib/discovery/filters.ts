@@ -5,7 +5,7 @@
 import { belowPayFloor, isInternship } from '@/lib/vault/filters';
 import { tooSeniorFor } from '@/lib/ai/matcher';
 import { overMaxStored, requiredYears } from '@/lib/experience';
-import { locatedInIndia, placeFit } from '@/lib/geo/city-companies';
+import { locatedIn, openTo, otherRegion, placeFit } from '@/lib/geo/city-companies';
 import type { AbroadOffer } from '@/lib/geo/sponsorship';
 import { requiredLanguages } from '@/lib/vault/posting-guard';
 
@@ -35,15 +35,18 @@ export type Bucket =
   { to: 'main'; offer: AbroadOffer | null } | { to: 'maybe'; reason: string; low?: boolean } | { to: HiddenBy };
 
 /**
- * Where you apply (owner, 2026-12-19): remote open to anyone, and anything in India. Remote limited to another country,
- * hybrid or on-site abroad: the place it is in, else null.
+ * Where you apply (owner, 2026-12-19): remote open to anyone, and anything in your home country (`home`, see homeOf;
+ * India unless the account says another). Remote limited to another country, hybrid or on-site abroad: the place it
+ * is in, else null.
  */
 export function abroadPlace(
   location: string | null,
   workType: string | null,
+  home = 'india',
 ): { remote: boolean; place: string } | null {
   const loc = String(location || '');
-  if (/anywhere|worldwide|global|apac|asia/i.test(loc)) return null;
+  // The pattern for India is the one of 2026-12-19, kept as it was so that no job of today changes lane.
+  if (home === 'india' ? /anywhere|worldwide|global|apac|asia/i.test(loc) : openTo(home, loc)) return null;
   const remote = workType === 'remote' || /remote/i.test(loc);
   const place = remote
     ? loc
@@ -53,7 +56,9 @@ export function abroadPlace(
         .trim()
     : loc.trim();
   if (remote && !place) return null;
-  return locatedInIndia(place) === false ? { remote, place } : null;
+  // "APAC" names no place for India, which is in it. For another home it is a region that leaves the home out.
+  if (home !== 'india' && otherRegion(home, loc)) return { remote, place };
+  return locatedIn(home, place) === false ? { remote, place } : null;
 }
 
 /**
@@ -133,6 +138,8 @@ export interface Rules {
   barred?: Set<string>;
   /** Why a job abroad is pushed down (pushedDown), by job id. */
   down?: Map<string, string>;
+  /** The account's home country (homeOf); India when left out. */
+  home?: string;
   /** The places in Preferences. A job abroad in one of them is in the main feed, unless a reason pushes it down. */
   picked?: string[];
 }
@@ -144,15 +151,17 @@ export function bucket(m: any, r: Rules): Bucket {
   if (r.repeats(m)) return { to: 'applied' };
   if (m.status === 'new' && j.posted_at && r.now - Date.parse(j.posted_at) > r.maxAgeMs) return { to: 'ancient' };
   const yours = m.status === 'saved' && !m.auto_saved;
+  const home = r.home ?? 'india';
   if (!yours) {
     if (tooSeniorFor(j.experience_required, r.years, j.title)) return { to: 'tooSenior' };
     // After the check above: a job your own years rule out already stays under that count, whatever the maximum.
     if (overMaxStored(j.title, j.experience_required, r.maxYears)) return { to: 'overMaxYears' };
     if (r.yearsSet && r.years >= 1 && isInternship(j.title)) return { to: 'internship' };
-    if (belowPayFloor({ job: j } as any)) return { to: 'belowPayFloor' };
+    // The floor is in rupees: it holds for a home in India only.
+    if (home === 'india' && belowPayFloor({ job: j } as any)) return { to: 'belowPayFloor' };
     if (notAJobPage(j.apply_url)) return { to: 'notAJobPage' };
     if (SALES.test(j.title)) return { to: 'sales' };
-    if (r.barred?.has(j.id)) return { to: 'citizensOnly' };
+    if (home !== 'usa' && r.barred?.has(j.id)) return { to: 'citizensOnly' };
   }
   const offer = r.offers.get(j.id) ?? null;
   const why = r.down?.get(j.id);
@@ -162,7 +171,7 @@ export function bucket(m: any, r: Rules): Bucket {
   // country check writes its finding as a MAYBE note, and every such note is about a remote job.
   if (m.status === 'new' && typeof m.notes === 'string' && m.notes.startsWith(MAYBE_NOTE))
     return { to: 'remoteElsewhere' };
-  const abroad = abroadPlace(j.location, j.work_type);
+  const abroad = abroadPlace(j.location, j.work_type, home);
   if (!abroad) return { to: 'main', offer: null };
   if (!why && r.picked && pickedAbroad(r.picked, j.location, j.work_type)) return { to: 'main', offer: null };
   if (m.status !== 'new') return { to: 'abroad' };

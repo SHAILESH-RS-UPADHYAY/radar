@@ -268,3 +268,22 @@ describe('Anywhere, typos included', () => {
     expect(placeFit(owner, 'Pune, India').kind).toBe('city');
   });
 });
+
+describe('the home country of an account', () => {
+  it('reads the country from onboarding, and takes India when it names none it knows', async () => {
+    const { homeOf, locatedIn, openTo } = await import('./city-companies');
+    expect(homeOf('United States')).toBe('usa');
+    expect(homeOf('UK')).toBe('uk');
+    expect(homeOf('Germany')).toBe('germany');
+    for (const unknown of ['Other', '', null, 'Europe', 'Narnia']) expect(homeOf(unknown)).toBe('india');
+    expect(locatedIn('germany', 'Berlin, Germany')).toBe(true);
+    expect(locatedIn('germany', 'Pune, India')).toBe(false);
+    expect(locatedIn('germany', 'Austin, TX')).toBe(false);
+    expect(locatedIn('germany', 'Remote')).toBeNull();
+    expect(locatedIn('india', 'Pune')).toBe(true);
+    expect(openTo('uk', 'Remote (EMEA)')).toBe(true);
+    expect(openTo('uk', 'Remote (APAC)')).toBe(false);
+    expect(openTo('singapore', 'Remote (APAC)')).toBe(true);
+    expect(openTo('usa', 'Worldwide')).toBe(true);
+  });
+});
