@@ -3763,3 +3763,17 @@ by hand. The filters in C2 · OPS were seen working on the live page.
 
 Checks: `npm run check` 1385 passed. The site tests: 186 of 187 in the full run; the last one measured a 40 px button as 39.99994, and
 its file and the other changed ones passed after a tenth of a pixel was allowed.
+
+## 2026-12-25: a job under MAYBE can be brought to Discovery (batch 17, "so I can overrule it")
+
+A job abroad that states no visa, or that a line in its posting pushed down, sits under MAYBE with the reason on its card.
+The card has a button now, BRING TO DISCOVERY. The job then stands with the main matches, its reason still on it, and
+BACK TO MAYBE undoes the move.
+
+- Only the lane changes. A role you applied to, an old posting and a sales title stay hidden as before.
+- RADAR does not save such a job to the Vault by itself after a scan; + TO VAULT does.
+- The mark is the match's note ("You brought it back from MAYBE"), so there is no migration. A note of yours is never
+  written over. An application sent from such a job still records the page it was sent from.
+- Jobs hidden by a filter are still only counted, under HIDDEN BY FILTERS.
+
+Checks: `npm run check` 1389 passed, the site tests 189 passed.

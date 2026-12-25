@@ -30,6 +30,8 @@ export interface MatchedJob {
   maybe?: string | null;
   /** Its JD says no sponsorship or asks for a language: listed at the bottom of MAYBE. */
   maybe_low?: boolean;
+  /** You moved it from MAYBE to the main feed: why it was there. */
+  back?: string;
   /** The posting gives no years, and Preferences set a maximum: the card says so. */
   exp_unstated?: boolean;
   /** At a company on the AI list, or a role only AI teams have (ai_feeds flag). */

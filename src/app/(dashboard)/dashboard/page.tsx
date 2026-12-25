@@ -475,6 +475,30 @@ export default function DashboardPage() {
     [save],
   );
 
+  /** Your word over the rule that put a job abroad under MAYBE: to the main feed, or back. */
+  const setLane = useCallback(
+    async (id: string, lane: 'main' | 'maybe') => {
+      const move = (to: 'main' | 'maybe') =>
+        setMatches((prev) =>
+          prev.map((m) => {
+            const why = m.maybe || m.back;
+            if (m.id !== id || !why) return m;
+            return to === 'main' ? { ...m, maybe: null, back: why } : { ...m, maybe: why, back: undefined };
+          }),
+        );
+      move(lane);
+      try {
+        const res = await save('/api/vault', { ids: [id], lane });
+        if (!res.ok || !(await res.json()).updated) throw new Error('HTTP ' + res.status);
+      } catch (err) {
+        console.warn('[DASHBOARD] lane not saved, reverting:', err);
+        move(lane === 'main' ? 'maybe' : 'main');
+        setNotice({ tone: 'alert', text: 'Could not save that change, so it was reverted. Try again.' });
+      }
+    },
+    [save],
+  );
+
   // One-time move of Vault/Applied lists that older versions kept in localStorage.
   useEffect(() => {
     if (!user?.id || loading) return;
@@ -944,6 +968,7 @@ export default function DashboardPage() {
         onInfiltrate={(id) => startRun([id])}
         onHack={extension ? hackNow : undefined}
         hackNote={hackNotes[m.id]}
+        onLane={setLane}
         more={held ? { count: held, onShow: () => showCompany(company) } : undefined}
       />
     );

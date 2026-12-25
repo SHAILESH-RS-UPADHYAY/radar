@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { abroadPlace, bucket, citizensOnly, MAYBE_NOTE, pushedDown, type Rules } from './filters';
+import { abroadPlace, BROUGHT_BACK, bucket, citizensOnly, MAYBE_NOTE, pushedDown, type Rules } from './filters';
 
 const NOW = Date.parse('2026-12-20T00:00:00Z');
 const rules = (over: Partial<Rules> = {}): Rules => ({
@@ -49,6 +49,15 @@ describe('which Discovery bucket a job lands in', () => {
         to(match({ location, work_type: /remote|anywhere|global|apac|asia/i.test(location) ? 'remote' : 'onsite' })),
         location,
       ).toBe('main');
+  });
+
+  it('keeps a job you brought back from MAYBE in the main feed, with the reason, and holds it to every other rule', () => {
+    const berlin = { location: 'Berlin, Germany' };
+    const reason = 'On-site in Berlin, Germany, sponsorship not mentioned';
+    expect(bucket(match(berlin, { notes: BROUGHT_BACK }), rules())).toEqual({ to: 'main', offer: null, back: reason });
+    expect(to(match(berlin, { notes: 'a note of yours' }))).toBe('maybe');
+    expect(to(match({ ...berlin, title: 'Sales Manager' }, { notes: BROUGHT_BACK }))).toBe('sales');
+    expect(to(match(berlin, { notes: BROUGHT_BACK }), rules({ repeats: () => true }))).toBe('applied');
   });
 
   it('sends on-site and hybrid jobs abroad to MAYBE with the reason, and hides a remote job for one other country', () => {

@@ -16,6 +16,8 @@ export { AGE_DAYS, DEFAULT_AGE_DAYS, ageDays } from './age';
 
 /** A match note hideCountryLimited writes: the job stays new and is listed under MAYBE with this reason. */
 export const MAYBE_NOTE = 'Maybe: ';
+/** The match note of a MAYBE job you moved to the main feed yourself. RADAR still never saves it for you. */
+export const BROUGHT_BACK = 'You brought it back from MAYBE';
 
 export const HIDDEN_BY = [
   'applied',
@@ -32,7 +34,9 @@ export const HIDDEN_BY = [
 ] as const;
 export type HiddenBy = (typeof HIDDEN_BY)[number];
 export type Bucket =
-  { to: 'main'; offer: AbroadOffer | null } | { to: 'maybe'; reason: string; low?: boolean } | { to: HiddenBy };
+  | { to: 'main'; offer: AbroadOffer | null; back?: string }
+  | { to: 'maybe'; reason: string; low?: boolean }
+  | { to: HiddenBy };
 
 /**
  * Where you apply (owner, 2026-12-19): remote open to anyone, and anything in your home country (`home`, see homeOf;
@@ -178,7 +182,7 @@ export function bucket(m: any, r: Rules): Bucket {
   if (!why && r.picked && pickedAbroad(r.picked, j.location, j.work_type)) return { to: 'main', offer: null };
   if (m.status !== 'new') return { to: 'abroad' };
   if (abroad.remote) return { to: 'remoteElsewhere' };
-  return why
-    ? { to: 'maybe', reason: maybeReason(abroad, j.work_type, why), low: true }
-    : { to: 'maybe', reason: maybeReason(abroad, j.work_type) };
+  const reason = maybeReason(abroad, j.work_type, why);
+  if (m.notes === BROUGHT_BACK) return { to: 'main', offer: null, back: reason };
+  return why ? { to: 'maybe', reason, low: true } : { to: 'maybe', reason };
 }

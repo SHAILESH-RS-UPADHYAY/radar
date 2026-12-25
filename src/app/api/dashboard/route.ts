@@ -181,6 +181,7 @@ export async function GET(req: NextRequest) {
   const hidden = Object.fromEntries(HIDDEN_BY.map((k) => [k, 0])) as Record<HiddenBy, number>;
   const offers = new Map<string, AbroadOffer | null>();
   const maybe = new Map<string, string>();
+  const back = new Map<string, string>();
   const barred = new Set<string>();
   const down = new Map<string, string>();
   const low = new Set<string>();
@@ -202,7 +203,10 @@ export async function GET(req: NextRequest) {
   /** Kept in the main feed or MAYBE; a hidden match is counted under the filter that hid it. */
   const fresh = (m: any) => {
     const b = bucket(m, rules);
-    if (b.to === 'main') return true;
+    if (b.to === 'main') {
+      if (b.back) back.set(m.id, b.back);
+      return true;
+    }
     if (b.to === 'maybe') {
       if (b.low) low.add(m.id);
       return !!maybe.set(m.id, b.reason);
@@ -295,6 +299,7 @@ export async function GET(req: NextRequest) {
     applied_at: m.applied_at ?? (m.status === 'applied' ? m.status_changed_at : null),
     notes: m.notes ?? null,
     maybe: maybe.get(m.id) ?? null,
+    ...(back.has(m.id) ? { back: back.get(m.id) } : {}),
     ...(low.has(m.id) ? { maybe_low: true } : {}),
     ...(aiOn && aiJob(m.jobs) ? { ai: true } : {}),
     ...(max !== null && m.status !== 'applied' && !m.jobs.experience_required ? { exp_unstated: true } : {}),

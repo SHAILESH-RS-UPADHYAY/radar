@@ -13,6 +13,7 @@ export function DiscoveryCard({
   onInfiltrate,
   onHack,
   hackNote,
+  onLane,
   more,
 }: {
   match: MatchedJob;
@@ -25,6 +26,8 @@ export function DiscoveryCard({
   onHack?: (id: string) => void;
   /** Why ↯ HACK opened no tab for this job, shown under the button. */
   hackNote?: string;
+  /** Moves a MAYBE job to the main feed, and one you moved there back to MAYBE. */
+  onLane?: (id: string, lane: 'main' | 'maybe') => void;
   /** This company's other roles that Discovery holds back (PER_COMPANY), and how to list them all. */
   more?: { count: number; onShow: () => void };
 }) {
@@ -82,9 +85,9 @@ export function DiscoveryCard({
             className="text-lg font-bold leading-snug text-white sm:text-xl"
           />
           <JobFacts job={job} untold={match.exp_unstated} />
-          {match.maybe && (
+          {(match.maybe || match.back) && (
             <p data-testid="maybe-reason" className="mt-2 font-mono text-label text-hud-amber">
-              MAYBE · {match.maybe}
+              {match.maybe ? 'MAYBE' : 'FROM MAYBE'} · {match.maybe || match.back}
             </p>
           )}
           <div className="card-late">
@@ -152,6 +155,16 @@ export function DiscoveryCard({
           >
             + TO VAULT
           </button>
+          {onLane && (match.maybe || match.back) && (
+            <button
+              type="button"
+              onClick={() => onLane(match.id, match.maybe ? 'main' : 'maybe')}
+              title={match.maybe ? 'List this job with your main matches' : 'Put this job back under MAYBE'}
+              className="border border-hud-amber/40 py-2 font-mono text-label font-bold tracking-label text-hud-amber transition-colors hover:bg-hud-amber/10 max-sm:py-3"
+            >
+              {match.maybe ? 'BRING TO DISCOVERY' : 'BACK TO MAYBE'}
+            </button>
+          )}
           {/* On a phone these two sit side by side as framed buttons; from sm up they stay plain text in the column. */}
           <div className="grid grid-cols-2 gap-2 sm:contents">
             <button
