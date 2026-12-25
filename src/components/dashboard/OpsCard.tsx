@@ -6,6 +6,7 @@ import { STAGES, type Stage } from '@/types';
 import { Brackets, StatusLight } from '@/components/hud/Hud';
 import { JobTitle, openOnClick, JobFacts } from './SkillChips';
 import { CoachPanel, kindsFor } from './CoachPanel';
+import { SourceBadge } from './OpsSources';
 import { ACTIVE_STAGES, STAGE_META, opsSignals, timeAgo, type MatchAction, type MatchedJob } from './types';
 import { MAIL_ONLY, postingUrl } from '@/lib/apply/lane';
 import type { SentAnswer } from '@/lib/apply/sent';
@@ -163,6 +164,7 @@ export function OpsCard({
           .filter(Boolean)
           .join(' · ')}
       </p>
+      <SourceBadge match={match} />
 
       {signals.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-1.5">

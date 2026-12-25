@@ -46,6 +46,8 @@ import { applyLane, postingKey, postingKeys } from '@/lib/apply/lane';
 import { Toast, type Notice } from '@/components/hud/Toast';
 import { OpsCard } from '@/components/dashboard/OpsCard';
 import { OpsLedger } from '@/components/dashboard/OpsLedger';
+import { OpsSources, OutreachCard } from '@/components/dashboard/OpsSources';
+import { ANY_SOURCE, cameFrom } from '@/lib/apply/origin';
 import { LinkedInPanel, UpskillPanel } from '@/components/dashboard/CoachPanel';
 import { DiscoveryCard } from '@/components/dashboard/DiscoveryCard';
 import { VaultCard } from '@/components/dashboard/VaultCard';
@@ -323,6 +325,7 @@ export default function DashboardPage() {
   const [vaultFilters, setVaultFilters] = useStoredFilters(VAULT_FILTERS_KEY);
   const [discoveryFilters, setDiscoveryFilters] = useStoredFilters(DISCOVERY_FILTERS_KEY);
   const [opsQuery, setOpsQuery] = useState('');
+  const [opsFrom, setOpsFrom] = useState(ANY_SOURCE);
   const [hiddenBy, setHiddenBy] = useState<Record<string, number>>({});
   const [seniority, setSeniority] = useState<{ years: number | null; hidden: number; applied: number }>({
     years: null,
@@ -2135,7 +2138,7 @@ export default function DashboardPage() {
                       const hay = [m.job.company.name, m.job.title, m.job.location, m.stage, m.notes]
                         .join(' ')
                         .toLowerCase();
-                      return words.every((w) => hay.includes(w));
+                      return cameFrom(m, opsFrom) && words.every((w) => hay.includes(w));
                     };
                     const lanes: [OpsLane, string, MatchedJob[]][] = (
                       [
@@ -2168,6 +2171,7 @@ export default function DashboardPage() {
                             </span>
                           )}
                         </label>
+                        <OpsSources applied={applied} pick={opsFrom} onPick={setOpsFrom} />
                         <div
                           className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6"
                           role="tablist"
@@ -2289,15 +2293,19 @@ export default function DashboardPage() {
                                         : undefined
                                     }
                                   >
-                                    <OpsCard
-                                      match={m}
-                                      loadSent={(id) => loadSent(api, id)}
-                                      editable={opsReady}
-                                      onStage={setStage}
-                                      onNotes={setNotes}
-                                      onAction={onAction}
-                                      onOpen={setBriefingId}
-                                    />
+                                    {m.id.startsWith('outreach:') ? (
+                                      <OutreachCard match={m} />
+                                    ) : (
+                                      <OpsCard
+                                        match={m}
+                                        loadSent={(id) => loadSent(api, id)}
+                                        editable={opsReady}
+                                        onStage={setStage}
+                                        onNotes={setNotes}
+                                        onAction={onAction}
+                                        onOpen={setBriefingId}
+                                      />
+                                    )}
                                   </motion.div>
                                 ))}
                               </div>

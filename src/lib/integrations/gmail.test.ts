@@ -4,6 +4,7 @@ import {
   employerFromMail,
   isRecruitingMail,
   matchApplication,
+  matchByLink,
   messageBodies,
   nextStage,
   roleFromMail,
@@ -252,5 +253,24 @@ describe('classifyEmail, conditions are not verdicts', () => {
         'If you have any questions, write to us. We have decided to move forward with other candidates.',
       ),
     ).toBe('rejection');
+  });
+});
+
+describe('matchByLink', () => {
+  const app = (id: string, company: string, url: string): Application => ({
+    ...{ id, company, stage: 'applied', title: 'Engineer', applied_at: null, urls: [url, null] },
+  });
+  const apps = [
+    app('mail', 'Alder Labs', 'https://mail.google.com/'),
+    app('a', 'Alder Labs', 'https://www.linkedin.com/jobs/view/4100000001/'),
+    app('b', 'Birch Health', 'https://www.linkedin.com/jobs/view/4100000002/'),
+  ];
+  const said = 'LinkedIn\nAsha, your application was sent to Alder Labs';
+  const link = (n: number) =>
+    `<a href="https://www.linkedin.com/comm/jobs/view/410000000${n}/?trackingId=x&amp;refId=y">`;
+
+  it('finds the posting a mail links to, and not the similar jobs under it', () => {
+    expect(matchByLink(said, link(2) + link(1), apps)?.id).toBe('a');
+    expect(matchByLink(said, link(2) + 'https://mail.google.com/', apps)).toBeNull();
   });
 });

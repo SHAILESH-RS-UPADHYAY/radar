@@ -58,7 +58,7 @@ export const COMMON_FIRST =
  */
 const LEVELS =
   /\b(senior|sr|lead|staff|principal|junior|jr|head|chief|founding|intern|internship|manager|director|associate|i|ii|iii|iv|v|1|2|3|4|5)\b/g;
-const role = (title: string) => {
+export const role = (title: string) => {
   const t = words(title);
   return { title: t, core: roleCore(title), level: [...new Set(t.match(LEVELS))].sort().join(' ') };
 };
@@ -70,7 +70,7 @@ const unglued = (key: string) => {
   const name = key.replace(/(limited|ltd|inc|llc|gmbh|group|global|services|solutions|technologies|\d+)+$/, '');
   return name.length >= 3 && !COMMON_FIRST.test(name) ? name : key;
 };
-const firm = (company: string) => {
+export const firm = (company: string) => {
   const name = words(company);
   const first = name.split(' ')[0] || '';
   // "micro1:<job id>" is one micro1 job (one platform, many clients' roles): it never stands for another.
@@ -90,12 +90,12 @@ const inside = (small: string, big: string) =>
  * Developer - LLM Applications") or one title inside the other. A posting's own title must match exactly: one
  * company's "Software Engineer - Data Protection" is not its "Software Engineer - Winter Intern" (dry run, Dec 2026).
  */
-const loose = (x: Role, y: Role) =>
+export const loose = (x: Role, y: Role) =>
   x.title === y.title ||
   (x.level === y.level &&
     ((x.core.includes(' ') && x.core === y.core) || inside(x.title, y.title) || inside(y.title, x.title)));
 /** The same key ("Mistral AI", "Mistral"), the same name in a board's handle (see unglued), or one name just the other's first word ("Clara", "Clara Lending"). */
-const sameFirm = (x: Firm, y: Firm) =>
+export const sameFirm = (x: Firm, y: Firm) =>
   x.key === y.key || x.bare === y.bare || (!!x.head && x.head === y.head && (x.single || y.single));
 
 /**

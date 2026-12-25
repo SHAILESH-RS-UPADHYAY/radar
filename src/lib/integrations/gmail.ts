@@ -14,6 +14,9 @@ import { decryptSecret, encryptSecret } from '@/lib/crypto';
 import { SITE_URL } from '@/lib/site';
 import { companyKey, htmlToText } from '@/lib/scraper/utils';
 import { findsCompanyId } from '@/lib/apply/adopt';
+import { noteSource } from '@/lib/apply/merge';
+import { every } from '@/lib/discovery/reads';
+import { jobUrlKey } from '@/lib/outreach/entry';
 import { appliedTo, COMMON_FIRST, MAIL_JOB_URL, roleCore, words } from '@/lib/apply/applied';
 import type { Stage } from '@/types';
 import { draftForInterview } from './mail-drafts';
@@ -440,6 +443,8 @@ export interface Application {
   title: string;
   company: string;
   applied_at: string | null;
+  /** The links of its posting. */
+  urls?: (string | null)[];
 }
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -501,6 +506,23 @@ export function matchApplication(
   return latest.find((a) => !a.applied_at || Date.parse(a.applied_at) <= by) ?? latest[0];
 }
 
+/**
+ * The application whose posting an email links to, when it also names that company: a mail lists other jobs too
+ * ("similar jobs"), and those are not what it is about.
+ */
+export function matchByLink(text: string, body: string, apps: Application[]): Application | null {
+  const links = body.replace(/&amp;/g, '&').match(/https?:\/\/[^\s"'<>)\]]+/g) ?? [];
+  // LinkedIn's mails link a job under /comm/.
+  const keys = new Set(links.map((l) => jobUrlKey(l.replace('linkedin.com/comm/', 'linkedin.com/'))));
+  const hay = words(text);
+  return (
+    apps.find(
+      (a) =>
+        a.urls?.some((u) => u && !u.startsWith(MAIL_JOB_URL) && keys.has(jobUrlKey(u))) && namesCompany(hay, a.company),
+    ) ?? null
+  );
+}
+
 const ORDER: Stage[] = ['applied', 'screening', 'interview', 'offer'];
 
 /** The stage an email implies, or null when it would not move the application forward. */
@@ -533,16 +555,19 @@ export interface GmailSyncResult {
 const EMPTY: Omit<GmailSyncResult, 'error'> = { scanned: 0, matched: 0, updated: 0, created: 0 };
 
 async function loadApplications(supabase: SupabaseClient, userId: string): Promise<Application[]> {
-  const { data, error } = await supabase
-    .from('match_scores')
-    .select('id, stage, applied_at, jobs!inner(title, employer, companies!inner(name))')
-    .eq('user_id', userId)
-    .eq('status', 'applied');
+  const { data, error } = await every(
+    supabase,
+    userId,
+    'id, stage, applied_at, jobs!inner(title, employer, apply_url, resolved_url, companies!inner(name))',
+    'applied',
+  );
   if (error) throw new Error('Reading applications failed: ' + error.message);
   return (data || []).map((r) => {
     const job = (Array.isArray(r.jobs) ? r.jobs[0] : r.jobs) as {
       title: string;
       employer: string | null;
+      apply_url: string;
+      resolved_url: string | null;
       companies: { name: string } | { name: string }[];
     };
     const company = Array.isArray(job.companies) ? job.companies[0] : job.companies;
@@ -552,6 +577,7 @@ async function loadApplications(supabase: SupabaseClient, userId: string): Promi
       title: job.title,
       company: job.employer || company.name,
       applied_at: r.applied_at,
+      urls: [job.apply_url, job.resolved_url],
     };
   });
 }
@@ -719,7 +745,8 @@ export async function syncGmail(supabase: SupabaseClient, userId: string): Promi
       if (!kind) continue;
       const at = messageDate(msg);
       const role = roleFromMail(subject, body);
-      let app = matchApplication([from, subject, msg.snippet].join('\n'), apps, role, at);
+      const about = [from, subject, msg.snippet].join('\n');
+      let app = matchByLink(about, html + '\n' + text, apps) ?? matchApplication(about, apps, role, at);
       if (!app) {
         const company = isRecruitingMail(from, subject + '\n' + (msg.snippet || ''))
           ? employerFromMail(from, subject)
@@ -748,6 +775,8 @@ export async function syncGmail(supabase: SupabaseClient, userId: string): Promi
           }
         }
       }
+
+      await noteSource(supabase, userId, [app.id], 'gmail');
 
       const sender = from.replace(/<.*>/, '').replace(/"/g, '').trim() || 'recruiter';
       await supabase.from('ops_events').upsert(

@@ -29,14 +29,18 @@ export function AddApplied({ api, onAdded }: { api: Api; onAdded: (text: string)
       });
       const made = res.ok ? ((await res.json()) as { matchId?: string; appliedAt?: string | null }) : null;
       if (!made?.matchId) throw new Error(res.ok ? 'no job made' : 'HTTP ' + res.status);
-      if (!made.appliedAt) {
-        const set = await api('/api/vault', {
-          method: 'PATCH',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ ids: [made.matchId], status: 'applied', sourceUrl: url }),
-        });
-        if (!set.ok) throw new Error('HTTP ' + set.status);
-      }
+      // One logged already keeps its stage and date, and lists you as one more source of it.
+      const set = await api('/api/vault', {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          ids: [made.matchId],
+          status: 'applied',
+          source: 'manual',
+          ...(made.appliedAt ? {} : { sourceUrl: url }),
+        }),
+      });
+      if (!set.ok) throw new Error('HTTP ' + set.status);
       setOpen(false);
       onAdded(made.appliedAt ? `Already logged: ${company} · ${title}.` : `Logged ${company} · ${title} in C2 · OPS.`);
     } catch (err) {

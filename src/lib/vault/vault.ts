@@ -4,12 +4,15 @@
 // Shared by PATCH /api/vault (the dashboard) and ZERO-DAY (an application the employer confirmed).
 
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { noteSource } from '@/lib/apply/merge';
+import type { Source } from '@/lib/apply/origin';
 import { isSchemaMissing } from '@/lib/supabase/errors';
 import type { MatchStatus } from '@/types';
 
 /**
  * Set the status of some of a user's matches. Applying opens an application at stage 'applied' and records the
- * tailored resume that went out; leaving 'applied' closes it. Works at every schema step (005 stages, 006 versions).
+ * tailored resume that went out; leaving 'applied' closes it. Works at every schema step (005 stages, 006 versions,
+ * 053 sources). `source` says who knew of the application: RADAR, unless you typed it in.
  */
 export async function setMatchStatus(
   supabase: SupabaseClient,
@@ -17,6 +20,7 @@ export async function setMatchStatus(
   ids: string[],
   status: MatchStatus,
   resumeVersionId?: string | null,
+  source: Source = 'radar',
 ): Promise<{ updated: number; error: string | null }> {
   const now = new Date().toISOString();
   const base: Record<string, unknown> = { status, status_changed_at: now };
@@ -39,9 +43,11 @@ export async function setMatchStatus(
     if (status === 'applied' || status === 'dismissed') q = q.neq('status', 'applied');
     return q.select('id');
   };
-  // Newest schema first (006 resume versions, then 005 stages); the status change works at every step.
-  const attempts = [{ ...base, ...ops, ...version }, { ...base, ...ops }, base];
+  // Newest schema first (053 sources, 006 resume versions, 005 stages); the status change works at every step.
+  const unsourced = status === 'applied' ? [] : [{ ...base, ...ops, ...version, source: null, other_sources: [] }];
+  const attempts = [...unsourced, { ...base, ...ops, ...version }, { ...base, ...ops }, base];
   let { data, error } = await run(attempts[0]);
   for (let i = 1; i < attempts.length && isSchemaMissing(error); i++) ({ data, error } = await run(attempts[i]));
+  if (status === 'applied' && !error) await noteSource(supabase, userId, ids, source);
   return { updated: data?.length || 0, error: error ? error.message : null };
 }

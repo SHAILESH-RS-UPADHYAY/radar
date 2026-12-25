@@ -11,8 +11,9 @@ export const dynamic = 'force-dynamic';
 const STATUSES = ['new', 'saved', 'applied', 'dismissed'] as const;
 type Status = (typeof STATUSES)[number];
 
-// PATCH { ids: string[], status, resumeVersionId? } — move matches between Discovery / Vault / Applied /
-// dismissed. resumeVersionId (from RUN) records which tailored resume went out with the application.
+// PATCH { ids: string[], status, resumeVersionId?, source? } — move matches between Discovery / Vault / Applied /
+// dismissed. resumeVersionId (from RUN) records which tailored resume went out with the application. source 'manual'
+// is an application you typed in; every other one was sent or marked in RADAR.
 export async function PATCH(req: NextRequest) {
   const { userId } = await auth();
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -22,6 +23,7 @@ export async function PATCH(req: NextRequest) {
     status: z.string().max(40),
     resumeVersionId: z.string().max(64).nullable(),
     sourceUrl: z.string(), // cut to 500 below: a long success-page URL never costs the "applied" mark
+    source: z.string().max(20),
   });
   const ids = Array.isArray(body?.ids) ? body.ids.filter(isUuid).slice(0, 500) : [];
   const status = body?.status as Status;
@@ -33,7 +35,8 @@ export async function PATCH(req: NextRequest) {
   }
 
   const version = isUuid(body?.resumeVersionId) ? body.resumeVersionId : null;
-  const { updated, error } = await setMatchStatus(createServerClient(), userId, ids, status, version);
+  const source = body?.source === 'manual' ? 'manual' : 'radar';
+  const { updated, error } = await setMatchStatus(createServerClient(), userId, ids, status, version, source);
   if (error) return NextResponse.json({ error }, { status: 500 });
   // Where it was sent from (the extension's form tab): kept in the application's notes when they are empty.
   const src =

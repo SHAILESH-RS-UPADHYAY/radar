@@ -3682,4 +3682,33 @@ blinks. With reduced motion nothing turns, runs or blinks.
 At rest it stays in the page's margin. Between 768 and 1023 px the dashboard's right margin grew to 48 px to make room.
 The cursor's lock label is off on this one control, because it lay over the numbers.
 
-Checks: `npm run check` of ; `npm run test:site` of .
+Checks: `npm run check` 1360 of 1360; `npm run test:site` 140 of 140.
+
+Commit: `28674f6`.
+
+## 2026-12-25: where each application came from, in C2 · OPS
+
+- **Source** (migration 053): every application says who knew of it first: `radar` (sent or marked in RADAR), `gmail`
+  (read from the inbox) or `manual` (added by hand, or kept in the outreach log). `other_sources` names the ones that
+  found it later. Older rows are filled from the marks they carry, and `source_backup` keeps what they held.
+- **One card per job**: a mail, a RADAR application and a line in UPLINK about the same job show as one card, such as
+  "RADAR + GMAIL". Two rows are joined by the posting's link, or by company, role and date (30 days, or 3 when the role
+  is not named). No row is deleted. The Gmail sync also joins a mail to an application by the link in the mail.
+- **Filters**: ALL, VIA RADAR, FROM GMAIL and MANUAL with counts, a list of platforms, and a badge on each card.
+
+An old application to a job RADAR listed, with no mark of how it was sent, counts as manual. The app works before 053 is
+applied: it only shows no chips.
+
+Server steps, after the deploy:
+
+1. Counts before:
+   `ssh radar 'cd ~/apps/radar && docker exec -i -e PGPASSWORD="$(grep -m1 ^POSTGRES_PASSWORD= ~/supabase-db/.env | cut -d= -f2-)" supabase-db psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 < scripts/application-sources.sql'`
+2. Migration 053:
+   `ssh radar 'cd ~/apps/radar && docker exec -i -e PGPASSWORD="$(grep -m1 ^POSTGRES_PASSWORD= ~/supabase-db/.env | cut -d= -f2-)" supabase-db psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -1 < supabase/migrations/053_application_source.sql'`
+3. The first command again. The total must be the same.
+
+The import's speed test failed twice while checking this. The reader takes time in proportion to the text, but its
+slowest case sat at the test's limit of one second. The limit is ten seconds now; a pattern that goes back over the text
+takes 58.
+
+Checks: `npm run check` 1375 of 1375; `npm run test:site` 143 of 143; the migration tests pass.

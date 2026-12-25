@@ -80,3 +80,45 @@ describe('Max experience required on the dashboard', () => {
     expect((await load(null)).over).toBe(0);
   });
 });
+
+describe('where each application came from', () => {
+  const logged = {
+    ...{ id: 'o1', kind: 'linkedin_apply', status: 'applied', company: 'Birch Health', job_title: 'Data Engineer' },
+    ...{ job_url: null, sent_at: '2026-12-10T09:00:00Z', created_at: '2026-12-10T09:00:00Z' },
+  };
+  const missing = { data: null, error: { code: '42703', message: 'column does not exist' } };
+  const ops = async (with052: boolean, with053: boolean) => {
+    db.current = fakeDb((q: Recorded) => {
+      if (q.table === 'user_profiles') return { data: { id: 'ua' } };
+      if (q.table === 'outreach_log') return with052 ? { data: [logged] } : missing;
+      if (q.table !== 'match_scores') return { data: [] };
+      if (!q.calls.some((c) => c[0] === 'eq' && c[2] === 'applied')) return { data: [] };
+      if (q.calls[0][1] !== 'id, source, other_sources') return { data: ROWS.filter((r) => r.status === 'applied') };
+      return with053 ? { data: [{ id: 'e', source: 'radar', other_sources: ['gmail'] }] } : missing;
+    }).db;
+    const res = await GET(new NextRequest('https://radar.test/api/dashboard'));
+    expect(res.status).toBe(200);
+    const { matches } = await res.json();
+    return matches.map((m: { id: string; source: string; other_sources: string[] }) => [
+      m.id,
+      m.source,
+      ...m.other_sources,
+    ]);
+  };
+
+  it('names the sources and lists what only the outreach log holds', async () => {
+    expect(await ops(true, true)).toEqual([
+      ['e', 'radar', 'gmail'],
+      ['outreach:o1', 'manual'],
+    ]);
+  });
+
+  it('works before migration 052, 053 or both', async () => {
+    expect(await ops(false, true)).toEqual([['e', 'radar', 'gmail']]);
+    expect(await ops(true, false)).toEqual([
+      ['e', null],
+      ['outreach:o1', null],
+    ]);
+    expect(await ops(false, false)).toEqual([['e', null]]);
+  });
+});

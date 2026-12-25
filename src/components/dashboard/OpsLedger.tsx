@@ -65,6 +65,14 @@ export function OpsLedger({ applied }: { applied: MatchedJob[] }) {
             >
               ✉ CAUGHT IN GMAIL <b>{l.fromGmail}</b>
             </span>
+            {l.byHand > 0 && (
+              <span
+                title="You added it here or it is in the outreach log"
+                className="border border-white/15 px-2 py-1 text-ink-soft"
+              >
+                ✎ ADDED BY HAND <b>{l.byHand}</b>
+              </span>
+            )}
           </p>
           <p className="flex flex-wrap items-center gap-2">
             <span className="text-dim">SOURCE</span>

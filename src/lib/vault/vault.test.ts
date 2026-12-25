@@ -20,3 +20,20 @@ it('never dismisses an application or starts it over, and undoes it when you ask
   }
   expect((await move('saved')).rows[0]).toMatchObject({ status: 'saved', stage: null, applied_at: null });
 });
+
+it('notes who knew of an application, and forgets it when you undo it', async () => {
+  const rows: Row[] = [
+    { id: 'a', user_id: 'ua', status: 'applied', source: 'gmail', other_sources: [], ...sent },
+    { id: 'b', user_id: 'ua', status: 'new', source: null, other_sources: [] },
+  ];
+  const db = fakeDb({ match_scores: rows });
+  await setMatchStatus(db, 'ua', ['a', 'b'], 'applied');
+  expect(rows).toMatchObject([
+    { source: 'gmail', other_sources: ['radar'], stage: 'interview' },
+    { source: 'radar', other_sources: [] },
+  ]);
+  await setMatchStatus(db, 'ua', ['b'], 'saved');
+  expect(rows[1]).toMatchObject({ source: null, other_sources: [] });
+  await setMatchStatus(db, 'ua', ['b'], 'applied', null, 'manual');
+  expect(rows[1].source).toBe('manual');
+});

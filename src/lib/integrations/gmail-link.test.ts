@@ -271,3 +271,38 @@ describe('reconnecting', () => {
     expect(only().last_error).toBeNull();
   });
 });
+
+it('a receipt joins the application RADAR sent, by its link, and opens no second one', async () => {
+  tables.gmail_links = [link()];
+  const form = 'https://jobs.lever.co/alder/11111111-aaaa';
+  const sent = (id: string, title: string, apply_url: string) => ({
+    ...{ id, user_id: 'user_1', status: 'applied', stage: 'applied', applied_at: '2026-12-10T10:00:00.000Z' },
+    ...{ source: 'radar', other_sources: [] },
+    jobs: { title, employer: null, apply_url, resolved_url: null, companies: { name: 'Alder Labs' } },
+  });
+  tables.match_scores = [
+    sent('a', 'Data Engineer', 'https://jobs.lever.co/alder/2222'),
+    sent('b', 'AI Engineer', form),
+  ];
+  mockFetch({
+    ...{ 'oauth2.googleapis.com/token': google['oauth2.googleapis.com/token'] },
+    '/messages?': { messages: [{ id: 'm1' }] },
+    '/messages/m1': {
+      ...{ id: 'm1', snippet: 'Thank you for applying to Alder Labs', internalDate: String(Date.parse('2026-12-10')) },
+      payload: {
+        headers: [
+          { name: 'From', value: 'Alder Labs <no-reply@hire.lever.co>' },
+          { name: 'Subject', value: 'Thank you for applying to Alder Labs' },
+        ],
+        mimeType: 'text/plain',
+        body: { data: Buffer.from('We received your application. ' + form + '?utm_source=mail').toString('base64url') },
+      },
+    },
+  });
+  expect(await syncNow()).toMatchObject({ matched: 1, created: 0 });
+  expect(tables.match_scores.map((m) => [m.id, m.source, m.other_sources])).toEqual([
+    ['a', 'radar', []],
+    ['b', 'radar', ['gmail']],
+  ]);
+  expect(tables.ops_events).toMatchObject([{ match_id: 'b', source: 'gmail' }]);
+});

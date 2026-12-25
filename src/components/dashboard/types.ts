@@ -1,6 +1,8 @@
 import type { MatchStatus, Stage } from '@/types';
 import type { Tone } from '@/components/hud/Hud';
 import { MAIL_ONLY } from '@/lib/apply/lane';
+import type { Source } from '@/lib/apply/origin';
+import type { Kind } from '@/lib/outreach/entry';
 import { originOf, sourceTitle } from '@/lib/vault/filters';
 
 /** One row from GET /api/dashboard. */
@@ -19,6 +21,11 @@ export interface MatchedJob {
   stage_changed_at: string | null;
   applied_at: string | null;
   notes: string | null;
+  /** Who knew of this application first, and who found it later (migration 053; null before it). */
+  source?: Source | null;
+  other_sources?: Source[];
+  /** What the outreach log calls this application, when it is listed there. */
+  apply_kind?: Kind;
   /** Why this job abroad is under MAYBE rather than the main feed (no visa or relocation stated). */
   maybe?: string | null;
   /** Its JD says no sponsorship or asks for a language: listed at the bottom of MAYBE. */
@@ -305,7 +312,10 @@ export function opsLedger(applied: MatchedJob[], now = Date.now()) {
     const name = (sourceLabel(m.job) || 'UNKNOWN').split(' · ')[0];
     sources.set(name, (sources.get(name) || 0) + 1);
   }
-  const fromGmail = applied.filter((m) => MAIL_ONLY.test(m.job.apply_url) && !m.job.resolved_url).length;
+  const fromGmail = applied.filter((m) =>
+    m.source ? m.source === 'gmail' : MAIL_ONLY.test(m.job.apply_url) && !m.job.resolved_url,
+  ).length;
+  const byHand = applied.filter((m) => m.source === 'manual').length;
   return {
     total: applied.length,
     today: applied.filter((m) => new Date(sent(m) || 0).toDateString() === today && !!sent(m)).length,
@@ -313,8 +323,9 @@ export function opsLedger(applied: MatchedJob[], now = Date.now()) {
     heardBack: at(['screening', 'interview', 'offer', 'rejected']),
     interviews: at(['interview', 'offer']),
     offers: at(['offer']),
-    onRadar: applied.length - fromGmail,
+    onRadar: applied.length - fromGmail - byHand,
     fromGmail,
+    byHand,
     sources: [...sources].sort((a, b) => b[1] - a[1]),
   };
 }

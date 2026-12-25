@@ -12,6 +12,7 @@ import { formUrlOf } from '@/lib/apply/form';
 import { ALERT_SOURCE_KEYS, capCompany, parseCursor, type Cursor } from '@/lib/vault/filters';
 import { every, newPage, NOTHING, TIERS } from '@/lib/discovery/reads';
 import { alertOwnership } from '@/lib/integrations/alert-owner';
+import { loadOutreach, loadSources, mergeOps } from '@/lib/apply/merge';
 import { appliedTo, MAIL_JOB_URL, otherNames, type Applied } from '@/lib/apply/applied';
 import { PER_COMPANY, isOpenApplication } from '@/types';
 import { serverError } from '@/lib/api';
@@ -122,6 +123,10 @@ export async function GET(req: NextRequest) {
   const ownsPromise = alertOwnership(supabase, userId);
   // The Recon link and its count of new jobs, read alongside the lists; never allowed to break the dashboard.
   const recon = after ? null : reconBadge(supabase, userId).catch(() => null);
+  // Where each application came from, and the ones the outreach log holds: read apart, so a database without
+  // migration 053 or 052 only shows no source or none of those.
+  const sources = after ? null : loadSources(supabase, userId);
+  const outreach = after ? [] : loadOutreach(supabase, userId);
   let tier = 0;
   let [tracked, discovery, alerts] = await load(supabase, userId, TIERS[tier], after);
   while ((isSchemaMissing(tracked.error) || isSchemaMissing(discovery.error)) && tier < TIERS.length - 1) {
@@ -367,6 +372,14 @@ export async function GET(req: NextRequest) {
     }
   }
 
+  const known = await sources;
+  for (const m of applied) Object.assign(m, known?.get(m.id));
+  // One card per application, whoever told RADAR of it.
+  const ops = mergeOps(applied, await outreach, other).map((m) =>
+    known ? m : { ...m, source: null, other_sources: [] },
+  );
+  const matches = [...formatted.filter((m) => m.status !== 'applied'), ...ops];
+
   // Last finished run of the automatic loop, so the dashboard can say when jobs were last refreshed.
   const { data: lastRun } = await supabase
     .from('pipeline_runs')
@@ -390,8 +403,8 @@ export async function GET(req: NextRequest) {
     // failed says nothing (null): sending you to onboarding then would make you redo a profile you have.
     hasProfile: profileError ? null : !!settings,
     pipelineRunAt: lastRun?.finished_at ?? null,
-    matches: formatted,
-    total: formatted.length,
+    matches,
+    total: matches.length,
     /** Where Discovery and your alerts continue (null: nothing more), for ?discovery= and ?alerts=. */
     more,
     /** Roles hidden for asking more years than Preferences say (each counted once per list it was checked in). */
