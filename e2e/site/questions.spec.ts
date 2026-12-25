@@ -172,6 +172,8 @@ test.describe('NEEDS YOU on the dashboard', () => {
   test('says how many questions are open and leads to them, on a phone too', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 780 });
     await page.goto('/dashboard');
+    // A phone keeps NEEDS YOU behind a chip, so the first job card is on the first screen.
+    await page.getByRole('button', { name: /NEEDS YOU · 1/ }).click();
     const link = page.getByRole('link', { name: /3 OPEN QUESTIONS FROM YOUR FORMS/ });
     await expect(link).toBeVisible();
     await expect(link).toHaveAttribute('href', '/settings#open-questions');

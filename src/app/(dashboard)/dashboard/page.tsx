@@ -347,6 +347,33 @@ export default function DashboardPage() {
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, [primaryTab]);
   const [activeTab, setActiveTab] = useState<LaneTab>('all');
+  // A phone's sheets (under 768 px): NEEDS YOU, and Discovery's left column. Back and Escape close the open one.
+  const [sheet, setSheet] = useState<'needs' | 'filters' | null>(null);
+  const [parkedCount, setParkedCount] = useState(0);
+  const closeSheet = useCallback(() => {
+    if (window.history.state?.radarSheet) window.history.back();
+    else setSheet(null);
+  }, []);
+  useEffect(() => {
+    if (!sheet) return;
+    window.history.pushState({ ...window.history.state, radarSheet: true }, '');
+    const shut = () => setSheet(null);
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && closeSheet();
+    window.addEventListener('popstate', shut);
+    window.addEventListener('keydown', key);
+    return () => {
+      window.removeEventListener('popstate', shut);
+      window.removeEventListener('keydown', key);
+    };
+  }, [sheet, closeSheet]);
+  const sheetHead = (name: string) => (
+    <div className="phone-sheet-head md:hidden">
+      <span>{name}</span>
+      <button type="button" autoFocus onClick={closeSheet}>
+        DONE
+      </button>
+    </div>
+  );
   // C2 · OPS: which stage's pill is open (APPLIED by default: the biggest pile).
   const [opsLane, setOpsLane] = useState<OpsLane>('applied');
   const [opsReady, setOpsReady] = useState(true);
@@ -1311,10 +1338,38 @@ export default function DashboardPage() {
       <SectionDeck items={deckNav} active={primaryTab} onOpen={openSection} look={deck} />
 
       {/* The room under the list is the navigation's, when it has a bar or a band down there. */}
-      <main className="relative mx-auto max-w-[1440px] px-4 pt-8 pb-[calc(2rem+var(--nav-bottom))] sm:px-6 lg:px-10">
+      <main className="relative mx-auto max-w-[1440px] px-4 pt-4 pb-[calc(2rem+var(--nav-bottom))] md:pt-8 sm:px-6 lg:px-10">
         {/* nav-parked: with something parked here, the honeycomb is a row. */}
-        <div className="nav-parked mb-panel empty:hidden">
-          <ParkedPanel onApplied={() => void fetchMatches()} />
+        {/* A phone folds NEEDS YOU and Discovery's left column into two chips; each opens as a sheet from below. */}
+        {primaryTab === 'DISCOVERY' && (
+          <div className="phone-chips mb-3 flex flex-wrap gap-2 md:hidden">
+            <button type="button" className="phone-chip chip-needs" onClick={() => setSheet('needs')}>
+              <span className="text-amber-300">●</span> NEEDS YOU{parkedCount ? ' · ' + parkedCount : ''}
+            </button>
+            <button type="button" className="phone-chip" onClick={() => setSheet('filters')}>
+              FILTERS · LANES
+            </button>
+            {activeTab !== 'all' && (
+              <button
+                type="button"
+                className="phone-chip border-phosphor/60 text-phosphor"
+                aria-label={'Remove the lane filter ' + SECTIONS.find((s) => s.key === activeTab)?.label}
+                onClick={() => setActiveTab('all')}
+              >
+                {SECTIONS.find((s) => s.key === activeTab)?.label} ✕
+              </button>
+            )}
+          </div>
+        )}
+        {sheet && <div className="phone-sheet-shade md:hidden" onClick={closeSheet} aria-hidden />}
+        <div
+          className={'nav-parked mb-panel empty:hidden' + (primaryTab === 'DISCOVERY' ? ' phone-fold' : '')}
+          data-open={sheet === 'needs' || undefined}
+          role={sheet === 'needs' ? 'dialog' : undefined}
+          aria-label={sheet === 'needs' ? 'Needs you' : undefined}
+        >
+          {sheet === 'needs' && sheetHead('NEEDS YOU')}
+          <ParkedPanel onApplied={() => void fetchMatches()} onCount={setParkedCount} />
         </div>
         <AnimatePresence mode="wait">
           {loading && (
@@ -1334,7 +1389,13 @@ export default function DashboardPage() {
               exit={{ opacity: 0, y: -16, transition: { duration: 0.15 } }}
               className="grid grid-cols-1 items-start gap-panel lg:grid-cols-[280px_minmax(0,1fr)]"
             >
-              <aside className={SIDEBAR}>
+              <aside
+                className={SIDEBAR + ' phone-fold'}
+                data-open={sheet === 'filters' || undefined}
+                role={sheet === 'filters' ? 'dialog' : undefined}
+                aria-label={sheet === 'filters' ? 'Filters and lanes' : undefined}
+              >
+                {sheet === 'filters' && sheetHead('FILTERS · LANES')}
                 <RouteSwitch value={route} onChange={setRoute} counts={piles(discovery)} />
                 <HudPanel label="LANES" status={available.length + ' NEW'} bodyClassName="p-0">
                   <div className="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-1">
@@ -1587,13 +1648,16 @@ export default function DashboardPage() {
               </aside>
 
               <div className="min-w-0">
-                <PageTitle kicker="// DISCOVERY" title="Live signals">
-                  New matches from the latest scan{' '}
-                  {activeTab === 'all'
-                    ? 'across every lane'
-                    : `in the ${SECTIONS.find((s) => s.key === activeTab)?.label} lane`}
-                  , strongest first.
-                </PageTitle>
+                {/* A phone's bar names the section already: the title's room goes to the first card. */}
+                <div className="max-md:hidden">
+                  <PageTitle kicker="// DISCOVERY" title="Live signals">
+                    New matches from the latest scan{' '}
+                    {activeTab === 'all'
+                      ? 'across every lane'
+                      : `in the ${SECTIONS.find((s) => s.key === activeTab)?.label} lane`}
+                    , strongest first.
+                  </PageTitle>
+                </div>
                 {focused ? (
                   <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border border-phosphor/30 bg-phosphor/[0.04] px-4 py-3 font-mono text-label tracking-label">
                     <span className="text-phosphor">

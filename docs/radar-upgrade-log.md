@@ -3510,3 +3510,69 @@ says.
 - Jobs by Workable for Europe and the Gulf, the SmartRecruiters search, employer names from public feeds, and new
   adapters: after the 48-hour count.
 - A way on the card to bring back a job a rule holds back.
+
+Commit: `5eba082`. CI and deploy: success; `/api/health` answered version `5eba082`. On the deploy's own run the
+timing test passed.
+
+## For every account · phase 4, part 1: the first job card on a phone's first screen
+
+25 December 2026. Batch 15's phase 3, checked in Playwright's Chromium. The real phone is not on USB.
+
+### What stood above the first card at 390 x 844
+
+| Block                                  | Top  | Height |
+| -------------------------------------- | ---- | ------ |
+| Top bar                                | 0    | 57     |
+| Status strip                           | 57   | 45     |
+| NEEDS YOU (two parked jobs)            | 134  | 410    |
+| ROUTING                                | 560  | 136    |
+| LANES                                  | 712  | 295    |
+| HIDDEN BY FILTERS                      | 1023 | 44     |
+| FILTER://DISCOVERY                     | 1083 | 84     |
+| FILTER://LOCATION                      | 1183 | 342    |
+| Page title "Live signals" and its line | 1541 | 112    |
+| Sort bar                               | 1685 | 84     |
+| "TOP 8 · STRONGEST MATCHES"            | 1785 | 18     |
+| First job card                         | 1818 |        |
+
+On the owner's own account, live, before this change: the first card started at 1612 px of an 844 px screen.
+
+### What changed, under 768 px only
+
+- NEEDS YOU and Discovery's left column (ROUTING, LANES, HIDDEN BY FILTERS, both filter panels) are folded away.
+  Two chips stand in their place: `NEEDS YOU · 2` and `FILTERS · LANES`. Each opens its panels as a sheet from the
+  bottom of the screen. The panels are the same ones, so nothing is removed. A filter acts as soon as it is tapped,
+  as before; DONE closes the sheet.
+- A lane other than DRAGNET shows as a third chip with a cross that removes it.
+- The sheet closes with DONE, with Escape, with a tap on the dark area and with the phone's Back button. Back closes
+  the sheet and stays on the dashboard.
+- The page title "Live signals" is left out on a phone, where the bar names the section already. The room above the
+  list is 16 px, not 32.
+- The NEEDS YOU chip is there only when something is parked.
+
+### First card, before and after
+
+| Screen    | Before  | After       |
+| --------- | ------- | ----------- |
+| 360 x 740 | 1818 px | 308 px, 42% |
+| 390 x 844 | 1818 px | 308 px, 36% |
+| 412 x 915 | 1818 px | 308 px, 34% |
+
+A laptop at 1366 px has no chips and keeps its column, its NEEDS YOU panel and its title.
+
+### Tests and what failed under a planted fault
+
+- New `e2e/site/phone.spec.ts`, five tests: the card's top at the three sizes with no sideways scroll, the two
+  sheets with Escape and Back, and the laptop unchanged.
+- Left column not folded: 4 tests failed. Back not listened to: the sheet test failed.
+- In that second run the 360 px test failed too, at 348 px: it had measured the card while the list was still
+  sliding in. The test now waits until two readings 300 ms apart agree. Three more runs: 5 of 5 each.
+- An older test that looked for the open-questions link on a 360 px phone now opens the chip first.
+- `npm run check`: 1258 of 1258. `npm run test:site`: 121 of 121.
+
+### Not done in this part
+
+- The card still shows its tags and skills before its score and buttons. On a 390 px screen the title and company
+  are in view; the score and the buttons are not. Next part.
+- Notes and banners between the chips and the list were not moved.
+- Not seen on the real phone.

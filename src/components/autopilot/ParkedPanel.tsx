@@ -11,7 +11,7 @@ import type { QueueRow } from './useRunner';
  * The dashboard's NEEDS YOU: today's jobs ZERO-DAY left to you, with the same actions as /zero-day. Hidden when there
  * are none (or before migration 010). Re-reads when you come back to the tab, since the runner works in other tabs.
  */
-export function ParkedPanel({ onApplied }: { onApplied: () => void }) {
+export function ParkedPanel({ onApplied, onCount }: { onApplied: () => void; onCount?: (n: number) => void }) {
   const api = useApi();
   const [rows, setRows] = useState<QueueRow[]>([]);
 
@@ -27,6 +27,8 @@ export function ParkedPanel({ onApplied }: { onApplied: () => void }) {
     window.addEventListener('focus', load);
     return () => window.removeEventListener('focus', load);
   }, [load]);
+
+  useEffect(() => onCount?.(rows.length), [rows.length, onCount]);
 
   const settle = async (row: QueueRow, status: 'submitted' | 'skipped') => {
     setRows((r) => r.filter((x) => x.id !== row.id));

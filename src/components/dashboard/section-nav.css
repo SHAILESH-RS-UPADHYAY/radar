@@ -2218,3 +2218,75 @@
       box-shadow 0.2s ease-out;
   }
 }
+
+/* A phone (under 768 px) folds NEEDS YOU and Discovery's left column away. A chip opens each as a sheet from below.
+   Nothing is removed: the same panels, in another place. Laptops and tablets never see these rules. */
+.phone-chip {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--color-phosphor) 30%, transparent);
+  background: color-mix(in srgb, var(--color-void) 80%, transparent);
+  padding: 0 0.875rem;
+  font-family: var(--font-mono);
+  font-size: var(--text-label, 0.75rem);
+  letter-spacing: 0.06em;
+  color: var(--color-ink);
+}
+main:not(:has(.nav-parked > :not(.phone-sheet-head))) .chip-needs {
+  display: none;
+}
+.phone-sheet-head,
+.phone-sheet-shade {
+  display: none;
+}
+@media (max-width: 767.98px) {
+  .phone-fold:not([data-open]) {
+    display: none !important;
+  }
+  .phone-fold[data-open] {
+    display: block !important;
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 70;
+    max-height: 86dvh;
+    margin: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-top: 1px solid color-mix(in srgb, var(--color-phosphor) 45%, transparent);
+    background: var(--color-void);
+    padding: 0 1rem calc(1rem + env(safe-area-inset-bottom));
+  }
+  .phone-fold[data-open] > * + * {
+    margin-top: 0.75rem;
+  }
+  .phone-sheet-shade {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 69;
+    background: rgb(0 0 0 / 0.7);
+  }
+  .phone-sheet-head {
+    display: flex;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0 -1rem;
+    border-bottom: 1px solid color-mix(in srgb, var(--color-phosphor) 20%, transparent);
+    background: var(--color-void);
+    padding: 0 0 0 1rem;
+    font-family: var(--font-mono);
+    font-size: var(--text-label, 0.75rem);
+    letter-spacing: 0.06em;
+    color: var(--color-phosphor);
+  }
+  .phone-sheet-head button {
+    min-height: 48px;
+    padding: 0 1rem;
+    color: var(--color-ink);
+  }
+}
