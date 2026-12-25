@@ -3576,3 +3576,31 @@ A laptop at 1366 px has no chips and keeps its column, its NEEDS YOU panel and i
   are in view; the score and the buttons are not. Next part.
 - Notes and banners between the chips and the list were not moved.
 - Not seen on the real phone.
+
+Commit: `0e424bf`. CI and deploy: success; `/api/health` answered version `0e424bf`.
+
+## For every account · phase 4, part 2: the score and the buttons of a card on a phone
+
+25 December 2026.
+
+- Under 640 px a card reads: company, title, place and pay, then the score and the buttons, then the skills and the
+  reason. The page's own order is the laptop's; only where the parts sit changes, in CSS.
+- The sort bar on a phone is one row: the count and the sort. Its command line (`$ discovery`) is left out there.
+  The tokens under it, one per filter with a cross, still say which filters are on.
+
+| Screen    | Card starts | First button ends | Bottom bar starts |
+| --------- | ----------- | ----------------- | ----------------- |
+| 360 x 740 | 308 px      | 629 px            | 650 px            |
+| 390 x 844 | 308 px      | 599 px            | 754 px            |
+| 412 x 915 | 308 px      | 599 px            | 825 px            |
+
+The first screenshot at 360 x 740 showed the button under the bottom bar, at 669 px, while a check against the
+screen's edge passed. The test now measures against the bar's top.
+
+Seen to fail: with the command line back, the 360 px test failed (button at 671 px, bar at 650 px).
+
+Checks: `npm run check` 1258 of 1258; `npm run test:site` 121 of 121. One site run ended after its build with a
+libuv assertion of Node on Windows (`async.c, line 76`); the same build then passed all 121.
+
+Still open from batch 15's phase 3: notes between the chips and the list were not moved, and nothing was seen on the
+real phone.

@@ -45,8 +45,9 @@ export function DiscoveryCard({
       }
     >
       <Brackets className="border-phosphor opacity-0 transition-opacity group-hover:opacity-100" />
-      <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0 flex-1">
+      {/* card-row, card-main, card-late, card-act: on a phone the score and the buttons come before the skills. */}
+      <div className="card-row flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+        <div className="card-main min-w-0 flex-1">
           <div className="mb-3 flex flex-wrap items-center gap-2 font-mono text-label tracking-label">
             <span className="border border-phosphor/40 bg-phosphor/10 px-2 py-1 font-bold text-phosphor">
               {job.company.name.toUpperCase()}
@@ -86,15 +87,17 @@ export function DiscoveryCard({
               MAYBE · {match.maybe}
             </p>
           )}
-          <SkillChips matching={match.matching_skills} missing={match.missing_skills} />
-          <p className="mt-4 text-sm leading-relaxed text-dim">
-            <span className="text-phosphor">&gt; </span>
-            {match.reasoning}
-          </p>
-          {open && <BriefingButton onOpen={open} />}
+          <div className="card-late">
+            <SkillChips matching={match.matching_skills} missing={match.missing_skills} />
+            <p className="mt-4 text-sm leading-relaxed text-dim">
+              <span className="text-phosphor">&gt; </span>
+              {match.reasoning}
+            </p>
+            {open && <BriefingButton onOpen={open} />}
+          </div>
         </div>
 
-        <div className="flex w-full flex-col gap-2 sm:w-44">
+        <div className="card-act flex w-full flex-col gap-2 sm:w-44">
           <ScoreMeter score={match.score} />
           {/* With the extension: ↯ HACK. Without it the real posting comes first, INFILTRATE (step by step) under it. */}
           {onHack ? (

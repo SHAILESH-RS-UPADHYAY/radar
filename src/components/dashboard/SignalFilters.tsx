@@ -529,7 +529,8 @@ export function QueryBar({
   return (
     <div className="relative mb-panel border border-phosphor/20 bg-black/70 font-mono">
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5">
-        <p className="flex min-w-0 items-center gap-2 text-xs">
+        {/* A phone leaves the command line out: the count and the sort fit one row, and the tokens below say the same. */}
+        <p className="flex min-w-0 items-center gap-2 text-xs max-sm:hidden">
           <span className="text-phosphor-mid">$</span>
           <span className="truncate text-phosphor">
             <Decrypt text={command} />

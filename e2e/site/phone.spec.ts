@@ -20,8 +20,20 @@ test.describe('Discovery on a phone', () => {
       let last = -1;
       await expect.poll(async () => last === (last = await top()), { intervals: [300] }).toBe(true);
       expect(last, `first card at ${last} px`).toBeLessThan(height * 0.45);
-      // Its title, company and score are on the screen without a scroll.
+      // Its title and company are on the screen without a scroll.
       await expect(card.getByRole('heading').first()).toBeInViewport();
+      // So are its score and its first button, whole and clear of the bar at the bottom of the screen.
+      await expect(card.getByText('MATCH', { exact: true })).toBeInViewport();
+      const button = (await card.locator('.card-act').locator('a, button').first().boundingBox())!;
+      const bar = await page.evaluate(() => {
+        let el = document.elementFromPoint(innerWidth / 2, innerHeight - 4);
+        while (el && getComputedStyle(el).position !== 'fixed') el = el.parentElement;
+        return el ? el.getBoundingClientRect().top : innerHeight;
+      });
+      expect(
+        button.y + button.height,
+        `button ends at ${Math.round(button.y + button.height)}, bar at ${bar}`,
+      ).toBeLessThanOrEqual(bar);
       const over = await page.evaluate(
         () => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - innerWidth,
       );

@@ -2290,3 +2290,22 @@ main:not(:has(.nav-parked > :not(.phone-sheet-head))) .chip-needs {
     color: var(--color-ink);
   }
 }
+
+/* A job card on a phone (under 640 px, where it is one column): company, title and facts, then the score and the
+   buttons, then the skills and the reason. The order in the page stays the laptop's. */
+@media (max-width: 639.98px) {
+  .card-row {
+    gap: 0;
+  }
+  .card-main {
+    display: contents;
+  }
+  .card-act {
+    order: 1;
+    margin-top: 1rem;
+  }
+  .card-late {
+    order: 2;
+    margin-top: 0.5rem;
+  }
+}
