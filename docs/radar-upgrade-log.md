@@ -3324,3 +3324,37 @@ was missing is the order: nothing in the score told a role written for eight yea
   other country is hidden. That rule was written for one account. This profile lists the USA, Europe, the UAE and
   Singapore among its places, so many of its 599 may sit in MAYBE. A second read-only query counts them; the rule
   is changed only when the owner says so.
+
+Commit: `f509f15`. CI and deploy: success; `/api/health` answered version `f509f15`.
+
+## Batch 17 · A job abroad in a place you picked is in the main feed
+
+25 December 2026. The owner's second query on the senior profile: 854 new matches at 70% or more, 124 of them in
+India and 7 remote and open to all. The other 723 are abroad, so Discovery held them in MAYBE or hid them, though
+the profile lists the USA, Europe, the UK, the UAE, Singapore, Canada and Australia. The owner said yes to the
+change.
+
+### What changed
+
+- A job abroad goes to the main feed when its place is one the person picked in Preferences, as a country, a
+  region or a city. "Worldwide" and "Remote" pick no place.
+- A job that says no sponsorship, asks for a language the person does not speak, or asks for too many years stays
+  at the bottom of MAYBE with that reason, picked place or not.
+- The owner's account keeps its rule: every job abroad without a visa offer is MAYBE's.
+
+### Seen to fail
+
+| Planted fault                                     | Tests that failed |
+| ------------------------------------------------- | ----------------- |
+| a pushed-down job let into the main feed          | 1                 |
+| any place counted as picked, "Worldwide" included | 1                 |
+
+### Checks
+
+- `npm run check`: 105 files, 1253 tests. `npm run test:site`: 116 of 116, run before the helper was shortened;
+  after that the type check, lint and the 81 tests of discovery and admin ran again.
+
+### Not done here
+
+- The Vault's own saves still leave out jobs abroad, for every account. They are for the person to decide.
+- A remote job that the country check marked "needs the right to work in" another country stays hidden.

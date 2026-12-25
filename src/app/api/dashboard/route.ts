@@ -26,6 +26,7 @@ import {
   type HiddenBy,
 } from '@/lib/discovery/filters';
 import { loadFresh } from '@/lib/discovery/fresh';
+import { isAdminEmail } from '@/lib/admin-email';
 import { maxYears } from '@/lib/discovery/max-years';
 import { flagOn } from '@/lib/flags';
 import { reconBadge } from '@/lib/scout/scout';
@@ -96,7 +97,7 @@ export async function GET(req: NextRequest) {
   // Query builders are lazy; .then() starts this one now so it runs alongside the match queries.
   const profile = supabase
     .from('user_profiles')
-    .select('vault_min_score, auto_vault, last_matched_at, location, experience_years, is_fresher')
+    .select('vault_min_score, auto_vault, last_matched_at, location, experience_years, is_fresher, email')
     .eq('id', userId)
     .maybeSingle()
     .then((r) => r);
@@ -184,6 +185,8 @@ export async function GET(req: NextRequest) {
     offers,
     barred,
     down,
+    // The owner's own rule stays: for that account every job abroad without a visa offer is MAYBE's.
+    picked: isAdminEmail(me?.email) ? [] : String(me?.location || '').split(','),
   };
   /** Kept in the main feed or MAYBE; a hidden match is counted under the filter that hid it. */
   const fresh = (m: any) => {

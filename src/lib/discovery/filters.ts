@@ -5,7 +5,7 @@
 import { belowPayFloor, isInternship } from '@/lib/vault/filters';
 import { tooSeniorFor } from '@/lib/ai/matcher';
 import { overMaxStored, requiredYears } from '@/lib/experience';
-import { locatedInIndia } from '@/lib/geo/city-companies';
+import { locatedInIndia, placeFit } from '@/lib/geo/city-companies';
 import type { AbroadOffer } from '@/lib/geo/sponsorship';
 import { requiredLanguages } from '@/lib/vault/posting-guard';
 
@@ -55,6 +55,13 @@ export function abroadPlace(
   if (remote && !place) return null;
   return locatedInIndia(place) === false ? { remote, place } : null;
 }
+
+/**
+ * A job in a place the person picked themselves in Preferences ("USA", "Europe", "Dubai"). "Worldwide" and "Remote"
+ * pick no place. Called for jobs abroad only. Pure.
+ */
+export const pickedAbroad = (places: string[], location: string | null, workType: string | null) =>
+  placeFit(places, location, workType).kind === 'city';
 
 /** "On-site in Berlin, Germany, sponsorship not mentioned", or with what the JD says in place of the last part. */
 export const maybeReason = (
@@ -126,6 +133,8 @@ export interface Rules {
   barred?: Set<string>;
   /** Why a job abroad is pushed down (pushedDown), by job id. */
   down?: Map<string, string>;
+  /** The places in Preferences. A job abroad in one of them is in the main feed, unless a reason pushes it down. */
+  picked?: string[];
 }
 
 /** Where one match goes. Applications are always kept; what you saved yourself is never hidden by a product rule. */
@@ -155,6 +164,7 @@ export function bucket(m: any, r: Rules): Bucket {
     return { to: 'remoteElsewhere' };
   const abroad = abroadPlace(j.location, j.work_type);
   if (!abroad) return { to: 'main', offer: null };
+  if (!why && r.picked && pickedAbroad(r.picked, j.location, j.work_type)) return { to: 'main', offer: null };
   if (m.status !== 'new') return { to: 'abroad' };
   if (abroad.remote) return { to: 'remoteElsewhere' };
   return why

@@ -239,6 +239,22 @@ describe('a job abroad that its JD pushes down', () => {
     expect(bucket(berlin, r)).toMatchObject({ to: 'maybe', reason: 'On-site in Berlin, Germany, asks for German' });
   });
 
+  it('puts a job abroad in the main feed when you picked its place yourself', () => {
+    const picked = ['India', 'USA', 'Europe', 'Remote', 'Worldwide'];
+    const berlin = match({ location: 'Berlin, Germany' });
+    expect(to(berlin, rules({ picked }))).toBe('main');
+    expect(to(match({ location: 'Remote (United States)', work_type: 'remote' }), rules({ picked }))).toBe('main');
+    // Not picked: as before.
+    expect(to(match({ location: 'Tokyo, Japan' }), rules({ picked: ['India', 'USA'] }))).toBe('maybe');
+    expect(to(berlin, rules({ picked: ['India', 'Pune', 'Remote', 'Worldwide'] }))).toBe('maybe');
+    expect(to(berlin, rules({ picked: [] }))).toBe('maybe');
+    // A reason still pushes it down.
+    expect(bucket(berlin, rules({ picked, down: new Map([['j1', 'asks for German']]) }))).toMatchObject({
+      to: 'maybe',
+      low: true,
+    });
+  });
+
   it('never moves a job you saved yourself', () => {
     const saved = match({ location: 'Berlin, Germany' }, { status: 'saved', auto_saved: false });
     expect(bucket(saved, rules({ down: new Map([['j1', 'asks for German']]) }))).toMatchObject({ to: 'main' });
