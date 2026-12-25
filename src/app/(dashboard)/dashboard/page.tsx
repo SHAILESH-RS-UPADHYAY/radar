@@ -3,7 +3,7 @@
 import { AddApplied } from '@/components/dashboard/AddApplied';
 import { DismissedList } from '@/components/dashboard/DismissedList';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Link, { useLinkStatus } from 'next/link';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { UserButton, useUser } from '@clerk/nextjs';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -243,18 +243,6 @@ const SIDEBAR =
 const AFTER_LIST = 'max-lg:order-1';
 
 /** Preferences' gear spins from the click until the page opens (it waits on a server round trip). */
-function GearHint() {
-  const { pending } = useLinkStatus();
-  return (
-    <NavIcon
-      name="cog"
-      className={
-        'h-[18px] w-[18px] transition-transform duration-300 group-hover:rotate-90' + (pending ? ' animate-spin' : '')
-      }
-    />
-  );
-}
-
 export default function DashboardPage() {
   const { user } = useUser();
   const api = useApi();
@@ -1155,17 +1143,25 @@ export default function DashboardPage() {
     ...(user?.firstName ? [{ label: 'OPERATOR', value: user.firstName.toUpperCase() }] : []),
   ];
 
+  // The top bar's two keys are one pair (section-nav.css, .k1): SCAN NOW with a small live scope, PREFERENCES with
+  // a knob and a gold needle.
   const scanButton = (
     <button
       data-tour="scan"
       onClick={handleScan}
       disabled={scanning}
       aria-label={scanning ? 'Scanning' : 'Scan now'}
-      className="flex h-11 shrink-0 items-center gap-2 bg-phosphor px-4 font-mono text-label font-bold tracking-label whitespace-nowrap text-black shadow-[0_0_18px_rgb(var(--glow)/0.3)] transition-colors hover:bg-phosphor-hi disabled:cursor-wait disabled:bg-phosphor/40 max-sm:px-3"
+      className={'key k1 k1-scan' + (scanning ? ' busy' : '')}
     >
-      {scanning && <span className="h-3 w-3 animate-spin rounded-full border-2 border-black/30 border-t-black" />}
+      <span className="scope" aria-hidden>
+        <i className="beam" />
+        <i className="beam fast" />
+        <i className="blip" />
+      </span>
       {/* A phone's header has room for one word: there the button reads SCAN in both states. */}
-      SCAN<span className="max-sm:hidden">{scanning ? 'NING' : ' NOW'}</span>
+      <span className="lbl">
+        SCAN<span className="max-sm:hidden">{scanning ? 'NING' : ' NOW'}</span>
+      </span>
     </button>
   );
 
@@ -1256,14 +1252,12 @@ export default function DashboardPage() {
               <NavIcon name="menu" />
             </button>
             {/* on-deck: where the navigation is the deck. A phone has PREFERENCES behind MORE. */}
-            <Link
-              data-tour="prefs"
-              href="/settings"
-              aria-label="Preferences"
-              className="on-deck group flex h-11 items-center gap-2 border border-phosphor/20 px-3 font-mono text-label tracking-label whitespace-nowrap text-dim transition-colors hover:border-phosphor/60 hover:text-phosphor"
-            >
-              <GearHint />
-              PREFERENCES
+            <Link data-tour="prefs" href="/settings" aria-label="Preferences" className="on-deck key k1 k1-pref">
+              <span className="knob" aria-hidden />
+              <span className="lbl">PREFERENCES</span>
+              <i className="scale" aria-hidden>
+                <b className="needle" />
+              </i>
             </Link>
             {scanButton}
             <UserButton

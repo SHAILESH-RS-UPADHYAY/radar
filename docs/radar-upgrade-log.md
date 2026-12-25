@@ -3604,3 +3604,21 @@ libuv assertion of Node on Windows (`async.c, line 76`); the same build then pas
 
 Still open from batch 15's phase 3: notes between the chips and the list were not moved, and nothing was seen on the
 real phone.
+
+Commit: `d1e49af`. CI and deploy: success; `/api/health` answered version `d1e49af`.
+
+## For every account · phase 4, part 3: the top bar's two buttons
+
+25 December 2026. PREFERENCES and SCAN NOW are now the pair DIAL TWINS, design 1 of the options page. The owner had
+not named a number and was told that design 1 is built unless they name another.
+
+- Both have the dial's steel rim. SCAN NOW has a small scope whose beam turns, PREFERENCES a knob and a scale with a
+  gold needle. With the cursor over them the beam speeds up, the knob turns and the needle moves.
+- While a scan runs, rings leave the scope and the label reads SCANNING. With reduced motion everything stands still
+  and the gold blip is fully lit.
+- The glass and the labels use the look's own colour tokens, so the pair follows every theme. Seen in the dark look
+  and in Paper.
+- Under 400 px the scan button is tighter. The first version pushed the account button 3 px past the edge at 360 px,
+  and five site tests failed on it. The colour rule for the navigation's text caught four fixed colours too.
+
+Checks: `npm run check` 1258 of 1258; `npm run test:site` 121 of 121.

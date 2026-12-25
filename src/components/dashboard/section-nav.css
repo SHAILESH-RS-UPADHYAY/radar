@@ -2309,3 +2309,340 @@ main:not(:has(.nav-parked > :not(.phone-sheet-head))) .chip-needs {
     margin-top: 0.5rem;
   }
 }
+
+/* The top bar's two keys, DIAL TWINS: the dial's steel rim around green glass. SCAN NOW carries a small scope whose
+   beam turns, PREFERENCES a knob and a scale with a gold needle. The greens come from --glow, so every theme has
+   them, and the glass is the look's panel colour, so the label is the look's ink. */
+:where(.k1) {
+  display: inline-flex;
+}
+.key {
+  position: relative;
+  flex: none;
+  align-items: center;
+  height: 44px;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  font: 700 13px/1 var(--font-mono);
+  letter-spacing: 0.08em;
+}
+.key:not(:disabled):active {
+  scale: 0.96;
+}
+.key.busy {
+  cursor: wait;
+}
+.key .lbl {
+  position: relative;
+}
+.k1 {
+  --steel: linear-gradient(
+    135deg,
+    #1b211e 0%,
+    #7c8883 16%,
+    #161b19 34%,
+    #3b4541 52%,
+    #c4ccc8 70%,
+    #1c2320 84%,
+    #4d5853 100%
+  );
+  --k-g: var(--color-phosphor);
+  --k-0: var(--color-black);
+  --k-tick: color-mix(in srgb, var(--k-g) 30%, var(--color-white));
+  gap: 11px;
+  padding: 0 18px 0 5px;
+  border: 2px solid transparent;
+  border-radius: 22px;
+  isolation: isolate;
+  overflow: hidden;
+  transition:
+    scale 0.15s ease-out,
+    box-shadow 0.2s ease-out,
+    color 0.15s ease-out;
+}
+.k1-scan {
+  color: var(--color-ink);
+  background:
+    radial-gradient(
+        130% 150% at 28% 0%,
+        color-mix(in srgb, var(--k-g) 32%, var(--k-0)) 0%,
+        color-mix(in srgb, var(--k-g) 12%, var(--k-0)) 50%,
+        color-mix(in srgb, var(--k-g) 3%, var(--k-0)) 100%
+      )
+      padding-box,
+    var(--steel) border-box;
+  box-shadow:
+    0 0 0 1px #000,
+    0 10px 24px -12px rgb(var(--glow) / 0.7),
+    inset 0 1px 0 rgb(255 255 255 / 0.12),
+    inset 0 -10px 14px -6px rgb(0 0 0 / 0.7);
+}
+.k1-scan .lbl {
+  text-shadow: 0 0 12px rgb(var(--glow) / 0.55);
+}
+/* The range rings run out of the scope and across the glass. */
+.k1-scan::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: repeating-radial-gradient(circle at 20px 50%, transparent 0 15px, rgb(var(--glow) / 0.17) 15px 16px);
+  mask: linear-gradient(90deg, #000 12%, transparent 94%);
+}
+.k1-scan::after {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 50%;
+  width: 30px;
+  height: 30px;
+  margin-top: -15px;
+  border: 1px solid rgb(var(--glow) / 0.6);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+}
+.k1 .scope {
+  position: relative;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, transparent 0 7.4px, rgb(var(--glow) / 0.55) 7.4px 8.1px, transparent 8.6px),
+    radial-gradient(
+      circle at 45% 40%,
+      color-mix(in srgb, var(--k-g) 31%, var(--k-0)) 0%,
+      color-mix(in srgb, var(--k-g) 9%, var(--k-0)) 65%,
+      color-mix(in srgb, var(--k-g) 3%, var(--k-0)) 100%
+    );
+  box-shadow:
+    0 0 0 1px #000,
+    0 0 0 2.5px #5c6762,
+    0 0 0 3px rgb(255 255 255 / 0.28),
+    inset 0 0 6px #000;
+}
+.k1 .scope::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: repeating-conic-gradient(from -2deg, var(--k-tick) 0 4deg, transparent 4deg 30deg);
+  mask: radial-gradient(circle, transparent 0 11.5px, #000 11.5px 14px, transparent 14px);
+}
+.k1 .scope::after {
+  content: '';
+  position: absolute;
+  inset: 12px;
+  z-index: 2;
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 30%, #fff8d6, #f5c542 45%, #7a5300);
+  box-shadow: 0 0 0 0.5px #000;
+}
+.k1 .beam {
+  position: absolute;
+  inset: 1px;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0 262deg,
+    rgb(var(--glow) / 0.1) 300deg,
+    rgb(var(--glow) / 0.8) 359deg,
+    transparent 360deg
+  );
+}
+.k1 .beam.fast {
+  opacity: 0;
+  transition: opacity 0.2s ease-out;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0 240deg,
+    rgb(var(--glow) / 0.18) 290deg,
+    var(--k-tick) 359deg,
+    transparent 360deg
+  );
+}
+.k1 .blip {
+  position: absolute;
+  left: 18px;
+  top: 7px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--color-hud-amber);
+  box-shadow: 0 0 6px var(--color-hud-amber);
+  opacity: 0.35;
+}
+.k1-scan:is(:hover, :focus-visible) {
+  color: var(--color-white);
+  box-shadow:
+    0 0 0 1px #000,
+    0 0 0 3px rgb(var(--glow) / 0.22),
+    0 10px 28px -8px rgb(var(--glow) / 0.9),
+    inset 0 1px 0 rgb(255 255 255 / 0.16),
+    inset 0 -10px 14px -6px rgb(0 0 0 / 0.6);
+}
+.k1-scan:is(:hover, :focus-visible, .busy) .beam.fast {
+  opacity: 1;
+}
+/* With motion off the beam stands still: a scan in progress shows as the gold blip fully lit. */
+.k1-scan.busy .blip {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .k1 .beam {
+    animation: k1-turn 3.2s linear infinite;
+  }
+  .k1 .beam.fast {
+    animation-duration: 1s;
+  }
+  .k1 .blip {
+    animation: gl-blip 3.2s ease-out 0.34s infinite;
+  }
+  .k1-scan.busy .blip {
+    animation-duration: 1s;
+    animation-delay: 0.1s;
+  }
+  .k1-scan:is(:hover, :focus-visible)::after {
+    animation: k1-ping 0.9s ease-out;
+  }
+  .k1-scan.busy::after {
+    animation: k1-ping 1.1s ease-out infinite;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .k1 .beam.fast {
+    display: none;
+  }
+}
+@keyframes k1-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes k1-ping {
+  from {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(9);
+  }
+}
+.k1-pref {
+  padding-right: 17px;
+  color: var(--nv-soft);
+  background:
+    radial-gradient(
+        130% 150% at 28% 0%,
+        color-mix(in srgb, var(--color-ink) 13%, var(--k-0)) 0%,
+        color-mix(in srgb, var(--color-ink) 5%, var(--k-0)) 55%,
+        var(--k-0) 100%
+      )
+      padding-box,
+    var(--steel) border-box;
+  box-shadow:
+    0 0 0 1px #000,
+    0 10px 22px -14px #000,
+    inset 0 1px 0 rgb(255 255 255 / 0.1),
+    inset 0 -10px 14px -6px rgb(0 0 0 / 0.7);
+}
+.k1-pref .lbl {
+  translate: 0 -4px;
+}
+.k1 .knob {
+  position: relative;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(#0c100e 0 5deg, #9aa6a1 5deg 7.5deg, #2a332f 7.5deg 10deg);
+  box-shadow:
+    0 0 0 1px #000,
+    0 2px 5px rgb(0 0 0 / 0.9);
+}
+.k1 .knob::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #65726c, #1a201d 60%, #0b0e0d);
+  box-shadow:
+    0 0 0 1px #000,
+    inset 0 1px 0 rgb(255 255 255 / 0.3);
+}
+.k1 .knob::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 6px;
+  width: 2px;
+  height: 7px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--color-hud-amber);
+  box-shadow: 0 0 4px var(--color-hud-amber);
+}
+.k1 .scale {
+  position: absolute;
+  left: 48px;
+  right: 17px;
+  bottom: 6px;
+  height: 7px;
+  background:
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--k-tick) 75%, transparent) 0 1px, transparent 1px 30px)
+      bottom / 100% 7px no-repeat,
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--k-tick) 40%, transparent) 0 1px, transparent 1px 6px)
+      bottom / 100% 4px no-repeat;
+}
+.k1 .needle {
+  position: absolute;
+  inset: -3px 0 0;
+  translate: 14% 0;
+}
+.k1 .needle::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 2px;
+  height: 100%;
+  background: var(--color-hud-amber);
+  box-shadow: 0 0 5px var(--color-hud-amber);
+}
+.k1-pref:is(:hover, :focus-visible) {
+  color: var(--color-white);
+  box-shadow:
+    0 0 0 1px #000,
+    0 0 0 3px rgb(var(--glow) / 0.16),
+    0 10px 22px -14px #000,
+    inset 0 1px 0 rgb(255 255 255 / 0.14),
+    inset 0 -10px 14px -6px rgb(0 0 0 / 0.6);
+}
+.k1-pref:is(:hover, :focus-visible) .knob {
+  rotate: 115deg;
+}
+.k1-pref:is(:hover, :focus-visible) .needle {
+  translate: 84% 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .k1 .knob {
+    transition: rotate 0.5s cubic-bezier(0.2, 0, 0, 1);
+  }
+  .k1 .needle {
+    transition: translate 0.5s cubic-bezier(0.2, 0, 0, 1);
+  }
+}
+
+/* A phone under 400 px wide: the key is tighter, so the account's button keeps its place inside the page's edge. */
+@media (max-width: 399.98px) {
+  .k1 {
+    gap: 6px;
+    padding: 0 9px 0 3px;
+    font-size: 12px;
+    letter-spacing: 0.04em;
+  }
+}
