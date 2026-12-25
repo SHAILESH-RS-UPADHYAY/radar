@@ -3731,3 +3731,35 @@ There is no migration. `RADAR_KEY_ENC_KEY` has to be set on the server, as befor
 Checks: `npm run check` 1385 of 1385; `npm run test:site` 147 of 147.
 
 Commit: `06ce26c`. After it, the open UPLINK panel got the two pixels its last line was missing.
+
+## 2026-12-25: every page at every size and in every look (batch 15, phases 2c and 5)
+
+A sweep of 18 pages at twenty widths, from 280 to 1920 px, looked for text that is cut, text off the screen and controls
+that overlap. What it found and what changed:
+
+- **SIGINT://RADAR-01 on the home page**: from 640 to 1023 px it lies on its side, the scope beside its readouts, and is
+  410 to 520 px tall. On a laptop with a short screen the scope shrinks and the log shows fewer
+  lines, so the whole panel is on the first screen. Its title stays on one line on the narrowest phones.
+- **Settings**: the note that the PDF for forms is missing in this browser was cut on a phone. It wraps now.
+- **UPLINK**: the counters' last column was off the screen at 280 px.
+
+Left as it is: at 280 px, the outer screen of a folding phone, the first name in the bottom bar loses a letter's edge.
+
+`e2e/site/fit.spec.ts` keeps it so: no page wider than its screen at twelve widths, text contrast by axe on every page in
+all looks (none was too faint), and the scope panel on the first screen of a laptop. Each kind of test failed with a
+fault planted.
+
+**A list that did not load started a scan.** When the dashboard's list failed to load, RADAR took it for an empty feed and
+began the first scan by itself. That spent the account's AI key and covered RETRY. It scans now only after a list has
+loaded and is empty. This was also the real cause of the site test that stopped the deploys of `5f6e2fe` and `dfbad07`:
+the fix noted under Outreach left the test without a list at all. Both files with such tests passed 110 of 110 repeats.
+
+**An Escape pressed as a dialog opened was lost.** Every RADAR dialog began to listen for Escape only after the browser
+had drawn it. It listens before that now. One full site run failed on it, and a test that presses Escape as the dialog
+enters the page failed before the change.
+
+Migration 053 is on the server since today: 1183 applications before and after, 678 from RADAR, 231 from Gmail and 274
+by hand. The filters in C2 · OPS were seen working on the live page.
+
+Checks: `npm run check` 1385 passed. The site tests: 186 of 187 in the full run; the last one measured a 40 px button as 39.99994, and
+its file and the other changed ones passed after a tenth of a pixel was allowed.

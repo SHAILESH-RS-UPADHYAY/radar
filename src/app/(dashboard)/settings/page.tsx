@@ -750,7 +750,7 @@ export default function SettingsPage() {
                       ✓ RESUME ON FILE · {profile.resume_skills.length} SKILLS READ FROM IT
                     </span>
                     {resumePdf !== undefined && (
-                      <span className={'min-w-0 truncate ' + (resumePdf ? 'text-phosphor-low' : 'text-hud-amber')}>
+                      <span className={'min-w-0 break-words ' + (resumePdf ? 'text-phosphor-low' : 'text-hud-amber')}>
                         {resumePdf
                           ? 'PDF FOR FORMS · ' + resumePdf
                           : 'PDF FOR FORMS · not in this browser: upload it once here'}

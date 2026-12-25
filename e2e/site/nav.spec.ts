@@ -91,8 +91,8 @@ const overlap = (a: Box, b: Box) =>
 const fits = async (page: Page, width: number, height: number) => {
   const all = await sections(page);
   for (const { spoken, box, text, icon, cut } of all) {
-    expect(box.width, spoken + ' is wide enough').toBeGreaterThanOrEqual(44);
-    expect(box.height, spoken + ' is tall enough').toBeGreaterThanOrEqual(44);
+    expect(box.width, spoken + ' is wide enough').toBeGreaterThanOrEqual(43.9);
+    expect(box.height, spoken + ' is tall enough').toBeGreaterThanOrEqual(43.9);
     expect(cut, spoken + ': its name is whole').toBe(false);
     for (const part of [...text, icon]) {
       expect(part.left, spoken).toBeGreaterThanOrEqual(0);

@@ -63,8 +63,9 @@ test('on a phone the chips fit and can be pressed', async ({ page }, info) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
   for (const el of [...(await chips.getByRole('button').all()), page.getByLabel('Applications by platform')]) {
     const box = (await el.boundingBox())!;
-    expect(box.height).toBeGreaterThanOrEqual(40);
-    expect(box.x + box.width).toBeLessThanOrEqual(360);
+    // A box of 40 px can measure 39.99994.
+    expect(box.height).toBeGreaterThanOrEqual(39.9);
+    expect(box.x + box.width).toBeLessThanOrEqual(360.1);
   }
   await info.attach('ops-source-360', { body: await chips.screenshot(), contentType: 'image/png' });
 });

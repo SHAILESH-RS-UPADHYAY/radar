@@ -592,81 +592,89 @@ export default function HackerRadarHero({ children }: { children?: ReactNode }) 
         {/* Left: copy */}
         <div className="min-w-0">{children}</div>
 
-        {/* Right: scope console */}
-        <div className="radar-native relative w-full min-w-0 max-w-[560px] mx-auto font-mono">
+        {/* Right: scope console. Between a phone and a laptop it lies on its side, the scope beside its readouts. On a
+            short laptop the scope shrinks, so the whole panel is on the first screen. */}
+        <div className="radar-native relative w-full min-w-0 max-w-[560px] sm:max-lg:max-w-none mx-auto font-mono">
           <div className="relative border border-phosphor/40 bg-black/70 backdrop-blur-sm shadow-[0_0_60px_rgb(var(--glow)/0.12)]">
             <Corner pos="-top-px -left-px border-t-2 border-l-2" />
             <Corner pos="-top-px -right-px border-t-2 border-r-2" />
             <Corner pos="-bottom-px -left-px border-b-2 border-l-2" />
             <Corner pos="-bottom-px -right-px border-b-2 border-r-2" />
 
-            <div className="flex items-center justify-between px-3 py-2 border-b border-phosphor/25 text-label tracking-label">
+            <div className="flex items-center justify-between gap-2 whitespace-nowrap px-3 py-2 border-b border-phosphor/25 text-label tracking-label">
               <span className="text-phosphor">SIGINT://RADAR-01</span>
               <span className="flex items-center gap-2 text-phosphor-mid">
-                <span className="w-1.5 h-1.5 rounded-full bg-hud-red animate-pulse" /> REC ·{' '}
-                {String(count).padStart(4, '0')} LOCKS
+                <span className="w-1.5 h-1.5 rounded-full bg-hud-red animate-pulse" />{' '}
+                <span className="max-[339px]:hidden">REC ·</span>
+                {String(count).padStart(4, '0')} <span className="max-[339px]:hidden">LOCKS</span>
               </span>
             </div>
 
-            <div className="p-3 sm:p-5">
-              <RadarScope onLock={onLock} />
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-label tracking-label text-phosphor-mid">
-                <span>
-                  <span className="text-phosphor">●</span> VAULT ≥80
-                </span>
-                <span>
-                  <span className="text-hud-amber">◆</span> OVERCLOCK 50–79
-                </span>
-                <span>
-                  <span className="text-hud-cyan">▲</span> NEW SIGNAL
-                </span>
-                <span>CENTRE = 100% MATCH</span>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 border-t border-phosphor/25 text-label">
-              <div className="p-3 border-r border-phosphor/25">
-                <div className="text-phosphor-mid mb-1 tracking-label">LOCKED TARGETS</div>
-                {locks.length ? (
-                  locks.map((l, i) => (
-                    <div key={l.label} className="flex justify-between" style={{ opacity: 1 - i * 0.1 }}>
-                      <span style={{ color: `rgb(${BAND_RGB[l.band]})` }}>▸ {l.label}</span>
-                      <span className="text-phosphor-low">{l.band === 'NEW' ? 'NEW' : l.score + '%'}</span>
-                    </div>
-                  ))
-                ) : (
-                  <div className="text-phosphor-mid">acquiring…</div>
-                )}
-              </div>
-              <div className="p-3 space-y-0.5 text-phosphor-low">
-                <div className="text-phosphor-mid mb-1 tracking-label">TELEMETRY</div>
-                <div>
-                  SOURCES{' '}
-                  <span className="float-right text-phosphor">
-                    {CATALOG.sources}/{CATALOG.sources}
+            <div className="sm:max-lg:grid sm:max-lg:grid-cols-2">
+              <div className="p-3 sm:p-5">
+                <div className="mx-auto lg:max-w-[max(260px,calc(100svh-34rem))]">
+                  <RadarScope onLock={onLock} />
+                </div>
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-label tracking-label text-phosphor-mid">
+                  <span>
+                    <span className="text-phosphor">●</span> VAULT ≥80
                   </span>
-                </div>
-                <div>
-                  MODEL <span className="float-right text-hud-cyan">e5-L 1024D</span>
-                </div>
-                <div>
-                  CYCLE <span className="float-right text-phosphor">6h</span>
-                </div>
-                <div>
-                  MODE <span className="pulse-quiet float-right text-hud-amber">SCANNING</span>
+                  <span>
+                    <span className="text-hud-amber">◆</span> OVERCLOCK 50–79
+                  </span>
+                  <span>
+                    <span className="text-hud-cyan">▲</span> NEW SIGNAL
+                  </span>
+                  <span>CENTRE = 100% MATCH</span>
                 </div>
               </div>
-            </div>
 
-            <div className="border-t border-phosphor/25 p-3 h-[132px] overflow-hidden text-label leading-[17px]">
-              {log.map((l, i) => (
-                <div key={i} className="truncate hacker-log-line">
-                  <span className="text-phosphor-mid">{l.ts}</span>{' '}
-                  <span style={{ color: TAG_COLOR[l.tag] }}>[{l.tag.padEnd(4, ' ')}]</span>{' '}
-                  <span className="text-phosphor-low">{l.msg}</span>
+              <div className="flex min-w-0 flex-col sm:max-lg:border-l sm:max-lg:border-phosphor/25">
+                <div className="grid grid-cols-2 border-t border-phosphor/25 text-label sm:max-lg:border-t-0 sm:max-lg:max-md:grid-cols-1">
+                  <div className="p-3 border-r border-phosphor/25">
+                    <div className="text-phosphor-mid mb-1 tracking-label">LOCKED TARGETS</div>
+                    {locks.length ? (
+                      locks.map((l, i) => (
+                        <div key={l.label} className="flex justify-between" style={{ opacity: 1 - i * 0.1 }}>
+                          <span style={{ color: `rgb(${BAND_RGB[l.band]})` }}>▸ {l.label}</span>
+                          <span className="text-phosphor-low">{l.band === 'NEW' ? 'NEW' : l.score + '%'}</span>
+                        </div>
+                      ))
+                    ) : (
+                      <div className="text-phosphor-mid">acquiring…</div>
+                    )}
+                  </div>
+                  <div className="p-3 space-y-0.5 text-phosphor-low">
+                    <div className="text-phosphor-mid mb-1 tracking-label">TELEMETRY</div>
+                    <div>
+                      SOURCES{' '}
+                      <span className="float-right text-phosphor">
+                        {CATALOG.sources}/{CATALOG.sources}
+                      </span>
+                    </div>
+                    <div>
+                      MODEL <span className="float-right text-hud-cyan">e5-L 1024D</span>
+                    </div>
+                    <div>
+                      CYCLE <span className="float-right text-phosphor">6h</span>
+                    </div>
+                    <div>
+                      MODE <span className="pulse-quiet float-right text-hud-amber">SCANNING</span>
+                    </div>
+                  </div>
                 </div>
-              ))}
-              <span className="inline-block w-2 h-3 bg-phosphor animate-pulse align-middle" />
+
+                <div className="flex h-[132px] flex-col justify-end overflow-hidden border-t border-phosphor/25 p-3 text-label leading-[17px] sm:max-lg:h-0 sm:max-lg:min-h-[132px] sm:max-lg:grow lg:[@media(max-height:800px)]:h-[75px]">
+                  {log.map((l, i) => (
+                    <div key={i} className="truncate shrink-0 hacker-log-line">
+                      <span className="text-phosphor-mid">{l.ts}</span>{' '}
+                      <span style={{ color: TAG_COLOR[l.tag] }}>[{l.tag.padEnd(4, ' ')}]</span>{' '}
+                      <span className="text-phosphor-low">{l.msg}</span>
+                    </div>
+                  ))}
+                  <span className="inline-block w-2 h-3 shrink-0 bg-phosphor animate-pulse align-middle" />
+                </div>
+              </div>
             </div>
           </div>
         </div>

@@ -2,6 +2,7 @@
 // dropped question, a phone, and no panel before migration 051. Every question and answer here is invented.
 import type { Page } from '@playwright/test';
 import { expect, test } from './base';
+import { world } from './world';
 
 const profile = {
   posting_max_age_days: 14,
@@ -163,7 +164,8 @@ test.describe('NEEDS YOU on the dashboard', () => {
   test.use({
     api: {
       '/api/settings': { profile, dreamCompanies: [], recon: null },
-      // The dashboard keeps its made-up jobs: with an empty feed RADAR starts a scan by itself, over whatever is open.
+      // With jobs: an empty feed starts a scan by itself, over whatever is open.
+      '/api/dashboard': world['/api/dashboard'],
       '/api/autopilot': { parked: [parked] },
       '/api/settings/questions': { available: true, questions: three() },
     },
@@ -178,8 +180,9 @@ test.describe('NEEDS YOU on the dashboard', () => {
     await expect(link).toBeVisible();
     await expect(link).toHaveAttribute('href', '/settings#open-questions');
     const box = (await link.boundingBox())!;
-    expect(box.height).toBeGreaterThanOrEqual(40);
-    expect(box.x + box.width).toBeLessThanOrEqual(360);
+    // A box of 40 px can measure 39.99994.
+    expect(box.height).toBeGreaterThanOrEqual(39.9);
+    expect(box.x + box.width).toBeLessThanOrEqual(360.1);
     await link.click();
     await expect(page.locator('#open-questions')).toBeInViewport();
   });

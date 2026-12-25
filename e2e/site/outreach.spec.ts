@@ -233,7 +233,7 @@ for (const [width, height] of [
     if (width < 768)
       for (const el of await page.locator('main').locator('button, select, input, a').all()) {
         const box = (await el.boundingBox())!;
-        expect(Math.min(box.height, box.width), await el.innerText()).toBeGreaterThanOrEqual(44);
+        expect(Math.min(box.height, box.width), await el.innerText()).toBeGreaterThanOrEqual(43.9);
       }
     await page.getByRole('button', { name: 'IMPORT' }).click();
     await expect(page.getByRole('dialog')).toBeVisible();

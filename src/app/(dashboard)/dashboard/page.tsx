@@ -757,9 +757,10 @@ export default function DashboardPage() {
     void fetchFresh();
   }, [fetchFresh]);
 
-  // First visit with an empty feed: scan once automatically.
+  // First visit with an empty feed: scan once automatically. A list that did not load is not an empty one: a scan then
+  // would spend the account's AI key and lie over RETRY.
   useEffect(() => {
-    if (loading || noProfile || autoScanned.current || matches.length > 0) return;
+    if (loading || !loadedAt.current || noProfile || autoScanned.current || matches.length > 0) return;
     autoScanned.current = true;
     void handleScan();
   }, [loading, noProfile, matches.length, handleScan]);

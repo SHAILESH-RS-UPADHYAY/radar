@@ -69,3 +69,42 @@ test('a Yes in Recon without a key opens the panel over the page', async ({ page
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
 });
+
+test('Escape closes a dialog from the moment it is there', async ({ page }) => {
+  await page.route('**/api/scout/inbox**', (r) =>
+    r.fulfill(
+      r.request().method() === 'PATCH'
+        ? { headers: { 'x-radar-key': 'no_key' }, json: { ok: true, state: 'failed', error: NONE.error } }
+        : { json: world['/api/scout/inbox'] },
+    ),
+  );
+  await page.goto('/recon');
+  // Escape in the same breath as the dialog enters the page, before the browser has drawn it.
+  await page.evaluate(() => {
+    const w = window as unknown as { early?: boolean };
+    new MutationObserver((_, watch) => {
+      if (!document.querySelector('[role="dialog"][aria-label="AI://KEY"]')) return;
+      watch.disconnect();
+      w.early = true;
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+  await page.locator('.rc-act[data-kind="yes"]').first().click();
+  await page.waitForFunction(() => (window as unknown as { early?: boolean }).early);
+  await expect(page.getByRole('dialog', { name: 'AI://KEY' })).toHaveCount(0);
+});
+
+test('a dashboard that does not load says so and starts no scan', async ({ page }) => {
+  let scans = 0;
+  await page.route('**/api/dashboard**', (r) => r.fulfill({ status: 500, json: { error: 'down' } }));
+  await page.route('**/api/match?stream=1', (r) => {
+    scans++;
+    return r.fulfill({ status: 409, json: NONE });
+  });
+  await page.goto('/dashboard');
+  await expect(page.getByText('Could not load your matches.')).toBeVisible();
+  // Time for a scan to begin, had one been started.
+  await page.waitForTimeout(1500);
+  await expect(page.getByRole('dialog', { name: 'SCAN://LIVE' })).toHaveCount(0);
+  expect(scans).toBe(0);
+});

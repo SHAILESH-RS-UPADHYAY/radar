@@ -36,7 +36,7 @@ export function Counters({ stats }: { stats: Stats }) {
               <span className="sr-only">Kind</span>
             </th>
             {['TODAY', 'THIS WEEK', 'TOTAL'].map((h) => (
-              <th key={h} scope="col" className="pb-1.5 pl-2 text-right font-normal whitespace-nowrap">
+              <th key={h} scope="col" className="pb-1.5 pl-2 text-right align-bottom font-normal">
                 {h}
               </th>
             ))}

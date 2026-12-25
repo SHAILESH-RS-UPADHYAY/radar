@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Brackets } from './Hud';
 
@@ -35,16 +35,11 @@ export function Modal({
     closeRef.current = onClose;
   }, [onClose]);
 
-  useEffect(() => {
+  // Before the browser draws the dialog: an Escape pressed right then was lost while this ran after it.
+  useLayoutEffect(() => {
     if (!open) return;
     const me = Symbol('modal');
     stack.push(me);
-    const previous = document.activeElement as HTMLElement | null;
-    // A box marked data-autofocus goes first, except on a touch screen, where the keyboard would cover the dialog.
-    const box = matchMedia('(pointer: fine)').matches && panel.current?.querySelector<HTMLElement>('[data-autofocus]');
-    (box || panel.current)?.focus();
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && stack[stack.length - 1] === me) {
         e.preventDefault();
@@ -55,6 +50,19 @@ export function Modal({
     return () => {
       window.removeEventListener('keydown', onKey);
       stack.splice(stack.indexOf(me), 1);
+    };
+  }, [open]);
+
+  // Focus moves after React is done with the page: moved earlier, React puts it back into the closing dialog.
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.activeElement as HTMLElement | null;
+    // A box marked data-autofocus goes first, except on a touch screen, where the keyboard would cover the dialog.
+    const box = matchMedia('(pointer: fine)').matches && panel.current?.querySelector<HTMLElement>('[data-autofocus]');
+    (box || panel.current)?.focus();
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
       document.body.style.overflow = overflow;
       previous?.focus();
     };

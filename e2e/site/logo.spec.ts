@@ -19,11 +19,14 @@ for (const path of ['/dashboard', '/onboarding', '/settings', '/recon', '/sign-i
     await page.goto(path);
     const dials = page.locator('svg:has(.gl-sweep)');
     await expect(dials.first()).toBeVisible();
-    const before = await beams(page);
-    await page.waitForTimeout(400);
-    const after = await beams(page);
-    expect(after).toHaveLength(before.length);
-    after.forEach((angle, i) => expect(angle).not.toBe(before[i]));
+    // Again when a loader left in between and took its dials with it.
+    await expect(async () => {
+      const before = await beams(page);
+      await page.waitForTimeout(400);
+      const after = await beams(page);
+      expect(after).toHaveLength(before.length);
+      after.forEach((angle, i) => expect(angle).not.toBe(before[i]));
+    }).toPass({ timeout: 10_000 });
     // Several dials on a page, each with gradients of its own.
     const dial = await dials.evaluateAll((all) => ({
       hidden: all.every((s) => s.getAttribute('aria-hidden') === 'true'),
