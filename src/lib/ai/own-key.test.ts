@@ -175,9 +175,10 @@ describe("an account's own keys", () => {
   });
 
   it("nowhere else in the code is RADAR's Gemini key read", () => {
-    const files = readdirSync('src', { recursive: true, encoding: 'utf8' }).filter((f) => /(?<!\.test)\.tsx?$/.test(f));
-    const using = (name: RegExp) =>
-      files.filter((f) => name.test(readFileSync(join('src', f), 'utf8'))).map((f) => f.replaceAll('\\', '/'));
+    const files = readdirSync('src', { recursive: true, encoding: 'utf8' })
+      .filter((f) => /(?<!\.test)\.tsx?$/.test(f))
+      .map((f) => [f.replaceAll('\\', '/'), readFileSync(join('src', f), 'utf8')]);
+    const using = (name: RegExp) => files.filter(([, code]) => name.test(code)).map(([f]) => f);
     // The pool (embeddings), the chain used with byo_keys off (route, and tailor's message) and the health check (env).
     expect(using(/\bGEMINI_API_KEY\b/).sort()).toEqual([
       'lib/ai/embeddings.ts',
@@ -186,7 +187,7 @@ describe("an account's own keys", () => {
       'lib/env.ts',
     ]);
     expect(using(/GEMINI_PAID/)).toEqual([]);
-  });
+  }, 30_000); // it reads every source file, which a busy disk makes slow
 
   it('at their limit say so in our own words', async () => {
     state.rows = [row(5, 'gemini')];
