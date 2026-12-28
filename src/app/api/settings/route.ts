@@ -12,7 +12,7 @@ import { serverError, bodyOf } from '@/lib/api';
 import { isReconLook, RECON_LOOKS, reconLook } from '@/lib/scout/look';
 import { flagFor } from '@/lib/user-flags';
 import { countryFrom, homeOf, tidyPlaces } from '@/lib/geo/city-companies';
-import { freeCountryLimited } from '@/lib/pipeline/country';
+import { movedHome } from '@/lib/pipeline/country';
 import { syncVault } from '@/lib/pipeline/match';
 
 export const dynamic = 'force-dynamic';
@@ -167,7 +167,7 @@ export async function PATCH(req: Request) {
     }
     // A new bar, maximum or country (or auto-vault switched on) moves the jobs now, not at the next scan.
     let vault: { added: number; removed: number } | null = null;
-    if ('country' in update) await freeCountryLimited(supabase, userId, homeOf(update.country as string));
+    if ('country' in update) await movedHome(supabase, userId, homeOf(update.country as string));
     if (['vault_min_score', 'auto_vault', 'max_exp_years', 'country'].some((k) => k in update)) {
       const { data: p } = await supabase
         .from('user_profiles')

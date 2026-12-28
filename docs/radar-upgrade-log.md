@@ -4001,3 +4001,10 @@ facts of that account were compared before and after, and all are the same.
 - A currency typed in the kit counts now even if RADAR has no country for it, such as the Serbian dinar.
 
 Checks: a test for each, seen to fail first. `npm run check` 1462 passed.
+
+## 2026-12-28: moving to another country moves the jobs both ways
+
+- A change of country in Preferences brought back the jobs limited to the new one, but left those limited to the old one
+  in Discovery and the Vault. Someone who chose the USA by mistake and went back to India kept jobs that only Americans
+  can take. All remote jobs of the account are read again now, after the page has its answer.
+- Onboarding again with another country did neither. It does both now, by the same function.

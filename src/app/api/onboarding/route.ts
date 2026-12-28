@@ -8,7 +8,8 @@ import { extractPdfText } from '@/lib/resume/resume';
 import { resumeProblem } from '@/lib/validate';
 import { onboardingResume, splitList } from '@/lib/resume/profile';
 import { serverError } from '@/lib/api';
-import { countryFrom, tidyPlaces } from '@/lib/geo/city-companies';
+import { countryFrom, homeOf, tidyPlaces } from '@/lib/geo/city-companies';
+import { movedHome } from '@/lib/pipeline/country';
 
 export const maxDuration = 60;
 export const dynamic = 'force-dynamic';
@@ -69,7 +70,7 @@ export async function POST(req: NextRequest) {
     // Onboarding again never erases: an existing resume stays unless a new PDF came, and skills only grow.
     const { data: existing, error: existingErr } = await supabase
       .from('user_profiles')
-      .select('resume_text, skills, current_role')
+      .select('resume_text, skills, current_role, country')
       .eq('id', userId)
       .maybeSingle();
     if (existingErr) return serverError('API /onboarding', existingErr);
@@ -129,6 +130,7 @@ export async function POST(req: NextRequest) {
       console.error('[ONBOARDING] DB Error:', upsertErr);
       return serverError('API /onboarding', upsertErr);
     }
+    if (existing && homeOf(existing.country) !== homeOf(country)) await movedHome(supabase, userId, homeOf(country));
 
     // Your dream companies are replaced only by a new choice, never cleared by a run that brought none.
     const dreamIds = await resolveDreamCompanyIds(supabase, dreamCompanies);

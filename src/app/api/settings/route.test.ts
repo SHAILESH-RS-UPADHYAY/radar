@@ -2,6 +2,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fakeDb, type Recorded } from '@/lib/supabase/fake';
 import { GET, PATCH } from './route';
 
+const { later } = vi.hoisted(() => ({ later: [] as (() => Promise<unknown>)[] }));
+vi.mock('next/server', async (real) => ({
+  ...(await real<typeof import('next/server')>()),
+  after: (work: () => Promise<unknown>) => later.push(work),
+}));
+
 const { db } = vi.hoisted(() => ({ db: { current: null as unknown } }));
 vi.mock('@clerk/nextjs/server', () => ({ auth: async () => ({ userId: 'ua' }) }));
 vi.mock('@/lib/supabase/client', () => ({ createServerClient: () => db.current }));
@@ -131,9 +137,11 @@ describe('Settings: the country you live in', () => {
   });
 
   it('moves the jobs at once: those limited to that country come back, then the Vault is read again', async () => {
+    later.length = 0;
     const { log } = open();
     const r = await patch({ country: 'US' });
     expect(r.body.vault).toEqual({ added: 0, removed: 0 });
+    expect(later).toHaveLength(1); // the jobs of the country you left are read again after the reply
     const freed = log.findIndex((q) => q.table === 'match_scores' && q.calls.some((c) => c[0] === 'update'));
     expect(log[freed].calls).toContainEqual(['update', { notes: null }]);
     const vault = log.findLastIndex((q) => String(q.calls[0]?.[1]).includes('auto_vault, is_fresher'));

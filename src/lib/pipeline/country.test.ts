@@ -1,6 +1,13 @@
 import { beforeEach, expect, it, vi } from 'vitest';
+import { homeOf } from '@/lib/geo/city-companies';
 import { fakeDb, type Row } from '@/test/fake-db';
-import { freeCountryLimited, hideCountryLimited, restoreCountryLimited } from './country';
+import { freeCountryLimited, hideCountryLimited, movedHome, restoreCountryLimited } from './country';
+
+const { later } = vi.hoisted(() => ({ later: [] as (() => Promise<unknown>)[] }));
+vi.mock('next/server', async (real) => ({
+  ...(await real<typeof import('next/server')>()),
+  after: (work: () => Promise<unknown>) => later.push(work),
+}));
 
 const tables: Record<string, Row[]> = {};
 const DAY = 86_400_000;
@@ -34,28 +41,29 @@ it('brings the country check’s own dismissals back into MAYBE, keeping the old
   expect(await restoreCountryLimited(fakeDb(tables), 'user_1')).toBe(0);
 });
 
+const jd = {
+  us: 'You must be authorized to work in the United States.',
+  india: 'You must be authorized to work in India.',
+  open: 'Join us from wherever you are.',
+};
+const seed = (country: string) => {
+  tables.user_profiles = [{ id: 'user_1', country }];
+  tables.jobs = Object.entries(jd).map(([id, description]) => ({ id, description }));
+  tables.match_scores = Object.keys(jd).map((id, i) => ({
+    id: 'm-' + id,
+    user_id: 'user_1',
+    job_id: id,
+    status: 'new',
+    auto_saved: false,
+    notes: null,
+    score: 90 - i,
+    first_seen_at: at(1),
+    'jobs.is_active': true,
+    jobs: { title: id, external_id: id, location: 'Remote', apply_url: '', companies: { name: 'Acme' } },
+  }));
+};
+
 it('reads the limit against the country the account lives in', async () => {
-  const jd = {
-    us: 'You must be authorized to work in the United States.',
-    india: 'You must be authorized to work in India.',
-    open: 'Join us from wherever you are.',
-  };
-  const seed = (country: string) => {
-    tables.user_profiles = [{ id: 'user_1', country }];
-    tables.jobs = Object.entries(jd).map(([id, description]) => ({ id, description }));
-    tables.match_scores = Object.keys(jd).map((id, i) => ({
-      id: 'm-' + id,
-      user_id: 'user_1',
-      job_id: id,
-      status: 'new',
-      auto_saved: false,
-      notes: null,
-      score: 90 - i,
-      first_seen_at: at(1),
-      'jobs.is_active': true,
-      jobs: { title: id, external_id: id, location: 'Remote', apply_url: '', companies: { name: 'Acme' } },
-    }));
-  };
   const moved = async (country: string) => {
     seed(country);
     return (await hideCountryLimited(fakeDb(tables), 'user_1', { since: at(0), pages: 1 })).map((m) => m.id);
@@ -68,6 +76,25 @@ it('reads the limit against the country the account lives in', async () => {
     'Maybe: remote, needs the right to work in India',
     null,
   ]);
+});
+
+it('moving there and back leaves no job limited to the other country in the lists', async () => {
+  seed('India');
+  const notes = () => tables.match_scores.map((m) => m.notes);
+  await hideCountryLimited(fakeDb(tables), 'user_1', { since: at(0), pages: 1 });
+  const before = notes();
+  const move = async (country: string) => {
+    tables.user_profiles[0].country = country;
+    await movedHome(fakeDb(tables), 'user_1', homeOf(country));
+    for (const work of later.splice(0)) await work();
+  };
+  await move('USA');
+  expect(notes()).toEqual([null, 'Maybe: remote, needs the right to work in India', null]);
+  // Saved to the Vault meanwhile, by the match and not by hand, and first seen long ago.
+  tables.match_scores[0] = { ...tables.match_scores[0], status: 'saved', auto_saved: true, first_seen_at: at(-90) };
+  await move('India');
+  expect(notes()).toEqual(before);
+  expect(tables.match_scores[0]).toMatchObject({ status: 'new', auto_saved: false });
 });
 
 it('gives back the jobs of the country you have moved to, and no others', async () => {

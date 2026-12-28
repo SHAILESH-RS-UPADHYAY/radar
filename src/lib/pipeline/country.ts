@@ -2,6 +2,7 @@
 // before you see them. The JD is read first; a Greenhouse or Lever form is read too, because most of them say it only
 // there. Ashby, Workable and SmartRecruiters publish no form questions, so for those only the JD counts.
 
+import { after } from 'next/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { readApplicationForm } from '@/lib/apply/form';
 import { locatedInIndia } from '@/lib/geo/city-companies';
@@ -120,6 +121,19 @@ export async function freeCountryLimited(supabase: SupabaseClient, userId: strin
     .eq('status', 'new')
     .in('notes', notes);
   if (error) console.error('[HOME] jobs of the new country stay under MAYBE:', error.message);
+}
+
+/**
+ * You moved. The jobs limited to your new country come back now. The ones limited to another country, the one you left
+ * as well, go to MAYBE once the reply is out: every remote job of yours is read again, and that takes a while.
+ */
+export async function movedHome(supabase: SupabaseClient, userId: string, home: string): Promise<void> {
+  await freeCountryLimited(supabase, userId, home);
+  after(() =>
+    hideCountryLimited(supabase, userId, { since: new Date(0).toISOString() }).catch((e) =>
+      console.error('[HOME] jobs of the old country stay:', userId, e instanceof Error ? e.message : e),
+    ),
+  );
 }
 
 /**
