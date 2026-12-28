@@ -45,15 +45,18 @@ const LOOP_LOG = `[discover]  startupmap.one · robots.txt obeyed · sitemap eve
 [discover]  hiring pages, your cities first → startup page → ATS board (verified)
 [scrape]    least recently scraped first · the ATS feed is the source of truth
 [embed]     changed only · sha1(title, location, url, description)
-[alerts]    your Indeed, LinkedIn, Welcome to the Jungle and OpenTrain alert emails → jobs
-[close]     gone from an ATS feed twice, or unseen on a board for days → inactive
-[match]     every user with a resume → match_scores · 2 roles per company at most
+[alerts]    your job-alert emails (Indeed, LinkedIn, Naukri, Wellfound and more) → jobs
+[close]     gone from a company feed for 10 hours, or from a board for 5 days → inactive
+[match]     every user with a resume → match_scores · every open job
 [verify]    board postings: apply link opened before anything enters the Vault
 [vault]     score ≥ your bar (80% by default) → saved (auto)
 [autopilot] Vault + Discovery re-check · reopened jobs back · Gmail → C2 · OPS`;
 
 const STEPS: [string, string][] = [
-  ['EMBED', 'Your resume and every job become 768-dimension vectors (gemini-embedding-001), kept in Postgres.'],
+  [
+    'EMBED',
+    'Your resume and every job become 768-dimension vectors (gemini-embedding-001), kept in Postgres. Your resume needs your own Gemini key for that; without one, RADAR matches by keywords.',
+  ],
   [
     'RETRIEVE',
     'Postgres compares your vector with every open job by cosine similarity, so no job is dropped before it is scored.',
@@ -154,8 +157,8 @@ export default function SystemPage() {
             {[
               ['DISCOVERY', 'new matches', 'ok'],
               ['VAULT', 'saved / auto', 'ok'],
-              ['BATTLEFIELD', 'applied', 'info'],
-              ['DISMISSED', 'never returns', 'alert'],
+              ['C2 · OPS', 'applied', 'info'],
+              ['DISMISSED', 'undo for 14 days', 'alert'],
             ].map(([name, sub, tone]) => (
               <div key={name} className="border border-phosphor/20 bg-black/60 p-4">
                 <StatusLight tone={tone as 'ok' | 'info' | 'alert'} pulse={false}>
@@ -167,10 +170,12 @@ export default function SystemPage() {
           </div>
           <p>
             Nothing enters the Vault unverified: company ATS feeds only list open roles, and a job-board posting has its
-            apply link opened first. Every Vault job is checked again each day, and a closed one leaves the Vault on the
-            next scan.
+            apply link opened first. Those are opened again four times a day, and one that has closed leaves the Vault.
           </p>
-          <p>Removing a job from the Vault dismisses it, and a dismissed job is never shown or auto-saved again.</p>
+          <p>
+            Removing a job from the Vault dismisses it, and no later scan brings it back. C2 · OPS lists what was
+            dismissed in the last 14 days, each with UNDO.
+          </p>
         </DocSection>
 
         <DocSection id="sources" index="05" kicker="SOURCES" title={`${CATALOG.sources} sources, read at the origin`}>

@@ -17,7 +17,7 @@ import {
 import { isBoardUrl } from '@/lib/apply/employer';
 import { oneByOne } from '@/lib/apply/turn';
 import { useApi } from '@/lib/hooks/use-api';
-import { onExtension, useExtension } from '@/lib/integrations/extension';
+import { filledNote, onExtension, useExtension } from '@/lib/integrations/extension';
 import type { MatchStatus } from '@/types';
 
 export const SYNC_CHANNEL = 'radar:matches';
@@ -206,12 +206,7 @@ export function useHack(desk: Desk) {
         });
       }
       if (e.type === 'filled' && desk.current !== e.matchId)
-        desk.notify({
-          tone: e.needs ? 'info' : 'ok',
-          text: e.needs
-            ? `Form filled · ${e.filled} fields · ${e.needs} required left for you. Answer in that tab: the 60 second clock starts after that.`
-            : `Form filled · ${e.filled} fields. Read it in that tab: it is sent after 60 seconds unless it is held.`,
-        });
+        desk.notify({ tone: e.needs ? 'info' : 'ok', text: filledNote(e) });
       // You closed a tab RADAR opened: filled means you sent it (or had before), empty means not this job. Never again.
       // An application stays one either way.
       if (e.type === 'closed' && desk.find(e.matchId)?.status !== 'applied') {

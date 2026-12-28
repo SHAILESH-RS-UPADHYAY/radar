@@ -1,4 +1,5 @@
 import type { SVGProps } from 'react';
+import { SCAN_HOURS } from '@/lib/site';
 
 // RADAR as a UV-EPROM: a ceramic package with a round quartz window over the die. On the die, the four stages
 // (scrape, match, vault, inbox) light in turn around a radar core whose beam turns; bond wires run from the die to
@@ -245,7 +246,7 @@ export function FooterChip({ p, ...svg }: { p: string } & SVGProps<SVGSVGElement
           JIE-01 · 26W49
         </text>
         <text x="210" y="34" fontSize="5.5" letterSpacing="1" textAnchor="end" fill="rgba(220,255,227,0.26)">
-          SCAN · 6H
+          SCAN · {SCAN_HOURS}H
         </text>
       </g>
     </svg>

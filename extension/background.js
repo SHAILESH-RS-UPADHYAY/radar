@@ -326,7 +326,7 @@ async function openForm(msg, sender) {
     armedAt: 0,
     report: null,
     done: false,
-    // ZERO-DAY: { dryRun, consents }. Absent for ↯ HACK and INFILTRATE (you submit).
+    // ZERO-DAY: { dryRun, consents }. Absent for ↯ HACK and INFILTRATE (the 60 s fuse sends those).
     auto: msg.auto || null,
   });
   // A fast page can finish loading before the entry above existed; fill it now in that case.

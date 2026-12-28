@@ -19,3 +19,20 @@ for (const { name, path, ready } of pages)
       await expect(page.getByText(ready).first()).toBeVisible();
       expect(broken).toEqual([]);
     });
+
+// The figures on the home page stood at 0 until you scrolled to them and then counted up, also with less motion.
+test.describe('with less motion', () => {
+  test.use({ contextOptions: { reducedMotion: 'reduce' } });
+  test('the figures on the home page are there at once', async ({ page }) => {
+    const broken: string[] = [];
+    page.on('pageerror', (e) => broken.push(e.message));
+    page.on('console', (m) => /hydrat|React error/i.test(m.text()) && broken.push(m.text()));
+    await page.goto('/');
+    const figures = page.locator('span[aria-label]').filter({ hasText: /^\d+[DH]?$/ });
+    await expect(figures).toHaveCount(4);
+    await expect
+      .poll(() => figures.evaluateAll((all) => all.filter((s) => s.textContent !== s.ariaLabel).length))
+      .toBe(0);
+    expect(broken).toEqual([]);
+  });
+});

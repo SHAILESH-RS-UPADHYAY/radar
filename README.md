@@ -1,7 +1,7 @@
 <div align="center">
 <img src=".github/logo.svg" width="88" height="88" alt="RADAR logo">
 
-<img src="docs/readme/00-boot.svg" width="100%" alt="RADAR boot sequence: clerk, supabase, pgvector, crawler, AI and 20 sources come online" />
+<img src="docs/readme/00-boot.svg" width="100%" alt="RADAR boot sequence: clerk, supabase, pgvector, crawler, AI and 42 sources come online" />
 
 ![Next.js](https://img.shields.io/badge/Next.js-16-00FF41?style=for-the-badge&logo=nextdotjs&logoColor=black&labelColor=000000)
 ![React](https://img.shields.io/badge/React-19-00FF41?style=for-the-badge&logo=react&logoColor=00FF41&labelColor=000000)
@@ -22,14 +22,14 @@
 
 ## `▌SYSTEM://00` — THE MISSION
 
-RADAR is a job-intelligence engine that runs 24/7. It does everything except the final click.
+RADAR is a job-intelligence engine that runs 24/7. It finds the jobs, fills in the forms and keeps track of the replies.
 
 ```diff
-+ finds jobs from 23 feeds and every funded startup it can discover on StartupMap and YC's hiring list
-+ checks every posting is real before it reaches you
++ finds jobs from 42 sources and every funded startup it can discover on StartupMap and YC's hiring list
++ checks that a posting is still open before it goes into your Vault
 + scores each job against your resume, 0–100
-+ saves every 80%+ match to your Vault automatically
-+ rewrites your resume, honestly, for 50–79% near-misses (Anthropic · Gemini · Grok)
++ saves 80%+ matches to your Vault by itself
++ rewrites your resume, honestly, for 50–79% near-misses (on your own AI keys)
 + fills each application in one click (↯ HACK) and reads recruiter replies from Gmail
 - applying by hand
 ```
@@ -59,15 +59,16 @@ src/lib/discovery/targets.ts      your imports: a CSV (e.g. FundedStartupsDaily'
 <img src="docs/readme/02-ingest.svg" width="100%" alt="Ingest: ATS and job-board APIs feed jobs into Postgres, with a vector for each job" />
 
 Every company is read from the feed its own careers page is built on, so the list is complete and a missing job means a
-closed job. Only tech titles are kept. Unchanged jobs are never re-embedded, and no single company can hold the run
-past 60 seconds.
+closed job. Tech titles are kept, and so are the titles of every other role an account has chosen. Unchanged jobs are
+never re-embedded, and no single company can hold the run past 60 seconds.
 
 ```text
-src/lib/scraper/adapters.ts   11 ATS adapters (Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Recruitee,
-                              Personio, Breezy, Teamtailor, Workday, Amazon)
-src/lib/scraper/boards.ts     11 boards (HN Who is hiring, Remotive, Remote OK, Arbeitnow, Himalayas, Jobicy,
-                              4 Day Week, Jooble, We Work Remotely, Working Nomads, Hasjob), your job-alert
-                              emails, two search APIs
+src/lib/scraper/adapters.ts   17 ATS adapters (Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Recruitee,
+                              Personio, Breezy, Teamtailor, Workday, Amazon, Eightfold, Rippling, BambooHR, Keka,
+                              Darwinbox, micro1)
+src/lib/scraper/boards.ts     12 boards (HN Who is hiring, Remotive, Remote OK, Arbeitnow, Himalayas, Jobicy,
+                              4 Day Week, Jooble, We Work Remotely, Working Nomads, Hasjob, Jobs by Workable),
+                              11 kinds of job-alert email, two search APIs
 src/lib/pipeline/scrape.ts    least recently scraped first · upsert · embed changed · close missing · time caps
 ```
 
@@ -94,6 +95,14 @@ src/lib/pipeline/scrape.ts    least recently scraped first · upsert · embed ch
 + 017–020  Rippling, BambooHR, 4 Day Week, micro1, OpenTrain, iimjobs, Shine
 + 021      job_vectors: one vector table; the older vector columns are dropped
 + 022      a board that answers 404 for a week is retired, and the company is looked up again
++ 023–025  a posting found closed stays closed; the resume as data; the answers of every sent form
++ 026–030  closed jobs give their space back; faster reads of vectors and Discovery (029 is written, not applied)
++ 031–033  how old a posting may be; pay by the month and by the hour
++ 034–035  moving an account to a new sign-in; closed jobs leave every list in one statement
++ 036–040  sources and daily counts per account; plans; row level security; your own AI keys
++ 041–047  remembered answers; Recon; Gmail drafts; the audit log; most years of experience
++ 048–049  AI keys for many providers, in your order; the queue behind a Yes in Recon
++ 050–053  Jobs by Workable; open questions; the outreach log; where each application came from
 ```
 
 Run them **in order** in the Supabase SQL editor. Each is safe to re-run, and a feature whose migration is missing
@@ -110,18 +119,28 @@ similarity = cos(resume, job)                     # gemini-embedding-001 · 768-
 meaning    = clamp((similarity + shift - 0.59) / 0.17) × 100   # shift fits the band to your resume, ±0.03 at most
 skills     = |yours ∩ job's| / |job's| × 100
 
-score  = 0.6 × meaning + 0.4 × skills             # meaning alone if either side lists no skills
-score += 10   the title contains one of your target roles
-score -= 30   the role asks 5+ years and you have fewer than 4
-score -= 15   the role asks 3–5 years and you have fewer than 2
+score  = 0.6 × meaning + 0.4 × skills          # skills weigh less when the job lists one or two
+         # meaning alone when the job or your profile lists no skills
+score += 10   title contains one of your target roles
+score +=  6   startup   |  +3 growth company
+score +=  5   in one of your cities   |  +3 remote, and you want remote
+score -= 10   remote you did not ask for   |  -25 anywhere else
+score +=  5   posted in the last 4 days   |  -5 after 45 days  |  -10 after 90
 score +=  5   entry-level role and you have 2 years or less
-score -= 25   entry-level role and you have 3+ years   |   −40 with 5+
-score +=  5   in one of your cities   |   +3 remote, and you want remote
-score -= 10   remote you did not ask for   |   −25 anywhere else (never with Worldwide among your places)
-score +=  5   posted in the last 4 days   |   −5 after 45 days   |   −10 after 90
-score  = round(clamp(score, 0, 100))              # ≥ 80 → Vault · 50–79 → OVERCLOCK
-                                                  # a role that asks clearly more years never auto-vaults
+score +=  6   senior role and you have 5 years or more
+score  = min(score, 100)                       # what follows comes off after this cap
+score -= 40   asks 5+ years and you have fewer than 4
+score -= 25   asks 3-5 years and you have fewer than 2   |  -10 with 2
+score -= 25   a senior title and you have fewer than 3 years
+score -= 40   a staff title and you have fewer than 6 years
+score -= 25   entry-level role and you have 3 or 4 years   |  -40 with 5 or more
+score -= 15   asks 1-3 years and you have 6 or more
+score  = round(max(score, 0))
 ```
+
+Of the rules about years, at most one applies to a job. With Worldwide among your places, no place costs a point.
+80 and up goes to the Vault, 50 to 79 to OVERCLOCK, and a role that asks for clearly more years than you have never goes
+to the Vault by itself.
 
 **Max experience required** in Settings (any, or up to 1, 2 or 5 years) hides jobs that ask for more. They are counted
 under HIDDEN BY FILTERS in Discovery, RADAR never saves, tailors or queues them by itself, and Recon's inbox leaves them
@@ -135,8 +154,9 @@ out. At 1 or 2 years it also hides Senior, Lead, Manager and similar titles.
 <img src="docs/readme/05-vault.svg" width="100%" alt="Vault: apply links are verified before a job is saved" />
 
 ATS feeds only list open roles. A job-board posting has its apply link opened first: a 404, a bounce to the home page
-or "no longer accepting applications" keeps it out. A page that cannot be read is never treated as closed. Every Vault
-job is checked again each day and **leaves the Vault** once it closes. → `src/lib/pipeline/verify.ts`
+or "no longer accepting applications" keeps it out. A page that cannot be read is never treated as closed. Those
+postings are opened again four times a day, and one that has closed **leaves the Vault**.
+→ `src/lib/pipeline/verify.ts`
 
 ---
 
@@ -163,8 +183,8 @@ too slow. With the flag on, nothing done for one account runs on the server's ke
 of the shared job pool and nothing else, and an account without a key is asked to add one. Keys are sealed with
 AES-256-GCM (`RADAR_KEY_ENC_KEY`).
 
-→ `src/lib/ai/route.ts` · `src/lib/ai/tailor.ts` · `src/lib/autopilot/overclock.ts`. Auto-OVERCLOCK runs daily under the
-cap you set in Preferences.
+→ `src/lib/ai/route.ts` · `src/lib/ai/tailor.ts` · `src/lib/autopilot/overclock.ts`. Auto-OVERCLOCK runs four times a day,
+up to the daily cap you set in Preferences.
 
 ---
 
@@ -181,7 +201,7 @@ C2 · OPS.
 **INFILTRATE ▸** is the same run step by step: the tailored CV, then **FORM://INTERCEPT** (RADAR reads the posting's
 real form, fills it from your profile and Application Kit and drafts the rest in your voice) for you to review and edit,
 then the form. **INFILTRATE ALL** walks the whole Vault. Without the extension, the RADAR FILL bookmark fills the form
-from the clipboard. The final submit is always yours. → `RunPanel.tsx` · `src/lib/apply/`
+from the clipboard and you send it yourself. → `RunPanel.tsx` · `src/lib/apply/`
 
 ---
 
@@ -190,7 +210,8 @@ from the clipboard. The final submit is always yours. → `RunPanel.tsx` · `src
 <img src="docs/readme/08-track.svg" width="100%" alt="Track: Gmail replies move C2 OPS stages" />
 
 A read-only Gmail link classifies recruiter replies (rejection, assessment, interview, offer) and moves each application
-through **C2 · OPS**. Only the verdict is stored, and the token is sealed with AES-256-GCM.
+through **C2 · OPS**. Of a reply RADAR keeps the subject line, the sender and what it means, never the text, and the
+token is sealed with AES-256-GCM.
 → `src/lib/integrations/gmail.ts` · `src/lib/crypto.ts`
 
 Recon (internal name: scout) runs your saved searches by itself every few hours and puts what they find in an inbox at
@@ -252,7 +273,7 @@ flowchart LR
 - no LinkedIn or Indeed scraping, and your logins are never used
 - no fake browsers, rotating IPs or CAPTCHA solving
 - FundedStartupsDaily is not scraped (its Terms forbid it): import its licensed CSV export instead
-+ the final submit on every application is yours
++ a complete form waits 60 seconds before it is sent, and HOLD stops it
 ```
 
 ---
@@ -268,7 +289,7 @@ curl -X POST http://localhost:3000/api/cron/discover     # first fill (locally n
 curl -X POST http://localhost:3000/api/cron
 ```
 
-Then run migrations **001 → 022** in Supabase. Sign up,
+Then run migrations **001 → 053** in Supabase. Sign up,
 upload your resume, pick roles and cities, and press **SCAN NOW**.
 
 ## `▌DEPLOY`
@@ -329,7 +350,7 @@ src/
     overclock.ts            OVERCLOCK core + auto-OVERCLOCK
   components/               dashboard (cards, JobTerminal, RunPanel), hud, site, settings
 extension/                  RADAR · Auto-Fill (Chrome, Manifest V3): one-click apply: every question answered, sent after 60 s unless you hold it
-supabase/migrations/        001 … 009
+supabase/migrations/        001 … 053
 docs/                       architecture · database · adding a source · readme/ (these panels)
 ```
 

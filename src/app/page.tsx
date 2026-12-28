@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { AnimatePresence, motion, useScroll } from 'framer-motion';
 import { useAuth } from '@clerk/nextjs';
+import { CountUp } from '@/components/hud/CountUp';
 import { TerminalText } from '@/components/hud/TerminalText';
 import { HudPanel, Prompt, SectionHeader, StatusLight, type Tone } from '@/components/hud/Hud';
 import { SiteNav } from '@/components/site/SiteNav';
@@ -44,7 +45,7 @@ const MODULES: {
     anchor: 'dream-tracking',
     name: 'DREAM_TRACK',
     title: 'Dream company tracking',
-    desc: `Pick up to ${MAX_DREAM_COMPANIES} of ${CATALOG.companies} companies. Every open role at them is scored for you on each scan, even the ones outside the semantic top 400.`,
+    desc: `Pick up to ${MAX_DREAM_COMPANIES} of ${CATALOG.companies} companies. Every open role at them is scored for you on each scan, even one found minutes before.`,
     spec: [
       ['feeds', `${CATALOG.tracked} ATS + ${CATALOG.boards.length} boards`],
       ['priority', 'always scored'],
@@ -162,46 +163,13 @@ const FAQ = [
   },
   {
     q: 'What happens to jobs I dismiss?',
-    a: 'They are gone for good: a dismissed job is never shown in Discovery or auto-saved to your Vault again.',
+    a: 'They leave Discovery and the Vault, and no later scan brings them back. C2 · OPS lists what was dismissed in the last 14 days, each with UNDO.',
   },
   {
     q: 'Is this for freshers only?',
     a: 'Built for Indian freshers and early-career engineers first, but anyone can use it.',
   },
 ];
-
-function Counter({ target, suffix = '' }: { target: number; suffix?: string }) {
-  const [n, setN] = useState(0);
-  const ref = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    let timer: ReturnType<typeof setInterval> | undefined;
-    const obs = new IntersectionObserver(
-      ([e]) => {
-        if (!e.isIntersecting) return;
-        obs.disconnect();
-        let v = 0;
-        const step = Math.max(1, Math.ceil(target / 40));
-        timer = setInterval(() => {
-          v = Math.min(target, v + step);
-          setN(v);
-          if (v >= target) clearInterval(timer);
-        }, 25);
-      },
-      { threshold: 0.5 },
-    );
-    if (ref.current) obs.observe(ref.current);
-    return () => {
-      obs.disconnect();
-      clearInterval(timer);
-    };
-  }, [target]);
-  return (
-    <span ref={ref}>
-      {n}
-      {suffix}
-    </span>
-  );
-}
 
 const JOURNEY = [
   {
@@ -212,7 +180,7 @@ const JOURNEY = [
   },
   {
     n: '02',
-    time: 'EVERY 6H',
+    time: `EVERY ${SCAN_HOURS}H`,
     title: 'It scans for you',
     body: `RADAR reads ${CATALOG.tracked + CATALOG.boards.length} live feeds, scores every new opening against your profile and explains each score.`,
   },
@@ -220,7 +188,7 @@ const JOURNEY = [
     n: '03',
     time: '1 CLICK',
     title: 'Apply from the Vault',
-    body: 'Strong matches wait in your Vault. Open the real apply link and RADAR tracks it on your Battlefield.',
+    body: "Strong matches wait in your Vault. One click opens the employer's form already filled in, and C2 · OPS keeps track of what was sent.",
   },
 ];
 
@@ -272,7 +240,7 @@ const ANATOMY: [string, string][] = [
   ['+10', 'The title contains one of your target roles.'],
   ['SKILLS', 'Green: you have it. Red: the job wants it and you have not listed it.'],
   ['WHY', 'Every card says why it scored what it did, in one line.'],
-  ['ACTIONS', 'Apply, keep it in the Vault, or dismiss it for good.'],
+  ['ACTIONS', 'Apply, keep it in the Vault, or dismiss it.'],
 ];
 
 /** Scrolling strip of the companies RADAR reads every cycle. */
@@ -456,7 +424,7 @@ export default function LandingPage() {
         <section id="how-it-works" className="relative mx-auto max-w-[1280px] scroll-mt-24 px-4 py-24 sm:px-6 sm:py-32">
           <motion.div {...reveal}>
             <SectionHeader index="01" kicker="HOW_IT_WORKS" title="Two minutes of setup. Then it runs itself.">
-              You tell RADAR what you want once. From then on it does the searching, and you only do the applying.
+              You tell RADAR what you want once. From then on it does the searching, and an application takes one click.
             </SectionHeader>
           </motion.div>
           <div className="mt-14 grid gap-4 lg:grid-cols-3 lg:gap-0">
@@ -679,7 +647,7 @@ export default function LandingPage() {
                 className="flex flex-col justify-center border-phosphor/15 p-6 sm:p-8 [&:nth-child(-n+2)]:border-b [&:nth-child(odd)]:border-r"
               >
                 <div className="font-mono text-4xl font-extrabold text-phosphor [text-shadow:0_0_18px_rgb(var(--glow)/0.35)] sm:text-5xl">
-                  <Counter target={s.value} suffix={s.suffix} />
+                  <CountUp value={s.value} suffix={s.suffix} />
                 </div>
                 <div className="mt-2 font-mono text-label tracking-label text-dim">{s.label}</div>
               </motion.div>

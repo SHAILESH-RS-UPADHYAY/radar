@@ -30,7 +30,7 @@
   window.__radarFillAlive = alive;
 
   const TOP = window === window.top;
-  // ZERO-DAY's settings for this tab ({ dryRun, consents }), or null: then you press Submit, as always.
+  // ZERO-DAY's settings for this tab ({ dryRun, consents }), or null: then the 60 s fuse sends the form, or you do.
   let AUTO = null;
   // Switched off (the panel's ✕, the extension's OFF switch, or RESET): every wait below stops where it is, for good,
   // so nothing more is typed, clicked or sent, and the panel goes away.

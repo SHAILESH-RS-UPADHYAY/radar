@@ -7,7 +7,7 @@ import type { Portfolio } from '@/types';
 import { CopyButton } from '@/components/hud/CopyButton';
 import { scoreBand, scoreColor, type MatchedJob, type TailoredSummary } from './types';
 import { FormIntercept, useFormIntercept } from './FormIntercept';
-import { launchInExtension, onExtension, useExtension } from '@/lib/integrations/extension';
+import { filledNote, launchInExtension, onExtension, useExtension } from '@/lib/integrations/extension';
 import { oneClickApply } from '@/lib/apply/client';
 import { SENDS_ITSELF } from '@/lib/site';
 
@@ -49,7 +49,7 @@ function Field({ label, value }: { label: string; value: string }) {
 /**
  * Assisted apply for one Vault job: the tailored resume, copy-ready answers, the real application page,
  * then a confirmation that records the application (and the resume version) in C2 · OPS.
- * RADAR prepares everything; the final submit on the employer's site stays with the candidate.
+ * With the extension a complete form waits 60 seconds and is sent; without it you send the form yourself.
  */
 export function RunPanel({
   match,
@@ -120,11 +120,7 @@ export function RunPanel({
         if (e.matchId !== match.id) return;
         if (e.type === 'launched' && !e.ok)
           setLaunch({ tone: 'alert', text: 'The extension could not open it: ' + e.error });
-        if (e.type === 'filled')
-          setLaunch({
-            tone: e.needs ? 'warn' : 'ok',
-            text: `Form filled in the new tab · ${e.filled} fields${e.needs ? ` · ${e.needs} required left for you` : ''}. Review and submit there.`,
-          });
+        if (e.type === 'filled') setLaunch({ tone: e.needs ? 'warn' : 'ok', text: filledNote(e) });
       }),
     [match.id],
   );

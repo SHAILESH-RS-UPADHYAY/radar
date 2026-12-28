@@ -61,6 +61,12 @@ export interface ExtensionEvent {
   url?: string;
 }
 
+/** What RADAR says once a form is filled, the same for HACK and INFILTRATE: both go out on the 60 second clock. */
+export const filledNote = ({ filled = 0, needs = 0 }: Pick<ExtensionEvent, 'filled' | 'needs'>) =>
+  needs
+    ? `Form filled · ${filled} fields · ${needs} required left for you. Answer in that tab: the 60 second clock starts after that.`
+    : `Form filled · ${filled} fields. Read it in that tab: it is sent after 60 seconds unless it is held.`;
+
 const send = (message: Record<string, unknown>) =>
   window.postMessage({ radar: 'app', ...message }, window.location.origin);
 

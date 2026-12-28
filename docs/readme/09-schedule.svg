@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="275" viewBox="0 0 960 275" role="img" aria-labelledby="09-schedule-t">
-<title id="09-schedule-t">SCHEDULE: the three crons</title>
+<title id="09-schedule-t">SCHEDULE: the crontab</title>
 <style>
   text { font-family: 'JetBrains Mono','Cascadia Mono',Consolas,Menlo,'DejaVu Sans Mono',monospace; font-size: 15px; }
   .led { animation: led 1.6s steps(2, jump-none) infinite; }

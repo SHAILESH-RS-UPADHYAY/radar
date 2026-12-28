@@ -236,7 +236,7 @@ const PANELS = [
           t('[ OK ] ', 'fn'),
           t('supabase  '),
           t('······ ', 'dim'),
-          t('postgres · 12 tables · service role only', 'str'),
+          t('postgres · 26 tables · service role only', 'str'),
         ],
       },
       {
@@ -263,12 +263,12 @@ const PANELS = [
           t('[ OK ] ', 'fn'),
           t('sources   '),
           t('······ ', 'dim'),
-          t('20', 'num'),
+          t('42', 'num'),
           t(' feeds · ', 'plain'),
-          t('11', 'num'),
+          t('17', 'num'),
           t(' ATS + ', 'plain'),
-          t('9', 'num'),
-          t(' job boards', 'plain'),
+          t('25', 'num'),
+          t(' boards and job mails', 'plain'),
         ],
       },
       {
@@ -276,7 +276,7 @@ const PANELS = [
         segs: [t('[LIVE] ', 'fn'), t('mission   '), t('······ ', 'dim'), t('"never apply by hand"', 'str', true)],
       },
     ],
-    footer: ['Watching the market', '3 crons daily · every 6h via GitHub Actions'],
+    footer: ['Watching the market', '4 crons on the server · a scan every 3 hours'],
   },
   {
     name: '01-discover',
@@ -351,7 +351,7 @@ const PANELS = [
     prompt: 'radar scrape --least-recent-first --budget 180s --cap 60s',
     status: 'INGEST',
     lines: [
-      { sec: [t('Fetching feeds '), t('(4 in parallel · no company may hold the run past 60s)', 'dim')] },
+      { sec: [t('Fetching feeds '), t('(8 in parallel · no company may hold the run past 60s)', 'dim')] },
       {
         segs: [t('greenhouse  ', 'decl'), t('boards-api.greenhouse.io/v1/boards/<token>/jobs', 'str'), t('  ✓', 'fn')],
       },
@@ -365,7 +365,7 @@ const PANELS = [
         segs: [
           t('filter      ', 'decl'),
           t('title ∈ engineer | developer | data | ai | ml … ', 'plain'),
-          t('(tech only)', 'dim'),
+          t('(+ the roles you chose)', 'dim'),
         ],
       },
       {
@@ -452,13 +452,13 @@ const PANELS = [
           t(':        '),
           t('"every loop, counted"', 'str'),
           t(',  '),
-          t('// + 3 more', 'dim'),
+          t('// + 17 more', 'dim'),
         ],
       },
       { segs: [t('};')] },
       { sec: [t('job_vectors '), t('(one vector per open job, keyed by jobs.id)', 'dim')] },
     ],
-    footer: ['Syncing state', 'migrations 001 → 007 · each safe to re-run'],
+    footer: ['Syncing state', 'migrations 001 → 053 · each safe to re-run'],
   },
   {
     name: '04-match',
@@ -484,7 +484,7 @@ const PANELS = [
           t('score ', 'fn'),
           t('±  '),
           t('seniority', 'plain'),
-          t(' (−30…+5) · '),
+          t(' (−40…+6) · '),
           t('location', 'plain'),
           t(' (−25…+5)', 'dim'),
         ],
@@ -577,7 +577,7 @@ const PANELS = [
           t(' → kept, not closed', 'dim'),
         ],
       },
-      { sec: [t('DONE '), t('(+2 saved · −2 closed · the Vault is re-checked every 24h)', 'dim')] },
+      { sec: [t('DONE '), t('(+2 saved · −2 closed · the Vault is re-checked every 6 h)', 'dim')] },
     ],
     footer: ['Verifying', 'unknown is never treated as closed'],
   },
@@ -592,8 +592,8 @@ const PANELS = [
       {
         segs: [
           col('engine', 11, 'decl'),
-          t('gemini:gemini-3.1-pro-preview', 'str'),
-          t('   fallback → 3.8-flash, grok, anthropic', 'dim'),
+          t('gemini:gemini-3.8-flash', 'str'),
+          t('   out of quota → your next key', 'dim'),
         ],
       },
       { segs: [col('rules', 11, 'decl'), t('only facts already in your resume · nothing invented', 'plain')] },
@@ -669,7 +669,7 @@ const PANELS = [
           t('[4/4] ', 'num'),
           t('SUBMIT   ', 'decl'),
           t('▸ '),
-          t('you press it, the one step RADAR leaves to you', 'req'),
+          t('sent after 60 seconds, HOLD stops the clock   ', 'req'),
         ],
       },
       {
@@ -689,7 +689,7 @@ const PANELS = [
         ],
       },
     ],
-    footer: ['Hacking the form', 'filled in seconds · submitted by you'],
+    footer: ['Hacking the form', 'filled in seconds · sent in a minute'],
   },
   {
     name: '08-track',
@@ -698,7 +698,7 @@ const PANELS = [
     status: 'TRACK',
     statusTone: 'decl',
     lines: [
-      { sec: [t('gmail.readonly '), t('(subject, sender and preview only · token AES-256-GCM)', 'dim')] },
+      { sec: [t('gmail.readonly '), t('(the text of a mail is never stored · token AES-256-GCM)', 'dim')] },
       {
         mark: '+',
         segs: [
@@ -726,40 +726,40 @@ const PANELS = [
       },
       { sec: [t('DONE '), t('(3 stages moved · each message processed once)', 'dim')] },
     ],
-    footer: ['Reading replies', 'daily autopilot · SYNC NOW any time'],
+    footer: ['Reading replies', 'every 6 hours · SYNC NOW any time'],
   },
   {
     name: '09-schedule',
-    title: 'SCHEDULE: the three crons',
+    title: 'SCHEDULE: the crontab',
     prompt: 'radar cron --list',
     status: 'SCHEDULED',
     statusTone: 'fn',
     lines: [
-      { sec: [t('vercel.json '), t('+ .github/workflows/radar-cron.yml', 'dim')] },
-      { segs: [t('01:30 UTC  ', 'num'), t('/api/cron/discover   ', 'str'), t('StartupMap + imports → ATS boards')] },
+      { sec: [t('the crontab '), t('+ .github/workflows/radar-cron.yml', 'dim')] },
+      { segs: [t('5x a day   ', 'num'), t('/api/cron/discover   ', 'str'), t('StartupMap + imports → ATS boards')] },
       {
         segs: [
-          t('02:30 UTC  ', 'num'),
+          t('every 3 h  ', 'num'),
           t('/api/cron            ', 'str'),
           t('scrape → embed → match → verify → Vault'),
         ],
       },
       {
         segs: [
-          t('03:30 UTC  ', 'num'),
+          t('4x a day   ', 'num'),
           t('/api/cron/autopilot  ', 'str'),
           t('Vault re-check · Gmail · auto-OVERCLOCK'),
         ],
       },
       {
         mark: '+',
-        segs: [t('every 6h   ', 'num'), t('GitHub Actions       ', 'str'), t('all three, in order', 'fn', true)],
+        segs: [t('on demand  ', 'num'), t('GitHub Actions       ', 'str'), t('all three, in order', 'fn', true)],
       },
       {
         mark: '-',
         segs: [
           t('no CRON_SECRET', 'bad', true),
-          t('  → every scheduled run is refused (401) — set it in Vercel', 'dim'),
+          t('  → every scheduled run is refused (401) · add it to .env  ', 'dim'),
         ],
       },
       { sec: [t('/api/health '), t('→ pipeline.stale: false', 'fn')] },

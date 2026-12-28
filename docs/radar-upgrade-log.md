@@ -3947,3 +3947,27 @@ the moment before the fonts were in. It waits for them now.
   DISCOVER, VAULT, BOOST and OPS. It uses the short names now and says once that BOOST is OVERCLOCK. On a laptop the full
   names have the short ones in them.
 - The phone test of the tour reads the names out of the card and looks for each one in the bar. It failed on the old text.
+
+## 2026-12-28: the public pages, the README and its pictures say what the code does
+
+- The home page and the chip in the footer still said that a scan runs every 6 hours. It is every 3, and both read the
+  number from `src/lib/site.ts` now.
+- PROTOCOL and the README printed the score rules of an older matcher: 30 points off where it takes 40, 15 where it
+  takes 25, and nothing about startups, senior roles or job titles. They list all twenty now. A test works out each line
+  with the matcher itself and looks for it in both texts.
+- PROTOCOL, SYSTEM and ARCHITECTURE were wrong or silent about what is left out of the Vault, how long a posting may be
+  missing before it is closed, the 14 days in which C2 · OPS can undo a dismissal, the Gemini key that matching by
+  meaning needs, and what is kept of a mail (subject line, sender and meaning). "Battlefield" is C2 · OPS everywhere.
+- The home page had its own copy of the code that counts a figure up. It ran for people who asked for less motion as
+  well. The page uses the shared one now, which shows them the figure at once.
+- INFILTRATE told you to review and submit in the new tab. The form there goes out on the 60 second clock, as one from
+  HACK does, so both show the same line. The extension's card said "You press Submit" too. That text and two comments
+  are all that changed in 1.61.2.
+- `docs/readme/render.mjs` draws the README's pictures, but the last corrections were made in the pictures only. Drawing
+  them again brought the old words back. The words are right in the script now, and the pictures come from it.
+- Four lines more, found when the pages were looked at: a dismissed job "never returns", "dismiss it for good", "you
+  only do the applying", and a resume that never goes back to the browser, which gets the parts a form asks for.
+
+Checks: `npm run check` 1455 passed. The five guards that are new or stricter failed on the old texts first. 116 browser
+tests of the pages, sizes, logo, phone and navigation passed, and those of pages and sizes again on the last wording. A
+new one opens the home page with less motion. On the old page its four figures stood at 0.

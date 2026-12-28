@@ -15,9 +15,9 @@ const FLOW: { code: string; title: string; where: string; body: string; log: str
     where: `Every ${SCAN_HOURS} hours · server crontab`,
     body: `${CATALOG.sources} adapters read openings straight from company hiring systems (Greenhouse, Lever, Ashby, Workday, SmartRecruiters and more) plus clean job boards and your own job-alert emails.`,
     log: [
-      `GET  boards-api.greenhouse.io  → 200  (${CATALOG.tracked} companies)`,
-      'GET  api.lever.co/v0/postings  → 200',
-      'MAIL indeed alert · 4 jobs parsed',
+      `feeds    ${CATALOG.tracked} companies · ${CATALOG.boards.length} boards`,
+      'GET      boards-api.greenhouse.io  → 200',
+      'MAIL     indeed alert · 4 jobs parsed',
     ],
   },
   {
@@ -43,14 +43,14 @@ const FLOW: { code: string; title: string; where: string; body: string; log: str
     title: 'Score',
     where: 'Matcher · 0 to 100',
     body: 'Your resume meets every open job: meaning, skills you have and miss, the role you want, seniority, city and freshness. Every score comes with its reasons.',
-    log: ['cos(resume, jd)  0.74 → 88', 'skills   5/6 · missing kubernetes', 'place    Bengaluru ✓  ·  fresh +4'],
+    log: ['cos(resume, jd)  0.74 → 88', 'skills   5/6 · missing kubernetes', 'place    Bengaluru ✓  ·  fresh +5'],
   },
   {
     code: 'VLT',
     title: 'Vault',
     where: 'Your dashboard',
     body: 'Strong matches are saved to your Vault automatically; the rest wait in Discovery, strongest first. Anything you dismiss never comes back.',
-    log: ['vault    3 new ≥ 80', 'discover 14 signals ranked', 'notify   "3 strong matches today"'],
+    log: ['vault    3 new ≥ 80', 'discover 14 signals ranked', 'gate     1 closed posting kept out'],
   },
   {
     code: 'APL',

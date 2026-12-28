@@ -45,7 +45,7 @@ const PIPELINE: [string, string][] = [
   ['01 DISCOVER', 'startup lists every 48h + your imports → ATS boards'],
   ['02 SCRAPE', `${CATALOG.sources} adapters, least recently scraped first`],
   ['03 EMBED', 'new or changed jobs → vectors in Postgres'],
-  ['04 CLOSE', 'missing postings → inactive, vector dropped a week later'],
+  ['04 CLOSE', 'postings no source lists any more → inactive, vector dropped'],
   ['05 MATCH', 'every user with a resume → match_scores'],
   ['06 GATE', 'deal-breakers and languages you do not speak → capped below the Vault'],
   ['07 VERIFY', 'board postings opened before the Vault'],
@@ -125,7 +125,7 @@ export default function ArchitecturePage() {
 
           <HudPanel label="READ PATH · DASHBOARD" status="ON DEMAND" tone="info" bodyClassName="px-inset py-4 sm:py-6">
             <div className="grid items-center gap-3 lg:grid-cols-[1fr_auto_1.35fr_auto_1fr] lg:gap-4">
-              <Node title="BROWSER" sub="Discovery · Vault · Battlefield · Preferences" tone="text-hud-amber" />
+              <Node title="BROWSER" sub="Discovery, Vault, C2 · OPS and Preferences" tone="text-hud-amber" />
               <Flow label="CLERK JWT" />
               <Node
                 title="API ROUTES"
@@ -216,7 +216,7 @@ export default function ArchitecturePage() {
               ['TAILWIND 4 · MOTION', 'HUD design tokens and animation'],
               [
                 'GROQ · GEMINI · ANTHROPIC · GROK',
-                'OVERCLOCK and form answers; AI_PROVIDER picks, the others fall back',
+                'OVERCLOCK and form answers, on the keys each account adds; the next key takes over when one is out of quota',
               ],
               ['GMAIL API', 'Read-only recruiter replies for C2 · OPS'],
               ['VITEST', 'Unit tests for scoring, parsing, discovery and adapters'],
