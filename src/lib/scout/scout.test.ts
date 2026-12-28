@@ -197,6 +197,22 @@ describe('what the JD rules out', () => {
   });
 });
 
+it('reads "abroad" against the country the account lives in', () => {
+  const us = cand('1', {}, { location: 'Remote (US)', work_type: 'remote' });
+  const open = cand('2', {}, { location: 'Remote', work_type: 'remote' });
+  const berlin = cand('3', {}, { location: 'Berlin, Germany' });
+  const wide = search({ remote: 'anywhere' });
+  expect(cardDrop(wide, us, null)).toBe('remoteLimited');
+  expect(cardDrop(wide, us, null, 'usa')).toBeNull();
+  const jd = 'You must be authorized to work in the United States.';
+  expect(jdDrop(wide, open, jd)).toBe('remoteLimited');
+  expect(jdDrop(wide, open, jd, 'usa')).toBeNull();
+  const visa = search({ visa: true });
+  expect(jdDrop(visa, berlin, 'We build robots.')).toBe('visa');
+  expect(jdDrop(visa, berlin, 'We build robots.', 'germany')).toBeNull();
+  expect(jdDrop(visa, cand('4'), 'We build robots.', 'germany')).toBe('visa');
+});
+
 describe('scout matching', () => {
   it('covers the share of asks your resume has', () => {
     expect(coverage(cand('1'))).toBe(75);
@@ -223,6 +239,7 @@ describe('a scout run', () => {
       searches?: Partial<SavedSearch>[];
       fail?: string;
       max?: number;
+      country?: string;
     } = {},
   ) => {
     const { db, log } = fakeDb((q: Recorded) => {
@@ -234,7 +251,13 @@ describe('a scout run', () => {
           : { data: (opts.searches ?? [{ terms: ['ai'], min_score: 70 }]).map((o) => search(o)) };
       if (q.table === 'user_profiles')
         return {
-          data: { flags: opts.flagged ? ['scout'] : [], plan: 'free', email: null, max_exp_years: opts.max ?? null },
+          data: {
+            flags: opts.flagged ? ['scout'] : [],
+            plan: 'free',
+            email: null,
+            max_exp_years: opts.max ?? null,
+            country: opts.country ?? null,
+          },
         };
       if (q.table === 'usage_daily') return { data: [] };
       if (q.table === 'match_scores') {
@@ -274,6 +297,18 @@ describe('a scout run', () => {
     expect(digests).toHaveLength(1);
     expect(JSON.stringify(digests[0].calls)).toContain('scout:2026-12-21T10:00');
     expect(JSON.stringify(digests[0].calls)).toContain('Recon found 1 new job for your saved searches');
+  });
+
+  it('finds an account in the USA the remote jobs of the USA', async () => {
+    const rows = [cand('m1', {}, { location: 'Remote (US)', work_type: 'remote' })];
+    const jds = { jm1: 'You must be authorized to work in the United States.' };
+    const opts = { rows, jds, searches: [{ remote: 'anywhere' as const }] };
+    const usa = run({ ...opts, country: 'USA' });
+    await usa.go();
+    expect(usa.added().map((r) => r.match_id)).toEqual(['m1']);
+    const india = run(opts);
+    await india.go();
+    expect(india.added()).toEqual([]);
   });
 
   it('drops a 5+ years job, keeps a 0-2 years one, and counts what each filter dropped', async () => {
@@ -386,9 +421,15 @@ describe('the inbox', () => {
     match_scores: cand(id, { score }, j),
     ...over,
   });
-  const read = async (rows: unknown[], searches = [search()], max: number | null = null, applied: unknown[] = []) => {
+  const read = async (
+    rows: unknown[],
+    searches = [search()],
+    max: number | null = null,
+    applied: unknown[] = [],
+    country: string | null = null,
+  ) => {
     const { db, log } = fakeDb((q) => {
-      if (q.table === 'user_profiles') return { data: { max_exp_years: max } };
+      if (q.table === 'user_profiles') return { data: { max_exp_years: max, country } };
       if (q.table === 'saved_searches') return { data: searches };
       if (q.table === 'match_scores') return { data: applied };
       const [, from, to] = q.calls.find((c) => c[0] === 'range') as [string, number, number];
@@ -419,6 +460,13 @@ describe('the inbox', () => {
       ['d', null],
       ['e', null],
     ]);
+  });
+
+  it('keeps a remote job of the country the account lives in', async () => {
+    const rows = [item('a', {}, { location: 'Remote (US)', work_type: 'remote' })];
+    const wide = [search({ remote: 'anywhere' })];
+    expect(await read(rows, wide)).toEqual([['a', 'remoteLimited']]);
+    expect(await read(rows, wide, null, [], 'USA')).toEqual([['a', null]]);
   });
 
   it('keeps an item another of your searches still takes', async () => {

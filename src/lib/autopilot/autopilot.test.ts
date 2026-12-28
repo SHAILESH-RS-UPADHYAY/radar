@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { fakeDb } from '@/lib/supabase/fake';
 import {
   deadQueueRows,
   cleanAutopilot,
@@ -8,6 +9,7 @@ import {
   pickQueue,
   runDate,
   supplyByCity,
+  todaysQueue,
   type PickOptions,
   type QueueCandidate,
   queueFormUrl,
@@ -81,6 +83,38 @@ describe('notEligible', () => {
   it('remote roles only when you allow them', () => {
     const remote = { ...opts, settings: { ...DEFAULT_AUTOPILOT, remote: true } };
     expect(notEligible(job({ location: 'Remote', workType: 'remote' }), remote)).toBeNull();
+  });
+  it('a posting that names only a country, when you allow it and live there', () => {
+    const on = { ...opts, cities: ['Berlin'], settings: { ...DEFAULT_AUTOPILOT, countryOnly: true } };
+    const at = (location: string, home?: string) => notEligible(job({ location }), { ...on, home });
+    expect(at('Germany', 'germany')).toBeNull();
+    expect(at('US', 'usa')).toBeNull();
+    expect(at('India', 'germany')).toBe('outside your cities');
+    expect(at('Munich, Germany', 'germany')).toBe('outside your cities');
+    // As it always was for a home in India, and without a country.
+    expect([at('India'), at('Pan India', 'india')]).toEqual([null, null]);
+    expect(at('Germany')).toBe('outside your cities');
+  });
+});
+
+describe("today's queue", () => {
+  it('reads the country you live in from your profile', async () => {
+    const jobs = {
+      ...{ title: 'Backend Engineer', employer: 'Acme', location: 'Germany', work_type: null, is_active: true },
+      ...{ experience_required: null, posted_at: null, resolved_url: null },
+      apply_url: 'https://boards.greenhouse.io/acme/jobs/1',
+      companies: { name: 'Acme', ats_provider: 'greenhouse' },
+    };
+    const today = async (country: string | null) => {
+      const { db } = fakeDb((q) => {
+        if (q.table === 'user_profiles')
+          return { data: { autopilot: { countryOnly: true }, location: 'Berlin', country, max_exp_years: null } };
+        return { data: q.table === 'match_scores' ? [{ id: 'm', job_id: 'j', score: 90, status: 'new', jobs }] : [] };
+      });
+      return todaysQueue(db, 'u', false);
+    };
+    expect(await today('Germany')).toMatchObject({ country: 'Germany', supply: { 'Country-wide': { open: 1 } } });
+    expect(await today(null)).toMatchObject({ country: 'India', supply: {} });
   });
 });
 

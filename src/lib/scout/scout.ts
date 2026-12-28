@@ -15,6 +15,7 @@ import { placeFit } from '@/lib/geo/city-companies';
 import { countryLimit } from '@/lib/geo/country-limit';
 import { abroadOffer } from '@/lib/geo/sponsorship';
 import { abroadPlace } from '@/lib/discovery/filters';
+import { homeCountry } from '@/lib/discovery/home';
 import { maxYears } from '@/lib/discovery/max-years';
 import { every } from '@/lib/discovery/reads';
 import { isAiCompany } from '@/lib/scraper/ai-companies';
@@ -89,9 +90,9 @@ const tooSenior = (title: string, terms: string[]) => {
 
 /**
  * Why a saved search leaves this job out, read from its card alone, or null. `rates` compares pay in two currencies;
- * a job whose pay is not stated, or cannot be compared, stays. Pure.
+ * a job whose pay is not stated, or cannot be compared, stays. `home` is the country you live in (homeCountry). Pure.
  */
-export function cardDrop(search: SavedSearch, c: Card, rates: Rates | null): Drop | null {
+export function cardDrop(search: SavedSearch, c: Card, rates: Rates | null, home = 'india'): Drop | null {
   const s = withDefaults(search);
   const j = c.jobs;
   if (c.score < s.min_score) return 'score';
@@ -104,7 +105,7 @@ export function cardDrop(search: SavedSearch, c: Card, rates: Rates | null): Dro
   if (s.remote !== 'any') {
     if (j.work_type !== 'remote' && !/\bremote\b|^\s*(?:anywhere|worldwide)\b/i.test(j.location || ''))
       return 'notRemote';
-    if (s.remote === 'anywhere' && abroadPlace(j.location, j.work_type)) return 'remoteLimited';
+    if (s.remote === 'anywhere' && abroadPlace(j.location, j.work_type, home)) return 'remoteLimited';
   }
   const company = {
     provider: j.companies?.ats_provider,
@@ -125,13 +126,13 @@ const yearsOf = (c: Card, jd: string | null) =>
   (jd === null ? null : requiredYears(c.jobs.title, jd).min) ?? bucketMin(c.jobs.experience_required);
 
 /** Why a saved search leaves out a job its card let through, or null. `jd` null: the JD was not read. Pure. */
-export function jdDrop(search: SavedSearch, c: Card, jd: string | null): Drop | null {
+export function jdDrop(search: SavedSearch, c: Card, jd: string | null, home = 'india'): Drop | null {
   const s = withDefaults(search);
   const j = c.jobs;
   if (s.max_years !== null && overMax(j.title, yearsOf(c, jd), s.max_years) === 'years') return 'years';
   if (jd === null) return null;
-  if (s.remote === 'anywhere' && countryLimit(jd)) return 'remoteLimited';
-  if (s.visa && abroadPlace(j.location, j.work_type) && !abroadOffer(`${j.location || ''}\n${jd}`)) return 'visa';
+  if (s.remote === 'anywhere' && countryLimit(jd, home)) return 'remoteLimited';
+  if (s.visa && abroadPlace(j.location, j.work_type, home) && !abroadOffer(`${j.location || ''}\n${jd}`)) return 'visa';
   return null;
 }
 
@@ -181,9 +182,10 @@ interface Item {
  * applied to it, or applied to the same role elsewhere.
  */
 export async function waiting(supabase: SupabaseClient, userId: string) {
-  const [mine, { max }, applied] = await Promise.all([
+  const [mine, { max }, home, applied] = await Promise.all([
     supabase.from('saved_searches').select('*').eq('user_id', userId),
     maxYears(supabase, userId),
+    homeCountry(supabase, userId),
     loadApplied(supabase, userId).catch((e: Error) => e),
   ]);
   if (mine.error) return { error: mine.error };
@@ -206,7 +208,7 @@ export async function waiting(supabase: SupabaseClient, userId: string) {
     if ((data?.length || 0) < PAGE) break;
   }
   // No JD and no currency rates here: the worker checked both when it added the item.
-  const drop = (s: SavedSearch, c: Card) => cardDrop(s, c, null) ?? jdDrop(s, c, null);
+  const drop = (s: SavedSearch, c: Card) => cardDrop(s, c, null, home) ?? jdDrop(s, c, null, home);
   const items = rows
     .filter((i) => !repeats(applied, i.match_scores))
     .map((i) => {
@@ -307,11 +309,12 @@ async function scoutAccount(
 ) {
   const read = (select: string, statuses: string[], since: number) =>
     Promise.all(statuses.map((st) => every(supabase, userId, select, st, new Date(since).toISOString())));
-  const [fresh, past, applied] = await Promise.all([
+  const [fresh, past, applied, home] = await Promise.all([
     read(MATCH, ['new', 'saved'], now - LOOK_BACK),
     // A repost is spotted against 60 days of your matches, by title and company alone.
     read(ROLE, ['new', 'saved', 'applied', 'dismissed'], now - 60 * DAY),
     loadApplied(supabase, userId),
+    homeCountry(supabase, userId),
   ]);
   const failed = [...fresh, ...past].find((r) => r.error);
   if (failed) throw new Error('reading matches: ' + failed.error.message);
@@ -329,7 +332,7 @@ async function scoutAccount(
       return !!why;
     };
     run.looked = open.length;
-    return { s, run, drop, kept: open.filter((c) => !drop(cardDrop(s, c, rates))) };
+    return { s, run, drop, kept: open.filter((c) => !drop(cardDrop(s, c, rates, home))) };
   });
 
   // Only the JDs of jobs whose card fits, 100 at a time, and none kept once it is judged.
@@ -343,7 +346,7 @@ async function scoutAccount(
     for (const { s, run, drop, kept } of passes)
       for (const c of kept) {
         const jd = jds.get(c.job_id);
-        if (jd === undefined || drop(jdDrop(s, c, jd))) continue;
+        if (jd === undefined || drop(jdDrop(s, c, jd, home))) continue;
         run.fit++;
         const untold = withDefaults(s).max_years !== null && yearsOf(c, jd) === null;
         if (!items.has(c.id))

@@ -840,7 +840,7 @@ Object.assign(world, {
       ...{ overclock: 10, concurrency: 2, schedule: '10:00', dryRun: true, perCompany: 2 },
       consents: ['privacy', 'accurate'],
     },
-    ...{ cities: ['Pune', 'Bengaluru'], bar: 80, day: '2026-12-23', queue, ready: true },
+    ...{ cities: ['Pune', 'Bengaluru'], country: 'India', bar: 80, day: '2026-12-23', queue, ready: true },
     supply: {
       Pune: { open: 31, today: 4, week: 12 },
       Bengaluru: { open: 58, today: 7, week: 23 },

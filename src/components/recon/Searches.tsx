@@ -278,7 +278,7 @@ export function Searches({ onChange }: { onChange: () => void }) {
                     [
                       'visa',
                       'Jobs abroad must offer a visa or relocation',
-                      'Jobs in India and open remote jobs stay either way.',
+                      'Jobs in your own country and open remote jobs stay either way.',
                     ],
                     ['ai', 'AI companies only', 'The companies on RADAR’s own AI list.'],
                   ] as const

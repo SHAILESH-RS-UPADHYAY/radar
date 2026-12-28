@@ -3905,3 +3905,16 @@ if everyone were the owner and lived in India. A nurse in Berlin who applied in 
   teach RADAR the question that names that country.
 
 Checks: `npm run check` 1439 passed, 44 of them new. 40 of those failed on the code before.
+
+## 2026-12-28: Recon and ZERO-DAY read the country the account lives in
+
+- A saved search for remote jobs left out "Remote (US)" for everyone, also for an account in the USA. It reads the
+  country from the profile now, as Discovery does.
+- The search's switch "Jobs abroad must offer a visa or relocation" goes by the same country: a job in Berlin is not
+  abroad for someone in Germany, and one in Bengaluru is.
+- ZERO-DAY can take postings that name only a country. The switch said India and looked for India on every account. It
+  names the account's own country now and looks for that one.
+- A home in India gets what it got before, and so does an account without a country.
+
+Checks: `npm run check` 1444 passed (5 new, each seen to fail without the change). The 32 site tests of Recon, ZERO-DAY,
+the phone pages and the keys passed on this build.

@@ -19,6 +19,8 @@ import { ModeBanner } from '@/components/autopilot/ModeBanner';
 interface Today {
   settings: AutopilotSettings;
   cities: string[];
+  /** The country you live in. */
+  country: string;
   /** Your Vault bar: at or above it a job is the Vault's, under it OVERCLOCK's. */
   bar: number;
   day: string;
@@ -117,7 +119,7 @@ export default function AutopilotPage() {
   const rows = runner.view;
   const count = (...s: QueueRow['status'][]) => rows.filter((r) => s.includes(r.status)).length;
   const s = today?.settings;
-  // "Anywhere" in the cities ZERO-DAY uses means every place counts: the remote and India-only switches add nothing.
+  // "Anywhere" in the cities ZERO-DAY uses means every place counts: the remote and country-only switches add nothing.
   const anywhere = !!s && (s.cities.length ? s.cities : (today?.cities ?? [])).some(isAnywhere);
 
   return (
@@ -277,7 +279,7 @@ export default function AutopilotPage() {
                   [
                     ['enabled', 'Open ZERO-DAY daily at that time'],
                     ['remote', 'Include remote roles'],
-                    ['countryOnly', 'Include "India"-only postings'],
+                    ['countryOnly', `Include "${today.country}"-only postings`],
                   ] as const
                 ).map(([k, text]) => {
                   const moot = anywhere && k !== 'enabled';
@@ -303,8 +305,8 @@ export default function AutopilotPage() {
                 })}
                 {anywhere && (
                   <p className="mt-2 font-mono text-label leading-relaxed text-hud-cyan">
-                    ANYWHERE is in your cities: every place counts, remote and India-only roles included. Name cities
-                    above to narrow it.
+                    ANYWHERE is in your cities: every place counts, remote and {today.country}-only roles included. Name
+                    cities above to narrow it.
                   </p>
                 )}
                 <p className={label + ' mt-5'}>CONSENTS YOU PRE-APPROVE (ARBITRATION: NEVER)</p>

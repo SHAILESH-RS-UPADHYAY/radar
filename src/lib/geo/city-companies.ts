@@ -132,20 +132,22 @@ const COUNTRY_ONLY = /^\s*(india|in|ind|pan[ -]india|anywhere in india)\s*$/i;
 
 /**
  * Autopilot's strict city: a job counts only in one of your cities or regions, as a remote role (if you allow remote)
- * or, when you allow it, a posting that names only the country ("India"). Unlike placeFit, nothing else gets through,
- * except that "Worldwide" takes a job anywhere.
+ * or, when you allow it, a posting that names only the country you live in ("India", `home`). Unlike placeFit, nothing
+ * else gets through, except that "Worldwide" takes a job anywhere.
  */
 export function inStrictCity(
   cities: string[],
   location: string | null | undefined,
   workType: string | null | undefined,
   opts: { remote: boolean; countryOnly: boolean },
+  home = 'india',
 ): boolean {
   if (cities.some(isAnywhere)) return true;
   const fit = placeFit(cities, location, workType);
   if (fit.kind === 'city') return true;
   if (fit.kind === 'remote') return opts.remote;
-  return opts.countryOnly && COUNTRY_ONLY.test(location || '');
+  if (!opts.countryOnly || !location) return false;
+  return home === 'india' ? COUNTRY_ONLY.test(location) : isCountry(location) && homeOf(location) === home;
 }
 
 /** A city RADAR knows by name or alias ("Gurgaon", "Bengaluru", "SF"). */

@@ -9,11 +9,12 @@
 // The extension fills each form, runs the pre-flight checks and, unless DRY RUN is on, presses the form's own Submit.
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { inStrictCity, placeFit } from '@/lib/geo/city-companies';
+import { homeOf, inStrictCity, placeFit } from '@/lib/geo/city-companies';
 import { tooSeniorFor } from '@/lib/ai/matcher';
 import { overMaxStored } from '@/lib/experience';
 import { maxYears } from '@/lib/discovery/max-years';
 import { applicationFormUrl, atsFromUrl } from '@/lib/apply/form';
+import { countryName } from '@/lib/apply/home';
 import { jobKey } from '@/lib/scraper/utils';
 import { splitList } from '@/lib/resume/profile';
 import { isSchemaMissing } from '@/lib/supabase/errors';
@@ -132,6 +133,8 @@ export interface PickOptions {
   settings: AutopilotSettings;
   /** The cities to use (settings.cities, else the profile's). */
   cities: string[];
+  /** The country you live in (homeOf); India when it is not known. */
+  home?: string;
   bar: number;
   years: number;
   /** Preferences > Max experience required; null: any. */
@@ -178,7 +181,7 @@ export function loadOf(
 export function notEligible(c: QueueCandidate, o: Omit<PickOptions, 'limits'>): string | null {
   if (!c.isActive) return 'posting closed';
   if (c.status === 'applied' || c.status === 'dismissed') return 'already handled';
-  if (!inStrictCity(o.cities, c.location, c.workType, o.settings)) return 'outside your cities';
+  if (!inStrictCity(o.cities, c.location, c.workType, o.settings, o.home)) return 'outside your cities';
   if (c.provider && ACCOUNT_WALL.has(c.provider)) return 'needs an account';
   if (c.provider && NO_FORM.has(c.provider)) return 'no form RADAR can fill';
   if (tooSeniorFor(c.experience, o.years, c.title)) return 'too senior';
@@ -257,7 +260,7 @@ export const MIGRATION_HINT = 'ZERO-DAY needs migration 010. Run supabase/migrat
 export async function loadAutopilot(supabase: SupabaseClient, userId: string) {
   const { data: profile, error } = await supabase
     .from('user_profiles')
-    .select('autopilot, location, experience_years, is_fresher, vault_min_score')
+    .select('autopilot, location, country, experience_years, is_fresher, vault_min_score')
     .eq('id', userId)
     .maybeSingle();
   if (isSchemaMissing(error)) return null;
@@ -330,6 +333,7 @@ export async function loadAutopilot(supabase: SupabaseClient, userId: string) {
   const options: Omit<PickOptions, 'limits'> = {
     settings,
     cities,
+    home: homeOf(profile.country),
     bar: profile.vault_min_score ?? 80,
     years: profile.is_fresher ? 0 : (profile.experience_years ?? 0),
     maxYears: (await maxYears(supabase, userId)).max,
@@ -515,6 +519,7 @@ export async function todaysQueue(supabase: SupabaseClient, userId: string, buil
   return {
     settings: loaded.settings,
     cities: loaded.cities,
+    country: countryName(loaded.options.home || ''),
     bar: loaded.options.bar,
     day,
     queue: queue || [],
