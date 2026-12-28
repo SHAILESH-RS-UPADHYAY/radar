@@ -3858,3 +3858,20 @@ Found while writing the words of the new briefing: several pages still described
 
 Checks: `npm run check` 1395 passed (6 new). The site tests: 195 passed, and the 45 of the changed pages again on the
 last build. The changed places were looked at on the pages at 1366 and 360 px.
+
+## 2026-12-28: the first page a new visitor sees is one screen again on a laptop
+
+- The look picker (`/briefing/look`) could be scrolled 1260 px down at 1366 x 657 and 1714 px at 1366 x 768. Below the
+  first screen there was only the inside of its large dial. At 1920 x 960 it was right.
+- Cause: when the words and the sample card do not fit above that dial, the page shrinks them with a CSS transform. The
+  transform was on the block that also holds the dial, and an element inside a transformed block is no longer fixed to
+  the screen. Each part is shrunk by itself now, towards the same point, so the picture is the same and the dial stays
+  at the bottom edge.
+- A test in `fit.spec.ts` holds the page to one screen at three laptop sizes. It failed on the build before.
+- On a phone the comparison on the home page showed only RADAR's own column; LINKEDIN and NAUKRI were behind a sideways
+  scroll. The columns are narrower there and all three are in view.
+- Three buttons in onboarding had text in the colour of their own ground: ADD beside a typed city always, "Continue
+  without a resume" and the skills' ADD under the pointer.
+
+Checks: each new test failed on the build before its fix. `npm run check` 1395 passed, and the size, phone and
+onboarding tests of the site passed on the last build.

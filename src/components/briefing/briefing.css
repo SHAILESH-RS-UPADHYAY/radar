@@ -981,7 +981,6 @@
 
 /* ---------- Look first: the crown ---------- */
 .bf-look-body {
-  transform-origin: top center;
   display: grid;
   gap: 2.5rem;
   align-content: start;
@@ -1266,6 +1265,14 @@
 }
 .bf-look .bf-look-body {
   padding-bottom: calc(var(--peek) + 1rem);
+}
+@media (min-width: 900px) and (min-height: 641px) {
+  /* Where the bezel shows, the parts above it are shrunk to fit (LookFirst.tsx) but keep their full height in the
+     layout: without this the page would scroll into nothing. */
+  .bf-look {
+    height: 100dvh;
+    overflow: clip;
+  }
 }
 @media (max-width: 899px), (max-height: 640px) {
   /* Phones and short screens: the crown alone. */

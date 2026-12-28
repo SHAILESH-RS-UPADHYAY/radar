@@ -35,16 +35,21 @@ export function LookFirst({ onDone }: { onDone: () => void }) {
     const el = body.current;
     if (!el) return;
     const fit = () => {
-      el.style.transform = '';
       const arc = document.querySelector<HTMLElement>('.bf-arc');
+      const parts = ([...el.children] as HTMLElement[]).filter((child) => child !== arc);
+      for (const part of parts) part.style.transform = '';
       if (!arc || getComputedStyle(arc).display === 'none') return;
       const top = arc.getBoundingClientRect().top - 24; // keep the notch clear too
-      let bottom = 0;
-      for (const child of el.children)
-        if (child !== arc) bottom = Math.max(bottom, child.getBoundingClientRect().bottom);
       const r = el.getBoundingClientRect();
-      const scale = (top - r.top) / (bottom - r.top);
-      if (scale < 1) el.style.transform = `scale(${Math.max(0.5, scale)})`;
+      const boxes = parts.map((part) => part.getBoundingClientRect());
+      const scale = (top - r.top) / (Math.max(...boxes.map((b) => b.bottom)) - r.top);
+      if (scale >= 1) return;
+      // Each part shrinks towards the block's top centre. A transform on the block itself would also hold the bezel,
+      // which is fixed to the screen's bottom edge: it scrolled with the page and made it 1700 px longer.
+      parts.forEach((part, i) => {
+        part.style.transformOrigin = `${r.left + r.width / 2 - boxes[i].left}px ${r.top - boxes[i].top}px`;
+        part.style.transform = `scale(${Math.max(0.5, scale)})`;
+      });
     };
     fit();
     const ro = new ResizeObserver(fit);

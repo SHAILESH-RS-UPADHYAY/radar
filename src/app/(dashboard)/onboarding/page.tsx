@@ -744,7 +744,7 @@ export default function OnboardingPage() {
                                     />
                                     <button
                                       onClick={addCustomCity}
-                                      className="px-4 py-2 bg-phosphor text-phosphor rounded-none text-sm font-bold"
+                                      className="px-4 py-2 bg-phosphor text-black rounded-none text-sm font-bold hover:bg-phosphor-hi"
                                     >
                                       Add
                                     </button>
@@ -964,7 +964,7 @@ export default function OnboardingPage() {
                               setShowManualEntry(true);
                               if (!skillsEdited && manualSkills.length === 0) setManualSkills(roleSkills());
                             }}
-                            className="px-6 py-2.5 border-2 border-phosphor text-phosphor rounded-none text-sm font-bold hover:bg-phosphor hover:text-phosphor transition-all shadow-[0_0_15px_rgb(var(--glow)/0.15)]"
+                            className="px-6 py-2.5 border-2 border-phosphor text-phosphor rounded-none text-sm font-bold hover:bg-phosphor hover:text-black transition-all shadow-[0_0_15px_rgb(var(--glow)/0.15)]"
                           >
                             Continue without a resume →
                           </button>
@@ -1030,7 +1030,7 @@ export default function OnboardingPage() {
                             />
                             <button
                               onClick={addManualSkill}
-                              className="shrink-0 px-6 py-3 bg-phosphor-deep text-phosphor rounded-none font-bold hover:bg-phosphor transition-colors"
+                              className="shrink-0 px-6 py-3 bg-phosphor-deep text-phosphor rounded-none font-bold hover:bg-phosphor hover:text-black transition-colors"
                             >
                               Add
                             </button>

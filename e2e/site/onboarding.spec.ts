@@ -1,5 +1,5 @@
 // The AI keys step of onboarding, on a made-up API: with a key, skipped, on a phone, and not there without byo_keys.
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './base';
 import { mockKeys } from './keys-api';
 
@@ -7,8 +7,8 @@ test.use({ api: { '/api/onboarding': { ok: true }, '/api/companies': { companies
 
 const next = (page: Page) => page.getByRole('button', { name: 'Continue', exact: true }).click();
 
-/** Answers the seven steps before it and saves the profile. */
-async function profile(page: Page, steps: number) {
+/** Steps 1 to 3: a fresher, one role, a degree. */
+async function studies(page: Page, steps = 8) {
   await page.goto('/onboarding');
   await page.getByRole('button', { name: /^🎓/ }).click();
   await page.getByRole('button', { name: 'AI / ML Engineer' }).click();
@@ -18,9 +18,10 @@ async function profile(page: Page, steps: number) {
   await page.locator('select').first().selectOption('Computer Science & IT');
   await page.locator('select').nth(1).selectOption({ index: 1 });
   await next(page);
-  await page.getByRole('button', { name: 'Remote', exact: true }).click();
-  await page.getByRole('button', { name: 'Worldwide' }).click();
-  await next(page);
+}
+
+/** Steps 5 and 6: one culture, no companies. */
+async function companies(page: Page, steps = 8) {
   const loaded = page.waitForResponse('**/api/companies?**');
   await page.getByRole('button', { name: /The Garage/ }).click();
   await next(page);
@@ -28,6 +29,15 @@ async function profile(page: Page, steps: number) {
   await loaded;
   await next(page);
   await expect(page.locator('header')).toContainText(`STEP 7/${steps}`);
+}
+
+/** Answers the seven steps before the AI keys and saves the profile. */
+async function profile(page: Page, steps: number) {
+  await studies(page, steps);
+  await page.getByRole('button', { name: 'Remote', exact: true }).click();
+  await page.getByRole('button', { name: 'Worldwide' }).click();
+  await next(page);
+  await companies(page, steps);
   // The panel: the company list of step 6 has the same class and is still on the page while it fades out.
   await page
     .locator('.custom-scrollbar')
@@ -85,4 +95,30 @@ test('without byo_keys onboarding has its seven steps', async ({ page }) => {
   await page.route('**/api/settings/ai-keys', (r) => r.fulfill({ json: { available: false } }));
   await profile(page, 7);
   await expect(title(page, "You're in.")).toBeVisible();
+});
+
+test('the buttons that add a city, a skill or no resume can be read, also under the pointer', async ({ page }) => {
+  const readable = async (button: Locator) => {
+    for (const hover of [false, true]) {
+      if (hover) await button.hover();
+      const same = () => button.evaluate((e) => getComputedStyle(e).color === getComputedStyle(e).backgroundColor);
+      await page.waitForTimeout(300); // its colours change over 150 ms
+      expect(await same(), `${await button.textContent()}, hover ${hover}`).toBe(false);
+    }
+  };
+  await mockKeys(page, []);
+  await studies(page);
+  await page.getByRole('button', { name: 'In-Office' }).click();
+  await page.getByRole('button', { name: '+ Other' }).click();
+  await page.getByPlaceholder('Type city name...').fill('Rourkela');
+  const add = page.getByRole('button', { name: 'Add', exact: true });
+  await readable(add);
+  await add.click();
+  await expect(page.getByRole('button', { name: 'Rourkela' })).toBeVisible();
+  await next(page);
+  await companies(page);
+  const without = page.getByRole('button', { name: 'Continue without a resume' });
+  await readable(without);
+  await without.click();
+  await readable(add);
 });

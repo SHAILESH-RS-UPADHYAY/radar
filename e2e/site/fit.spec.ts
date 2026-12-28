@@ -70,3 +70,29 @@ for (const [width, height] of [
     expect(box.width, JSON.stringify(box)).toBeGreaterThanOrEqual(500);
     expect(box.y + box.height, JSON.stringify(box)).toBeLessThanOrEqual(height);
   });
+
+test('on a phone the comparison on the home page shows all of its columns', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 748 });
+  await page.goto('/');
+  const table = page.getByRole('table').filter({ hasText: 'NAUKRI' });
+  const hidden = () => table.evaluate((t) => t.parentElement!.scrollWidth - t.parentElement!.clientWidth);
+  await expect.poll(hidden).toBe(0);
+});
+
+for (const [width, height] of [
+  [1366, 657],
+  [1366, 768],
+  [1920, 960],
+])
+  test(`the look picker is one ${width} x ${height} screen, its large dial at the bottom edge`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/briefing/look');
+    await expect(page.locator('.bf-look-sample')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBe(0);
+    const edge = (selector: string, side: 'top' | 'bottom') =>
+      page.locator(selector).evaluate((e, s) => Math.round(e.getBoundingClientRect()[s]), side);
+    const dial = await edge('.bf-arc', 'top');
+    expect(height - dial, 'how much of the dial shows').toBe(144);
+    for (const part of ['.bf-look-text', '.bf-look-sample'])
+      expect(await edge(part, 'bottom'), part).toBeLessThanOrEqual(dial);
+  });

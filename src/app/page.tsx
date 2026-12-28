@@ -634,13 +634,13 @@ export default function LandingPage() {
           </motion.div>
           <motion.div {...reveal}>
             <HudPanel label="$ radar diff --against linkedin,naukri" status="3 TARGETS" bodyClassName="overflow-x-auto">
-              <table className="w-full min-w-[520px] font-mono text-sm">
+              <table className="w-full font-mono text-sm">
                 <thead>
                   <tr className="border-b border-phosphor/15 text-left text-label tracking-label">
-                    <th className="p-4 font-normal text-dim">CAPABILITY</th>
-                    <th className="bg-phosphor/[0.04] p-4 font-bold text-phosphor">RADAR</th>
-                    <th className="p-4 font-normal text-dim">LINKEDIN</th>
-                    <th className="p-4 font-normal text-dim">NAUKRI</th>
+                    <th className="px-2.5 py-4 font-normal text-dim sm:px-4">CAPABILITY</th>
+                    <th className="bg-phosphor/[0.04] px-2.5 py-4 font-bold text-phosphor sm:px-4">RADAR</th>
+                    <th className="px-2.5 py-4 font-normal text-dim sm:px-4">LINKEDIN</th>
+                    <th className="px-2.5 py-4 font-normal text-dim sm:px-4">NAUKRI</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -649,9 +649,14 @@ export default function LandingPage() {
                       key={label}
                       className="border-b border-phosphor/10 transition-colors last:border-b-0 hover:bg-phosphor/[0.03]"
                     >
-                      <td className="p-4 text-ink">{label}</td>
+                      <td className="px-2.5 py-4 text-ink sm:px-4">{label}</td>
                       {marks.map((m, j) => (
-                        <td key={j} className={'p-4 font-bold ' + MARK[m].cls + (j === 0 ? ' bg-phosphor/[0.04]' : '')}>
+                        <td
+                          key={j}
+                          className={
+                            'px-2.5 py-4 font-bold sm:px-4 ' + MARK[m].cls + (j === 0 ? ' bg-phosphor/[0.04]' : '')
+                          }
+                        >
                           {MARK[m].glyph}
                         </td>
                       ))}
