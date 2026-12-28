@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { UserButton } from '@clerk/nextjs';
+import { BackKey } from '@/components/hud/HeadKeys';
 import { RadarLogo } from '@/components/hud/RadarLogo';
 import { HudPanel, SignalTrace, StatusLight } from '@/components/hud/Hud';
 import { Toast, type Notice } from '@/components/hud/Toast';
@@ -128,12 +129,7 @@ export default function AutopilotPage() {
             <RadarLogo />
           </Link>
           <div className="flex items-center gap-3">
-            <Link
-              href="/dashboard"
-              className="border border-phosphor/30 px-3 py-2 font-mono text-label font-bold tracking-label text-phosphor hover:bg-phosphor/10"
-            >
-              DASHBOARD
-            </Link>
+            <BackKey />
             <UserButton
               appearance={{ elements: { userButtonAvatarBox: 'h-8 w-8 rounded-none border border-phosphor/40' } }}
             />

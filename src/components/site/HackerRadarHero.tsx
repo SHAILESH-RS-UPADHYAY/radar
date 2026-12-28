@@ -593,7 +593,8 @@ export default function HackerRadarHero({ children }: { children?: ReactNode }) 
         <div className="min-w-0">{children}</div>
 
         {/* Right: scope console. Between a phone and a laptop it lies on its side, the scope beside its readouts. On a
-            short laptop the scope shrinks, so the whole panel is on the first screen. */}
+            laptop the scope is as wide as the panel: the owner wants it large, though the readouts then start below a
+            short screen. */}
         <div className="radar-native relative w-full min-w-0 max-w-[560px] sm:max-lg:max-w-none mx-auto font-mono">
           <div className="relative border border-phosphor/40 bg-black/70 backdrop-blur-sm shadow-[0_0_60px_rgb(var(--glow)/0.12)]">
             <Corner pos="-top-px -left-px border-t-2 border-l-2" />
@@ -612,9 +613,7 @@ export default function HackerRadarHero({ children }: { children?: ReactNode }) 
 
             <div className="sm:max-lg:grid sm:max-lg:grid-cols-2">
               <div className="p-3 sm:p-5">
-                <div className="mx-auto lg:max-w-[max(260px,calc(100svh-34rem))]">
-                  <RadarScope onLock={onLock} />
-                </div>
+                <RadarScope onLock={onLock} />
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-label tracking-label text-phosphor-mid">
                   <span>
                     <span className="text-phosphor">●</span> VAULT ≥80
@@ -664,7 +663,7 @@ export default function HackerRadarHero({ children }: { children?: ReactNode }) 
                   </div>
                 </div>
 
-                <div className="flex h-[132px] flex-col justify-end overflow-hidden border-t border-phosphor/25 p-3 text-label leading-[17px] sm:max-lg:h-0 sm:max-lg:min-h-[132px] sm:max-lg:grow lg:[@media(max-height:800px)]:h-[75px]">
+                <div className="flex h-[132px] flex-col justify-end overflow-hidden border-t border-phosphor/25 p-3 text-label leading-[17px] sm:max-lg:h-0 sm:max-lg:min-h-[132px] sm:max-lg:grow">
                   {log.map((l, i) => (
                     <div key={i} className="truncate shrink-0 hacker-log-line">
                       <span className="text-phosphor-mid">{l.ts}</span>{' '}

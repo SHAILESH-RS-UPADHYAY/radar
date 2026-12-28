@@ -29,6 +29,7 @@ const LANE_COLOR: Record<OpsLane, string> = {
 };
 /** A stage's colour at part strength, for its border, glow and wash. */
 const wash = (color: string, percent: number) => `color-mix(in srgb, ${color} ${percent}%, transparent)`;
+import '@/components/hud/head-keys.css';
 import { RadarLogo } from '@/components/hud/RadarLogo';
 import { NavIcon } from '@/components/hud/NavIcon';
 import { UplinkEdge } from '@/components/outreach/UplinkEdge';
@@ -1191,7 +1192,7 @@ export default function DashboardPage() {
     ...(user?.firstName ? [{ label: 'OPERATOR', value: user.firstName.toUpperCase() }] : []),
   ];
 
-  // The top bar's two keys are one pair (section-nav.css, .k1): SCAN NOW with a small live scope, PREFERENCES with
+  // The top bar's two keys are one pair (hud/head-keys.css, .k1): SCAN NOW with a small live scope, PREFERENCES with
   // a knob and a gold needle.
   const scanButton = (
     <button

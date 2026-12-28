@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { UserButton } from '@clerk/nextjs';
 import { HudPanel, SignalTrace } from '@/components/hud/Hud';
 import { Modal } from '@/components/hud/Modal';
+import { BackKey } from '@/components/hud/HeadKeys';
 import { RadarLogo } from '@/components/hud/RadarLogo';
 import { Toast, type Notice } from '@/components/hud/Toast';
 import { Counters } from '@/components/outreach/Counters';
@@ -198,9 +199,7 @@ export default function OutreachPage() {
             <RadarLogo />
           </Link>
           <div className="flex items-center gap-3">
-            <Link href="/dashboard" className={button}>
-              DASHBOARD
-            </Link>
+            <BackKey />
             <UserButton
               appearance={{ elements: { userButtonAvatarBox: 'h-8 w-8 rounded-none border border-phosphor/40' } }}
             />

@@ -3812,3 +3812,23 @@ The lag was measured on the dashboard at 1366 px in Playwright's Chromium, with 
 Checks: `npm run check` 1389 passed. The site tests: 187 of 188 in the full run. The one that failed counted three
 clicks to reach the rail, and with four looks it is two; it and the rest of its file passed after that (66 in the
 navigation, UPLINK and logo files).
+
+## 2026-12-28: the home radar is large again on a laptop, and Preferences has keys in its top bar
+
+The owner's words: "SIGINT://RADAR-01 pehle to ye bada kro pehle jaisa" and "ALL CHANGES SAVED [ESC] DASHBOARD ye jo
+tabs hai vo sahi nhi".
+
+- The scope on the home page is as wide as its panel again from 1024 px up, 518 px on a 1366 px laptop, as before
+  25 December. It is whole on the first screen; its readouts start below a 768 px high one. Phones and tablets are as
+  they were. The test asks for a large scope now, where it asked for the whole panel on the first screen.
+- The way back to the dashboard in Preferences is a key in the family of the dashboard's own two (DIAL TWINS, the
+  owner's pick of 24 December): smoked glass in a steel rim, a steel cap with a gold arrow, and an ESC key that goes
+  down under the pointer. A phone has no ESC, so it shows the arrow and the word.
+- ALL CHANGES SAVED is a lamp let into the bar: a tick that draws itself when saved, a turning amber ring while saving,
+  a red cross when the save failed. It cannot be clicked, so it does not look like a key.
+- UPLINK and ZERO-DAY had the same plain link to the dashboard and got the same key, without ESC, which does nothing
+  there.
+- The styles of these keys moved out of `section-nav.css` into `src/components/hud/head-keys.css`.
+
+Checks: `npm run check` 1389 passed, the site tests 195 passed (7 new: the key's size and place on three pages at 360
+and 1366 px, and the lamp's three states).

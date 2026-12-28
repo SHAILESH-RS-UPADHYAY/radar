@@ -10,6 +10,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useApi } from '@/lib/hooks/use-api';
 import { keepResumeFile, useKeptResume } from '@/lib/apply/client';
 import type { SettingsProfile } from '@/types';
+import { BackKey, SaveLamp } from '@/components/hud/HeadKeys';
 import { RadarLogo } from '@/components/hud/RadarLogo';
 import { HudPanel, SignalTrace, StatusLight } from '@/components/hud/Hud';
 import { SwitchTrack } from '@/components/hud/SwitchTrack';
@@ -501,16 +502,7 @@ export default function SettingsPage() {
   };
   const showBar = pending > 0 || failed || dirty.length > 0;
 
-  const syncState =
-    pending > 0 ? (
-      <StatusLight tone="warn">SYNCING</StatusLight>
-    ) : failed ? (
-      <StatusLight tone="alert">SAVE FAILED</StatusLight>
-    ) : (
-      <StatusLight tone="ok" pulse={false}>
-        ALL CHANGES SAVED
-      </StatusLight>
-    );
+  const syncState = <SaveLamp state={pending > 0 ? 'busy' : failed ? 'failed' : 'saved'} />;
 
   const visibleCompanies = (cities.length ? cityCompanies : []).filter((c) =>
     c.name.toLowerCase().includes(companyFilter.toLowerCase()),
@@ -553,19 +545,7 @@ export default function SettingsPage() {
           </Link>
           <div className="flex items-center gap-3">
             {profile && <span className="hidden sm:inline">{syncState}</span>}
-            <Link
-              href="/dashboard"
-              aria-keyshortcuts="Escape"
-              title="Back to the dashboard (Esc)"
-              className="whitespace-nowrap border border-phosphor/30 px-3 py-2 font-mono text-label font-bold tracking-label text-phosphor transition-colors hover:bg-phosphor/10"
-            >
-              {/* A phone has no Esc key, so it shows a back arrow. */}
-              <span className="sm:hidden" aria-hidden="true">
-                ←{' '}
-              </span>
-              <kbd className="font-mono max-sm:hidden">[ESC] </kbd>
-              DASHBOARD
-            </Link>
+            <BackKey esc />
             <UserButton
               appearance={{ elements: { userButtonAvatarBox: 'h-8 w-8 rounded-none border border-phosphor/40' } }}
             />

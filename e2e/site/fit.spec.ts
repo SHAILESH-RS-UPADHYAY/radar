@@ -1,5 +1,5 @@
-// Every page at every size and in every look: no page is wider than its screen, the home page's scope panel is on the
-// first screen of a short laptop, and text stands out from what is behind it (axe, WCAG AA).
+// Every page at every size and in every look: no page is wider than its screen, the home page's scope is large on a
+// laptop and whole on its first screen, and text stands out from what is behind it (axe, WCAG AA).
 import AxeBuilder from '@axe-core/playwright';
 import { LOOKS } from '../../src/lib/ui/looks';
 import { expect, test } from './base';
@@ -62,9 +62,11 @@ for (const [width, height] of [
   [1366, 768],
   [1440, 900],
 ])
-  test(`the home page's scope panel is on the first screen at ${width} x ${height}`, async ({ page }) => {
+  test(`the home page's scope is large, and whole on the first screen, at ${width} x ${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto('/');
-    const box = (await page.locator('.radar-native', { hasText: 'SIGINT://RADAR-01' }).boundingBox())!;
+    const panel = page.locator('.radar-native', { hasText: 'SIGINT://RADAR-01' });
+    const box = (await panel.locator('canvas, svg').first().boundingBox())!;
+    expect(box.width, JSON.stringify(box)).toBeGreaterThanOrEqual(500);
     expect(box.y + box.height, JSON.stringify(box)).toBeLessThanOrEqual(height);
   });
