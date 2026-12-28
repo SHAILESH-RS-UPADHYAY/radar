@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyWebhook } from '@clerk/nextjs/webhooks';
 import { createServerClient } from '@/lib/supabase/client';
+import { isSchemaMissing } from '@/lib/supabase/errors';
+import { orphanAlerts } from '@/lib/integrations/alert-owner';
 import { serverError } from '@/lib/api';
 
 // Clerk → Supabase user sync. Clerk retries failed deliveries for hours, so every branch is
@@ -43,9 +45,21 @@ export async function POST(req: NextRequest) {
   }
 
   if (evt.type === 'user.deleted') {
-    // Removes the resume and preferences; dream companies and matches go with it (ON DELETE CASCADE).
-    if (evt.data.id) {
-      const { error } = await supabase.from('user_profiles').delete().eq('id', evt.data.id);
+    // The Privacy page promises that nothing is left. Everything tied to the profile goes with it (ON DELETE CASCADE);
+    // these name the account without such a tie.
+    const id = evt.data.id;
+    if (id) {
+      const gone = [
+        await supabase.from('user_profiles').delete().eq('id', id),
+        ...(await Promise.all([
+          supabase.from('usage_daily').delete().eq('user_id', id),
+          supabase.from('audit_log').delete().eq('actor', id),
+          supabase.from('audit_log').delete().eq('target', id),
+          supabase.from('legacy_clerk_users').delete().eq('claimed_by', id),
+          orphanAlerts(supabase, id),
+        ])),
+      ];
+      const error = gone.map((r) => r.error).find((e) => e && !isSchemaMissing(e));
       if (error) {
         console.error('[WEBHOOK] user.deleted failed:', error.message);
         return serverError('API /webhook/clerk', error);

@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   description: 'What RADAR stores about you, why, who processes it, and how to delete it.',
 };
 
-const UPDATED = '26 September 2026';
+const UPDATED = '28 December 2026';
 
 const TOC = [
   { id: 'collect', label: 'WHAT_WE_STORE' },
@@ -25,9 +25,9 @@ export default function PrivacyPage() {
       <PageHero
         command="cat /etc/radar/privacy"
         title="PRIVACY"
-        lead="RADAR needs your resume to find jobs that fit you. This page says exactly what is stored, what it is used for, and how to remove it. No ads, no selling, no sharing with employers."
+        lead="RADAR needs your resume to find jobs that fit you. This page says exactly what is stored, what it is used for, and how to remove it. No ads and no selling. An employer gets only the form that is sent to it."
         meta={[
-          ['UPDATED', '26.09.2026'],
+          ['UPDATED', '28.12.2026'],
           ['ADS', 'NONE'],
           ['DATA SOLD', 'NEVER'],
           ['DELETE', 'ANY TIME'],
@@ -54,8 +54,9 @@ export default function PrivacyPage() {
 
         <DocSection id="use" index="02" kicker="HOW_IT_IS_USED" title="What it is used for">
           <p>
-            Only to score open jobs against your profile and show you the results. RADAR never contacts employers, never
-            applies on your behalf and never shares your profile with anyone to recruit you.
+            To score open jobs against your profile, show you the results and fill application forms for you. The RADAR
+            extension sends a complete form to that employer after a countdown, which you can stop. RADAR contacts
+            employers in no other way and never shares your profile with anyone to recruit you.
           </p>
         </DocSection>
 
@@ -63,12 +64,11 @@ export default function PrivacyPage() {
           <Points
             items={[
               ['CLERK', 'Sign-in and sessions.'],
-              ['SUPABASE', 'The database that holds your profile and matches.'],
+              ['ORACLE CLOUD', 'The server that runs the app, the scheduled scans and the database with your profile.'],
               [
                 'GOOGLE GEMINI',
                 'Turns job text into vectors for matching. Your resume text is sent to it for that only when you save a Google Gemini key of your own.',
               ],
-              ['VERCEL', 'Hosts the app and runs the scheduled scans.'],
             ]}
           />
         </DocSection>

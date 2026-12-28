@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import { CodeBlock, DataTable, DocLayout, DocSection, PageHero, Points } from '@/components/site/Doc';
-import { SIM_CEIL, SIM_FLOOR } from '@/lib/ai/matcher';
+import { SIM_BAND } from '@/lib/ai/embeddings';
 import { SKILL_ALIASES } from '@/lib/scraper/utils';
+import { SCAN_HOURS, VECTOR_DIMS } from '@/lib/site';
 
 export const metadata: Metadata = {
   title: 'Protocol',
@@ -17,8 +18,9 @@ const TOC = [
   { id: 'privacy', label: 'PRIVACY' },
 ];
 
-const SCORE = `similarity = cos(resume, job)                  # multilingual-e5-large · 1024-d
-meaning    = clamp((similarity - ${SIM_FLOOR}) / ${(SIM_CEIL - SIM_FLOOR).toFixed(2)}) x 100
+const [LOW, HIGH] = SIM_BAND;
+const SCORE = `similarity = cos(resume, job)                  # gemini-embedding-001 · ${VECTOR_DIMS}-d
+meaning    = clamp((similarity - ${LOW}) / ${(HIGH - LOW).toFixed(2)}) x 100
 skills     = |yours ∩ job's| / |job's| x 100
 
 score  = 0.6 x meaning + 0.4 x skills
@@ -64,8 +66,9 @@ export default function ProtocolPage() {
             {SCORE}
           </CodeBlock>
           <p>
-            Why stretch the similarity? e5 packs its scores into a narrow band: unrelated text still lands near{' '}
-            {SIM_FLOOR}, strong matches around {SIM_CEIL}. Stretching that band onto 0-100 makes the difference visible.
+            Why stretch the similarity? The model packs its scores into a narrow band: unrelated text still lands near{' '}
+            {LOW}, strong matches around {HIGH}. Stretching that band onto 0-100 makes the difference visible. Each
+            resume is first moved by a small amount of its own, so all of them are read on one scale.
           </p>
         </DocSection>
 
@@ -132,7 +135,7 @@ export default function ProtocolPage() {
             items={[
               [
                 'CADENCE',
-                'Every 6 hours through Vercel Cron: scrape and match at 02:30, 08:30, 14:30 and 20:30 UTC, then the posting checks, Gmail and auto-OVERCLOCK an hour later. Discovery runs daily at 01:30; startup directories are re-read every 48h.',
+                `The server's crontab starts a scrape and match every ${SCAN_HOURS} hours, from 02:30 UTC. Four times a day, an hour after a scan, it checks the postings again, reads Gmail and runs auto-OVERCLOCK. Discovery runs five times a day; startup directories are re-read every 48h.`,
               ],
               [
                 'CHANGE DETECTION',

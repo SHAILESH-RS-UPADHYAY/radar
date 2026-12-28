@@ -25,6 +25,16 @@ export async function recordAlertOwner(supabase: SupabaseClient, userId: string,
 }
 
 /**
+ * A deleted account's list keeps its job ids under a random name. Without the list those jobs would be in nobody's,
+ * and ownsAlert would show them to the account with the oldest link.
+ */
+export const orphanAlerts = (supabase: SupabaseClient, userId: string) =>
+  supabase
+    .from('source_state')
+    .update({ source: KEY + crypto.randomUUID() })
+    .eq('source', KEY + userId);
+
+/**
  * Is this alert job (by its external id) the account's own? Pure.
  * Jobs read before owners were recorded are in nobody's list: they came from the first inbox ever linked, so they go
  * to the account with the oldest link.

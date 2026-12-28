@@ -9,6 +9,14 @@ export const SITE_URL =
 /** Contact address for privacy and terms questions; the pages omit the line when it is unset. */
 export const CONTACT_EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL?.trim() || null;
 
+// What the pages say about how RADAR works. site.test.ts holds each one against the code that makes it true.
+/** Hours between two scans (the server's crontab, listed in the README). */
+export const SCAN_HOURS = 3;
+/** Length of a job's vector (src/lib/ai/embeddings.ts). */
+export const VECTOR_DIMS = 768;
+/** What HACK does with a finished form (FUSE_SECONDS in extension/fill.js). */
+export const SENDS_ITSELF = 'A complete form is sent after 60 seconds unless you press HOLD.';
+
 /** Pages anyone can visit, in sitemap order. */
 export const PUBLIC_PATHS = [
   '/',

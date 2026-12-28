@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { HudPanel } from '@/components/hud/Hud';
 import { CATALOG } from '@/lib/scraper/catalog';
+import { SCAN_HOURS, SENDS_ITSELF, VECTOR_DIMS } from '@/lib/site';
 
 // INSIDE THE ENGINE: the whole backend as one scroll. The left rail stays put and lights each stage as its card on the
 // right reaches the middle of the screen; every card prints what that stage really does, as a short log.
@@ -11,7 +12,7 @@ const FLOW: { code: string; title: string; where: string; body: string; log: str
   {
     code: 'SRC',
     title: 'Sources',
-    where: 'Every 6 hours · Vercel Cron',
+    where: `Every ${SCAN_HOURS} hours · server crontab`,
     body: `${CATALOG.sources} adapters read openings straight from company hiring systems (Greenhouse, Lever, Ashby, Workday, SmartRecruiters and more) plus clean job boards and your own job-alert emails.`,
     log: [
       `GET  boards-api.greenhouse.io  → 200  (${CATALOG.tracked} companies)`,
@@ -30,15 +31,19 @@ const FLOW: { code: string; title: string; where: string; body: string; log: str
     code: 'EMB',
     title: 'Understand',
     where: 'Gemini embeddings · pgvector',
-    body: 'Each new or changed job becomes a 1,024-number fingerprint of its meaning. Unchanged jobs are skipped by a content hash, so nothing is paid for twice.',
-    log: ['hash     964 unchanged · skipped', 'embed    67 new  → vector(1024)', 'store    supabase.pgvector  ✓'],
+    body: `Each new or changed job becomes a ${VECTOR_DIMS}-number fingerprint of its meaning. Unchanged jobs are skipped by a content hash, so nothing is paid for twice.`,
+    log: [
+      'hash     964 unchanged · skipped',
+      `embed    67 new  → halfvec(${VECTOR_DIMS})`,
+      'store    supabase.pgvector  ✓',
+    ],
   },
   {
     code: 'SCR',
     title: 'Score',
     where: 'Matcher · 0 to 100',
     body: 'Your resume meets every open job: meaning, skills you have and miss, the role you want, seniority, city and freshness. Every score comes with its reasons.',
-    log: ['cos(resume, jd)  0.61 → 88', 'skills   5/6 · missing kubernetes', 'place    Bengaluru ✓  ·  fresh +4'],
+    log: ['cos(resume, jd)  0.74 → 88', 'skills   5/6 · missing kubernetes', 'place    Bengaluru ✓  ·  fresh +4'],
   },
   {
     code: 'VLT',
@@ -51,8 +56,8 @@ const FLOW: { code: string; title: string; where: string; body: string; log: str
     code: 'APL',
     title: 'Apply',
     where: 'Extension · OVERCLOCK · ZERO-DAY',
-    body: 'One click opens the real application form already filled with your answers and resume. OVERCLOCK tailors a resume to one job. You always press Submit yourself.',
-    log: ['fill     14/15 fields · 1 for you', 'attach   resume_tailored.pdf', 'wait     you press Submit'],
+    body: `One click opens the real application form already filled with your answers and resume. OVERCLOCK tailors a resume to one job. ${SENDS_ITSELF}`,
+    log: ['fill     14/15 fields · 1 for you', 'attach   resume_tailored.pdf', 'fuse     60 s · HOLD stops it'],
   },
   {
     code: 'TRK',

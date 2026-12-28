@@ -16,6 +16,7 @@ import { LookWall } from '@/components/looks/LookWall';
 import { Toast, type Notice } from '@/components/hud/Toast';
 import { AiKeyDesk, useAiKeys } from '@/components/settings/AiKeys';
 import { useExtension } from '@/lib/integrations/extension';
+import { SENDS_ITSELF } from '@/lib/site';
 import {
   TOP_CITIES,
   REMOTE_REGIONS,
@@ -1113,8 +1114,8 @@ export default function OnboardingPage() {
                       <p className="font-mono text-label tracking-label text-phosphor-mid">OPTIONAL · 02</p>
                       <h2 className="mt-2 font-mono text-lg font-bold text-white">The RADAR extension</h2>
                       <p className="mt-2 text-sm leading-relaxed text-dim">
-                        For Chrome on a computer. Application forms open already filled with your answers and resume;
-                        you check them and press Submit.
+                        For Chrome on a computer. Application forms open already filled with your answers and resume.{' '}
+                        {SENDS_ITSELF}
                       </p>
                       {extension ? (
                         <p className="mt-4 font-mono text-label font-bold tracking-label text-phosphor">

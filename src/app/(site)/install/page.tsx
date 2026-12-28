@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { DocLayout, DocSection, PageHero, Points } from '@/components/site/Doc';
 import { HudPanel } from '@/components/hud/Hud';
 import { InstallButton } from '@/components/site/InstallButton';
+import { SENDS_ITSELF } from '@/lib/site';
 import ext from '../../../../extension/manifest.json';
 
 export const metadata: Metadata = {
@@ -101,7 +102,7 @@ const CARDS: [string, string[], 'ok' | 'info' | 'warn'][] = [
     'HOW://TO_USE',
     [
       'Press ↯ HACK on a job: the form opens in a new tab, already filled.',
-      'Read it, fix anything, and press Submit yourself.',
+      'Read it while its 60 second clock runs. HOLD stops the clock, SEND NOW sends the form.',
       'Keep the RADAR tab open while the form fills.',
     ],
     'ok',
@@ -177,8 +178,8 @@ export default function InstallPage() {
         <DocSection id="extension" index="02" kicker="THE_EXTENSION" title="The RADAR extension (Chrome, computer)">
           <HudPanel label="INSTALL://EXTENSION" status={'v' + ext.version} tone="info" bodyClassName="px-inset py-6">
             <p className="mb-5 text-sm leading-relaxed text-dim">
-              Optional. With it, ↯ HACK opens an application form already filled with your answers and resume. You check
-              everything and press Submit yourself; RADAR never submits for you.
+              Optional. With it, ↯ HACK opens an application form already filled with your answers and resume.{' '}
+              {SENDS_ITSELF} To send every form yourself, switch on REVIEW BEFORE SEND in the extension&apos;s popup.
             </p>
             <a
               href="/radar-extension.zip"

@@ -1,6 +1,7 @@
 'use client';
 
 import { needsLogin } from '@/lib/apply/lane';
+import { SENDS_ITSELF } from '@/lib/site';
 import { motion } from 'framer-motion';
 import { Brackets } from '@/components/hud/Hud';
 import { BriefingButton, JobFacts, JobTitle, openOnClick, ScoreMeter, SkillChips } from './SkillChips';
@@ -22,7 +23,7 @@ export function DiscoveryCard({
   onOpen?: (id: string) => void;
   /** INFILTRATE: the step-by-step run (tailored resume, the form's answers, then the form). */
   onInfiltrate: (id: string) => void;
-  /** ↯ HACK (with the RADAR extension): one click, the form opens filled; you press Submit. */
+  /** ↯ HACK (with the RADAR extension): one click, the form opens filled and sends itself after 60 s. */
   onHack?: (id: string) => void;
   /** Why ↯ HACK opened no tab for this job, shown under the button. */
   hackNote?: string;
@@ -107,7 +108,7 @@ export function DiscoveryCard({
             <button
               type="button"
               onClick={() => onHack(match.id)}
-              title="One click: the form opens filled with your answers and resume. You press Submit."
+              title={'One click: the form opens filled with your answers and resume. ' + SENDS_ITSELF}
               className="mt-2 bg-phosphor py-2 text-center font-mono text-label font-bold tracking-label text-black transition-colors hover:bg-phosphor-hi max-sm:py-3"
             >
               ↯ HACK

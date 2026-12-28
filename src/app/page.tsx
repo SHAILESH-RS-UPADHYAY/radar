@@ -15,6 +15,7 @@ import { JobTerminal, type JobDetail } from '@/components/dashboard/JobTerminal'
 import { LookWall } from '@/components/looks/LookWall';
 import { EngineFlow } from '@/components/site/EngineFlow';
 import { LOOKS } from '@/lib/ui/looks';
+import { SCAN_HOURS, VECTOR_DIMS } from '@/lib/site';
 import { MAX_DREAM_COMPANIES } from '@/lib/validate';
 import { SAMPLE } from '@/components/site/sample-match';
 
@@ -57,9 +58,9 @@ const MODULES: {
     anchor: 'semantic-matching',
     name: 'SEMANTIC_MATCH',
     title: 'AI semantic matching',
-    desc: 'Your resume and every job description become 1024-dimension vectors. Meaning, skills, target role, seniority and location blend into one score.',
+    desc: `Your resume and every job description become ${VECTOR_DIMS}-dimension vectors. Meaning, skills, target role, seniority and location blend into one score.`,
     spec: [
-      ['model', 'e5-large · 1024d'],
+      ['model', `gemini · ${VECTOR_DIMS}d`],
       ['blend', '60% meaning · 40% skills'],
       ['boost', '+10 target role'],
     ],
@@ -71,9 +72,9 @@ const MODULES: {
     anchor: 'scan-loop',
     name: 'SCAN_LOOP',
     title: 'Automated scan loop',
-    desc: 'Every 6 hours RADAR re-reads every feed, embeds only what changed, closes postings that were taken down and drops strong matches into your Vault.',
+    desc: `Every ${SCAN_HOURS} hours RADAR reads the feeds again, the one read longest ago first. It embeds only what changed, closes postings that were taken down and drops strong matches into your Vault.`,
     spec: [
-      ['cycle', 'every 6h'],
+      ['cycle', `every ${SCAN_HOURS}h`],
       ['dedupe', 'sha1 content hash'],
       ['vault', 'score ≥ your bar'],
     ],
@@ -92,8 +93,8 @@ const STAGES = [
   {
     n: '02',
     title: 'EMBED',
-    body: 'New or changed postings become 1024-d vectors. Unchanged ones are skipped by content hash.',
-    stat: '1024-d',
+    body: `New or changed postings become ${VECTOR_DIMS}-d vectors. Unchanged ones are skipped by content hash.`,
+    stat: `${VECTOR_DIMS}-d`,
   },
   {
     n: '03',
@@ -111,9 +112,9 @@ const STAGES = [
 
 type Mark = 'yes' | 'no' | 'part';
 const COMPARISON: [string, Mark, Mark, Mark][] = [
-  ['AI resume ↔ JD matching (1024-d)', 'yes', 'no', 'no'],
+  [`AI resume ↔ JD matching (${VECTOR_DIMS}-d)`, 'yes', 'no', 'no'],
   ['Reads company ATS feeds directly', 'yes', 'no', 'no'],
-  ['Rescans on its own every 6h', 'yes', 'no', 'no'],
+  [`Rescans on its own every ${SCAN_HOURS}h`, 'yes', 'no', 'no'],
   ['Fresher-first ranking', 'yes', 'no', 'part'],
   ['Location-aware sorting', 'yes', 'part', 'part'],
 ];
@@ -126,8 +127,8 @@ const MARK: Record<Mark, { glyph: string; cls: string }> = {
 const STATS = [
   { value: CATALOG.sources, suffix: '', label: 'SOURCE ADAPTERS' },
   { value: CATALOG.companies, suffix: '', label: 'COMPANIES INDEXED' },
-  { value: 1024, suffix: 'D', label: 'EMBEDDING DIMS' },
-  { value: 6, suffix: 'H', label: 'SCAN CYCLE' },
+  { value: VECTOR_DIMS, suffix: 'D', label: 'EMBEDDING DIMS' },
+  { value: SCAN_HOURS, suffix: 'H', label: 'SCAN CYCLE' },
 ];
 
 const QUOTES = [
@@ -149,7 +150,7 @@ const FAQ = [
   },
   {
     q: 'How is this different from LinkedIn?',
-    a: 'RADAR rescans every 6 hours on its own, reads the source feeds directly instead of reposts, and ranks every job against your resume, not against keywords.',
+    a: `RADAR rescans every ${SCAN_HOURS} hours on its own, reads the source feeds directly instead of reposts, and ranks every job against your resume.`,
   },
   {
     q: 'Can I change my preferences later?',
@@ -157,7 +158,7 @@ const FAQ = [
   },
   {
     q: 'Is my resume safe?',
-    a: 'It is parsed on the server, used only to score jobs for you, never shared with employers, and deleted with your account. The Privacy page lists exactly what is stored.',
+    a: 'The server keeps its text to score jobs and write your applications. An employer gets your resume only with an application form. Deleting your account deletes it, and the Privacy page lists what is stored.',
   },
   {
     q: 'What happens to jobs I dismiss?',
@@ -395,8 +396,8 @@ export default function LandingPage() {
                 <span className="text-phosphor">&gt;</span> AI job-intelligence engine for your target companies.
               </p>
               <p>
-                <span className="text-phosphor">&gt;</span> {CATALOG.sources} live sources · 1024-d embeddings · 6h scan
-                loop.
+                <span className="text-phosphor">&gt;</span> {CATALOG.sources} live sources · {VECTOR_DIMS}-d embeddings
+                · {SCAN_HOURS}h scan loop.
               </p>
               <p>
                 <span className="text-phosphor">&gt;</span> Strong matches land in your Vault automatically.
@@ -431,8 +432,8 @@ export default function LandingPage() {
             >
               {[
                 [String(CATALOG.sources), 'SOURCES'],
-                ['1024D', 'VECTORS'],
-                ['6H', 'CYCLE'],
+                [VECTOR_DIMS + 'D', 'VECTORS'],
+                [SCAN_HOURS + 'H', 'CYCLE'],
               ].map(([v, l]) => (
                 <div key={l} className="p-3 border-r last:border-r-0 border-phosphor/20">
                   <div className="text-lg font-bold text-phosphor">{v}</div>

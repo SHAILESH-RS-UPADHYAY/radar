@@ -106,8 +106,8 @@ export default function TermsPage() {
           <p className="font-mono text-label tracking-label text-hud-amber">DRAFT · NOT YET REVIEWED BY THE OWNER</p>
           <p>
             Accounts have daily limits on form fills, AI calls and Recon runs. Overclock raises them and is granted by
-            the owner on request; nothing is charged. RADAR fills forms and drafts mail, and you submit and send them
-            yourself.
+            the owner on request; nothing is charged. RADAR fills application forms and sends a complete one after a
+            countdown you can stop. It drafts mail, and you send that yourself.
           </p>
         </DocSection>
       </DocLayout>

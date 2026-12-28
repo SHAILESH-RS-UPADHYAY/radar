@@ -3832,3 +3832,29 @@ tabs hai vo sahi nhi".
 
 Checks: `npm run check` 1389 passed, the site tests 195 passed (7 new: the key's size and place on three pages at 360
 and 1366 px, and the lamp's three states).
+
+## 2026-12-28: the pages say what RADAR does now
+
+Found while writing the words of the new briefing: several pages still described an older RADAR.
+
+- HACK sends a complete form after 60 seconds unless you press HOLD, the owner's choice of 9 December. The install page
+  said "RADAR never submits for you", and the cards, the tour, onboarding, Settings, the briefing and the README said
+  that you press Submit. They all use one sentence from `src/lib/site.ts` now, or say the same in their own place.
+- A scan runs every 3 hours. The home page, System, Protocol, the tour, the briefing and a footer said 6.
+- RADAR runs on its own server. Architecture, System, Protocol, Privacy and the dashboard's loader said Vercel.
+- A job's vector has 768 numbers and comes from `gemini-embedding-001`. The home page said 1024 and e5. Protocol shows
+  the band the score uses today, 0.59 to 0.76.
+- Privacy has two new statements, about who hosts RADAR and what the extension sends to an employer, and today's date.
+- The pictures in the README showed the old schedule and the old last step of HACK. The extension's own README said
+  that you press Submit; that text is all that changed in 1.61.1.
+- Not changed: the owner's own answer to "a link to something you built" (`src/lib/apply/answers.ts`) still says 6
+  hours, 30+ sources, Vercel Cron and 230+ tests. It goes to employers in the owner's name, so the owner decides.
+- Privacy says that deleting an account removes everything. Four things stayed: its daily counts (`usage_daily`), its
+  lines in the audit log, the email in `legacy_clerk_users` and the list of jobs from its mail alerts. The first three
+  are deleted now. The list keeps its job ids under a random name, because jobs in nobody's list are shown to the
+  account that linked Gmail first.
+- `src/lib/site.test.ts` compares these numbers with the README's crontab, the embedder and the extension, so a change
+  in one of them fails the tests until the pages follow.
+
+Checks: `npm run check` 1395 passed (6 new). The site tests: 195 passed, and the 45 of the changed pages again on the
+last build. The changed places were looked at on the pages at 1366 and 360 px.

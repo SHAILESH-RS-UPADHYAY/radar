@@ -1,8 +1,8 @@
 # RADAR · Auto-Fill
 
 One click in RADAR opens a job's application form **already filled**: your details, every question answered (written
-answers, Yes/No buttons, dropdowns, search-and-pick boxes like Location) and your resume PDF. You review it and press
-the employer's Submit. RADAR logs the application.
+answers, Yes/No buttons, dropdowns, search-and-pick boxes like Location) and your resume PDF. A complete form is sent
+after 60 seconds unless you press HOLD. RADAR logs the application.
 
 ```text
 RADAR card  ↯ HACK
@@ -13,7 +13,7 @@ form tab    ~1 s   your facts + PDF filled (name, email, phone, links, location,
    │        and    questions RADAR could not read ahead are read in the tab, answered by RADAR, filled
    │  RADAR://FILL panel: PREPARING → ANSWERING → READY · NEEDS YOU lists anything left
    ▼
-you         check it, press Submit
+you         check it while the 60 s clock runs: HOLD stops it, SEND NOW sends it
    │  the employer confirms (or you press ✓ I SUBMITTED IT)
    ▼
 RADAR       C2 · OPS: applied, with the resume that went out
@@ -64,14 +64,14 @@ RADAR dashboard tab open while forms fill: it answers the questions the form tab
 
 | Does                                                                                  | Never                                                                               |
 | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| fills text, dropdowns (also React selects), search-and-pick boxes, radios, checkboxes | presses Submit (only ZERO-DAY may, below)                                           |
+| fills text, dropdowns (also React selects), search-and-pick boxes, radios, checkboxes | sends a form while a required question is empty                                     |
 | presses Yes/No buttons, with the form's submission blocked while it does              | touches a CAPTCHA                                                                   |
 | reads the questions RADAR could not read ahead, and gets each one its own answer      | runs in a tab RADAR did not open                                                    |
 | attaches your resume PDF (tailored, else the one kept in this browser)                | fills LinkedIn or Indeed (their terms forbid automation)                            |
 | keeps whatever is already in a field                                                  | fills a newsletter or search box: only the application form itself                  |
 | waits for a form that opens late (an Apply button, a modal), up to 10 minutes         | sends anything anywhere: answers go from RADAR to your page                         |
 | fills a form embedded in a frame, and each step of a multi-step form                  | logs an application the employer did not confirm, unless you press ✓ I SUBMITTED IT |
-| lists the required questions still empty, with a jump to each                         |                                                                                     |
+| lists the required questions still empty, with a jump to each                         | sends by itself while REVIEW BEFORE SEND is on, or after a CAPTCHA                  |
 
 ## ZERO-DAY (v1.3, DRY RUN)
 

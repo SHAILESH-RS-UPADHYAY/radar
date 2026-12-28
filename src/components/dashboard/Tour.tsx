@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@clerk/nextjs';
+import { SCAN_HOURS } from '@/lib/site';
 
 // First-run tour of the dashboard: a spotlight on one control at a time. Starts by itself the first time an account
 // opens the dashboard in this browser, and from /dashboard?tour=1 (onboarding's last button, "Replay the tour" in
@@ -16,12 +17,12 @@ const STOPS: { target: string; title: string; text: string }[] = [
   {
     target: 'scan',
     title: 'Scan now',
-    text: 'Scores every open job against your profile. RADAR also runs this by itself every 6 hours.',
+    text: `Scores every open job against your profile. RADAR also runs this by itself every ${SCAN_HOURS} hours.`,
   },
   {
     target: 'zeroday',
     title: 'Zero-Day',
-    text: "Lines up today's best jobs and fills the forms one after another. You always press Submit yourself.",
+    text: "Lines up today's best jobs and fills the forms one after another. LIVE FIRE sends each one after a 5 second countdown. DRY RUN sends nothing.",
   },
   {
     target: 'prefs',

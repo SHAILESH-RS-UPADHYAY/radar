@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { SCAN_HOURS } from '@/lib/site';
 import { ACCESS_LINKS, LEGAL_LINKS, SITE_LINKS } from '../links';
 import ext from '../../../../extension/manifest.json';
 
@@ -9,7 +10,7 @@ const BOOT: [ok: boolean, step: string, result: string][] = [
   [true, 'scoring against your profile', 'done'],
   [true, 'vault armed · 80%+ only', 'done'],
   [true, 'inbox watcher · next steps', 'live'],
-  [false, 'next sweep', '6h'],
+  [false, 'next sweep', SCAN_HOURS + 'h'],
 ];
 
 const label = 'ink-quiet mb-3 font-mono text-label tracking-label';

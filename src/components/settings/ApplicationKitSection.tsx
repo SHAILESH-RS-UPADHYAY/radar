@@ -6,6 +6,7 @@ import type { ApplicationKit } from '@/types';
 import { BRIDGE_HREF } from '@/lib/apply/bridge';
 import { turnOnExtension, useExtension, useExtensionOn } from '@/lib/integrations/extension';
 import { shareKeptResume, useKeptResume } from '@/lib/apply/client';
+import { SENDS_ITSELF } from '@/lib/site';
 
 type TextKey = Exclude<
   keyof ApplicationKit,
@@ -265,7 +266,7 @@ export function ApplicationKitSection({
             {on === false && <TurnItOn />}
             <p className="mt-1 text-sm leading-relaxed text-dim">
               {extension
-                ? '↯ HACK on any card opens the form already filled: your details, every question answered, Yes/No and dropdowns picked, your PDF attached. You press Submit; RADAR logs it.'
+                ? `↯ HACK on any card opens the form already filled: your details, every question answered, Yes/No and dropdowns picked, your PDF attached. ${SENDS_ITSELF} RADAR logs it.`
                 : 'Chrome → chrome://extensions → turn on Developer mode → Load unpacked → pick the extension folder of this repo. Then every card gets ↯ HACK.'}
             </p>
             {resumeFile !== undefined && (

@@ -3,10 +3,11 @@
 import { useEffect, useRef, useState, type CSSProperties, type FC } from 'react';
 import Link from 'next/link';
 import { animate, useReducedMotion } from 'framer-motion';
+import { SCAN_HOURS } from '@/lib/site';
 
 // The five briefing pages. Each is one idea, drawn: `Copy` is the words, `Visual` is the scene that shows them.
 // Every number comes from the code that runs RADAR: the catalog (counted on the server, passed in as `facts`),
-// the matcher's weights (src/lib/ai/matcher.ts), the cron times (vercel.json).
+// the matcher's weights (src/lib/ai/matcher.ts), and src/lib/site.ts (the scan's hours).
 
 export interface Facts {
   /** Job feeds on RADAR's list: companies' own careers feeds plus job boards and alert feeds. */
@@ -43,7 +44,7 @@ function useTicker(to: number, everyMs: number, startMs = 500) {
 
 /* ───────── 1 · WHAT — idea: the job hunt as a to-do list; RADAR's sweep crosses each chore out. ───────── */
 const chores = (f: Facts): [string, string][] => [
-  ['Open the same careers pages every morning', `scans ${f.feeds} job feeds, every 6 hours`],
+  ['Open the same careers pages every morning', `reads ${f.feeds} job feeds, a scan every ${SCAN_HOURS} hours`],
   ['Guess whether a job fits you', 'scores each one from 0 to 100, and says why'],
   ['Rewrite your resume for it', 'rewrites your resume for that one job'],
   ['Type your name into one more form', 'opens the form already filled'],
@@ -113,8 +114,8 @@ const Find: Scene = {
       <p className="bf-fact">
         <strong>{facts.feeds}</strong>
         <span>
-          job feeds on its list, {facts.tracked} of them companies’ own careers feeds. A scan runs every 6 hours: 2 am,
-          8 am, 2 pm and 8 pm, India time.
+          job feeds on its list, {facts.tracked} of them companies’ own careers feeds. A scan runs every {SCAN_HOURS}{' '}
+          hours, day and night.
         </span>
       </p>
     </>
@@ -291,7 +292,7 @@ const Match: Scene = {
   Visual: MatchVisual,
 };
 
-/* ───────── 4 · APPLY — idea: an application form that types itself, then stops at Submit. ───────── */
+/* ───────── 4 · APPLY — idea: an application form that types itself, then waits its 60 seconds. ───────── */
 const FIELDS: [string, string][] = [
   ['Full name', 'Asha Rao'],
   ['Email', 'asha.rao@example.com'],
@@ -336,7 +337,7 @@ const ApplyVisual: FC = () => {
           <path d="M116 30C92 40 52 40 14 16" />
           <path d="M26 12 13 15l5 13" />
         </svg>
-        <span className="bf-hand">RADAR stops here. This press is yours.</span>
+        <span className="bf-hand">Sent after 60 seconds. HOLD stops the clock.</span>
       </div>
     </div>
   );
@@ -345,7 +346,7 @@ const ApplyVisual: FC = () => {
 const Apply: Scene = {
   Copy: () => (
     <>
-      <h1 className="bf-h1 font-display">The form fills itself. Submit stays yours.</h1>
+      <h1 className="bf-h1 font-display">The form fills itself. You get the last word.</h1>
       <dl className="bf-ways">
         <div>
           <dt>One click</dt>
@@ -387,8 +388,8 @@ const Start: Scene = {
     <>
       <h1 className="bf-h1 font-display">You can see everything RADAR keeps.</h1>
       <p className="bf-lede">
-        No ads. Nothing is sold or shown to employers. Delete your account and all of it goes. Setup is 7 short steps,
-        and a resume is optional.
+        No ads. Nothing is sold. An employer sees only the form that is sent to it. Delete your account and all of it
+        goes. Setup is 8 short steps, and a resume is optional.
       </p>
       <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
         <Link

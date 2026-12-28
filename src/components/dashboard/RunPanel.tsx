@@ -9,6 +9,7 @@ import { scoreBand, scoreColor, type MatchedJob, type TailoredSummary } from './
 import { FormIntercept, useFormIntercept } from './FormIntercept';
 import { launchInExtension, onExtension, useExtension } from '@/lib/integrations/extension';
 import { oneClickApply } from '@/lib/apply/client';
+import { SENDS_ITSELF } from '@/lib/site';
 
 const primary =
   'inline-flex items-center justify-center gap-2 bg-phosphor px-5 py-3 font-mono text-xs font-bold tracking-label text-black shadow-[0_0_22px_rgb(var(--glow)/0.35)] transition-colors hover:bg-phosphor-hi disabled:cursor-not-allowed disabled:bg-phosphor/30';
@@ -229,7 +230,7 @@ export function RunPanel({
             </button>
             <p className={'mt-2 font-mono text-label ' + (launch ? LAUNCH_TONE[launch.tone] : 'text-dim')}>
               {launch?.text ||
-                `RADAR extension v${extension} connected: the form opens filled with the answers above and your PDF. You review and press Submit; RADAR logs it.`}
+                `RADAR extension v${extension} connected: the form opens filled with the answers above and your PDF. ${SENDS_ITSELF} RADAR logs it.`}
             </p>
           </>
         ) : (

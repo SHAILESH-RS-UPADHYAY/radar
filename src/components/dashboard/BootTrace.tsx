@@ -15,7 +15,7 @@ type Step = readonly [node: string, what: string, result: string];
 
 const COMMON: readonly Step[] = [
   ['CLERK', 'session token verified', 'operator signed in'],
-  ['EDGE → API', 'GET /api/dashboard', 'node runtime · Vercel'],
+  ['EDGE → API', 'GET /api/dashboard', 'node runtime'],
 ];
 
 const PATH: Record<BootTab, readonly Step[]> = {

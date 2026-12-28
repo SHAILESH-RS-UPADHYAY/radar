@@ -57,7 +57,7 @@ export function jobText(
 // Gemini's sit in another band, so they are mapped onto it: fitted on 975 jobs with both vectors (2026-10-28, one
 // profile), quantiles 10/50/90/99% line up within 0.007.
 const SCORE_BAND = [0.32, 0.64];
-const SIM_BAND = [Number(process.env.RADAR_SIM_FLOOR_V2 || 0.59), Number(process.env.RADAR_SIM_CEIL_V2 || 0.76)];
+export const SIM_BAND = [Number(process.env.RADAR_SIM_FLOOR_V2 || 0.59), Number(process.env.RADAR_SIM_CEIL_V2 || 0.76)];
 
 /** A raw similarity on the score formula's scale, after the resume's own shift (resumeShift). Pure. */
 export function calibrate(similarity: number, shift = 0): number {

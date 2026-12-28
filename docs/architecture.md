@@ -2,18 +2,19 @@
 
 ## Components
 
-| Piece                   | Role                                                                                                                                                     |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Next.js app (`src/app`) | UI pages and API route handlers, on the Oracle server                                                                                                    |
-| Clerk                   | Authentication. API routes call `auth()`; the browser sends a fresh session token on every API call (`src/lib/hooks/use-api.ts`)                         |
-| Supabase Postgres       | Companies, jobs, user profiles, match scores (the Vault), logs. Accessed server-side with the service-role key                                           |
-| pgvector                | One Gemini vector per job (`job_vectors`) and per resume; similarity search runs inside Postgres                                                         |
-| RADAR · Auto-Fill       | Chrome extension (`extension/`): opens a match's application form filled with the answers from `POST /api/apply/prepare`; marks Submit, never presses it |
+| Piece                   | Role                                                                                                                                                                          |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Next.js app (`src/app`) | UI pages and API route handlers, on the Oracle server                                                                                                                         |
+| Clerk                   | Authentication. API routes call `auth()`; the browser sends a fresh session token on every API call (`src/lib/hooks/use-api.ts`)                                              |
+| Supabase Postgres       | Companies, jobs, user profiles, match scores (the Vault), logs. Accessed server-side with the service-role key                                                                |
+| pgvector                | One Gemini vector per job (`job_vectors`) and per resume; similarity search runs inside Postgres                                                                              |
+| RADAR · Auto-Fill       | Chrome extension (`extension/`): opens a match's application form filled with the answers from `POST /api/apply/prepare`; sends a complete form after 60 s unless you hold it |
 
 ## Pipeline
 
-Three routes, each time-boxed and resumable, all behind `Bearer CRON_SECRET`. The server's crontab runs the loop
-(the README lists the times), and the GitHub Actions workflow runs all three on demand.
+Four routes, each time-boxed and resumable, all behind `Bearer CRON_SECRET`. The server's crontab runs the loop
+(the README lists the times), and the GitHub Actions workflow runs the first three on demand. The fourth, `/api/cron/embed`, makes the vectors
+of new jobs every 20 minutes.
 
 ```
 /api/cron/discover                  src/lib/discovery/run.ts
@@ -33,7 +34,7 @@ Three routes, each time-boxed and resumable, all behind `Bearer CRON_SECRET`. Th
 │
 ├─ runScrape()                      src/lib/pipeline/scrape.ts
 │    ensureCompaniesSeeded()        sync companies table with src/lib/scraper/companies.ts
-│    for each company (4 parallel, least-recently-scraped first, time-boxed):
+│    for each company (8 parallel, least-recently-scraped first, time-boxed):
 │      scrapeCompany()              src/lib/scraper/adapters.ts → one adapter per ATS/board
 │      upsert jobs                  keyed by (company_id, external_id)
 │      embed new/changed only       sha1 content_hash; unchanged jobs are not re-embedded
@@ -44,7 +45,7 @@ Three routes, each time-boxed and resumable, all behind `Bearer CRON_SECRET`. Th
 │
 └─ matchAllUsers()                  src/lib/pipeline/match.ts
      for each user with a resume/profile:
-       pgvector top-K by resume vector  (+ every open job at a dream company)
+       similarity to every open job, in one call (pgvector)
        computeMatchScore()          src/lib/ai/matcher.ts
        upsert match_scores          status is preserved
        score ≥ vault_min_score and status = 'new'
@@ -79,7 +80,8 @@ new ──save/auto-vault──▶ saved ──apply──▶ applied
 
 `score = 0.6 × vector + 0.4 × skills`, then adjustments:
 
-- **vector**: cosine similarity stretched from `[0.72, 0.88]` to `[0, 100]` (`RADAR_SIM_FLOOR` / `RADAR_SIM_CEIL`)
+- **vector**: cosine similarity stretched from `[0.59, 0.76]` to `[0, 100]` (`RADAR_SIM_FLOOR_V2` / `RADAR_SIM_CEIL_V2`),
+  after the resume's own shift (`resumeShift` in `src/lib/ai/embeddings.ts`)
 - **skills**: share of the job's listed skills you have, after alias normalization. When the job or the profile lists
   no skills the score is the vector part alone, so a vague non-tech posting cannot outrank a real partial match.
   Profiles without confirmed skills use the skills found in the resume.
@@ -134,7 +136,8 @@ redirects, 2 MB and a time limit.
   method, gateway errors and dropped connections for reads only (a write that may have landed is never repeated).
 - Closed postings are left out of the top-K search, so they cannot crowd it.
 - The Clerk webhook writes identity fields only (a late retry never resets preferences) and deletes the profile on
-  `user.deleted`; dream companies and matches cascade.
+  `user.deleted`; every table tied to the account cascades, and the rows that name it without a
+  foreign key (daily counts, audit log, old Clerk ids) are deleted with it.
 - `GET /api/health` reports database and vector-index reachability for uptime monitors.
 
 ## City-aware companies

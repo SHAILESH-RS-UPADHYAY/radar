@@ -1,6 +1,7 @@
 'use client';
 
 import { needsLogin } from '@/lib/apply/lane';
+import { SENDS_ITSELF } from '@/lib/site';
 import { motion } from 'framer-motion';
 import { Brackets } from '@/components/hud/Hud';
 import { BriefingButton, JobFacts, JobTitle, openOnClick, ScoreMeter, SkillChips } from './SkillChips';
@@ -27,7 +28,7 @@ export function VaultCard({
   onInfiltrate: (id: string) => void;
   /** Opens the JD terminal for this match. */
   onOpen?: (id: string) => void;
-  /** ↯ HACK (with the RADAR extension): one click, the form opens filled; you press Submit. */
+  /** ↯ HACK (with the RADAR extension): one click, the form opens filled and sends itself after 60 s. */
   onHack?: (id: string) => void;
   /** Why ↯ HACK opened no tab for this job, shown under the button. */
   hackNote?: string;
@@ -98,7 +99,7 @@ export function VaultCard({
             <button
               type="button"
               onClick={() => onHack(match.id)}
-              title="One click: the form opens filled with your answers and resume. You press Submit."
+              title={'One click: the form opens filled with your answers and resume. ' + SENDS_ITSELF}
               className={PILL}
             >
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-phosphor group-hover/run:bg-black" />

@@ -24,6 +24,7 @@ import { SYNC_CHANNEL, tellOtherTabs, useHack } from '@/components/dashboard/use
 import { Toast, type Notice } from '@/components/hud/Toast';
 import { useApi } from '@/lib/hooks/use-api';
 import { DROPS, dropWords, type Drop } from '@/lib/scout/search';
+import { SENDS_ITSELF } from '@/lib/site';
 import { RECON_LOOKS, type SavedLook } from '@/lib/scout/look';
 import type { JobDetail } from '@/lib/scout/view';
 import type { TailorState } from '@/lib/scout/yes';
@@ -691,7 +692,7 @@ export function ReconInbox({
               ? `Your tailored resume is in the Vault. ${why}. `
               : 'Your tailored resume and cover letter are in the Vault. ') +
             (extension
-              ? `HACK opens the form in a new tab and fills it${why ? ', with a letter if it asks for one' : ''}. You check it before it goes out.`
+              ? `HACK opens the form in a new tab and fills it${why ? ', with a letter if it asks for one' : ''}. ${SENDS_ITSELF}`
               : 'Apply from a computer with the RADAR extension, or open the job in the Vault.')
           : stage === 'failed'
             ? `${why || 'Something went wrong'}. The job is safe in your Vault.`

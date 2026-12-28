@@ -170,12 +170,13 @@ cap you set in Preferences.
 
 ## `▌SYSTEM://07` — HACK · one click, the form opens filled
 
-<img src="docs/readme/07-hack.svg" width="100%" alt="HACK: the form opens filled, every question answered, you press submit" />
+<img src="docs/readme/07-hack.svg" width="100%" alt="HACK: the form opens filled, every question answered, and it is sent after 60 seconds unless you hold it" />
 
 **↯ HACK** on any card (with the **RADAR · Auto-Fill** extension, [`extension/`](extension/README.md)) opens the form
 already filled: your facts in about a second, then every question answered (Yes/No, dropdowns, Location, written
 answers through HUMANIZE), even on forms RADAR cannot read ahead (Ashby, company sites: the tab reads them), your PDF
-attached and Submit marked. You press Submit; the employer's confirmation logs it in C2 · OPS.
+attached. A complete form is sent after 60 seconds unless you press HOLD; the employer's confirmation logs it in
+C2 · OPS.
 
 **INFILTRATE ▸** is the same run step by step: the tailored CV, then **FORM://INTERCEPT** (RADAR reads the posting's
 real form, fills it from your profile and Application Kit and drafts the rest in your voice) for you to review and edit,
@@ -209,7 +210,7 @@ the page or in Preferences: `src/components/recon`, pictures in `docs/screenshot
 
 ## `▌SYSTEM://09` — SCHEDULE · the loop that never sleeps
 
-<img src="docs/readme/09-schedule.svg" width="100%" alt="Schedule: four routes on the server crontab and a manual GitHub Action" />
+<img src="docs/readme/09-schedule.svg" width="100%" alt="Schedule: the routes on the server crontab and a manual GitHub Action" />
 
 ```mermaid
 %%{init: {'theme': 'dark', 'themeVariables': {'lineColor': '#00ff41', 'fontFamily': 'monospace'}}}%%
@@ -327,7 +328,7 @@ src/
     gmail.ts · crypto.ts    Gmail sync, AES-256-GCM
     overclock.ts            OVERCLOCK core + auto-OVERCLOCK
   components/               dashboard (cards, JobTerminal, RunPanel), hud, site, settings
-extension/                  RADAR · Auto-Fill (Chrome, Manifest V3): one-click apply: every question answered, you press Submit
+extension/                  RADAR · Auto-Fill (Chrome, Manifest V3): one-click apply: every question answered, sent after 60 s unless you hold it
 supabase/migrations/        001 … 009
 docs/                       architecture · database · adding a source · readme/ (these panels)
 ```

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CATALOG } from '@/lib/scraper/catalog';
+import { SCAN_HOURS, VECTOR_DIMS } from '@/lib/site';
 
 // Decorative targets the sweep "acquires".
 const TARGETS = [
@@ -33,9 +34,9 @@ const LOG_LINES = [
   ['GET', 'api.lever.co/v0/postings/meesho → 200'],
   ['POST', 'nvidia.wd5/wday/cxs/…/jobs → 200'],
   ['OK', 'ashby/linear → 30 postings parsed'],
-  ['EMB', 'e5-large batch 50 × 1024d'],
-  ['SIM', 'cos(resume, jd#4821) = 0.8612'],
-  ['HIT', 'score 87 ≥ 70 → VAULT'],
+  ['EMB', `gemini batch 50 × ${VECTOR_DIMS}d`],
+  ['SIM', 'cos(resume, jd#4821) = 0.7381'],
+  ['HIT', 'score 87 ≥ 80 → VAULT'],
   ['GET', 'hn.algolia.com/items/49522897'],
   ['OK', 'smartrecruiters/Freshworks 145'],
   ['SHA', 'dedupe → 12 changed / 603 same'],
@@ -652,10 +653,10 @@ export default function HackerRadarHero({ children }: { children?: ReactNode }) 
                       </span>
                     </div>
                     <div>
-                      MODEL <span className="float-right text-hud-cyan">e5-L 1024D</span>
+                      MODEL <span className="float-right text-hud-cyan">GEMINI {VECTOR_DIMS}D</span>
                     </div>
                     <div>
-                      CYCLE <span className="float-right text-phosphor">6h</span>
+                      CYCLE <span className="float-right text-phosphor">{SCAN_HOURS}h</span>
                     </div>
                     <div>
                       MODE <span className="pulse-quiet float-right text-hud-amber">SCANNING</span>

@@ -3,10 +3,11 @@ import type { ReactNode } from 'react';
 import { HudPanel } from '@/components/hud/Hud';
 import { DataTable, DocLayout, DocSection, PageHero, Points } from '@/components/site/Doc';
 import { CATALOG, SOURCE_NAMES } from '@/lib/scraper/catalog';
+import { SCAN_HOURS } from '@/lib/site';
 
 export const metadata: Metadata = {
   title: 'Architecture',
-  description: 'The serverless pipeline behind RADAR: Vercel, Supabase Postgres with pgvector, and Clerk.',
+  description: 'The pipeline behind RADAR: Next.js on its own server, Supabase Postgres with pgvector, and Clerk.',
 };
 
 const TOC = [
@@ -60,9 +61,9 @@ export default function ArchitecturePage() {
       <PageHero
         command="radar --graph"
         title="ARCHITECTURE"
-        lead="A serverless pipeline on Vercel. Scheduled runs scrape the sources, Gemini turns jobs into vectors, Postgres keeps the vectors and the state, and the dashboard reads it back through authenticated API routes."
+        lead="One Next.js app on its own server. Scheduled runs scrape the sources, Gemini turns jobs into vectors, Postgres keeps the vectors and the state, and the dashboard reads it back through authenticated API routes."
         meta={[
-          ['RUNTIME', 'VERCEL'],
+          ['RUNTIME', 'OWN SERVER'],
           ['DATABASE', 'POSTGRES'],
           ['VECTORS', 'PGVECTOR'],
           ['AUTH', 'CLERK'],
@@ -75,7 +76,10 @@ export default function ArchitecturePage() {
             <div className="grid items-center gap-3 lg:grid-cols-[1fr_auto_1.35fr_auto_1fr] lg:gap-4">
               <div className="space-y-3">
                 <p className="font-mono text-label tracking-label text-dim">TRIGGERS</p>
-                <Node title="VERCEL CRON" sub="every 6h · pipeline 02:30 · 08:30 · 14:30 · 20:30, autopilot +1h" />
+                <Node
+                  title="SERVER CRONTAB"
+                  sub={`pipeline every ${SCAN_HOURS}h · discovery 5x a day · autopilot 4x a day · new vectors every 20 min`}
+                />
                 <Node title="GITHUB ACTIONS" sub="on demand · the same three routes" />
               </div>
               <Flow label="BEARER" />
@@ -142,10 +146,10 @@ export default function ArchitecturePage() {
             label="TIMELINE"
             head={['WHEN', 'WHAT HAPPENS']}
             rows={[
-              ['t+0s', 'A pipeline_runs row records the trigger (GitHub Actions, Vercel Cron or manual).'],
+              ['t+0s', 'A pipeline_runs row records when the run began and what started it.'],
               [
                 '0-215s',
-                'Scrape: 4 companies in parallel, least recently scraped first. No new company starts in the last 25s.',
+                'Scrape: 8 companies in parallel, least recently scraped first. No new company starts after 155s.',
               ],
               [
                 'per company',
@@ -205,9 +209,9 @@ export default function ArchitecturePage() {
               ['NEXT.JS 16', 'App Router pages and route handlers; after() for background work'],
               ['REACT 19', 'Client islands for the dashboard, settings and hero'],
               ['CLERK', 'Sign-in, sessions and a fresh JWT on every API call'],
-              ['SUPABASE', 'Managed Postgres for all state'],
+              ['SUPABASE', 'Self-hosted Postgres for all state'],
               ['PGVECTOR · GEMINI', 'Job and resume vectors in Postgres, made by gemini-embedding-001'],
-              ['VERCEL', 'Hosting, functions and the scheduled runs'],
+              ['ORACLE CLOUD', 'One server for the app, the database and the scheduled runs'],
               ['GITHUB ACTIONS', 'CI on every push and a manual pipeline trigger'],
               ['TAILWIND 4 · MOTION', 'HUD design tokens and animation'],
               [

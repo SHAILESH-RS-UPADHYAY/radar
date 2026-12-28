@@ -208,7 +208,9 @@ export function useHack(desk: Desk) {
       if (e.type === 'filled' && desk.current !== e.matchId)
         desk.notify({
           tone: e.needs ? 'info' : 'ok',
-          text: `Form filled · ${e.filled} fields${e.needs ? ` · ${e.needs} required left for you` : ''}. Review it in that tab and press Submit.`,
+          text: e.needs
+            ? `Form filled · ${e.filled} fields · ${e.needs} required left for you. Answer in that tab: the 60 second clock starts after that.`
+            : `Form filled · ${e.filled} fields. Read it in that tab: it is sent after 60 seconds unless it is held.`,
         });
       // You closed a tab RADAR opened: filled means you sent it (or had before), empty means not this job. Never again.
       // An application stays one either way.

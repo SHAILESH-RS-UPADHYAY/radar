@@ -6,6 +6,7 @@ import { CATALOG, SOURCE_NAMES, sourceName } from '@/lib/scraper/catalog';
 import { COMPANY_SEEDS } from '@/lib/scraper/companies';
 import { BOARD_PROVIDERS } from '@/lib/scraper/boards';
 import type { Provider } from '@/types';
+import { SCAN_HOURS } from '@/lib/site';
 import { MAX_DREAM_COMPANIES } from '@/lib/validate';
 
 export const metadata: Metadata = {
@@ -67,12 +68,12 @@ export default function SystemPage() {
       <PageHero
         command="man radar"
         title="SYSTEM"
-        lead="RADAR is a personal job-intelligence engine. It watches the careers pages of the companies you care about, reads every opening, scores each one against your profile and saves the strong ones to your Vault, every six hours, on its own."
+        lead={`RADAR is a personal job-intelligence engine. It watches the careers pages of the companies you care about, reads every opening, scores each one against your profile and saves the strong ones to your Vault, every ${SCAN_HOURS} hours, on its own.`}
         meta={[
           ['SOURCES', String(CATALOG.sources)],
           ['COMPANIES', String(CATALOG.companies)],
           ['LIVE FEEDS', String(feeds)],
-          ['CYCLE', '6H'],
+          ['CYCLE', SCAN_HOURS + 'H'],
         ]}
       />
 
@@ -86,7 +87,7 @@ export default function SystemPage() {
             items={[
               [
                 'ALWAYS SCORED',
-                'Semantic search returns the 400 jobs closest to your resume. Every open role at a dream company is scored on top of that, so nothing there slips through.',
+                'Every open role at a dream company gets a score, even one whose vector is not made yet, so nothing there slips through.',
               ],
               ['OWN LANE', 'Their jobs appear under DREAM in Discovery, apart from Recommended and Startups.'],
               [
@@ -131,8 +132,8 @@ export default function SystemPage() {
 
         <DocSection id="scan-loop" index="03" kicker="MODULE://C · SCAN_LOOP" title="Automated scan loop">
           <p>
-            Every six hours Vercel Cron calls the pipeline, and an hour later the check that keeps every list clean. One
-            run does everything:
+            Every {SCAN_HOURS} hours the server&apos;s crontab calls the pipeline, and four times a day the check that
+            keeps every list clean. One run does everything:
           </p>
           <CodeBlock label="/var/log/radar/cron.log" status="TAIL -F">
             {LOOP_LOG}
@@ -174,8 +175,8 @@ export default function SystemPage() {
 
         <DocSection id="sources" index="05" kicker="SOURCES" title={`${CATALOG.sources} sources, read at the origin`}>
           <p>
-            RADAR reads the same public feeds a company&apos;s own careers page is built on, so jobs arrive the moment
-            they are posted, with the real apply link.
+            RADAR reads the same public feeds a company&apos;s own careers page is built on, so a new job is here after
+            the next scan, with the real apply link.
           </p>
           <DataTable
             label="COMPANY ATS FEEDS"
@@ -222,8 +223,8 @@ export default function SystemPage() {
 
         <DocSection id="companies" index="07" kicker="COMPANY_INDEX" title={`${CATALOG.companies} companies indexed`}>
           <p>
-            <span className="text-phosphor">{CATALOG.tracked}</span> are scraped every cycle; the rest are selectable as
-            dream companies.
+            <span className="text-phosphor">{CATALOG.tracked}</span> have a feed RADAR reads, the one read longest ago
+            first; the rest are selectable as dream companies.
           </p>
           <div className="grid gap-4 md:grid-cols-3">
             {CATALOG.byCategory.map(({ category, companies }) => (
