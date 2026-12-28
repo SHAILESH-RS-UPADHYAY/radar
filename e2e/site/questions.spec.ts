@@ -140,7 +140,8 @@ test('on a phone everything fits and can be pressed', async ({ page }, info) => 
     .evaluateAll((all) =>
       all
         .map((el) => ({ name: el.textContent || el.id, ...el.getBoundingClientRect().toJSON() }))
-        .filter((b) => b.width < 40 || b.height < 40 || b.right > innerWidth),
+        // A box of 40 px can measure 39.99997.
+        .filter((b) => b.width < 39.9 || b.height < 39.9 || b.right > innerWidth + 0.1),
     );
   expect(small).toEqual([]);
   await info.attach('questions-360', { body: await panel.screenshot(), contentType: 'image/png' });
