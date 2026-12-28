@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { fakeDb, type Row } from '@/test/fake-db';
-import { restoreCountryLimited } from './country';
+import { hideCountryLimited, restoreCountryLimited } from './country';
 
 const tables: Record<string, Row[]> = {};
 const DAY = 86_400_000;
@@ -32,4 +32,40 @@ it('brings the country check’s own dismissals back into MAYBE, keeping the old
   expect(c.status).toBe('dismissed');
   expect(d.status).toBe('dismissed');
   expect(await restoreCountryLimited(fakeDb(tables), 'user_1')).toBe(0);
+});
+
+it('reads the limit against the country the account lives in', async () => {
+  const jd = {
+    us: 'You must be authorized to work in the United States.',
+    india: 'You must be authorized to work in India.',
+    open: 'Join us from wherever you are.',
+  };
+  const seed = (country: string) => {
+    tables.user_profiles = [{ id: 'user_1', country }];
+    tables.jobs = Object.entries(jd).map(([id, description]) => ({ id, description }));
+    tables.match_scores = Object.keys(jd).map((id, i) => ({
+      id: 'm-' + id,
+      user_id: 'user_1',
+      job_id: id,
+      status: 'new',
+      auto_saved: false,
+      notes: null,
+      score: 90 - i,
+      first_seen_at: at(1),
+      'jobs.is_active': true,
+      jobs: { title: id, external_id: id, location: 'Remote', apply_url: '', companies: { name: 'Acme' } },
+    }));
+  };
+  const moved = async (country: string) => {
+    seed(country);
+    return (await hideCountryLimited(fakeDb(tables), 'user_1', { since: at(0), pages: 1 })).map((m) => m.id);
+  };
+  expect(await moved('India')).toEqual(['m-us']);
+  expect(await moved('USA')).toEqual(['m-india']);
+  expect(await moved('France')).toEqual(['m-us', 'm-india']);
+  expect(tables.match_scores.map((m) => m.notes)).toEqual([
+    'Maybe: remote, needs the right to work in the United States',
+    'Maybe: remote, needs the right to work in India',
+    null,
+  ]);
 });

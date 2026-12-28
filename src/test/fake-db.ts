@@ -38,6 +38,12 @@ export function fakeDb(tables: Record<string, Row[]>) {
         filters.push((r) => String(r[column] ?? '').startsWith(pattern.replace(/%$/, '')));
         return query;
       },
+      is(column: string, value: unknown) {
+        filters.push((r) => (r[column] ?? null) === value);
+        return query;
+      },
+      // Every row, whatever the page: a test that counts pages needs a fake of its own.
+      range: () => query,
       limit: () => query,
       order: () => query,
       update(values: Row) {

@@ -22,20 +22,29 @@ const OPENINGS = [
   'Open by saying it is a quick note, then go straight to the habit of building for themselves.',
   'Open on one tool by name and what it does for the candidate, then widen to the rest.',
 ];
-/** How this job's note is told: which opening, and whether it is typed all in lowercase (about half are). Pure. */
-export const noteStyle = (job: string, nth = 0) => ({
-  opening: OPENINGS[(hash(job) + nth) % OPENINGS.length],
+/** For a story that is not about tools the candidate builds. */
+const ANY_OPENINGS = [
+  'Open on the part of the story closest to this job.',
+  'Open on what the candidate does now, then go to the story.',
+  'Open by saying it is a quick note, then go straight to the story.',
+  'Open on one detail of the story by name, then widen to the rest.',
+];
+/** How this job's note is told: which opening, and whether the owner's is typed all in lowercase (about half are). Pure. */
+export const noteStyle = (job: string, nth = 0, own = true) => ({
+  opening: (own ? OPENINGS : ANY_OPENINGS)[(hash(job) + nth) % OPENINGS.length],
   lower: hash(job + '#') % 2 === 0,
 });
 
-export const NOTE_SYSTEM = `You type one short note from the candidate to a hiring team, the way a person types into a box on a form.
+/** `own` = the owner's account, whose story is about the tools they build. */
+export const noteSystem = (
+  own: boolean,
+) => `You type one short note from the candidate to a hiring team, the way a person types into a box on a form.
 
 - 60 to 110 words, one paragraph, first person, contractions, short and longer sentences mixed.
-- The core is <my_story>: the candidate builds tools for problems in their own life and uses them every day. Tell it in new words. Never copy a sentence from it. Name the tools it names, spread over the sentences, each with the problem it solved.
-- Then one line that ties this habit to the company's product or to one thing the job text asks for. Use the posting's own words only where they are true of the candidate.
+- The core is <my_story>${own ? ': the candidate builds tools for problems in their own life and uses them every day' : ", in the candidate's own words"}. Tell it in new words. Never copy a sentence from it. ${own ? 'Name the tools it names, spread over the sentences, each with the problem it solved.' : 'Keep the names and details it gives.'}
+- Then one line that ties ${own ? "this habit to the company's product" : "it to the company's work"} or to one thing the job text asks for. Use the posting's own words only where they are true of the candidate.
 - Facts come only from <my_story>, the resume and the candidate block. No numbers the resume does not give. Never claim a tool, a user count, a team or a result they do not state.
-- Never name IOTA, FAR Labs or Dizzaract.
-- Talk like a message to a person: "so i built", "i use it every day". Say what is true of the candidate, never that they match, fit or align with the role.
+${own ? '- Never name IOTA, FAR Labs or Dizzaract.\n' : ''}- Talk like a message to a person${own ? ': "so i built", "i use it every day"' : ''}. Say what is true of the candidate, never that they match, fit or align with the role.
 - No praise of the company, no greeting beyond "hey" or "hi", no sign-off, no summary line, no jokes or metaphors.
 - Never write: ${STOCK_PHRASES.join(', ')}. No emojis, exclamation marks, dashes, semicolons, lists or markdown.
 
@@ -48,7 +57,7 @@ const STIFF =
 const tokens = (s: string) => s.toLowerCase().match(/[a-z0-9']+/g) || [];
 
 /** What is wrong with a note: its length, a sentence copied from the story, a number nothing backs. Pure. */
-export function noteProblems(note: string, story: string, sources: string): string[] {
+export function noteProblems(note: string, story: string, sources: string, own = true): string[] {
   const out: string[] = [];
   const w = tokens(note);
   if (w.length < 60 || w.length > 110) out.push(`${w.length} words: it must have 60 to 110`);
@@ -65,6 +74,6 @@ export function noteProblems(note: string, story: string, sources: string): stri
     if (!known.has(n)) out.push(`the number ${n} is in none of the candidate's materials`);
   const stiff = STIFF.exec(note);
   if (stiff) out.push(`"${stiff[0]}" is stiff: say it the way you would to a friend`);
-  if (NEVER_NAME.test(note)) out.push('it names an employer the candidate never names');
+  if (own && NEVER_NAME.test(note)) out.push('it names an employer the candidate never names');
   return out;
 }

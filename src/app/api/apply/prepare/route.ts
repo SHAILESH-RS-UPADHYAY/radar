@@ -9,7 +9,8 @@ import { createServerClient } from '@/lib/supabase/client';
 import { isUuid } from '@/lib/validate';
 import { loadSettingsProfile, splitList } from '@/lib/resume/profile';
 import { applicationFormUrl, readApplicationForm, type ApplicationForm } from '@/lib/apply/form';
-import { answerForm, isCoverLetter, noAiRule, type Candidate } from '@/lib/apply/answers';
+import { answerForm, isCoverLetter, isOwner, noAiRule, type Candidate } from '@/lib/apply/answers';
+import { cityOf } from '@/lib/apply/home';
 import { usdRates } from '@/lib/apply/fx';
 import { renderLetterPdf } from '@/lib/resume/pdf';
 import { Resume, resumeToText, type TailorOutput } from '@/lib/ai/tailor';
@@ -136,17 +137,30 @@ async function handlePost(req: NextRequest) {
 
   const kit = cleanKit(profile.application_kit);
   const links = profile.portfolio;
+  const master = Resume.safeParse(resume?.master_resume).data ?? null;
+  const email = user?.primaryEmailAddress?.emailAddress || '';
+  const owner = isOwner({ email });
+  const places = splitList(profile.location);
   const candidate: Candidate = {
     fullName: profile.full_name || user?.fullName || '',
-    email: user?.primaryEmailAddress?.emailAddress || '',
+    email,
     phone: kit?.phone || '',
-    // Where you live (a taught answer), not the first of the cities you would work in.
-    city:
-      ['city', 'location city', 'where is your current location', 'current city']
-        .map((k) => kit?.learned?.[k])
-        .find(Boolean) ||
-      splitList(profile.location).find((c) => c.toLowerCase() !== 'remote') ||
-      '',
+    // Where you live (a taught answer), not the first of the cities you would work in: that one stands in for the
+    // owner's own city only.
+    city: owner
+      ? ['city', 'location city', 'where is your current location', 'current city']
+          .map((k) => kit?.learned?.[k])
+          .find(Boolean) ||
+        places.find((c) => c.toLowerCase() !== 'remote') ||
+        ''
+      : cityOf({
+          learned: kit?.learned,
+          places,
+          contact: master?.contact || [],
+          resumeText: resume?.resume_text || '',
+        }),
+    country: profile.country,
+    languages: kit?.languages || '',
     linkedin: links?.linkedin || '',
     github: links?.github || '',
     portfolio: links?.portfolio || '',
@@ -183,7 +197,7 @@ async function handlePost(req: NextRequest) {
 
   // Your own pages are read only when the AI answers: the first, instant fill waits for nothing.
   const sources =
-    body.draft === false ? '' : await ownSources({ portfolio: candidate.portfolio, github: candidate.github });
+    body.draft === false ? '' : await ownSources({ portfolio: candidate.portfolio, github: candidate.github }, owner);
   const result = await answerForm(form.fields, candidate, {
     job: {
       title: job.title,
@@ -258,7 +272,7 @@ async function handlePost(req: NextRequest) {
     years: candidate.experienceYears ?? null,
     aiConsent: kit.ai_consent === 'yes',
     // Experience and Education entries for a form that takes them one by one, from the stored master resume.
-    history: historyOf(Resume.safeParse(resume?.master_resume).data ?? null, {
+    history: historyOf(master, {
       start: kit.education_start,
       end: kit.education_end,
     }),

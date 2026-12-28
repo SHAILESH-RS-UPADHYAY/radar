@@ -18,6 +18,10 @@ const NAMED: [RegExp, string][] = [
   [/\bpoland\b|\bz[łl]oty/i, 'PLN'],
 ];
 
+/** Countries paid in euros, by name as job locations write them. */
+export const EURO_PLACE =
+  /\b(germany|deutschland|france|spain|españa|italy|netherlands|ireland|portugal|belgium|austria|finland|greece|luxembourg|estonia|latvia|lithuania|slovakia|slovenia|croatia|malta|cyprus|berlin|munich|paris|madrid|barcelona|amsterdam|dublin|lisbon|milan|vienna|bulgaria|sofia|plovdiv|heidelberg|hamburg|frankfurt|cologne|köln|stuttgart|düsseldorf|dusseldorf|leipzig|dresden|nuremberg|karlsruhe|rotterdam|utrecht|eindhoven|the hague|lyon|toulouse|marseille|nice|rome|turin|torino|bologna|valencia|seville|bilbao|porto|brussels|antwerp|ghent|helsinki|athens|tallinn|riga|vilnius|ljubljana|bratislava|zagreb|graz|salzburg|cork|galway)\b/i;
+
 /** The currency a pay question or a place names ("Pesos Mexicanos", "in GBP", "Mexico City"), or null. Pure. */
 export function currencyIn(text: string | null | undefined): string | null {
   const t = text || '';

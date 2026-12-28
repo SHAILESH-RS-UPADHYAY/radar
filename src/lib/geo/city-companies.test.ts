@@ -286,4 +286,57 @@ describe('the home country of an account', () => {
     expect(openTo('singapore', 'Remote (APAC)')).toBe(true);
     expect(openTo('usa', 'Worldwide')).toBe(true);
   });
+  it('takes any country there is as a home', async () => {
+    const { countryList, homeOf, locatedIn, openTo, otherRegion, sharedPapers } = await import('./city-companies');
+    expect(homeOf('France')).toBe('france');
+    expect(homeOf('Kenya')).toBe('kenya');
+    expect(homeOf('United States of America')).toBe('usa');
+    expect(homeOf('European Union')).toBe('india');
+    for (const [home, location, want] of [
+      ['france', 'Paris, France', true],
+      ['france', 'Paris', null], // its cities are not listed here, so this is not known to be abroad
+      ['france', 'Madrid, Spain', false],
+      ['france', 'Berlin', false],
+      ['france', 'Austin, TX', false],
+      ['france', 'Pune', false],
+      ['france', 'Tokyo', false],
+      ['france', 'Remote', null],
+      ['kenya', 'Nairobi', null],
+      ['kenya', 'Nairobi, Kenya', true],
+      ['kenya', 'Lisbon', false],
+      ['türkiye', 'Istanbul, Turkey', true],
+      ['czechia', 'Brno, Czech Republic', true],
+    ] as const)
+      expect(locatedIn(home, location), `${home}: ${location}`).toBe(want);
+    expect(openTo('france', 'Remote (EMEA)')).toBe(true);
+    expect(otherRegion('kenya', 'Remote (Europe)')).toBe(true);
+    const all = countryList();
+    for (const c of [
+      'India',
+      'United States',
+      'United Kingdom',
+      'United Arab Emirates',
+      'Singapore',
+      'France',
+      'Kenya',
+    ])
+      expect(all).toContain(c);
+    for (const c of ['European Union', 'Antarctica', 'Eurozone']) expect(all).not.toContain(c);
+    // Each name on the list is a home of its own.
+    expect(new Set(all.map(homeOf)).size).toBe(all.length);
+    // Where your own papers may be enough, "abroad" says nothing about a visa.
+    for (const [home, location, want] of [
+      ['germany', 'Paris', true],
+      ['france', 'Madrid, Spain', true],
+      ['germany', 'London', false],
+      ['germany', 'New York', false],
+      ['uk', 'Dublin, Ireland', true],
+      ['ireland', 'London, UK', true],
+      ['uk', 'Paris, France', false],
+      ['australia', 'Auckland', true],
+      ['new zealand', 'Sydney', true],
+      ['usa', 'Toronto', false],
+    ] as const)
+      expect(sharedPapers(home, location), `${home}: ${location}`).toBe(want);
+  });
 });

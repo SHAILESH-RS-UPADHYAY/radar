@@ -4,7 +4,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { readApplicationForm } from '@/lib/apply/form';
-import { homeOf, locatedInIndia } from '@/lib/geo/city-companies';
+import { locatedInIndia } from '@/lib/geo/city-companies';
 import { homeCountry } from '@/lib/discovery/home';
 import { countryLimit } from '@/lib/geo/country-limit';
 import { mapLimit } from '@/lib/scraper/utils';
@@ -34,7 +34,7 @@ const unsaid = (location: string | null) =>
 const OLD_NOTE = 'Hidden: needs the right to work in ';
 
 /**
- * Moves your matches first seen since `since` that are limited to a country other than India to Discovery's MAYBE
+ * Moves your matches first seen since `since` that are limited to a country other than your home to Discovery's MAYBE
  * (owner, 2026-12-20; they were dismissed before). The reason goes to the match's notes, so each is checked once. A JD
  * that offers a visa or relocation keeps the job in the main feed.
  */
@@ -80,7 +80,7 @@ export async function hideCountryLimited(
   const found = await mapLimit(rows, 6, async (m) => {
     const j = m.jobs;
     if (abroadOffer(jds.get(m.job_id) || '')) return null;
-    let country = countryLimit(jds.get(m.job_id) || '');
+    let country = countryLimit(jds.get(m.job_id) || '', home);
     if (!country && /^(greenhouse|lever)$/.test(j.companies.ats_provider || '')) {
       const form = await readApplicationForm({
         provider: j.companies.ats_provider,
@@ -88,11 +88,8 @@ export async function hideCountryLimited(
         externalId: j.external_id,
         applyUrl: j.apply_url,
       });
-      country = countryLimit(form.fields.map((f) => f.label).join('\n'));
+      country = countryLimit(form.fields.map((f) => f.label).join('\n'), home);
     }
-    // ponytail: the limit is read as "not India". For another home, only a limit to that home is let through; a job
-    // limited to India is not caught for it.
-    if (country && homeOf(country.replace(/^the /, '')) === home && home !== 'india') return null;
     return country ? { id: m.id, title: j.title, company: j.companies.name, country } : null;
   });
   const hidden = found.filter((x) => !!x);

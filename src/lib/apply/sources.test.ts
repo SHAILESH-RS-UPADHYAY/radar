@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { expect, it } from 'vitest';
-import type { FilledField } from './answers';
+import { NEVER_NAME, type FilledField } from './answers';
 import { foundFacts, ownSources, proseIn, words } from './sources';
 
 it('reads the words of a page, a README and a page drawn by its script', () => {
@@ -11,6 +11,14 @@ it('reads the words of a page, a README and a page drawn by its script', () => {
   const js =
     'a("absolute inset-0 p-5 md:p-8 font-mono text-xs tracking-widest"),b("I put models into production and keep them running."),c("x=>{return this.foo bar baz qux quux}")';
   expect(proseIn(js)).toBe('I put models into production and keep them running.');
+});
+
+it('leaves every line of another account’s pages in', () => {
+  const name = /\((\w+)/.exec(NEVER_NAME.source)![1];
+  expect(words(`${name}-parser: an ML prototype`, false)).toBe(`${name}-parser: an ML prototype`);
+  const line = `I kept the ${name} data service running for two years.`;
+  expect(proseIn(`a("${line}")`)).toBe('');
+  expect(proseIn(`a("${line}")`, false)).toBe(line);
 });
 
 it('never opens a portfolio link that leads into the server itself', async () => {

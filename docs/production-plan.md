@@ -22,6 +22,7 @@ asked for everything that can be done without them, with a list of what is left 
 | Sources lean to India and to US and European tech boards              | batch 17, phases 3 to 7          |
 | Personal AI work can fall back to the server's key                    | batch 16                         |
 | A phone shows the first job card far down the page                    | batch 15, phases 3 to 5          |
+| Forms, Recon and Preferences still take India as everyone's home      | `apply/`, `scout/`, settings     |
 
 ## Tools
 
@@ -43,6 +44,9 @@ deploy. Each new test is seen to fail once.
    and the country check read "abroad" against it. The pay floor in rupees holds for a home in India only, the US
    citizenship rule not for a home in the USA. India stays the home when the country is unknown, so nothing changes
    for accounts of today.
+   What this left out was found on 28 December and is done in four steps: the answers on a form, Recon, the country
+   in onboarding and Preferences, and the names in the tour. The owner's own answers are compared word for word with
+   the code before.
 2. **Roles.** A title is stored when it fits the roles some account chose, beside the list of today. Measured on
    stored titles first, so the database does not grow blind.
 3. **Sources, the sure parts of batch 17.** Personio `.com`, Teamtailor's regional hosts, Jobs by Workable for

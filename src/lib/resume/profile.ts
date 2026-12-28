@@ -9,6 +9,7 @@ import { auditResume } from '@/lib/resume/audit';
 
 interface ProfileRow {
   full_name: string | null;
+  country: string | null;
   location: string | null;
   is_fresher: boolean | null;
   experience_years: number | null;
@@ -43,7 +44,7 @@ export const splitList = (v: unknown): string[] =>
 /** The profile as the settings page edits it. Throws on a database error; null when onboarding never ran. */
 export async function loadSettingsProfile(supabase: SupabaseClient, userId: string): Promise<SettingsProfile | null> {
   const base =
-    'full_name, location, is_fresher, experience_years, skills, current_role, resume_text, vault_min_score, auto_vault, last_matched_at';
+    'full_name, country, location, is_fresher, experience_years, skills, current_role, resume_text, vault_min_score, auto_vault, last_matched_at';
   const read = (columns: string) => supabase.from('user_profiles').select(columns).eq('id', userId).maybeSingle();
   // Newest schema first: Application Kit (009), portfolio (008), auto-OVERCLOCK (007), then everything before them.
   const tiers = [
@@ -69,6 +70,7 @@ export async function loadSettingsProfile(supabase: SupabaseClient, userId: stri
       ? null
       : ageDays((age as { posting_max_age_days?: number } | null)?.posting_max_age_days),
     full_name: p.full_name,
+    country: p.country,
     location: p.location,
     is_fresher: p.is_fresher ?? true,
     experience_years: p.experience_years ?? 0,

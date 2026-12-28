@@ -94,6 +94,8 @@ export interface SettingsProfile {
   /** The maximum can be changed (false until migration 046). */
   max_exp_ready?: boolean;
   full_name: string | null;
+  /** The country you live in, as you chose it ("Germany"). */
+  country: string | null;
   location: string | null;
   is_fresher: boolean;
   experience_years: number;

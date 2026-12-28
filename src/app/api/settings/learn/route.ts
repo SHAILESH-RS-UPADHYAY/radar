@@ -3,7 +3,7 @@ import { auth } from '@clerk/nextjs/server';
 import { createServerClient } from '@/lib/supabase/client';
 import { cleanKit, learnKey } from '@/lib/validate';
 import { serverError, bodyOf } from '@/lib/api';
-import { companyPayKey, isExpectedPay, kitFacts } from '@/lib/apply/answers';
+import { companyPayKey, isExpectedPay, kitFacts, moneyOf } from '@/lib/apply/answers';
 import { z } from 'zod';
 import { optionsHash, rememberAnswer } from '@/lib/apply/answer-bank';
 import { forgetOpenQuestion, forOneJob } from '@/lib/apply/open-questions';
@@ -60,14 +60,18 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ learned: null, skipped: 'a salary is kept per company: no company found' });
     key = companyPayKey(company);
   }
-  const { data, error } = await supabase.from('user_profiles').select('application_kit').eq('id', userId).maybeSingle();
+  const { data, error } = await supabase
+    .from('user_profiles')
+    .select('application_kit, country')
+    .eq('id', userId)
+    .maybeSingle();
   if (error) return serverError('API /settings/learn', error);
   if (!data) return NextResponse.json({ error: 'Complete onboarding first.' }, { status: 404 });
   const kit = cleanKit(data.application_kit);
   // A standing fact (notice, pay, shifts, remote, AI processing) also goes to its kit field: every wording gets it.
   const next = cleanKit({
     ...kit,
-    ...kitFacts(question, answer),
+    ...kitFacts(question, answer, moneyOf({ country: data.country, currency: kit.currency }) === 'INR'),
     learned: { ...kit.learned, [key]: answer },
   });
   const { error: e } = await supabase.from('user_profiles').update({ application_kit: next }).eq('id', userId);

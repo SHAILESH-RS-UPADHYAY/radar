@@ -1,6 +1,8 @@
 // Remote jobs that only people in one country can take. Horace Mann's and Bridgeway's cards said just "Remote"; their
 // forms ask for the right to work in the United States (2026-12-19). Read from the JD and the form's own questions.
 
+import { homeOf, sharedPapers } from './city-companies';
+
 /** Countries a posting names. "US" must be in capitals: "join us" is no country. */
 const COUNTRIES: [name: string, as: RegExp][] = [
   ['India', /\bIndian?\b/g],
@@ -38,14 +40,31 @@ const SPONSORS =
   /\b(?:we|company|employer)\b.{0,40}\bsponsor|\b(?:visa|relocation and visa)\b.{0,20}\bsponsorship (?:is )?(?:available|offered|provided|possible)|\b(?:offer|provide)s?\b.{0,20}\bvisa (?:sponsorship|support)/i;
 const NOT = /\b(?:not|unable|cannot|can't|won't|don't|no|never|without|you|your)\b/i;
 
-/** The country (not India) a candidate must have the right to work in, or null: none named, India too, or a visa offered. Pure. */
-export function countryLimit(text: string): string | null {
+/** The marks of the countries whose right to work a home gives: its own, and the EU's for a home in it. Kept per home. */
+const marks = new Map<string, string[]>();
+function marksOf(home: string): string[] {
+  let own = marks.get(home);
+  if (!own) {
+    own = COUNTRIES.flatMap(([name], i) =>
+      (name === 'the EU' ? sharedPapers(home, 'EU') : homeOf(name.replace(/^the /, '')) === home) ? [`@${i}@`] : [],
+    );
+    marks.set(home, own);
+  }
+  return own;
+}
+
+/**
+ * The country a candidate must have the right to work in, or null: none named, the home country too (`home`, see
+ * homeOf), or a visa offered. Pure.
+ */
+export function countryLimit(text: string, home = 'india'): string | null {
+  const own = marksOf(home);
   let t = text.replace(/[’‘]/g, "'");
   COUNTRIES.forEach(([, as], i) => (t = t.replace(as, `@${i}@`)));
   const sentences = t.split(/[\n.!?;]+/);
   if (sentences.some((s) => SPONSORS.test(s) && !NOT.test(s))) return null;
   for (const s of sentences) {
-    if (s.includes('@0@')) continue;
+    if (own.some((mark) => s.includes(mark))) continue;
     for (const re of LIMITS) {
       const m = re.exec(s);
       if (m) return COUNTRIES[Number(m[1])][0];

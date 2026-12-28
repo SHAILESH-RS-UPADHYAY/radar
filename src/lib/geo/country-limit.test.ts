@@ -22,3 +22,18 @@ it('reads the country a job is limited to, from the JD or the form', () => {
     countryLimit('Authorized to work in the US?\nWill you now or in the future require the company to sponsor you?'),
   ).toBe(us);
 });
+
+it('reads the limit against the home of the account', () => {
+  const us = 'Are you legally authorized to work in the United States?';
+  for (const [text, home, want] of [
+    [us, 'usa', null],
+    [us, 'germany', 'the United States'],
+    ['You must be authorized to work in India', 'usa', 'India'],
+    ['You must be authorized to work in India', 'india', null],
+    ['Candidates must be based in the EU', 'france', null],
+    ['Candidates must be based in the EU', 'uk', 'the EU'],
+    ['Must be based in Canada', 'kenya', 'Canada'],
+    ['You must be authorized to work in the UK or the US', 'uk', null],
+  ] as const)
+    expect(countryLimit(text, home), `${home}: ${text}`).toBe(want);
+});

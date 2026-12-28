@@ -3873,5 +3873,35 @@ last build. The changed places were looked at on the pages at 1366 and 360 px.
 - Three buttons in onboarding had text in the colour of their own ground: ADD beside a typed city always, "Continue
   without a resume" and the skills' ADD under the pointer.
 
-Checks: each new test failed on the build before its fix. `npm run check` 1395 passed, and the size, phone and
-onboarding tests of the site passed on the last build.
+Checks: the tests of the look picker and of the three buttons failed on the build before their fix. The one of the
+comparison was only seen to pass. `npm run check` 1395 passed, and the size, phone and onboarding tests of the site
+passed on the last build.
+
+## 2026-12-28: a form is answered for the country the account lives in
+
+On 25 December every account got a home country, but only Discovery and the Vault read it. A form was still answered as
+if everyone were the owner and lived in India. A nurse in Berlin who applied in Berlin wrote "India" under Country,
+"Yes" under sponsorship and "English and Hindi" under languages, and asked for 10 LPA.
+
+- The owner's account is answered as before. The code of the last commit and the new one gave the same answer 276,264
+  times (1,279 questions, six kinds of field, nine jobs, three profiles, and one of them again by email), and the same
+  instructions to the AI and the same answers on 180 whole forms.
+- For every other account, sponsorship and the right to work are read against its own country. A country named in the
+  question comes before the place of the job. Within the EU and EEA, between the UK and Ireland, and between Australia
+  and New Zealand, what the account saved about sponsorship counts.
+- Its pay is in the money of the job: the middle of the posted range and never less than its own figure, or that figure
+  at today's rate when nothing is posted. Rupees are not turned into other money, since a wage in India says nothing
+  about one in Berlin.
+- The owner's standing answers (no non-compete, travel up to 25%, no earlier contact with the company, no public
+  office) are given for the owner only.
+- Pay without a figure, permits, citizenship, travel and the city wait under NEEDS YOU, each with its reason. The AI is
+  not asked about them.
+- The AI's instructions for these accounts speak of no engineer, no lakhs and no project of the owner's.
+- A current salary taught on a form was kept in lakhs for everyone: 60,000 euros became 0.6. It is kept as typed now,
+  and in lakhs only for an account paid in rupees.
+- The country check behind MAYBE reads "US only" against the account's country as well. Any country can be a home. One
+  without a city list is known by its name only, so a job in "Nairobi" alone is not seen as Kenya.
+- Not done: someone who lives in one country and holds the passport of another gets "needs a visa" there, until they
+  teach RADAR the question that names that country.
+
+Checks: `npm run check` 1439 passed, 44 of them new. 40 of those failed on the code before.

@@ -256,6 +256,7 @@ const WHOLE_REGION: Record<string, RegExp> = {
 const REGION_NAMES: Record<string, string> = {
   us: 'usa',
   'united states': 'usa',
+  'united states of america': 'usa',
   'united kingdom': 'uk',
   britain: 'uk',
   'united arab emirates': 'uae',
@@ -273,17 +274,64 @@ export function regionOf(place: string): string | null {
   return key in REGIONS ? key : null;
 }
 
-/** An account's home as a country RADAR knows ("United States" is "usa"). India when it names none of them. */
-export const homeOf = (country: string | null | undefined): string => {
-  const key = regionOf(String(country || ''));
-  return key && COUNTRIES.includes(key) ? key : 'india';
+/** An account's home: one of the countries above ("United States" is "usa"), else any country's own name in small letters. India when it names none. */
+export function homeOf(country: string | null | undefined): string {
+  const name = String(country || '').trim();
+  const key = regionOf(name);
+  if (key) return COUNTRIES.includes(key) ? key : 'india';
+  return countries().has(name.toLowerCase()) && !NO_HOME.test(name) ? name.toLowerCase() : 'india';
+}
+
+// What job locations call a country whose name in the platform's list is another one.
+const ALSO: Record<string, string[]> = {
+  türkiye: ['turkey'],
+  czechia: ['czech republic'],
+  netherlands: ['holland'],
+  'south korea': ['korea'],
+  'hong kong sar china': ['hong kong'],
+  'macao sar china': ['macao', 'macau'],
+  'myanmar (burma)': ['myanmar', 'burma'],
+  'bosnia & herzegovina': ['bosnia'],
+  'côte d’ivoire': ['ivory coast', "cote d'ivoire"],
 };
 
 /** locatedInIndia for any home: true, false (a place in another country), or null when the location names no place. */
 export function locatedIn(home: string, location: string | null | undefined): boolean | null {
   const india = locatedInIndia(location);
   if (home === 'india') return india;
-  return REGIONS[home](lowered(location)) ? true : india === true ? false : india;
+  const loc = lowered(location);
+  const listed = home in REGIONS;
+  if (listed ? REGIONS[home](loc) : [home, ...(ALSO[home] || [])].some((n) => hasPlace(loc, n))) return true;
+  if (india !== false) return india ? false : null;
+  // A home whose cities are not listed above: "Paris" alone may well be in France. Abroad is only what names another
+  // country, or a part of the world the home is not in.
+  return listed ||
+    COUNTRIES.some((r) => REGIONS[r](loc)) ||
+    Object.keys(WHOLE_REGION).some((r) => REGIONS[r](loc) && !REGIONS[r](home)) ||
+    loc.split(/[,;/|()–—-]+/).some((p) => isCountry(p) && !openTo(home, p))
+    ? false
+    : null;
+}
+
+const EEA = new Set(
+  'austria belgium bulgaria croatia cyprus czechia denmark estonia finland france germany greece hungary iceland ireland italy latvia liechtenstein lithuania luxembourg malta netherlands norway poland portugal romania slovakia slovenia spain sweden switzerland'.split(
+    ' ',
+  ),
+);
+const IRELAND = words('ireland|dublin|cork|galway|limerick');
+/**
+ * A place abroad where the papers you have at home may be enough to work: inside the EU and its neighbours, Ireland and
+ * the UK, Australia and New Zealand. "Abroad" says nothing about a visa there, so your own answer counts.
+ */
+export function sharedPapers(home: string, location: string | null | undefined): boolean {
+  const loc = lowered(location);
+  return (
+    (EEA.has(home) && REGIONS.europe(loc) && !inUk(loc)) ||
+    (home === 'ireland' && inUk(loc)) ||
+    (home === 'uk' && IRELAND.test(loc)) ||
+    (home === 'australia' && inNewZealand(loc)) ||
+    (home === 'new zealand' && inAustralia(loc))
+  );
 }
 
 /** A location open to the home country without naming it: "Worldwide", or its whole region ("Remote, EMEA"). */
@@ -306,22 +354,32 @@ export function canonicalCity(city: string): string {
   );
 }
 
-let countryNames: Set<string> | undefined;
-/** A country ("Poland", "United States", "US") and not a city: the platform's own region names, or RADAR's regions. */
-export function isCountry(place: string): boolean {
+let countryNames: Map<string, string> | undefined;
+/** The platform's own names of the world's countries, by the name in small letters. */
+function countries(): Map<string, string> {
   if (!countryNames) {
     const names = new Intl.DisplayNames(['en'], { type: 'region' });
-    countryNames = new Set();
+    countryNames = new Map();
     for (let a = 65; a <= 90; a++)
       for (let b = 65; b <= 90; b++) {
         const code = String.fromCharCode(a, b);
         const name = names.of(code);
-        if (name && name !== code && name !== 'Unknown Region') countryNames.add(name.toLowerCase());
+        if (name && name !== code && name !== 'Unknown Region') countryNames.set(name.toLowerCase(), name);
       }
   }
-  // Singapore and Dubai are cities first.
-  return !isKnownCity(place) && (countryNames.has(place.trim().toLowerCase()) || regionOf(place) !== null);
+  return countryNames;
 }
+/** Names in that list nobody lives in, or that are no country. */
+const NO_HOME =
+  /^(european union|eurozone|united nations|outlying oceania|pseudo-|antarctica|bouvet|british indian|clipperton|diego garcia|french southern|heard|south georgia|u\.s\. outlying)/i;
+/** The countries a person can choose as their home, in order. Each one is a home of its own (homeOf). */
+export const countryList = (): string[] =>
+  [...countries().values()].filter((n) => !NO_HOME.test(n)).sort((a, b) => a.localeCompare(b));
+
+/** A country ("Poland", "United States", "US") and not a city: the platform's own region names, or RADAR's regions. */
+export const isCountry = (place: string): boolean =>
+  // Singapore and Dubai are cities first.
+  !isKnownCity(place) && (countries().has(place.trim().toLowerCase()) || regionOf(place) !== null);
 
 type Tier = 'MNC' | 'Growth' | 'Startup';
 

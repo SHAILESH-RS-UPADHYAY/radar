@@ -19,8 +19,11 @@ async function read(address: string) {
   return { url, text: status === 200 ? text : '' };
 }
 
-/** The words of a page, or of a README: no tags, scripts or badges. Pure. */
-export const words = (html: string) =>
+/**
+ * The words of a page, or of a README: no tags, scripts or badges. The owner's pages (`own`) leave out a line that
+ * names an employer the owner never mentions. Pure.
+ */
+export const words = (html: string, own = true) =>
   html
     .replace(/<(script|style|svg)\b[\s\S]*?(?:<\/\1>|$)/gi, ' ')
     .replace(/!\[[^[\]]*\]\([^()]*\)/g, ' ')
@@ -29,14 +32,14 @@ export const words = (html: string) =>
     .replace(/&(nbsp|#160);/g, ' ')
     .split('\n')
     .map((l) => l.replace(/\s+/g, ' ').trim())
-    .filter((l) => l && !NEVER_NAME.test(l))
+    .filter((l) => l && !(own && NEVER_NAME.test(l)))
     .join('\n');
 
 /**
  * The sentences inside a site's script, for a portfolio drawn by JavaScript (its HTML is an empty page). Pure.
  * ponytail: text split over several strings is missed; render the page if a portfolio needs it.
  */
-export function proseIn(js: string): string {
+export function proseIn(js: string, own = true): string {
   const out = new Set<string>();
   for (const [, , text] of js.matchAll(/(["`])((?:(?!\1)[^\\\n]){30,600})\1/g)) {
     const all = text.trim().split(/\s+/);
@@ -44,14 +47,14 @@ export function proseIn(js: string): string {
       /^["'(]?[A-Za-z][A-Za-z']*(?:[.,:;)"?][.,:;)"'?]*)?$|^[\d.,]+[%+kKmMsx]?[.,]?$/.test(w),
     );
     if (all.length >= 6 && plain.length / all.length > 0.8 && !/[{}<>=[\]|]|https?:|React|minified/.test(text))
-      if (!NEVER_NAME.test(text)) out.add(text.trim());
+      if (!own || !NEVER_NAME.test(text)) out.add(text.trim());
   }
   return [...out].join('\n');
 }
 
-async function portfolioText(address: string): Promise<string> {
+async function portfolioText(address: string, own: boolean): Promise<string> {
   const { url, text: html } = await read(address);
-  const text = words(html);
+  const text = words(html, own);
   if (text.length > 1500) return text.slice(0, MAX_TEXT);
   const scripts = [...html.matchAll(/<script\b[^<>]+src="([^"]+)"/gi)]
     .map((m) => new URL(m[1], url).href)
@@ -60,7 +63,7 @@ async function portfolioText(address: string): Promise<string> {
   const prose = await Promise.all(
     scripts.map((s) =>
       read(s).then(
-        (js) => proseIn(js.text),
+        (js) => proseIn(js.text, own),
         () => '',
       ),
     ),
@@ -68,7 +71,7 @@ async function portfolioText(address: string): Promise<string> {
   return [text, ...prose].join('\n').slice(0, MAX_TEXT);
 }
 
-async function githubText(user: string): Promise<string> {
+async function githubText(user: string, own: boolean): Promise<string> {
   const json = (path: string) =>
     read('https://api.github.com/users/' + path).then(({ text }) => (text ? JSON.parse(text) : null));
   const [me, repos, readme] = await Promise.all([
@@ -82,7 +85,7 @@ async function githubText(user: string): Promise<string> {
   const list = ((repos || []) as GithubRepo[])
     .filter((r) => !r.fork && r.description)
     .map((r) => `${r.name}: ${r.description}${r.language ? ` (${r.language})` : ''} ${r.html_url}`);
-  return words([me?.bio, me?.location, ...list, readme].filter(Boolean).join('\n')).slice(0, MAX_TEXT);
+  return words([me?.bio, me?.location, ...list, readme].filter(Boolean).join('\n'), own).slice(0, MAX_TEXT);
 }
 
 const cache = new Map<string, { at: number; text: Promise<string> }>();
@@ -97,11 +100,12 @@ const kept = (key: string, get: () => Promise<string>): Promise<string> => {
 };
 
 /** What your portfolio and GitHub say about you, kept for a day. '' when neither can be read. */
-export async function ownSources(links: { portfolio: string; github: string }): Promise<string> {
+export async function ownSources(links: { portfolio: string; github: string }, own = true): Promise<string> {
   const user = githubUser(links.github);
+  const key = own ? '' : 'any:';
   const parts = await Promise.all([
-    links.portfolio ? kept(links.portfolio, () => portfolioText(links.portfolio)) : '',
-    user ? kept('github:' + user, () => githubText(user)) : '',
+    links.portfolio ? kept(key + links.portfolio, () => portfolioText(links.portfolio, own)) : '',
+    user ? kept(`${key}github:${user}`, () => githubText(user, own)) : '',
   ]);
   return [
     parts[0] && `PORTFOLIO (${links.portfolio})\n${parts[0]}`,
