@@ -71,7 +71,7 @@ export async function POST(req: NextRequest) {
   // A standing fact (notice, pay, shifts, remote, AI processing) also goes to its kit field: every wording gets it.
   const next = cleanKit({
     ...kit,
-    ...kitFacts(question, answer, moneyOf({ country: data.country, currency: kit.currency }) === 'INR'),
+    ...kitFacts(question, answer, moneyOf({ country: data.country, currency: kit.currency })),
     learned: { ...kit.learned, [key]: answer },
   });
   const { error: e } = await supabase.from('user_profiles').update({ application_kit: next }).eq('id', userId);

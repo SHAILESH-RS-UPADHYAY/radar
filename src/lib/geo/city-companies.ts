@@ -195,8 +195,10 @@ export function locatedInIndia(location: string | null | undefined): boolean | n
 // ponytail: a hand list. A small town with no country beside it ("Espoo" is here, "Tampere" is not) reads as nowhere
 // known, so the job counts as outside the region. Add names as they show up; past a few hundred, use a gazetteer.
 const words = (alternatives: string) => new RegExp(`(^|[^a-z])(${alternatives})($|[^a-z])`);
+const US_STATES =
+  'alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|hawaii|idaho|illinois|indiana|iowa|kansas|kentucky|louisiana|maine|maryland|massachusetts|michigan|minnesota|mississippi|missouri|montana|nebraska|nevada|new hampshire|new jersey|new mexico|north carolina|north dakota|ohio|oklahoma|oregon|pennsylvania|rhode island|south carolina|south dakota|tennessee|texas|utah|vermont|virginia|washington|wisconsin|wyoming';
 const USA = words(
-  'united states|usa|u\\.s\\.a?\\.?|us|north america|alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|hawaii|idaho|illinois|indiana|iowa|kansas|kentucky|louisiana|maine|maryland|massachusetts|michigan|minnesota|mississippi|missouri|montana|nebraska|nevada|new hampshire|new jersey|new mexico|new york|north carolina|north dakota|ohio|oklahoma|oregon|pennsylvania|rhode island|south carolina|south dakota|tennessee|texas|utah|vermont|virginia|washington|wisconsin|wyoming|nyc|san francisco|sf|bay area|los angeles|seattle|boston|austin|chicago|denver|atlanta|dallas|houston|miami|san diego|san jose|palo alto|mountain view|sunnyvale|menlo park|santa clara|redmond|portland|phoenix|philadelphia|pittsburgh|detroit|minneapolis|salt lake city|raleigh|nashville|las vegas',
+  `united states|usa|u\\.s\\.a?\\.?|us|north america|${US_STATES}|new york|nyc|san francisco|sf|bay area|los angeles|seattle|boston|austin|chicago|denver|atlanta|dallas|houston|miami|san diego|san jose|palo alto|mountain view|sunnyvale|menlo park|santa clara|redmond|portland|phoenix|philadelphia|pittsburgh|detroit|minneapolis|salt lake city|raleigh|nashville|las vegas`,
 );
 // Two-letter states only after a comma or dash ("Austin, TX", "US-CA-Menlo Park"). DE, IN, LA, ME and OR are left
 // out: they are also Germany, India and plain words.
@@ -297,13 +299,85 @@ const ALSO: Record<string, string[]> = {
   'côte d’ivoire': ['ivory coast', "cote d'ivoire"],
 };
 
+// ---- Two letters at the end ----
+// "IL" is Illinois and Israel, "CA" California and Canada, and "Georgia" is both. Forms say from a place whether someone
+// may work there, so a state is read with the city before it, and what the city does not settle is left open.
+const STATE =
+  /^(al|ak|az|ar|ca|co|ct|dc|de|fl|ga|hi|ia|id|il|in|ks|ky|la|ma|md|me|mi|mn|mo|ms|mt|nc|nd|ne|nh|nj|nm|nv|oh|ok|or|pa|ri|sc|sd|tn|tx|ut|va|vt|wa|wi|wv|wy|ny)$/;
+/** New York is left out: "Toronto, New York" is a list of two cities. */
+const STATE_NAME = new RegExp(`^(${US_STATES}|georgia)$`);
+const GEORGIAN = words('tbilisi|batumi|kutaisi');
+/** Cities of the countries whose two letters are a state's as well. ponytail: the big ones; add names as they show up. */
+const CITIES_OF: Record<string, RegExp> = {
+  ca: CANADA,
+  de: GERMANY,
+  in: INDIAN_CITY,
+  ar: words('buenos aires|c[oó]rdoba|rosario|mendoza|la plata|caba'),
+  co: words('bogot[aá]|medell[ií]n|cali|barranquilla|cartagena|bucaramanga'),
+  id: words('jakarta|bandung|surabaya|bali|denpasar|yogyakarta|tangerang|batam'),
+  il: words(
+    "tel[- ]aviv(?:-yafo)?|jerusalem|haifa|herzliya|ramat[- ]gan|petah?[- ]tikva|netanya|ra'?anana|be'?er[- ]sheva|rehovot|hod hasharon|kfar saba|yokneam|holon|bnei brak|givatayim|rosh haayin",
+  ),
+  ma: words('casablanca|rabat|marrake(?:ch|sh)|tang(?:ier|er)|agadir'),
+  md: words('chi[sș]in[aă]u'),
+  mt: words("valletta|sliema|birkirkara|gzira|msida|st\\.? julian'?s"),
+  pa: words('panam[aá](?: city)?'),
+  tn: words('tunis|sfax|sousse'),
+};
+/** The two states above whose letters are those of a large job market: a town there is named by its state only here. */
+const TOWN_IN: Record<string, RegExp> = {
+  de: words('wilmington|dover|newark|new castle'),
+  in: words('indianapolis|fort wayne|carmel|fishers|bloomington|south bend|evansville|lafayette'),
+};
+
+/** A location with every US state said as "usa" and every country's letters as its name. `open`: a part is unsettled. */
+function settled(location: string, home: string): { loc: string; open: boolean } {
+  let open = false;
+  const part = (text: string) => {
+    const all = text
+      .split(',')
+      .map((p) => p.replace(/[()]/g, ' ').trim())
+      .filter(Boolean);
+    const said: string[] = [];
+    all.forEach((p, i) => {
+      const code = i > 0 && STATE.test(p);
+      const before = all.slice(0, i).join(', ');
+      if (!code && !STATE_NAME.test(p)) return void said.push(p);
+      if (p === 'georgia' && (GEORGIAN.test(before) || all.length === 1)) {
+        open ||= all.length === 1 && home === 'usa';
+        return void said.push(p);
+      }
+      // "Milan, MI, Italy": letters before the name of another country are a province of it.
+      if (code && all.slice(i + 1).some((next) => isCountry(next) && regionOf(next) !== 'usa')) return;
+      const country = code ? countryList().find((c) => c.code.toLowerCase() === p) : undefined;
+      const california = p === 'ca' && before === 'ontario';
+      if (country && CITIES_OF[p]?.test(before) && !california) return void said.push(country.name.toLowerCase());
+      const known = USA.test(before) || TOWN_IN[p]?.test(before);
+      const own = p === 'georgia' ? home === p : !!country && homeOf(country.name) === home;
+      const either = !known && (own || (home === 'usa' && (california || p in TOWN_IN)));
+      said.pop();
+      if (either) open = true;
+      else said.push('usa');
+    });
+    return said.join(', ');
+  };
+  const loc = location
+    .replace(/\bnew (jersey|mexico)\b/g, 'wyoming') // any other state: these two hold a country's name
+    .replace(/\bus-[a-z]{2}-[^,;|/]*/g, 'usa')
+    .split(/([;|/•]|\s(?:or|and)\s)/)
+    .map((text, i) => (i % 2 ? text : part(text)))
+    .join('');
+  return { loc, open };
+}
+
 /** locatedInIndia for any home: true, false (a place in another country), or null when the location names no place. */
 export function locatedIn(home: string, location: string | null | undefined): boolean | null {
   const india = locatedInIndia(location);
   if (home === 'india') return india;
-  const loc = lowered(location);
+  const { loc, open } = settled(lowered(location), home);
   const listed = home in REGIONS;
   if (listed ? REGIONS[home](loc) : [home, ...(ALSO[home] || [])].some((n) => hasPlace(loc, n))) return true;
+  if (open) return null;
   if (india !== false) return india ? false : null;
   // A home whose cities are not listed above: "Paris" alone may well be in France. Abroad is only what names another
   // country, or a part of the world the home is not in.
@@ -326,7 +400,7 @@ const IRELAND = words('ireland|dublin|cork|galway|limerick');
  * the UK, Australia and New Zealand. "Abroad" says nothing about a visa there, so your own answer counts.
  */
 export function sharedPapers(home: string, location: string | null | undefined): boolean {
-  const loc = lowered(location);
+  const { loc } = settled(lowered(location), home);
   return (
     (EEA.has(home) && REGIONS.europe(loc) && !inUk(loc)) ||
     (home === 'ireland' && inUk(loc)) ||

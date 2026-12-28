@@ -310,6 +310,65 @@ describe('the home country of an account', () => {
       expect(locatedIn(home, location), `${home}: ${location}`).toBe(want);
     expect(openTo('france', 'Remote (EMEA)')).toBe(true);
     expect(otherRegion('kenya', 'Remote (Europe)')).toBe(true);
+    // Two letters at the end are a US state or a country, and US places carry the names of others. Forms say from this
+    // whether someone may work there, so what the city does not settle stays open (null).
+    for (const [home, location, want] of [
+      ['israel', 'Tel Aviv, IL', true],
+      ['israel', 'Ashdod, IL', null],
+      ['israel', 'Chicago, IL', false],
+      ['usa', 'Tel Aviv, IL', false],
+      ['usa', 'Peoria, IL', true],
+      ['usa', 'Toronto, ON, CA', false],
+      ['canada', 'Toronto, ON, CA', true],
+      ['canada', 'San Diego, CA', false],
+      ['canada', 'Fresno, CA', null],
+      ['usa', 'Fresno, CA', true],
+      ['usa', 'Ontario, CA', null],
+      ['canada', 'Ontario, CA', null],
+      ['usa', 'Bogotá, CO', false],
+      ['colombia', 'Bogotá, CO', true],
+      ['usa', 'Boulder, CO', true],
+      ['usa', 'Buenos Aires, AR', false],
+      ['germany', 'Berlin, DE', true],
+      ['germany', 'Walldorf, DE', null],
+      ['usa', 'Munich, DE', false],
+      ['usa', 'Walldorf, DE', null],
+      ['usa', 'Wilmington, DE', true],
+      ['usa', 'Indianapolis, IN', true],
+      ['usa', 'Pune, IN', false],
+      ['usa', 'New Orleans, LA', true],
+      ['usa', 'Eugene, OR', true],
+      ['uk', 'Cambridge, MA', false],
+      ['uk', 'US-MA-Cambridge', false],
+      ['uk', 'Cambridge, UK', true],
+      ['uk', 'London, UK, New York, NY', true],
+      ['uk', 'New York, NY or London, UK', true],
+      ['canada', 'Vancouver, Washington', false],
+      ['canada', 'Vancouver, BC', true],
+      ['australia', 'Melbourne, FL', false],
+      ['georgia', 'Atlanta, Georgia', false],
+      ['georgia', 'Savannah, Georgia', null],
+      ['georgia', 'Tbilisi, Georgia', true],
+      ['usa', 'Savannah, Georgia', true],
+      ['usa', 'Tbilisi, Georgia', false],
+      ['usa', 'Georgia', null],
+      ['jersey', 'Newark, New Jersey', false],
+      ['jersey', 'Remote - New Jersey', false],
+      ['jersey', 'St Helier, Jersey', true],
+      ['mexico', 'Santa Fe, New Mexico', false],
+      ['mexico', 'Remote - US, Mexico', true],
+      ['jamaica', 'Jamaica, NY', false],
+      ['jamaica', 'Kingston, Jamaica', true],
+      ['panama', 'Panama City, Florida', false],
+      ['netherlands', 'Holland, MI', false],
+      ['italy', 'Milan, MI, Italy', true],
+      ['usa', 'Milan, MI, Italy', false],
+      ['usa', 'US-CA-Menlo Park', true],
+      ['usa', 'London, UK; Austin, TX', true],
+    ] as const)
+      expect([home, location, locatedIn(home, location)]).toEqual([home, location, want]);
+    expect(sharedPapers('germany', 'Dublin, Ireland')).toBe(true);
+    expect(sharedPapers('germany', 'Dublin, OH')).toBe(false);
     const all = countryList().map((c) => c.name);
     for (const c of [
       'India',

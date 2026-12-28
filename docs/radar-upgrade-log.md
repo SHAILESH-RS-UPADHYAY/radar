@@ -3981,3 +3981,23 @@ new one opens the home page with less motion. On the old page its four figures s
   asks for them. The line says so.
 - Deleting an account removes all of it. The postings read from its alert emails stay under a random id.
 - The section of drafts for the owner to review is as it was.
+
+## 2026-12-28: a review of the country phase found wrong answers on other people's forms
+
+A review of the day's commits found ten faults. None of them touched the owner's account: 687,648 answers and 14,846 kit
+facts of that account were compared before and after, and all are the same.
+
+- "Will you require work authorization?" got the answer to "Do you have it?". It is the opposite question, and gets the
+  opposite answer now. A question that asks both is left to the person.
+- Two letters at the end of a place were always read as a US state. "Tel Aviv, IL" said that someone in Israel needs a
+  visa there, and "Toronto, ON, CA" that an American may work in Canada. The city decides now. When it does not settle
+  the matter ("Ontario, CA"), the form is not answered and the question waits under NEEDS YOU.
+- US places that carry another country's name counted as that country: Atlanta, Georgia, Newark, New Jersey and Santa Fe,
+  New Mexico. Cambridge, MA was in the UK and Dublin, OH in the EU.
+- "Have you previously worked in the US?" was read as "for us" and denied. So was having worked at a company with a name
+  of two letters (EY, 3M), or at "Acme Inc." when the resume says Acme.
+- Someone paid in dollars, euros or pounds could not correct their current pay on a form when they typed the sign. The
+  old figure went out again. An amount in a currency that is not theirs still does not replace it.
+- A currency typed in the kit counts now even if RADAR has no country for it, such as the Serbian dinar.
+
+Checks: a test for each, seen to fail first. `npm run check` 1462 passed.

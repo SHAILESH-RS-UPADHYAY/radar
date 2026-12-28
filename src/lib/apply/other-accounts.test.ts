@@ -160,6 +160,30 @@ describe('authorised to work', () => {
     expect(may('USA', 'no', here, 'Remote')).toBeNull();
     expect(may('UK', 'no', 'Can you work in the UK without sponsorship, with the right to work?')).toBe('Yes');
   });
+  it('needing a permit is the opposite of having one', () => {
+    for (const q of [
+      'Will you now or in the future require work authorization?',
+      'Do you require authorization to work in the country of this job?',
+      'Do you need a work permit or other work authorization?',
+    ]) {
+      expect([q, may('USA', 'no', q, 'Austin, TX')]).toEqual([q, 'No']);
+      expect([q, may('USA', 'no', q, 'Berlin')]).toEqual([q, 'Yes']);
+      expect([q, may('USA', 'yes', q, 'Austin, TX')]).toEqual([q, null]);
+    }
+    expect(may('USA', 'no', 'Do you have work authorization for the US?')).toBe('Yes');
+    expect(may('USA', 'no', 'Are you eligible to work here without the need for a visa?', 'Austin, TX')).toBe('Yes');
+    // Two questions in one: theirs to answer.
+    const both = 'Are you authorized to work here, or will you require work authorization?';
+    expect(may('USA', 'no', both, 'Austin, TX')).toBeNull();
+  });
+  it('reads the place of the job before it says anything', () => {
+    const q = 'Are you authorized to work in the country where this job is located?';
+    expect(may('Israel', 'no', q, 'Tel Aviv, IL')).toBe('Yes');
+    expect(may('USA', 'no', q, 'Toronto, ON, CA')).toBe('No');
+    expect(may('Germany', 'no', q, 'Dublin, OH')).toBe('No');
+    expect(may('Georgia', 'no', q, 'Atlanta, Georgia')).toBe('No');
+    expect(may('USA', 'no', q, 'Ontario, CA')).toBeNull();
+  });
   it('an answer you taught for that question comes first', () => {
     const q = 'Are you legally authorized to work in the United States?';
     const c = person('India', { learned: { [learnKey(q)]: 'Yes' } });
@@ -214,6 +238,28 @@ describe('facts only the person knows', () => {
     expect(value(before.label, person('UK'), { company: 'Acme' }, 'select', YN, 'Nurse at Northwind')).toBe('No');
     const taught = person('UK', { learned: { [learnKey(compete.label)]: 'Yes' } });
     expect(value(compete.label, taught, {}, 'select', YN)).toBe('Yes');
+  });
+  it('having worked in the US is not having worked for us', async () => {
+    const job = { company: 'Northwind' };
+    const said = (q: string, resume = 'Nurse at Acme, Boston', company = 'Northwind') =>
+      value(q, person('USA'), { company }, 'select', YN, resume);
+    for (const q of [
+      'Have you previously worked in the US?',
+      'Have you previously worked for US companies?',
+      'HAVE YOU PREVIOUSLY WORKED IN THE US?',
+    ])
+      expect([q, said(q)]).toEqual([q, null]);
+    expect(said('Have you previously worked for us?')).toBe('No');
+    expect(said('HAVE YOU PREVIOUSLY WORKED FOR US?')).toBe('No');
+    // A name too short to look for in a resume, and one written without its ending.
+    expect(said('Have you previously worked for us?', 'Consultant, EY', 'EY')).toBeNull();
+    expect(said('Have you previously worked for us?', 'Nurse at Acme', 'Acme Inc.')).toBeNull();
+    const { seen } = await run([field('Have you previously worked at EY?', 'select', YN)], person('USA'), {
+      job: { ...job, company: 'EY' } as Job,
+      resume: 'Consultant, EY',
+      reply: 'No',
+    });
+    expect(seen.asked).toEqual([]);
   });
   it('their level, from their own years', () => {
     const levels = ['Entry level', 'Mid level', 'Senior level'];
@@ -344,6 +390,11 @@ describe('the pay they expect', () => {
     expect(none.seen.asked).toEqual([]);
     expect(none.fields.map((f) => f.value)).toEqual(['', '']);
   });
+  it('any currency they typed counts, also one RADAR has no country for', () => {
+    const c = person('Serbia', { expectedCtc: '2400000', currency: 'RSD' });
+    expect(pay(c, { location: 'Belgrade, Serbia' }, 'number')).toBe('2400000');
+    expect(pay(c, { location: 'Belgrade, Serbia' })).toMatch(/^RSD 2,?400/);
+  });
   it('the salary currency follows', () => {
     const list = ['USD', 'GBP', 'INR'];
     expect(value('Salary currency', person('UK'), { location: 'Remote' }, 'select', list)).toBe('GBP');
@@ -375,10 +426,21 @@ describe('the pay they get now', () => {
     expect((await run([q], c, { job: { location: 'Austin, TX' } })).fields[0].value).toBe('95');
   });
   it('and is kept as they typed it', () => {
-    expect(kitFacts('What is your current salary?', '120000', false)).toEqual({ current_ctc: '120000' });
-    expect(kitFacts('What is your current salary?', 'GBP 60,000', false)).toEqual({});
-    expect(kitFacts('Current take home salary per month', '4000', false)).toEqual({});
-    expect(kitFacts('What is your notice period?', '2 weeks', false)).toEqual({ notice_period: '2 weeks' });
+    expect(kitFacts('What is your current salary?', '120000', 'USD')).toEqual({ current_ctc: '120000' });
+    expect(kitFacts('What is your current salary?', 'GBP 60,000', 'USD')).toEqual({});
+    expect(kitFacts('Current take home salary per month', '4000', 'USD')).toEqual({});
+    expect(kitFacts('What is your notice period?', '2 weeks', 'USD')).toEqual({ notice_period: '2 weeks' });
+  });
+  it('a new figure in their own currency replaces the old one', () => {
+    const q = 'What is your current salary?';
+    expect(kitFacts(q, '$85,000', 'USD')).toEqual({ current_ctc: '$85,000' });
+    expect(kitFacts(q, '£60,000', 'GBP')).toEqual({ current_ctc: '£60,000' });
+    expect(kitFacts('Current salary (EUR)', '65000', 'EUR')).toEqual({ current_ctc: '65000' });
+    expect(kitFacts(q, '$85,000', 'EUR')).toEqual({});
+    expect(kitFacts('Current salary (USD)', '65000', 'EUR')).toEqual({});
+    expect(kitFacts(q, '€65,000', '')).toEqual({});
+    const now = person('USA', { currentCtc: '$85,000', learned: { [learnKey(q)]: '$85,000' } });
+    expect(value(q, now, { location: 'Austin, TX' })).toBe('USD 85,000 a year');
   });
 });
 

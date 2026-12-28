@@ -17,6 +17,7 @@ import { checkAnswer } from './check';
 import { isHiringNote, noteProblems, noteStyle, noteSystem } from './note';
 import { aiTells, humanize, STOCK_PHRASES, type HumanizeReport } from './humanize';
 import { homeOf, isCountry, locatedIn, locatedInIndia } from '@/lib/geo/city-companies';
+import { companyKey } from '@/lib/scraper/utils';
 import { currencyIn, EURO_PLACE, type Rates } from './fx';
 import { countriesAsked, countryName, moneyAt, moneyIn, papersFor } from './home';
 
@@ -423,6 +424,10 @@ function taughtPapers(field: FormField, c: Candidate): Pick<FilledField, 'value'
 }
 const RIGHT_TO_WORK =
   /(authori[sz](ed|ation)|eligible|permitted|allowed|right|entitled) to work|\bwork authori[sz]ation\b/;
+/** "Will you require work authorization?": the opposite of having it. Not "without the need for a visa". */
+const needsPapers = (label: string) =>
+  /\b(require|need)\b.{0,40}\b(work authori[sz]ation|authori[sz]ation to work|work permit|visa)\b/.test(label) &&
+  !/\bwithout\b|\b(not|no) (require|need)\b|\bdon'?t (require|need)\b/.test(label);
 /** The option naming a home in a list of countries: "United States of America" for "usa". */
 const homeOption = (options: string[], home: string) =>
   options.find((o) => {
@@ -658,10 +663,11 @@ export function abroadPick(
   return payAnswer({ cur, lo, hi, mine, floor, floorIs: '15k floor', kind: 'job abroad' }, type, label);
 }
 
-/** The currency an account is paid in: its Application Kit's, else its country's. '' when neither says. */
+/** The currency an account is paid in: its Application Kit's (any there is), else its country's. '' when neither says. */
 export function moneyOf(c: Pick<Candidate, 'country' | 'currency'>): string {
   const there = moneyAt(homeFor(c));
-  return moneyIn(c.currency || '', there) || there;
+  const typed = (c.currency || '').trim().toUpperCase();
+  return (Intl.supportedValuesOf('currency').includes(typed) && typed) || moneyIn(typed, there) || there;
 }
 /** Pay by the hour or in words RADAR would misread: no yearly figure. */
 const NOT_YEARLY = /\b(hour|hourly|hr|day|daily|week|weekly|cr|crores?|m|mn|million)\b|\/\s*h/i;
@@ -923,12 +929,17 @@ export function fillFromProfile(
     const said = countriesAsked(field.label).length ? taughtPapers(field, c) : null;
     if (said) return said;
     const papers = papersFor(homeland, field.label, job.location);
+    const needs = needsPapers(label);
+    // "Are you authorized to work here, or will you require a permit?" is two questions: theirs to answer.
+    if (needs && /(authori[sz]ed|eligible|permitted|allowed|right|entitled) to work/.test(label))
+      return taughtPapers(field, c);
     const may = papers === false ? 'no' : papers && visaNeed(c, field.label, job.location) === 'no' ? 'yes' : '';
     const asks = field.options?.length
       ? yesNo(field.options, 'yes') && yesNo(field.options, 'no')
       : YES_NO_QUESTION.test(learnKey(field.label));
     if (may && asks) {
-      const value = field.options?.length ? yesNo(field.options, may) : may === 'yes' ? 'Yes' : 'No';
+      const say = (may === 'yes') === needs ? 'no' : 'yes';
+      const value = field.options?.length ? yesNo(field.options, say) : say === 'yes' ? 'Yes' : 'No';
       return { value, note: may === 'yes' ? 'your own country: authorised to work' : 'a job abroad: needs a visa' };
     }
     return taughtPapers(field, c);
@@ -1188,7 +1199,7 @@ export function fillFromProfile(
   if (
     BEFORE_Q.test(label) &&
     (owner ||
-      (aboutCompany(label, job.company) &&
+      (aboutCompany(field.label, job.company) &&
         !/\b(contacted|interviewed|applied)\b/.test(label) &&
         !workedAt(resumeText, job.company)))
   )
@@ -1395,12 +1406,23 @@ const COUNTRY_Q =
 const TRAVEL_Q = /\b(willing|able|open|comfortable)\b.*\btravel\b|\btravel (requirement|percentage|%)|how much travel/;
 const BEFORE_Q =
   /\b(recently|previously|in the (last|past) \d+ months?)\b.*\b(contacted|interviewed|applied|employed|worked)\b|\bhave you (ever )?(been contacted|interviewed|applied) (by|with|to|at) (us|this company|our)/;
-const named = (text: string, company = '') =>
-  company.trim().length > 2 && text.toLowerCase().includes(company.trim().toLowerCase());
-/** A question about this employer ("worked for us", "at Acme"), not about a tool ("worked with React"). */
+/** Whether a text names the company. A name of one or two letters ("EY", "3M") is looked for as a word of its own. */
+const named = (text: string, company = '') => {
+  const name = company.trim();
+  if (name.length > 2) return text.toLowerCase().includes(name.toLowerCase());
+  return !!name && text.split(/[^\p{L}\p{N}&]+/u).includes(name);
+};
+/**
+ * A question about this employer ("worked for us", "at Acme"), not about a tool ("worked with React") or a country
+ * ("worked in the US", "for US companies"): the label as the form writes it, in capitals only beside FOR, WITH or BY.
+ */
 const aboutCompany = (label: string, company?: string) =>
-  /\b(us|our|this (company|organi[sz]ation|employer|firm))\b/.test(label) || named(label, company);
-const workedAt = (resume: string, company?: string) => !company || named(resume, company);
+  (label === label.toUpperCase() ? /\b(FOR|WITH|BY) US\b/ : /\bus\b/).test(label) ||
+  /\b(our|this (company|organi[sz]ation|employer|firm))\b/i.test(label) ||
+  named(label, company);
+/** A short name may stand in the resume in another form ("Ernst & Young"), and "Acme Inc." as "Acme": then it may be so. */
+const workedAt = (resume: string, company = '') =>
+  company.trim().length < 3 || companyKey(resume).includes(companyKey(company));
 const PAPERS_Q =
   /sponsor|\bvisas?\b|work permit|\bcitizen(ship)?\b|\bnationality\b|permanent residen|right[- ]to[- ]work|immigration status/;
 const WHERE_Q =
@@ -1421,7 +1443,7 @@ export function unsaid(f: FormField, c: Candidate, job: PayJob & { company?: str
     return 'your right to work: RADAR never guesses it';
   if (isNonCompete(f.label)) return 'only you know which agreements you signed';
   if (TRAVEL_Q.test(label)) return 'how much you travel is yours to say';
-  if (BEFORE_Q.test(label) && aboutCompany(label, job.company)) return 'only you know your past with this company';
+  if (BEFORE_Q.test(label) && aboutCompany(f.label, job.company)) return 'only you know your past with this company';
   if (!c.city && WHERE_Q.test(label)) return 'your city: RADAR does not have it yet';
   return '';
 }
@@ -1527,21 +1549,19 @@ const lowercase = (value: string) =>
  * later wording of the question gets it, the way sponsorship always has: notice, shifts, remote work and AI processing.
  * The pay you expect is never one: a salary you type is for that company only (owner, 2026-12-19). The pay you get
  * now is: the yearly figure you type or fix on a form becomes the kit's current CTC, and what older forms were taught
- * is dropped by cleanKit (owner, 2026-12-21). An account paid in other money (`rupees` false) keeps its figure as it
- * was typed. Pure.
+ * is dropped by cleanKit (owner, 2026-12-21). An account paid in other `money` keeps its figure as it was typed, unless
+ * it is in a currency that is not its own. Pure.
  */
-export function kitFacts(question: string, answer: string, rupees = true): Partial<ApplicationKit> {
+export function kitFacts(question: string, answer: string, money = 'INR'): Partial<ApplicationKit> {
   const q = learnKey(question);
   const a = answer.trim();
   // In rupees or lakhs only: "USD 4,600" typed on a form abroad is not your CTC.
   const now =
-    CURRENT_PAY.test(q) &&
-    !/month|in hand|take home/.test(q) &&
-    !/[$€£]|\b(usd|eur|gbp|dollars?|euros?)\b/i.test(question + a)
-      ? rupees
-        ? yearlyLakhs(a)
-        : yearlyFigure(a) && !/₹|\b(inr|rs|lpa|lakhs?|lacs?)\b/i.test(question + a) && a
-      : 0;
+    !CURRENT_PAY.test(q) || /month|in hand|take home/.test(q)
+      ? 0
+      : money === 'INR'
+        ? !/[$€£]|\b(usd|eur|gbp|dollars?|euros?)\b/i.test(question + a) && yearlyLakhs(a)
+        : (moneyIn(`${question} ${a}`, money) || money) === money && yearlyFigure(a) && a;
   if (now) return { current_ctc: String(now) };
   const said = /^(yes|yeah|yep|sure|ok(ay)?|i (do|am|can|will|consent|agree))\b/i.test(a)
     ? 'yes'
