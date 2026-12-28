@@ -3971,3 +3971,13 @@ the moment before the fonts were in. It waits for them now.
 Checks: `npm run check` 1455 passed. The five guards that are new or stricter failed on the old texts first. 116 browser
 tests of the pages, sizes, logo, phone and navigation passed, and those of pages and sizes again on the last wording. A
 new one opens the home page with less motion. On the old page its four figures stood at 0.
+
+## 2026-12-28: the Privacy page names what it left out
+
+- The page says it lists exactly what is stored, and it did not name the application kit, the resume and letter written
+  for a job, the answers a form was sent with, what is kept of a linked Gmail, or the outreach log. They are listed now.
+- Google Gmail and the AI providers whose keys an account saves are named among those who process the data.
+- "The resume text is not sent back to your browser" was too strong: the work and education entries go there when a form
+  asks for them. The line says so.
+- Deleting an account removes all of it. The postings read from its alert emails stay under a random id.
+- The section of drafts for the owner to review is as it was.

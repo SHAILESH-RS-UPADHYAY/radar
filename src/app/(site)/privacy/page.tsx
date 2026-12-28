@@ -40,13 +40,32 @@ export default function PrivacyPage() {
               ['ACCOUNT', 'Your email, name and, if you add one, phone number, provided through sign-in.'],
               [
                 'RESUME',
-                'The text extracted from the PDF you upload, and a numeric vector of that text for matching. The PDF file itself is not kept on RADAR’s server: a copy stays only in your own browser, so the RADAR extension can attach it to an application form you open.',
+                'The text extracted from the PDF you upload, the same text sorted into sections, and a numeric vector of it for matching. The PDF file itself is not kept on RADAR’s server: a copy stays only in your own browser, so the RADAR extension can attach it to an application form you open.',
               ],
               [
                 'PREFERENCES',
-                'Target roles, skills, cities, experience, dream companies and your auto-vault settings.',
+                'Target roles, skills, the country you live in, cities, experience, dream companies and your settings for the Vault, OVERCLOCK and ZERO-DAY.',
               ],
-              ['ACTIVITY', 'Match scores and what you saved, applied to or dismissed.'],
+              [
+                'APPLICATION KIT',
+                'What you fill in for application forms: phone, current job, notice period, current and expected pay, right to work, sponsorship, relocation, languages, education dates, links and projects, your own notes, story and cover letter, and the answers you teach RADAR. Gender, pronouns, veteran and disability status are there only if you fill them in.',
+              ],
+              [
+                'ACTIVITY',
+                'Match scores, what you saved, applied to or dismissed, the stage of each application and your notes on it.',
+              ],
+              [
+                'WRITTEN FOR A JOB',
+                'The resume and cover letter made for it, interview, follow-up and skill notes, the answers prepared for its form, and the answers the form was sent with.',
+              ],
+              [
+                'GMAIL',
+                'Only if you link it: the address, an encrypted token and, for each mail about an application, its id, the subject line, the name of the sender and what it means. The text of a mail is read to sort it and is not stored. Jobs from your job-alert emails are shown to you alone.',
+              ],
+              [
+                'OUTREACH',
+                'What you, or an agent you give a key, log in UPLINK: names, roles, profile links and emails of people, their company, a summary of each message and your notes. The key is stored as a hash with its last 4 characters.',
+              ],
             ]}
           />
           <p>RADAR does not collect payment details, and it sets no analytics or advertising cookies.</p>
@@ -64,6 +83,11 @@ export default function PrivacyPage() {
           <Points
             items={[
               ['CLERK', 'Sign-in and sessions.'],
+              ['GMAIL', 'Google, if you link an inbox. RADAR can read it until you disconnect it.'],
+              [
+                'YOUR AI PROVIDERS',
+                'Every provider whose key you save in Settings. When one writes for you, it gets your resume, your profile and the job posting.',
+              ],
               ['ORACLE CLOUD', 'The server that runs the app, the scheduled scans and the database with your profile.'],
               [
                 'GOOGLE GEMINI',
@@ -76,7 +100,8 @@ export default function PrivacyPage() {
         <DocSection id="retention" index="04" kicker="RETENTION" title="How long it is kept">
           <p>
             For as long as your account exists. Deleting your account (user menu → Manage account → Delete account)
-            removes your profile, resume, preferences and matches.
+            removes everything listed above. Job postings read from your alert emails stay, under a random id that does
+            not name you.
           </p>
         </DocSection>
 
@@ -85,7 +110,10 @@ export default function PrivacyPage() {
             items={[
               ['IN TRANSIT', 'Every connection is encrypted over HTTPS.'],
               ['ACCESS', 'The database is reachable only from RADAR’s server, never directly from a browser.'],
-              ['RESUME', 'After upload, the resume text stays on the server and is not sent back to your browser.'],
+              [
+                'RESUME',
+                'The resume text stays on the server. Your browser gets the parts a form asks for and the resumes written for a job.',
+              ],
             ]}
           />
         </DocSection>
