@@ -195,7 +195,8 @@ up to the daily cap you set in Preferences.
 **↯ HACK** on any card (with the **RADAR · Auto-Fill** extension, [`extension/`](extension/README.md)) opens the form
 already filled: your facts in about a second, then every question answered (Yes/No, dropdowns, Location, written
 answers through HUMANIZE), even on forms RADAR cannot read ahead (Ashby, company sites: the tab reads them), your PDF
-attached. A complete form is sent after 60 seconds unless you press HOLD; the employer's confirmation logs it in
+attached. A complete form is sent after 60 seconds unless you press HOLD, and one with a declaration in
+it (the right to work, a consent) waits for SEND NOW; the employer's confirmation logs it in
 C2 · OPS.
 
 **INFILTRATE ▸** is the same run step by step: the tailored CV, then **FORM://INTERCEPT** (RADAR reads the posting's
@@ -273,7 +274,7 @@ flowchart LR
 - no LinkedIn or Indeed scraping, and your logins are never used
 - no fake browsers, rotating IPs or CAPTCHA solving
 - FundedStartupsDaily is not scraped (its Terms forbid it): import its licensed CSV export instead
-+ a complete form waits 60 seconds before it is sent, and HOLD stops it
++ a complete form waits 60 seconds before it is sent, HOLD stops it, and a declaration waits for SEND NOW
 ```
 
 ---

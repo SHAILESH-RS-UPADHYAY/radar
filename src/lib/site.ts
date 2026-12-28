@@ -14,8 +14,9 @@ export const CONTACT_EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL?.trim() || nu
 export const SCAN_HOURS = 3;
 /** Length of a job's vector (src/lib/ai/embeddings.ts). */
 export const VECTOR_DIMS = 768;
-/** What HACK does with a finished form (FUSE_SECONDS in extension/fill.js). */
-export const SENDS_ITSELF = 'A complete form is sent after 60 seconds unless you press HOLD.';
+/** What HACK does with a finished form (FUSE_SECONDS and declarationHold in extension/fill.js). */
+export const SENDS_ITSELF =
+  'A complete form is sent after 60 seconds unless you press HOLD. With a declaration in it, such as your right to work, it waits for SEND NOW.';
 
 /** Pages anyone can visit, in sitemap order. */
 export const PUBLIC_PATHS = [

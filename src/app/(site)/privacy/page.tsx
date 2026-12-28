@@ -148,7 +148,7 @@ export default function PrivacyPage() {
               ],
               [
                 'REMEMBERED ANSWERS',
-                'Answers you type under NEEDS YOU are kept for your account with a vector of the question, so a later form can reuse them. Pay and your own declarations are never kept. Settings > My answers lists them and forgets any one.',
+                'Answers you type under NEEDS YOU are kept for your account with a vector of the question, so a later form can reuse them. Pay and your own declarations stay out of this list and are kept with your application kit. Settings > My answers lists the rest and forgets any one.',
               ],
               [
                 'OPEN QUESTIONS',

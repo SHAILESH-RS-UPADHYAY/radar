@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { SIM_CEIL, SIM_FLOOR, computeMatchScore, type MatchInput } from './ai/matcher';
+import { filledNote } from './integrations/extension';
 import { CATALOG } from './scraper/catalog';
 import { SCAN_HOURS, SENDS_ITSELF, VECTOR_DIMS } from './site';
 
@@ -39,6 +40,10 @@ describe('what the pages say about RADAR is what the code does', () => {
   it("names the seconds on HACK's clock", () => {
     const seconds = read('extension/fill.js').match(/const FUSE_SECONDS = (\d+);/)![1];
     expect(SENDS_ITSELF).toContain(`after ${seconds} seconds`);
+    // A form on which RADAR declared something never goes out by itself, and the texts say so.
+    expect(read('extension/fill.js')).toMatch(/const holdWhy = [^;]*declarationHold\(\)/);
+    for (const said of [SENDS_ITSELF, filledNote({ filled: 9 }), filledNote({ filled: 9, needs: 2 })])
+      expect(said).toMatch(/declaration.*SEND NOW|SEND NOW.*declaration/);
   });
 
   it('counts the sources in the README', () => {

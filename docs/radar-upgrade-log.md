@@ -4008,3 +4008,13 @@ Checks: a test for each, seen to fail first. `npm run check` 1462 passed.
   in Discovery and the Vault. Someone who chose the USA by mistake and went back to India kept jobs that only Americans
   can take. All remote jobs of the account are read again now, after the page has its answer.
 - Onboarding again with another country did neither. It does both now, by the same function.
+
+## 2026-12-28: the texts say which forms wait for SEND NOW
+
+- Every page and message said that a complete form is sent after 60 seconds. One on which RADAR declared something, such
+  as the right to work or a consent, has waited for SEND NOW since 19 December. Someone who left the tab because of that
+  line had an application that was never sent. The texts say it now, and so does the extension's card (1.61.3).
+- The Privacy page said that pay and declarations typed under NEEDS YOU are never kept. They are, in the application kit.
+
+Checks: `npm run check` 1462 passed, and the browser tests of every page, its width, onboarding, the country, HACK, Recon
+and MAYBE.
