@@ -310,7 +310,7 @@ describe('the home country of an account', () => {
       expect(locatedIn(home, location), `${home}: ${location}`).toBe(want);
     expect(openTo('france', 'Remote (EMEA)')).toBe(true);
     expect(otherRegion('kenya', 'Remote (Europe)')).toBe(true);
-    const all = countryList();
+    const all = countryList().map((c) => c.name);
     for (const c of [
       'India',
       'United States',
@@ -339,4 +339,19 @@ describe('the home country of an account', () => {
     ] as const)
       expect(sharedPapers(home, location), `${home}: ${location}`).toBe(want);
   });
+});
+
+it('reads a country by the two letters a page sends, and by the names saved before', async () => {
+  const { countryFrom, countryList } = await import('./city-companies');
+  const names = (...sent: unknown[]) => sent.map((v) => countryFrom(v)?.name ?? null);
+  expect(names('IN', 'DE', ' US ', 'GB')).toEqual(['India', 'Germany', 'United States', 'United Kingdom']);
+  expect(names('India', 'USA', 'UK', 'UAE', 'germany')).toEqual([
+    ...['India', 'United States', 'United Kingdom', 'United Arab Emirates', 'Germany'],
+  ]);
+  const none = ['', 'Other', 'Atlantis', 'Europe', 'EU', 'AQ', 'ZZ', null, undefined, 7, {}];
+  expect(names(...none)).toEqual(none.map(() => null));
+  // Each country has two letters of its own, the ones in use ("GB" and not "UK").
+  const all = countryList();
+  expect(new Set(all.map((c) => c.code)).size).toBe(all.length);
+  for (const c of all) expect(countryFrom(c.code), c.name).toBe(c);
 });

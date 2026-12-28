@@ -17,8 +17,10 @@ import { Toast, type Notice } from '@/components/hud/Toast';
 import { AiKeyDesk, useAiKeys } from '@/components/settings/AiKeys';
 import { useExtension } from '@/lib/integrations/extension';
 import { SENDS_ITSELF } from '@/lib/site';
+import { CountrySelect } from '@/components/hud/CountrySelect';
 import {
   TOP_CITIES,
+  cityList,
   REMOTE_REGIONS,
   FIELDS_OF_STUDY,
   ROLES,
@@ -72,7 +74,11 @@ export default function OnboardingPage() {
 
   // 4. Operating Base (Work Model + Location)
   const [workModel, setWorkModel] = useState('');
-  const [country, setCountry] = useState('India');
+  /** The country you live in, by its two letters. */
+  const [home, setHome] = useState('');
+  /** The country whose cities are offered: the one you live in, until you choose another. */
+  const [citiesOf, setCitiesOf] = useState('');
+  const cityCountry = citiesOf || (home ? (cityList(home) ?? 'Other') : 'India');
   const [locations, setLocations] = useState<string[]>([]);
   const [customCity, setCustomCity] = useState('');
   const [showCustomCity, setShowCustomCity] = useState(false);
@@ -200,6 +206,7 @@ export default function OnboardingPage() {
     if (step === 2 && wantedRoles.length === 0) return setError('Pick at least one role you want.');
     if (step === 3 && (!educationLevel || !passingYear || !fieldOfStudy || (fieldOfStudy === 'Other' && !customField)))
       return setError('Please fill all education details.');
+    if (step === 4 && !home) return setError('Please choose the country you live in.');
     if (step === 4 && (!workModel || locations.length === 0))
       return setError('Please select your work model and at least one location.');
     if (step === 5 && orgCultures.length === 0) return setError('Please select at least one organizational culture.');
@@ -234,7 +241,7 @@ export default function OnboardingPage() {
       formData.append('org_culture', JSON.stringify(orgCultures));
       formData.append('dream_companies', JSON.stringify(dreamCompanies));
       formData.append('work_model', workModel);
-      formData.append('country', country);
+      formData.append('country', home);
       formData.append('location', JSON.stringify(locations));
 
       // No resume and nothing typed: the skills of the roles you picked stand in, so the first scan has something to match.
@@ -613,7 +620,29 @@ export default function OnboardingPage() {
                       className="block text-xs uppercase tracking-wider font-bold mb-4"
                       style={{ color: 'var(--color-phosphor-mid)' }}
                     >
-                      1. Work Model
+                      1. Country you live in
+                    </label>
+                    <div className="relative">
+                      <CountrySelect
+                        value={home}
+                        onChange={({ code }) => setHome(code)}
+                        className="w-full bg-black border border-phosphor-deep rounded-none px-4 py-3 text-phosphor focus:outline-none focus:border-phosphor transition-colors appearance-none focus:ring-1 focus:ring-phosphor"
+                      />
+                      <div className="absolute inset-y-0 right-0 flex items-center px-4 pointer-events-none text-phosphor-mid">
+                        ▼
+                      </div>
+                    </div>
+                    <p className="mt-2 text-sm" style={{ color: 'var(--color-phosphor-mid)' }}>
+                      Jobs anywhere else count as abroad, and forms are answered for this country.
+                    </p>
+                  </div>
+
+                  <div className="mb-10">
+                    <label
+                      className="block text-xs uppercase tracking-wider font-bold mb-4"
+                      style={{ color: 'var(--color-phosphor-mid)' }}
+                    >
+                      2. Work Model
                     </label>
                     <div className="grid grid-cols-2 gap-3">
                       {['Remote', 'In-Office', 'Hybrid', 'Anywhere (Omnipresent)'].map((model) => (
@@ -642,7 +671,7 @@ export default function OnboardingPage() {
                           className="block text-xs uppercase tracking-wider font-bold mb-4"
                           style={{ color: 'var(--color-phosphor-mid)' }}
                         >
-                          2. Preferred Geography (Select Multiple)
+                          3. Preferred Geography (Select Multiple)
                         </label>
                         {workModel.includes('Remote') || workModel.includes('Anywhere') ? (
                           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-4">
@@ -670,13 +699,14 @@ export default function OnboardingPage() {
                                 className="block text-xs uppercase tracking-wider font-bold mb-2"
                                 style={{ color: 'var(--color-phosphor-mid)' }}
                               >
-                                Country
+                                Cities in
                               </label>
                               <div className="relative">
                                 <select
-                                  value={country}
+                                  aria-label="Cities in"
+                                  value={cityCountry}
                                   onChange={(e) => {
-                                    setCountry(e.target.value);
+                                    setCitiesOf(e.target.value);
                                     setLocations([]);
                                     setShowCustomCity(false);
                                   }}
@@ -694,9 +724,9 @@ export default function OnboardingPage() {
                                 </div>
                               </div>
                             </div>
-                            {country !== 'Other' && TOP_CITIES[country] ? (
+                            {TOP_CITIES[cityCountry] ? (
                               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 [overflow-wrap:anywhere]">
-                                {TOP_CITIES[country].map((city) => (
+                                {TOP_CITIES[cityCountry].map((city) => (
                                   <button
                                     key={city}
                                     onClick={() => toggleLocation(city)}
@@ -715,7 +745,7 @@ export default function OnboardingPage() {
                                   </button>
                                 ))}
                                 {locations
-                                  .filter((loc) => !TOP_CITIES[country].includes(loc))
+                                  .filter((loc) => !TOP_CITIES[cityCountry].includes(loc))
                                   .map((custom) => (
                                     <button
                                       key={custom}

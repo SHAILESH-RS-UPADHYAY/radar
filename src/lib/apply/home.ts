@@ -16,7 +16,8 @@ import {
 import { currencyIn, EURO_PLACE } from './fx';
 
 /** A home's full name: "usa" is United States. '' for none. */
-export const countryName = (home: string): string => (home && countryList().find((n) => homeOf(n) === home)) || '';
+export const countryName = (home: string): string =>
+  (home && countryList().find((c) => homeOf(c.name) === home)?.name) || '';
 
 /**
  * The countries a question names, in order, as homes ("usa"); "europe" for the EU. "us" is one in capitals only, and

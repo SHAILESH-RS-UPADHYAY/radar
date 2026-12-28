@@ -88,11 +88,13 @@ for (const [width, height] of [
     await page.setViewportSize({ width, height });
     await page.goto('/briefing/look');
     await expect(page.locator('.bf-look-sample')).toBeVisible();
+    // The fonts make the parts taller, and the page fits them again in its next frame.
+    await page.evaluate(() => document.fonts.ready);
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBe(0);
     const edge = (selector: string, side: 'top' | 'bottom') =>
       page.locator(selector).evaluate((e, s) => Math.round(e.getBoundingClientRect()[s]), side);
     const dial = await edge('.bf-arc', 'top');
     expect(height - dial, 'how much of the dial shows').toBe(144);
     for (const part of ['.bf-look-text', '.bf-look-sample'])
-      expect(await edge(part, 'bottom'), part).toBeLessThanOrEqual(dial);
+      await expect.poll(() => edge(part, 'bottom'), part).toBeLessThanOrEqual(dial);
   });

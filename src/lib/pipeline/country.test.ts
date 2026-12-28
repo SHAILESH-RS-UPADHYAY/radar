@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { fakeDb, type Row } from '@/test/fake-db';
-import { hideCountryLimited, restoreCountryLimited } from './country';
+import { freeCountryLimited, hideCountryLimited, restoreCountryLimited } from './country';
 
 const tables: Record<string, Row[]> = {};
 const DAY = 86_400_000;
@@ -68,4 +68,24 @@ it('reads the limit against the country the account lives in', async () => {
     'Maybe: remote, needs the right to work in India',
     null,
   ]);
+});
+
+it('gives back the jobs of the country you have moved to, and no others', async () => {
+  const [us, old, eu, canada] = [
+    'Maybe: remote, needs the right to work in the United States',
+    'Maybe: Hidden: needs the right to work in the United States',
+    'Maybe: remote, needs the right to work in the EU',
+    'Maybe: remote, needs the right to work in Canada',
+  ];
+  const left = async (home: string) => {
+    const mine = [us, old, eu, canada, 'call them on Monday'].map((notes, i) => ({
+      ...{ id: 'm' + i, user_id: 'user_1', status: 'new', notes },
+    }));
+    tables.match_scores = [...mine, { id: 'theirs', user_id: 'user_2', status: 'new', notes: us }];
+    await freeCountryLimited(fakeDb(tables), 'user_1', home);
+    return tables.match_scores.map((m) => m.notes);
+  };
+  expect(await left('usa')).toEqual([null, null, eu, canada, 'call them on Monday', us]);
+  expect(await left('germany')).toEqual([us, old, null, canada, 'call them on Monday', us]);
+  expect(await left('kenya')).toEqual([us, old, eu, canada, 'call them on Monday', us]);
 });

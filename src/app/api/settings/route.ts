@@ -11,7 +11,8 @@ import { cleanKit, cleanPortfolio, MAX_DREAM_COMPANIES } from '@/lib/validate';
 import { serverError, bodyOf } from '@/lib/api';
 import { isReconLook, RECON_LOOKS, reconLook } from '@/lib/scout/look';
 import { flagFor } from '@/lib/user-flags';
-import { tidyPlaces } from '@/lib/geo/city-companies';
+import { countryFrom, homeOf, tidyPlaces } from '@/lib/geo/city-companies';
+import { freeCountryLimited } from '@/lib/pipeline/country';
 import { syncVault } from '@/lib/pipeline/match';
 
 export const dynamic = 'force-dynamic';
@@ -42,6 +43,7 @@ interface SettingsPatch {
   full_name?: unknown;
   target_roles?: unknown;
   location?: unknown;
+  country?: unknown;
   is_fresher?: unknown;
   experience_years?: unknown;
   skills?: unknown;
@@ -74,6 +76,11 @@ export async function PATCH(req: Request) {
   if (typeof body.full_name === 'string') update.full_name = body.full_name.trim().slice(0, 120) || null;
   if (typeof body.location === 'string')
     update.location = tidyPlaces(body.location.slice(0, 300).split(',')).join(', ') || null;
+  if (body.country !== undefined) {
+    const country = countryFrom(body.country);
+    if (!country) return NextResponse.json({ error: 'Choose a country from the list.' }, { status: 400 });
+    update.country = country.name;
+  }
   if (typeof body.is_fresher === 'boolean') update.is_fresher = body.is_fresher;
   if (typeof body.experience_years === 'number')
     update.experience_years = Math.max(0, Math.min(50, Math.round(body.experience_years)));
@@ -158,9 +165,10 @@ export async function PATCH(req: Request) {
         if (error) return serverError('API /settings', error);
       }
     }
-    // A new bar or maximum (or auto-vault switched on) moves the jobs now, not at the next scan.
+    // A new bar, maximum or country (or auto-vault switched on) moves the jobs now, not at the next scan.
     let vault: { added: number; removed: number } | null = null;
-    if ('vault_min_score' in update || 'auto_vault' in update || 'max_exp_years' in update) {
+    if ('country' in update) await freeCountryLimited(supabase, userId, homeOf(update.country as string));
+    if (['vault_min_score', 'auto_vault', 'max_exp_years', 'country'].some((k) => k in update)) {
       const { data: p } = await supabase
         .from('user_profiles')
         .select('vault_min_score, auto_vault, is_fresher, experience_years')

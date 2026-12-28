@@ -3918,3 +3918,25 @@ Checks: `npm run check` 1439 passed, 44 of them new. 40 of those failed on the c
 
 Checks: `npm run check` 1444 passed (5 new, each seen to fail without the change). The 32 site tests of Recon, ZERO-DAY,
 the phone pages and the keys passed on this build.
+
+## 2026-12-28: onboarding asks which country you live in, and Preferences can change it
+
+- Onboarding asked for a country only when you chose to work in an office, as a filter for the city buttons, and it
+  began at India. Everyone who chose Remote was saved as living in India. Step 4 now begins with the question, without
+  an answer filled in, and does not go on without one. The cities offered follow the answer.
+- LOCATIONS in Preferences has the same question. A change moves the jobs at once: the ones under MAYBE because they
+  need the right to work in your new country come back, and the Vault is read again.
+- An account that chose Remote before today still counts as India until its owner changes it there. RADAR cannot know
+  which of them live elsewhere.
+- The list has some 250 countries, nine of them on top. The page sends two letters, because an older phone says Turkey
+  where the server says Türkiye, and that account would have been saved as Indian.
+- Outside India the application kit says CURRENT PAY A YEAR and not CURRENT CTC, with examples that are not in lakhs,
+  and the cities to add quickly are those of the country. Germany and New Zealand have such cities now too.
+- Two footers still said YOU PRESS SUBMIT, and the kit said that nothing is sent to an employer. HACK has sent a
+  complete form after 60 seconds since 9 December. They are corrected, and a test looks for such lines in every page.
+- Jobs that are open only to people in the country you left stay in Discovery until they are read again. New ones go to
+  MAYBE as they come in.
+
+Checks: `npm run check` 1451 passed, 7 of them new. The browser tests of onboarding (360 and 1366 px), Preferences, the
+AI keys, the navigation and every page passed. A test of the look picker had failed now and then: it measured the page in
+the moment before the fonts were in. It waits for them now.

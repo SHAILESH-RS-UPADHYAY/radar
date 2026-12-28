@@ -170,7 +170,7 @@ export function CircuitLook() {
             © {new Date().getFullYear()} RADAR <span className="text-phosphor-mid">::</span> AI JOB INTELLIGENCE ENGINE
           </span>
           <span>
-            SIGNAL <span className="text-phosphor">FLOWING</span> · YOU PRESS SUBMIT
+            SIGNAL <span className="text-phosphor">FLOWING</span> · YOU CAN STOP EVERY FORM
           </span>
           <span>
             BUILT ON <span className="text-phosphor-mid">NEXT.JS · SUPABASE · CLERK</span>

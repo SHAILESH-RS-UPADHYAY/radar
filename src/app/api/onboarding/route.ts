@@ -8,7 +8,7 @@ import { extractPdfText } from '@/lib/resume/resume';
 import { resumeProblem } from '@/lib/validate';
 import { onboardingResume, splitList } from '@/lib/resume/profile';
 import { serverError } from '@/lib/api';
-import { tidyPlaces } from '@/lib/geo/city-companies';
+import { countryFrom, tidyPlaces } from '@/lib/geo/city-companies';
 
 export const maxDuration = 60;
 export const dynamic = 'force-dynamic';
@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
     const resumeFile = formData.get('resume') as File | null;
     const locations = parseJsonArray(formData.get('location'));
     const location = tidyPlaces(locations).join(', ');
-    const country = (formData.get('country') as string) || 'India';
+    const country = countryFrom(formData.get('country'))?.name ?? 'India';
     const careerStage = (formData.get('career_stage') as string) || 'Experienced';
     const isFresher = careerStage === 'Fresher' || careerStage === 'Intern';
     const experienceYears = parseInt((formData.get('experience_years') as string) || '0', 10) || 0;

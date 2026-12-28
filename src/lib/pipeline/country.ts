@@ -6,7 +6,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { readApplicationForm } from '@/lib/apply/form';
 import { locatedInIndia } from '@/lib/geo/city-companies';
 import { homeCountry } from '@/lib/discovery/home';
-import { countryLimit } from '@/lib/geo/country-limit';
+import { countryLimit, ownLimits } from '@/lib/geo/country-limit';
 import { mapLimit } from '@/lib/scraper/utils';
 import { setMatchStatus } from '@/lib/vault/vault';
 import { MAYBE_NOTE } from '@/lib/discovery/filters';
@@ -30,6 +30,7 @@ interface Row {
 const unsaid = (location: string | null) =>
   locatedInIndia(location) === null && !/anywhere|worldwide|global|apac|asia/i.test(location || '');
 
+const NOTE = MAYBE_NOTE + 'remote, needs the right to work in ';
 /** The note older runs wrote when they dismissed a match; restoreCountryLimited moves those to MAYBE. */
 const OLD_NOTE = 'Hidden: needs the right to work in ';
 
@@ -97,7 +98,7 @@ export async function hideCountryLimited(
   for (const country of new Set(hidden.map((h) => h.country))) {
     const { error: e } = await supabase
       .from('match_scores')
-      .update({ status: 'new', auto_saved: false, notes: `${MAYBE_NOTE}remote, needs the right to work in ${country}` })
+      .update({ status: 'new', auto_saved: false, notes: NOTE + country })
       .eq('user_id', userId)
       .in(
         'id',
@@ -106,6 +107,19 @@ export async function hideCountryLimited(
     if (e) throw new Error('Moving country-limited matches to MAYBE failed: ' + e.message);
   }
   return hidden;
+}
+
+/** After you move: the jobs this check put under MAYBE for needing the right to work in your new country come back. */
+export async function freeCountryLimited(supabase: SupabaseClient, userId: string, home: string): Promise<void> {
+  const notes = ownLimits(home).flatMap((country) => [NOTE + country, MAYBE_NOTE + OLD_NOTE + country]);
+  if (!notes.length) return;
+  const { error } = await supabase
+    .from('match_scores')
+    .update({ notes: null })
+    .eq('user_id', userId)
+    .eq('status', 'new')
+    .in('notes', notes);
+  if (error) console.error('[HOME] jobs of the new country stay under MAYBE:', error.message);
 }
 
 /**

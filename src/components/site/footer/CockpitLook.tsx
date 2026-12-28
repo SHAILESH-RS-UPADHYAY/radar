@@ -141,9 +141,7 @@ export function CockpitLook() {
 
       <div className="mx-auto flex max-w-[1280px] items-center px-4 sm:px-6">
         <div aria-hidden="true" className="ft-hazard h-2.5 flex-1 opacity-85" />
-        <span className={'px-4 text-center text-label font-bold text-hud-amber ' + mono}>
-          YOU PRESS SUBMIT · ALWAYS
-        </span>
+        <span className={'px-4 text-center text-label font-bold text-hud-amber ' + mono}>YOU CAN STOP EVERY FORM</span>
         <div aria-hidden="true" className="ft-hazard h-2.5 flex-1 opacity-85" />
       </div>
 

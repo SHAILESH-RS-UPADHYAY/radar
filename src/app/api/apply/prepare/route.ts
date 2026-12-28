@@ -57,8 +57,8 @@ const refusal = (no: string | Error | null) =>
 // POST { matchId, draft?, fields? } — FORM://INTERCEPT for one of your matches: read the posting's application form
 // (or take the questions the extension read on the open form), fill what your profile and Application Kit say, draft
 // the rest with the AI in your voice, then HUMANIZE it (validate → fix until nothing reads AI-written). Nothing is
-// sent to the employer: INFILTRATE shows the answers and the extension (or the RADAR FILL bookmark) fills the form in your
-// own browser; you press submit.
+// sent to the employer from here: INFILTRATE shows the answers and the extension (or the RADAR FILL bookmark) fills the
+// form in your own browser, where HACK sends a complete one after its fuse unless you press HOLD.
 async function handlePost(req: NextRequest) {
   const startedAt = Date.now();
   const { userId } = await auth();

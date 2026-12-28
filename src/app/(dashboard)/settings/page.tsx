@@ -25,6 +25,8 @@ import { ReconLookPicker } from '@/components/recon/ReconLookPicker';
 import type { SavedLook } from '@/lib/scout/look';
 import { ResumeAuditView } from '@/components/settings/ResumeAuditView';
 import { ApplicationKitSection } from '@/components/settings/ApplicationKitSection';
+import { CountrySelect } from '@/components/hud/CountrySelect';
+import { cityList, TOP_CITIES } from '@/components/onboarding/constants';
 import { ExtensionAnswers } from '@/components/settings/ExtensionAnswers';
 import { JsearchSource } from '@/components/settings/JsearchSource';
 import { AgentKeys } from '@/components/settings/AgentKeys';
@@ -33,7 +35,7 @@ import { PlanCard } from '@/components/settings/PlanCard';
 import { MyAnswers } from '@/components/settings/MyAnswers';
 import { OpenQuestions } from '@/components/settings/OpenQuestions';
 import { ScanConsole, type ScanDone } from '@/components/dashboard/ScanConsole';
-import { isAnywhere, tidyPlaces } from '@/lib/geo/city-companies';
+import { countryFrom, isAnywhere, tidyPlaces } from '@/lib/geo/city-companies';
 
 interface CityCompany {
   name: string;
@@ -350,8 +352,8 @@ export default function SettingsPage() {
           failedRef.current = false;
           setChanged(true);
           markSaved(label);
-          // A new bar or maximum moves jobs in and out of the Vault on the spot; say how many went each way. Those over
-          // the maximum are hidden in Discovery too, so they did not go back there.
+          // A new bar, maximum or country moves jobs in and out of the Vault on the spot; say how many went each way.
+          // Those over the maximum are hidden in Discovery too, so they did not go back there.
           const max = 'max_exp_years' in patch;
           const moved = d.vault as { added: number; removed: number } | null;
           if (moved && (moved.added || moved.removed)) {
@@ -364,7 +366,7 @@ export default function SettingsPage() {
             ].filter(Boolean);
             setNotice({
               tone: 'ok',
-              text: `${max ? 'Max experience saved' : `Bar at ${d.profile?.vault_min_score ?? patch.vault_min_score}%`}: ${went.join(' and ')}.`,
+              text: `${'country' in patch ? 'Country saved' : max ? 'Max experience saved' : `Bar at ${d.profile?.vault_min_score ?? patch.vault_min_score}%`}: ${went.join(' and ')}.`,
             });
           }
           // Take the server's copy only once nothing newer is queued behind this save.
@@ -402,6 +404,9 @@ export default function SettingsPage() {
 
   const cities = tidyPlaces((profile?.location || '').split(','));
   const citiesKey = cities.join('|');
+  // What RADAR takes for an account that never said.
+  const country = countryFrom(profile?.country) ?? countryFrom('IN')!;
+  const near = TOP_CITIES[cityList(country.code) ?? ''] ?? [];
 
   // Companies really present in the selected cities.
   useEffect(() => {
@@ -785,6 +790,7 @@ export default function SettingsPage() {
 
               <ApplicationKitSection
                 kit={profile.application_kit}
+                country={country.name}
                 onSave={(next) => update({ application_kit: next }, { application_kit: next }, 'Application Kit')}
               />
 
@@ -881,10 +887,24 @@ export default function SettingsPage() {
                 <ChipInput
                   values={cities}
                   placeholder="Add a city"
-                  suggestions={CITY_SUGGESTIONS}
+                  suggestions={country.code === 'IN' ? CITY_SUGGESTIONS : [...near, 'Remote', 'Worldwide']}
                   suggestionLabel="QUICK ADD"
                   onChange={setCities}
                 />
+                <label className="mt-6 flex flex-col items-start gap-3 border-t border-phosphor/10 pt-5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                  <span>
+                    <span className="block text-sm text-ink">Country you live in</span>
+                    <span className="mt-1 block text-sm leading-relaxed text-dim">
+                      Jobs anywhere else count as abroad. HACK also uses it to answer forms: your right to work, visa
+                      sponsorship and the currency of your pay.
+                    </span>
+                  </span>
+                  <CountrySelect
+                    value={country.code}
+                    onChange={({ code, name }) => update({ country: name }, { country: code }, 'Country')}
+                    className="max-w-full shrink-0 border border-phosphor/25 bg-black px-2 py-1 font-mono text-xs text-phosphor sm:w-56"
+                  />
+                </label>
               </Section>
 
               <Section

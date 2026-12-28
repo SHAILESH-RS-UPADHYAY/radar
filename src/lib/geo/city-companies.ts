@@ -356,17 +356,21 @@ export function canonicalCity(city: string): string {
   );
 }
 
-let countryNames: Map<string, string> | undefined;
-/** The platform's own names of the world's countries, by the name in small letters. */
-function countries(): Map<string, string> {
+/** Two letters ("DE") and the name this platform gives them ("Germany"; an older one says Turkey for Türkiye). */
+export type Country = { code: string; name: string };
+let countryNames: Map<string, Country> | undefined;
+/** The world's countries, by the platform's own name in small letters. */
+function countries(): Map<string, Country> {
   if (!countryNames) {
     const names = new Intl.DisplayNames(['en'], { type: 'region' });
     countryNames = new Map();
     for (let a = 65; a <= 90; a++)
       for (let b = 65; b <= 90; b++) {
-        const code = String.fromCharCode(a, b);
-        const name = names.of(code);
-        if (name && name !== code && name !== 'Unknown Region') countryNames.set(name.toLowerCase(), name);
+        const region = String.fromCharCode(a, b);
+        const name = names.of(region);
+        // "UK" has a name too: Locale gives the letters in use, "GB".
+        const code = new Intl.Locale('und', { region }).region!;
+        if (name && name !== region && name !== 'Unknown Region') countryNames.set(name.toLowerCase(), { code, name });
       }
   }
   return countryNames;
@@ -374,9 +378,21 @@ function countries(): Map<string, string> {
 /** Names in that list nobody lives in, or that are no country. */
 const NO_HOME =
   /^(european union|eurozone|united nations|outlying oceania|pseudo-|antarctica|bouvet|british indian|clipperton|diego garcia|french southern|heard|south georgia|u\.s\. outlying)/i;
+let homes: Country[] | undefined;
 /** The countries a person can choose as their home, in order. Each one is a home of its own (homeOf). */
-export const countryList = (): string[] =>
-  [...countries().values()].filter((n) => !NO_HOME.test(n)).sort((a, b) => a.localeCompare(b));
+export const countryList = (): Country[] =>
+  (homes ??= [...countries().values()]
+    .filter((c) => !NO_HOME.test(c.name))
+    .sort((a, b) => a.name.localeCompare(b.name)));
+
+/** The country a page sent or RADAR saved, by its two letters or a name ("DE", "Germany", "USA"). Null for none. */
+export function countryFrom(sent: unknown): Country | null {
+  const text = String(sent ?? '').trim();
+  const home = homeOf(text);
+  // homeOf says India for what it does not know.
+  const known = home !== 'india' || text.toLowerCase() === home;
+  return countryList().find((c) => c.code === text || (known && homeOf(c.name) === home)) ?? null;
+}
 
 /** A country ("Poland", "United States", "US") and not a city: the platform's own region names, or RADAR's regions. */
 export const isCountry = (place: string): boolean =>

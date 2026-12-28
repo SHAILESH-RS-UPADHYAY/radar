@@ -115,3 +115,28 @@ describe('Settings: the look of Recon', () => {
     expect([r.status, r.body.error]).toEqual([503, expect.stringMatching(/047/)]);
   });
 });
+
+describe('Settings: the country you live in', () => {
+  it('saves a country by its two letters, and nothing that is no country', async () => {
+    const { log, wrote } = open();
+    expect((await patch({ country: 'DE' })).status).toBe(200);
+    expect((await patch({ country: 'US' })).status).toBe(200);
+    for (const country of ['', 'Other', 'EU', null, 3]) {
+      const r = await patch({ country });
+      expect([r.status, r.body.error], String(country)).toEqual([400, 'Choose a country from the list.']);
+    }
+    expect(wrote().filter((w) => 'country' in w)).toEqual([{ country: 'Germany' }, { country: 'United States' }]);
+    for (const q of log.filter((r) => r.calls.some((c) => c[0] === 'update')))
+      expect(q.calls).toContainEqual([expect.stringMatching(/^eq$/), expect.stringMatching(/^(user_)?id$/), 'ua']);
+  });
+
+  it('moves the jobs at once: those limited to that country come back, then the Vault is read again', async () => {
+    const { log } = open();
+    const r = await patch({ country: 'US' });
+    expect(r.body.vault).toEqual({ added: 0, removed: 0 });
+    const freed = log.findIndex((q) => q.table === 'match_scores' && q.calls.some((c) => c[0] === 'update'));
+    expect(log[freed].calls).toContainEqual(['update', { notes: null }]);
+    const vault = log.findLastIndex((q) => String(q.calls[0]?.[1]).includes('auto_vault, is_fresher'));
+    expect(vault).toBeGreaterThan(freed);
+  });
+});

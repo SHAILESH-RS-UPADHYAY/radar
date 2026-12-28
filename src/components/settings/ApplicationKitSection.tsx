@@ -7,6 +7,8 @@ import { BRIDGE_HREF } from '@/lib/apply/bridge';
 import { turnOnExtension, useExtension, useExtensionOn } from '@/lib/integrations/extension';
 import { shareKeptResume, useKeptResume } from '@/lib/apply/client';
 import { SENDS_ITSELF } from '@/lib/site';
+import { moneyAt } from '@/lib/apply/home';
+import { homeOf } from '@/lib/geo/city-companies';
 
 type TextKey = Exclude<
   keyof ApplicationKit,
@@ -68,6 +70,16 @@ const GROUPS: { title: string; fields: [TextKey, string, string][] }[] = [
   },
 ];
 
+/** The fields above in other words for someone who does not live in India: a salary there is no CTC in lakhs. */
+const elsewhere = (home: string): Partial<Record<TextKey, [string, string]>> => ({
+  phone: ['PHONE', 'With the country code'],
+  current_ctc: ['CURRENT PAY A YEAR', '55000'],
+  expected_ctc: ['EXPECTED PAY A YEAR', '60000'],
+  currency: ['CURRENCY', moneyAt(home) || 'USD'],
+  work_authorization: ['WORK AUTHORIZATION', 'Citizen, or work permit until 2028-05'],
+  languages: ['LANGUAGES I WORK IN', 'English'],
+});
+
 const field =
   'w-full border border-phosphor/25 bg-black/60 px-3 py-2 font-mono text-sm text-phosphor placeholder:text-dim focus:border-phosphor/70 focus:outline-none';
 const label = 'mb-2 block font-mono text-label tracking-label text-dim';
@@ -103,9 +115,12 @@ function TurnItOn() {
  */
 export function ApplicationKitSection({
   kit,
+  country,
   onSave,
 }: {
   kit: ApplicationKit | null;
+  /** The country you live in. */
+  country: string;
   onSave: (next: ApplicationKit) => void;
 }) {
   // Only the answers this panel shows count (learned answers live in the same object but are not fields here).
@@ -118,6 +133,8 @@ export function ApplicationKitSection({
     'cover_letter',
   ] as const;
   const set = kit ? keys.filter((k) => kit[k]).length : 0;
+  const home = homeOf(country);
+  const words = home === 'india' ? {} : elsewhere(home);
   const extension = useExtension();
   const on = useExtensionOn();
   // The resume PDF kept in this browser (set when you upload it): attached when a job has no tailored resume.
@@ -142,7 +159,7 @@ export function ApplicationKitSection({
     >
       <p className="-mt-1 mb-5 text-sm leading-relaxed text-dim">
         What application forms keep asking. Saved once, ↯ HACK answers every form from it; the AI drafts only what this
-        does not cover, in your words. Nothing is sent to an employer: you review and submit.
+        does not cover, in your words.
       </p>
 
       {!kit ? (
@@ -157,11 +174,11 @@ export function ApplicationKitSection({
               <div className="grid items-end gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 {g.fields.map(([k, name, placeholder]) => (
                   <label key={k}>
-                    <span className={label}>{name}</span>
+                    <span className={label}>{words[k]?.[0] ?? name}</span>
                     <input
                       key={kit[k]}
                       defaultValue={kit[k]}
-                      placeholder={placeholder}
+                      placeholder={words[k]?.[1] ?? placeholder}
                       onBlur={(e) => e.target.value.trim() !== kit[k] && onSave({ ...kit, [k]: e.target.value.trim() })}
                       onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
                       className={field}

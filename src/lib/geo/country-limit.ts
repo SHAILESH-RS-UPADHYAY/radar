@@ -53,6 +53,10 @@ function marksOf(home: string): string[] {
   return own;
 }
 
+/** What countryLimit calls the countries whose right to work a home gives: "the United States"; "the EU", "Germany". */
+export const ownLimits = (home: string): string[] =>
+  marksOf(home).map((mark) => COUNTRIES[Number(mark.slice(1, -1))][0]);
+
 /**
  * The country a candidate must have the right to work in, or null: none named, the home country too (`home`, see
  * homeOf), or a visa offered. Pure.

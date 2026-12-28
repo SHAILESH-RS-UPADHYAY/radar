@@ -1,4 +1,5 @@
-// Static option lists for the onboarding wizard.
+// Static option lists for the onboarding wizard. Preferences offers the same cities.
+import { countryFrom } from '@/lib/geo/city-companies';
 
 export const TOP_CITIES: Record<string, string[]> = {
   India: [
@@ -32,9 +33,14 @@ export const TOP_CITIES: Record<string, string[]> = {
   UK: ['London', 'Manchester', 'Edinburgh', 'Cambridge', 'Bristol'],
   Canada: ['Toronto', 'Vancouver', 'Montreal', 'Waterloo', 'Calgary'],
   Australia: ['Sydney', 'Melbourne', 'Brisbane', 'Perth'],
+  'New Zealand': ['Auckland', 'Wellington', 'Christchurch'],
+  Germany: ['Berlin', 'Munich', 'Hamburg', 'Frankfurt', 'Cologne'],
   Singapore: ['Singapore'],
   UAE: ['Dubai', 'Abu Dhabi'],
 };
+
+/** The list above that belongs to a country ("US" is "USA"); undefined for a country without one. */
+export const cityList = (code: string) => Object.keys(TOP_CITIES).find((c) => countryFrom(c)?.code === code);
 
 export const REMOTE_REGIONS = [
   'Worldwide',
