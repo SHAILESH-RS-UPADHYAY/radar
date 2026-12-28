@@ -767,6 +767,11 @@ test("on a phone the tour's card for the bar sits over it in every look, and the
   const tour = page.getByRole('dialog');
   await expect(tour).toHaveAccessibleName('Tour: Your four rooms');
   await expect(tour.getByText('TOUR 1/3')).toBeVisible();
+  // It calls the rooms what the bar under it calls them.
+  const said = (await tour.locator('h2 + p').textContent())!.match(/(?<=^|\. )[A-Z][A-Z0-9 ·]+(?=[ ,])/g)!;
+  expect(said).toHaveLength(4);
+  const printed = await nav(page).locator('.sec-name').allTextContents();
+  for (const name of said) expect(printed).toContain(name);
   for (const look of BARS) {
     await wear(page, 'bar', look);
     await cardClear(page, 360, 748, look);

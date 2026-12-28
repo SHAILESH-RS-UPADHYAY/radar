@@ -3940,3 +3940,10 @@ the phone pages and the keys passed on this build.
 Checks: `npm run check` 1451 passed, 7 of them new. The browser tests of onboarding (360 and 1366 px), Preferences, the
 AI keys, the navigation and every page passed. A test of the look picker had failed now and then: it measured the page in
 the moment before the fonts were in. It waits for them now.
+
+## 2026-12-28: the tour names the rooms as a phone does
+
+- The first stop of the tour spoke of DISCOVERY, THE VAULT, OVERCLOCK and C2 · OPS while it pointed at a bar that says
+  DISCOVER, VAULT, BOOST and OPS. It uses the short names now and says once that BOOST is OVERCLOCK. On a laptop the full
+  names have the short ones in them.
+- The phone test of the tour reads the names out of the card and looks for each one in the bar. It failed on the old text.

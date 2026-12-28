@@ -12,7 +12,8 @@ const STOPS: { target: string; title: string; text: string }[] = [
   {
     target: 'tabs',
     title: 'Your four rooms',
-    text: 'DISCOVERY shows new matches. THE VAULT keeps the strong ones. OVERCLOCK tailors your resume to one job. C2 · OPS tracks what you applied to.',
+    // The short names: a phone's bar prints only these, and a laptop's full names have them in them but for BOOST.
+    text: 'DISCOVER shows new matches. VAULT keeps the strong ones. BOOST, or OVERCLOCK, tailors your resume to one job. OPS tracks what you applied to.',
   },
   {
     target: 'scan',
