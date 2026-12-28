@@ -1,4 +1,4 @@
-/* The dashboard's navigation (SectionNav.tsx). A laptop or a tablet gets the deck, in five looks that take turns. A
+/* The dashboard's navigation (SectionNav.tsx). A laptop or a tablet gets the deck, in four looks that take turns. A
    phone gets the bar at the bottom of the screen, in four. The page's root carries the names of the two looks in turn
    (data-deck, data-bar), and every part of every look is in the page all the time. A change of look is those two
    attributes: no element is made or dropped, so the section that was opened keeps the focus.
@@ -65,9 +65,6 @@
   .nav-root {
     --nv-pad: 1.5rem;
   }
-  .nav-root[data-deck='patch'] {
-    --nav-top: 104px;
-  }
   .nav-root[data-deck='hive'] {
     --nav-top: 84px;
   }
@@ -84,7 +81,7 @@
   html:has(.nav-root) {
     scroll-padding-block: 4.5rem 1rem;
   }
-  html:has(.nav-root:is([data-deck='patch'], [data-deck='hive'], [data-deck='tags'])) {
+  html:has(.nav-root:is([data-deck='hive'], [data-deck='tags'])) {
     scroll-padding-top: 11rem;
   }
   html:has(.nav-root[data-deck='odo']) {
@@ -224,10 +221,7 @@
   transition: color 0.15s ease-out;
 }
 /* The parts only some looks have. A look turns on its own. */
-.dk-src,
-.dk-wire,
 .dk-pin,
-.dk-sock,
 .dk-reel,
 .dk-fly,
 .dk-short,
@@ -245,229 +239,17 @@
   visibility: hidden;
   pointer-events: none;
 }
-/* The three looks that are a band under the top bar. Its content starts and ends where the page's does. */
-:is([data-deck='patch'], [data-deck='hive'], [data-deck='tags']) .deck {
+/* The two looks that are a band under the top bar. Its content starts and ends where the page's does. */
+:is([data-deck='hive'], [data-deck='tags']) .deck {
   position: sticky;
   top: var(--nav-head);
   padding-inline: var(--nv-pad);
   background: color-mix(in srgb, var(--color-black) 85%, transparent);
   backdrop-filter: blur(12px);
 }
-:is([data-deck='patch'], [data-deck='hive'], [data-deck='tags']) .dk-in {
+:is([data-deck='hive'], [data-deck='tags']) .dk-in {
   max-width: calc(1440px - 2 * var(--nv-pad));
   margin-inline: auto;
-}
-
-/* ---- PATCH BAY: one faceplate of sockets. A cable runs from SIGNAL into the open section's socket, and a dashed
-   one swings to the socket under the pointer. ---- */
-[data-deck='patch'] .deck {
-  height: 104px;
-  padding-top: 10px;
-  border-bottom: 1px solid rgb(var(--glow) / 0.15);
-}
-/* SIGNAL's column is 0.6 of a section's, and nothing else takes width: the cable's run is worked out from that. */
-[data-deck='patch'] .dk-in {
-  display: grid;
-  grid-template-columns: minmax(0, 0.6fr) repeat(var(--n), minmax(0, 1fr));
-  height: 84px;
-  padding-inline: 22px;
-  border: 1px solid rgb(var(--glow) / 0.3);
-  border-radius: 8px;
-  --screw: rgb(var(--glow) / 0.55) 0 2px, var(--color-black) 2.5px 3.5px, transparent 4px;
-  background:
-    radial-gradient(circle at 10px 10px, var(--screw)), radial-gradient(circle at calc(100% - 10px) 10px, var(--screw)),
-    radial-gradient(circle at 10px calc(100% - 10px), var(--screw)),
-    radial-gradient(circle at calc(100% - 10px) calc(100% - 10px), var(--screw)),
-    linear-gradient(180deg, var(--nv-12), var(--nv-4));
-  box-shadow:
-    inset 0 1px 0 rgb(var(--glow) / 0.25),
-    inset 0 -14px 26px color-mix(in srgb, var(--color-black) 55%, transparent);
-  /* From the plate's middle down to a socket's middle: half of a name's row (16 px, its icon) and of the gap under
-     it. SIGNAL's row is as tall, so every socket stands on one line and the cable's ends meet them. */
-  --drop: 13px;
-}
-[data-deck='patch'] :is(.dk-src, .dk-body) {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  height: 100%;
-}
-[data-deck='patch'] .dk-src {
-  border-right: 1px solid rgb(var(--glow) / 0.16);
-  color: var(--color-dim);
-  font: 500 12px/16px var(--nv-mono);
-  letter-spacing: 0.05em;
-}
-[data-deck='patch'] .dk-face {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font: 700 13px/1 var(--nv-mono);
-  letter-spacing: 0.05em;
-  white-space: nowrap;
-}
-[data-deck='patch'] :is(.dk-lamp, .dk-ct) {
-  color: var(--color-phosphor-low);
-}
-[data-deck='patch'] .dk-ct {
-  font: 500 12px/1 var(--nv-mono);
-  letter-spacing: 0;
-}
-[data-deck='patch'] .dk-sock {
-  display: block;
-}
-.dk-sock {
-  position: relative;
-  flex: none;
-  width: 30px;
-  height: 30px;
-  border: 2px solid rgb(var(--glow) / 0.45);
-  border-radius: 50%;
-  background: radial-gradient(circle, var(--color-black) 0 5px, var(--nv-17) 6px 8px, var(--color-black) 9px);
-  box-shadow:
-    0 0 0 1px var(--color-black),
-    inset 0 0 6px var(--color-black);
-  transition:
-    border-color 0.15s ease-out,
-    box-shadow 0.2s ease-out,
-    scale 0.15s ease-out;
-}
-/* A plug: SIGNAL's stays in its socket, the other one rides the end of the cable. */
-.dk-src .dk-sock::after,
-.dk-plug::before {
-  content: '';
-  position: absolute;
-  width: 22px;
-  height: 22px;
-  border: 3px solid var(--color-phosphor);
-  border-radius: 50%;
-  background: radial-gradient(circle, var(--color-hud-amber) 0 3.5px, var(--nv-10) 4px);
-  box-shadow: 0 0 8px rgb(var(--glow) / 0.7);
-}
-.dk-src .dk-sock::after {
-  inset: 2px;
-}
-.dk-plug::before {
-  inset: -11px -11px auto auto;
-}
-[data-deck='patch'] .dk-sep {
-  display: block;
-  position: absolute;
-  grid-area: 1 / var(--sep);
-  inset: 14px auto 14px 0;
-  width: 1px;
-  background: rgb(var(--glow) / 0.22);
-}
-/* The cable's box spans the plate's columns, from the middle of SIGNAL's socket to the middle of the last one. The
-   cable is drawn across all of it and scaled back to the socket it ends in, and its stroke keeps its width. */
-[data-deck='patch'] .dk-wire {
-  display: block;
-  position: absolute;
-  z-index: 2;
-  grid-area: 1 / 1 / 2 / -1;
-  top: calc(50% + var(--drop));
-  left: calc(0.3 / (var(--n) + 0.6) * 100%);
-  width: calc((var(--n) - 0.2) / (var(--n) + 0.6) * 100%);
-  height: 30px;
-  pointer-events: none;
-  /* How far along the run the open socket is, and the one under the pointer. */
-  --to: calc((var(--a) + 0.8) / (var(--n) - 0.2));
-  --at: calc((var(--h, var(--a)) + 0.8) / (var(--n) - 0.2));
-}
-.dk-wire svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  fill: none;
-  filter: drop-shadow(0 0 5px rgb(var(--glow) / 0.8));
-}
-.dk-wire path {
-  vector-effect: non-scaling-stroke;
-  transform-box: view-box;
-  transform-origin: 0 0;
-  stroke-linecap: round;
-}
-/* A longer cable hangs lower. */
-.dk-shade,
-.dk-cable {
-  scale: var(--to) calc(0.7 + 0.3 * var(--to));
-  transition: scale 0.38s var(--nv-ease);
-}
-.dk-shade {
-  stroke: var(--color-black);
-  stroke-width: 8;
-  stroke-opacity: 0.75;
-}
-.dk-cable {
-  stroke: var(--color-phosphor);
-  stroke-width: 3.5;
-}
-.dk-ghost {
-  scale: var(--at) calc(0.7 + 0.3 * var(--at));
-  stroke: rgb(var(--glow) / 0.6);
-  stroke-width: 2;
-  stroke-dasharray: 3 6;
-  opacity: 0;
-  transition:
-    scale 0.26s var(--nv-ease),
-    opacity 0.2s ease-out;
-}
-/* The plug is the right end of a box as wide as the run, pulled back to where the cable ends. The box then reaches
-   to the left of the run, where nothing scrolls. With the plug at its left end the box reached past the right edge
-   of the screen while a section was being added, and the page read as 8 px too wide for a third of a second. */
-.dk-plug {
-  position: absolute;
-  inset: 0 auto auto 0;
-  width: 100%;
-  height: 0;
-  translate: calc((var(--to) - 1) * 100%) 0;
-  transition: translate 0.38s var(--nv-ease);
-}
-[data-deck='patch'] .dk-in:has(.dk-it:is(:hover, :focus-visible)) .dk-ghost {
-  opacity: 1;
-}
-[data-deck='patch'] .dk-in:has([data-i='0']:is(:hover, :focus-visible)) {
-  --h: 0;
-}
-[data-deck='patch'] .dk-in:has([data-i='1']:is(:hover, :focus-visible)) {
-  --h: 1;
-}
-[data-deck='patch'] .dk-in:has([data-i='2']:is(:hover, :focus-visible)) {
-  --h: 2;
-}
-[data-deck='patch'] .dk-in:has([data-i='3']:is(:hover, :focus-visible)) {
-  --h: 3;
-}
-[data-deck='patch'] .dk-in:has([data-i='4']:is(:hover, :focus-visible)) {
-  --h: 4;
-}
-[data-deck='patch'] .dk-in:has([data-i='5']:is(:hover, :focus-visible)) {
-  --h: 5;
-}
-[data-deck='patch'] .dk-in:has([data-i='6']:is(:hover, :focus-visible)) {
-  --h: 6;
-}
-[data-deck='patch'] .dk-it:is(:hover, :focus-visible) .dk-face {
-  color: var(--color-white);
-}
-/* The focus frame stays on the plate. */
-[data-deck='patch'] .dk-it:focus-visible {
-  outline-offset: -3px;
-}
-[data-deck='patch'] .dk-it:is(:hover, :focus-visible) .dk-sock {
-  border-color: var(--color-phosphor);
-  box-shadow:
-    0 0 0 1px var(--color-black),
-    0 0 14px rgb(var(--glow) / 0.6);
-}
-[data-deck='patch'] .dk-it:active .dk-sock {
-  scale: 0.96;
-}
-[data-deck='patch'] [aria-current='page'] :is(.dk-face, .dk-lamp, .dk-ct) {
-  color: var(--color-phosphor);
 }
 
 /* ---- HIVE: a honeycomb. Where the page has a left column, DISCOVERY is the middle cell at its top and the other
@@ -1314,35 +1096,14 @@
   }
 }
 
-/* ---- Under 1280 px: the same five, each drawn smaller. Names are the short ones, and a sign or a socket stacks its
+/* ---- Under 1280 px: the same four, each drawn smaller. Names are the short ones, and a sign stacks its
    icon and its name. ---- */
 @media (max-width: 1279.98px) {
-  :is([data-deck='patch'], [data-deck='tags'], [data-deck='odo']) .dk-name {
+  :is([data-deck='tags'], [data-deck='odo']) .dk-name {
     display: none;
   }
-  :is([data-deck='patch'], [data-deck='tags'], [data-deck='odo']) .dk-short {
+  :is([data-deck='tags'], [data-deck='odo']) .dk-short {
     display: block;
-  }
-
-  [data-deck='patch'] .dk-in {
-    --drop: 12.5px;
-  }
-  [data-deck='patch'] :is(.dk-src, .dk-body) {
-    gap: 9px;
-  }
-  [data-deck='patch'] .dk-src {
-    letter-spacing: 0;
-  }
-  [data-deck='patch'] .dk-face {
-    gap: 6px;
-    font-size: 12px;
-    letter-spacing: 0;
-  }
-  /* The count moves beside the socket, which stays in the middle of its column: the cable ends there. */
-  [data-deck='patch'] .dk-ct {
-    position: absolute;
-    top: calc(50% + var(--drop) - 6px);
-    left: calc(50% + 21px);
   }
 
   [data-deck='odo'] .deck {
@@ -1452,15 +1213,6 @@
    comes with the first change). Each look has keyframes under a name of its own, because a new name is what starts an
    animation again on an element that stays. All of it is transform and opacity. ---- */
 @media (prefers-reduced-motion: no-preference) {
-  .nav-turn[data-deck='patch'] .dk-in {
-    animation: dk-open-patch 0.28s var(--nv-ease);
-  }
-  .nav-turn[data-deck='patch'] :is(.dk-shade, .dk-cable) {
-    animation: dk-run-patch 0.38s var(--nv-ease) 0.1s backwards;
-  }
-  .nav-turn[data-deck='patch'] .dk-plug {
-    animation: dk-plug-patch 0.38s var(--nv-ease) 0.1s backwards;
-  }
   .nav-turn[data-deck='hive'] .dk-body {
     animation: dk-open-hive 0.3s var(--nv-ease) calc(var(--i) * 30ms) backwards;
   }
@@ -1485,22 +1237,6 @@
 }
 /* A first frame is half open, never empty: the screen can stay on it for a tenth of a second while the next section
    is drawn. */
-@keyframes dk-open-patch {
-  from {
-    opacity: 0.45;
-    transform: translateY(-10px);
-  }
-}
-@keyframes dk-run-patch {
-  from {
-    scale: 0.02 0.7;
-  }
-}
-@keyframes dk-plug-patch {
-  from {
-    translate: -98% 0;
-  }
-}
 @keyframes dk-open-hive {
   from {
     opacity: 0.45;
@@ -2191,18 +1927,14 @@
   }
 }
 
-/* Less motion: nothing travels. What changes place with the section in view (the cable and its plug, the open sign
+/* Less motion: nothing travels. What changes place with the section in view (the open sign
    and its strings, the dome's beam) is simply in its new place, and colours still change. The press stays: it is
    feedback, not travel. What a pointer or a change of look sets moving is asked for above, where motion is allowed. */
 @media (prefers-reduced-motion: reduce) {
-  .dk-shade,
-  .dk-cable,
-  .dk-plug,
   .dk-pin::before,
   .sec-pin::before {
     transition: none;
   }
-  .dk-ghost,
   .sec-beam,
   [data-deck='rail'] .dk-fly,
   [data-bar='horizon'] .sec-lamp::after {

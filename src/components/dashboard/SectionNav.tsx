@@ -1,7 +1,7 @@
 'use client';
 
-// The dashboard's navigation. A laptop or a tablet gets the deck: every section and page as one object, in five looks
-// that take turns (a patch bay, a honeycomb, a row of counters, hanging signs, a rail of scopes). A phone gets five
+// The dashboard's navigation. A laptop or a tablet gets the deck: every section and page as one object, in four looks
+// that take turns (a honeycomb, a row of counters, hanging signs, a rail of scopes). A phone gets five
 // sections at the bottom, under the thumb, in four looks, and the More sheet holds what that bar has no room for. A
 // look changes when a section is opened, and by itself once the page has been left alone for a few minutes.
 // The looks are drawn in section-nav.css from two attributes on the page's root (data-deck, data-bar). Every part of
@@ -36,7 +36,7 @@ export type NavItem = {
 };
 
 /** A laptop's looks, in the order they take turns. */
-const DECKS = ['patch', 'hive', 'odo', 'tags', 'rail'] as const;
+const DECKS = ['hive', 'odo', 'tags', 'rail'] as const;
 type Deck = (typeof DECKS)[number];
 /** A phone's looks over twelve turns: the horizon every other time, the signs four times, the scopes and the file
  *  tabs once each. No look follows itself, round the end of the list too. */
@@ -166,7 +166,7 @@ const swing = {
 };
 
 /** One section in the deck. The item is a plain box that a thumb or a pointer has all of. The body inside it carries
- *  the look, with the parts of all five looks in it: a look shows its own. */
+ *  the look, with the parts of all four looks in it: a look shows its own. */
 function DeckItem({
   item,
   index,
@@ -196,7 +196,6 @@ function DeckItem({
         <b className="dk-short">{item.short}</b>
         {item.count !== null && <span className="dk-ct">{item.count}</span>}
       </span>
-      <i className="dk-sock" />
       <span className="dk-fly">
         <b>{item.label}</b>
         <small>{item.hint}</small>
@@ -251,8 +250,6 @@ export function SectionDeck({
   const vars = {
     '--n': items.length,
     '--a': items.findIndex((item) => item.key === active),
-    // The grid line the patch bay's rule stands on: after SIGNAL's column and the sections'.
-    '--sep': items.filter((item) => !item.href).length + 2,
   } as CSSProperties;
   return (
     <>
@@ -265,20 +262,6 @@ export function SectionDeck({
         style={vars}
       >
         <div className="dk-in">
-          {/* The patch bay: where the cable starts, and the cable. The solid one runs into the open section's socket,
-              the dashed one to the socket under the pointer. */}
-          <span className="dk-src" aria-hidden="true">
-            <b>SIGNAL</b>
-            <i className="dk-sock" />
-          </span>
-          <span className="dk-wire" aria-hidden="true">
-            <svg viewBox="0 0 100 30" preserveAspectRatio="none">
-              <path className="dk-ghost" d="M0 0C0 30 100 30 100 0" />
-              <path className="dk-shade" d="M0 0C0 30 100 30 100 0" />
-              <path className="dk-cable" d="M0 0C0 30 100 30 100 0" />
-            </svg>
-            <i className="dk-plug" />
-          </span>
           {items.map((item, i) => (
             <Fragment key={item.key}>
               {item.href && i > 0 && !items[i - 1].href && <i aria-hidden="true" className="dk-sep" />}

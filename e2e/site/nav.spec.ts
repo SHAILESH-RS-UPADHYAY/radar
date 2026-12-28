@@ -1,4 +1,4 @@
-// The dashboard's navigation. A laptop or a tablet gets the deck, in five looks that take turns: a patch bay, a
+// The dashboard's navigation. A laptop or a tablet gets the deck, in four looks that take turns: a
 // honeycomb, a row of counters, hanging signs and a rail of scopes. A phone gets five sections at the bottom, in four
 // looks, and MORE for what that bar has no room for. A look changes when a section is opened, and by itself once
 // nobody has touched the page for four minutes. Under the top bar, the status readouts: one line on a phone, one
@@ -9,7 +9,7 @@ import { pages, world } from './world';
 
 test.use({ api: world });
 
-const DECKS = ['patch', 'hive', 'odo', 'tags', 'rail'] as const;
+const DECKS = ['hive', 'odo', 'tags', 'rail'] as const;
 const BARS = ['horizon', 'tags', 'scope', 'dossier'] as const;
 /** The bar's look after each change of section, from a fresh page: twelve turns, then round again. */
 const BAR_TURNS = [
@@ -232,7 +232,7 @@ test('each change of section hands the bar to its next look: the horizon every o
 // a keyboard and of a screen reader on every change of section.
 for (const [width, height, kind, name, next] of [
   [360, 748, 'bar', /VAULT/, 'tags'],
-  [1366, 768, 'deck', /THE VAULT/, 'hive'],
+  [1366, 768, 'deck', /THE VAULT/, 'odo'],
 ] as const)
   test(`at ${width} px the section that was opened keeps the focus while the ${kind} changes look`, async ({
     page,
@@ -248,7 +248,7 @@ for (const [width, height, kind, name, next] of [
 
 for (const [width, height, kind, name, next] of [
   [360, 748, 'bar', /OPS/, 'tags'],
-  [1366, 768, 'deck', /C2 · OPS/, 'hive'],
+  [1366, 768, 'deck', /C2 · OPS/, 'odo'],
 ] as const)
   test(`with motion reduced the ${kind} still changes look when a section is opened, and nothing in it moves`, async ({
     page,
@@ -384,9 +384,9 @@ for (const [width, height] of [
   [1366, 768],
   [1920, 1080],
 ] as const)
-  test(`at ${width} px every section and page is in the deck, whole and apart, in all five looks`, async ({ page }) => {
+  test(`at ${width} px every section and page is in the deck, whole and apart, in all four looks`, async ({ page }) => {
     await open(page, width, height);
-    await expect(root(page)).toHaveAttribute('data-deck', 'patch');
+    await expect(root(page)).toHaveAttribute('data-deck', 'hive');
     // MORE is the phone's: here PREFERENCES has its own place in the top bar.
     await expect(page.getByRole('button', { name: 'More', exact: true })).toBeHidden();
     await expect(page.locator('header').getByRole('link', { name: 'PREFERENCES' })).toBeVisible();
@@ -405,43 +405,20 @@ for (const [width, height] of [
     await expect(nav(page).getByRole('link', { name: /ZERO-DAY/ })).toHaveAttribute('href', '/zero-day');
   });
 
-test("the patch bay's plug sits on the open section's socket, and its box stays inside the cable's run", async ({
-  page,
-}) => {
-  await open(page, 1366, 768);
-  await expect(root(page)).toHaveAttribute('data-deck', 'patch');
-  await settled(page);
-  const at = await nav(page).evaluate((deck) => {
-    const box = (sel: string) => deck.querySelector(sel)!.getBoundingClientRect();
-    const [plug, wire, socket] = [box('.dk-plug'), box('.dk-wire'), box('[aria-current="page"] .dk-sock')];
-    return {
-      // The plug's knob is drawn round the right end of its box.
-      offSocket: Math.abs(plug.right - (socket.left + socket.width / 2)),
-      pastRun: plug.right - wire.right,
-      pastScreen: plug.right - innerWidth,
-    };
-  });
-  expect(at.offSocket).toBeLessThan(3);
-  // A box that reaches past the run reaches past the screen while a section is added: the page then read as 8 px too
-  // wide for a third of a second, which failed the header test two runs in five.
-  expect(at.pastRun).toBeLessThanOrEqual(0.5);
-  expect(at.pastScreen).toBeLessThanOrEqual(0);
-});
-
-test('on a laptop each change of section hands the deck to its next look, and the fifth brings the first one back', async ({
+test('on a laptop each change of section hands the deck to its next look, and the fourth brings the first one back', async ({
   page,
 }) => {
   await open(page, 1366, 768);
   const lit = nav(page).locator('[aria-current="page"]');
-  await expect(root(page)).toHaveAttribute('data-deck', 'patch');
+  await expect(root(page)).toHaveAttribute('data-deck', 'hive');
   await expect(lit).toHaveAccessibleName(/DISCOVERY/);
 
   for (const [name, look] of [
-    [/THE VAULT/, 'hive'],
-    [/OVERCLOCK/, 'odo'],
-    [/C2 · OPS/, 'tags'],
-    [/LEVEL UP/, 'rail'],
-    [/DISCOVERY/, 'patch'],
+    [/THE VAULT/, 'odo'],
+    [/OVERCLOCK/, 'tags'],
+    [/C2 · OPS/, 'rail'],
+    [/LEVEL UP/, 'hive'],
+    [/DISCOVERY/, 'odo'],
   ] as const) {
     await nav(page).getByRole('button', { name }).click();
     await expect(root(page)).toHaveAttribute('data-deck', look);
@@ -451,14 +428,14 @@ test('on a laptop each change of section hands the deck to its next look, and th
   await nav(page)
     .getByRole('button', { name: /DISCOVERY/ })
     .click();
-  await expect(root(page)).toHaveAttribute('data-deck', 'patch');
+  await expect(root(page)).toHaveAttribute('data-deck', 'odo');
   // A page of its own is a change too, and the turns go on when the dashboard is opened again.
   await nav(page)
     .getByRole('link', { name: /ZERO-DAY/ })
     .click();
   await expect(page).toHaveURL(/\/zero-day$/);
   await page.goBack();
-  await expect(root(page)).toHaveAttribute('data-deck', 'hive');
+  await expect(root(page)).toHaveAttribute('data-deck', 'tags');
 });
 
 test('a short wide screen gets the bar, however wide it is', async ({ page }) => {
@@ -500,12 +477,12 @@ test('a deck nobody touches for four minutes takes its next look by itself, and 
 }) => {
   await page.clock.install();
   await open(page, 1366, 768);
-  await expect(root(page)).toHaveAttribute('data-deck', 'patch');
+  await expect(root(page)).toHaveAttribute('data-deck', 'hive');
   await page.clock.fastForward('03:30');
   await page.waitForTimeout(200);
-  await expect(root(page)).toHaveAttribute('data-deck', 'patch');
-  await page.clock.fastForward('01:00');
   await expect(root(page)).toHaveAttribute('data-deck', 'hive');
+  await page.clock.fastForward('01:00');
+  await expect(root(page)).toHaveAttribute('data-deck', 'odo');
 
   // Four and a half minutes after that turn the look is due again. A pointer moved a minute ago: it stays.
   await page.clock.fastForward('03:30');
@@ -513,10 +490,10 @@ test('a deck nobody touches for four minutes takes its next look by itself, and 
   await page.mouse.move(720, 520);
   await page.clock.fastForward('01:00');
   await page.waitForTimeout(200);
-  await expect(root(page)).toHaveAttribute('data-deck', 'hive');
+  await expect(root(page)).toHaveAttribute('data-deck', 'odo');
   // Left alone for four minutes more, it goes on to the next look and to no other.
   await page.clock.fastForward('03:30');
-  await expect(root(page)).toHaveAttribute('data-deck', 'odo');
+  await expect(root(page)).toHaveAttribute('data-deck', 'tags');
 });
 
 test('a bar takes its next look by itself too, but not behind an open sheet and never with motion reduced', async ({
@@ -649,8 +626,8 @@ test('the rail arrives after a click without its card showing for a moment', asy
     };
     watch();
   });
-  // Three changes of section in, the deck is the signs. The next change brings the rail.
-  for (const name of [/OVERCLOCK/, /C2 · OPS/, /LEVEL UP/]) await nav(page).getByRole('button', { name }).click();
+  // Two changes of section in, the deck is the signs. The next change brings the rail.
+  for (const name of [/OVERCLOCK/, /C2 · OPS/]) await nav(page).getByRole('button', { name }).click();
   await expect(root(page)).toHaveAttribute('data-deck', 'tags');
   await nav(page)
     .getByRole('button', { name: /THE VAULT/ })

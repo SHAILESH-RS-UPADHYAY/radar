@@ -153,7 +153,6 @@ describe('text colours', () => {
   // 36%. Each row is something read there: the rule that inks it, the rules that put a shade behind it (none: its own
   // rule does), and the ratio it needs. An icon needs 3:1, and so do the dim zeros a lit counter is padded with.
   const navCss = readFileSync('src/components/dashboard/section-nav.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  const plate = ["[data-deck='patch'] .dk-in"];
   const cell = ["[data-deck='hive'] .dk-lamp::before"];
   const openCell = ["[data-deck='hive'] [aria-current='page'] .dk-lamp::before"];
   const petal = ['& .dk-face::before'];
@@ -161,10 +160,6 @@ describe('text colours', () => {
   const sign = ["[data-bar='tags'] .sec-face"];
   const litSign = ["[data-bar='tags'] [aria-current='page'] .sec-face"];
   const NAV: [what: string, ink: string, grounds: string[], need?: number][] = [
-    ['patch bay: a name', '.dk-it', plate],
-    ['patch bay: an icon and a count', "[data-deck='patch'] :is(.dk-lamp, .dk-ct)", plate],
-    ['patch bay: the open section', "[data-deck='patch'] [aria-current='page'] :is(.dk-face, .dk-lamp, .dk-ct)", plate],
-    ['patch bay: SIGNAL', "[data-deck='patch'] .dk-src", plate],
     ["honeycomb: a cell's icon", "[data-deck='hive'] .dk-lamp", cell, 3],
     ["honeycomb: a cell's count", "[data-deck='hive'] .dk-ct", [...cell, ...petal]],
     ["honeycomb: the open cell's icon", "[data-deck='hive'] [aria-current='page'] .dk-lamp", openCell, 3],

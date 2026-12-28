@@ -3777,3 +3777,38 @@ BACK TO MAYBE undoes the move.
 - Jobs hidden by a filter are still only counted, under HIDDEN BY FILTERS.
 
 Checks: `npm run check` 1389 passed, the site tests 189 passed.
+
+## 2026-12-28: the patch bay is gone, the pointer writes again, and a page at rest stops working
+
+The owner's words: "jo cursor scroll kro to kafi kch likha mathematically rehta tha jo ki ab nhihai fir lag sa kr ta
+hai" and "PATCH BAY ye wala ek dm hata do".
+
+- The patch bay is removed from the laptop's sections. Four looks take turns now: the honeycomb, the counters, the
+  signs and the rail. A page arrives with the honeycomb. The cable, its plug and about 280 lines of styles went with it.
+- The pointer leaves its trail of characters again: on a move, a burst on a click and a streak on a scroll, as it did
+  before 23 December (`0682425` had taken them out). The small block of characters beside a heading stays.
+- The radar on the home page is smaller since 25 December. The owner said it is fine, so it stays.
+
+The lag was measured on the dashboard at 1366 px in Playwright's Chromium, with nothing touched for three seconds.
+
+| state of the page                     | main thread busy | style passes a second |
+| ------------------------------------- | ---------------- | --------------------- |
+| before                                | 41 to 45%        | 118                   |
+| before, every CSS animation paused    | 2%               | 2                     |
+| after, UPLINK as wheel, slot and tape | 5 to 7.5%        | 15 to 21              |
+
+- Thirteen animations never end on that page. Ten of them change only a transform or an opacity and cost nothing at
+  rest. Three made the browser work out the page's styles on every frame:
+  the light under the logo (a background that moved, 14% alone, from September), the late card on the UPLINK wheel (a
+  border that changed colour, 11% alone, from 25 December), and the wax seal of UPLINK's letter slot (a background).
+- The light is a strip that slides by a transform now. The seal's darker wax is a disc whose opacity blinks. The wheel
+  card's edge is a bar, and a timer changes its colour every 750 ms; an opacity inside the turned wheel still cost a
+  pass on 61 frames a second. All three look as they did, and stand still with reduced motion and under the pointer.
+- What is left at rest is the tab icon, which gets ten pictures a second.
+- Scrolling is not faster. 7 of 257 frames took over 34 ms, against 17 of 194 before, and none with the blur behind
+  the sticky bars switched off. The blur is part of the look and this browser draws without a graphics card, so what
+  it costs on a real screen is not known. It stays.
+
+Checks: `npm run check` 1389 passed. The site tests: 187 of 188 in the full run. The one that failed counted three
+clicks to reach the rail, and with four looks it is two; it and the rest of its file passed after that (66 in the
+navigation, UPLINK and logo files).

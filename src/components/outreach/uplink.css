@@ -92,7 +92,7 @@
   overflow: hidden;
   background: var(--card);
   color: var(--type);
-  border-left: 3px solid #1f7a3a;
+  padding-left: 3px;
   clip-path: polygon(6px 0, 100% 0, 100% 100%, 0 100%, 0 6px);
   backface-visibility: hidden;
   transform: rotateX(calc(var(--i) * -45deg)) translateZ(88px);
@@ -106,14 +106,19 @@
 .up-card:is([data-off='2'], [data-off='3']) {
   filter: brightness(0.34);
 }
-.up-card[data-late] {
-  border-left-color: var(--late);
-  animation: up-late 1.5s steps(1) infinite;
+/* A card's left edge is a bar of its own. A late card's bar blinks: UplinkEdge.tsx sets data-dim every 750 ms. */
+.up-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: #1f7a3a;
 }
-@keyframes up-late {
-  50% {
-    border-left-color: #6b560a;
-  }
+.up-card[data-late]::before {
+  background: var(--late);
+}
+[data-dim] .up-card[data-late]::before {
+  background: #6b560a;
 }
 .up-card > b {
   flex: 0 0 31px;
@@ -303,11 +308,22 @@
   background: var(--wax);
   color: #fff;
   font: 700 12px/1 var(--font-mono);
+  isolation: isolate;
+}
+/* The darker wax is a disc under the number, and only its opacity blinks. */
+.up-seal::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 50%;
+  background: #6d2015;
+  opacity: 0;
   animation: up-wax 1.5s steps(1) infinite;
 }
 @keyframes up-wax {
   50% {
-    background: #6d2015;
+    opacity: 1;
   }
 }
 .up-paper {
@@ -344,9 +360,8 @@
     left: auto;
     right: 18px;
     top: 16px;
-    animation: none;
   }
-  & .up-card {
+  & .up-seal::before {
     animation: none;
   }
 }
@@ -355,7 +370,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .up-edge * {
+  .up-edge :is(*, *::before, *::after) {
     animation: none !important;
     transition: none !important;
   }

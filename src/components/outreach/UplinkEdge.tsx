@@ -4,7 +4,7 @@
 // looks take turns: a wheel of the people you wrote to, a letter slot, and a tape of the numbers. Each visit starts with
 // the next one, and it changes with the bar's own looks. At rest it stays in the page's margin, clear of the cards; a
 // pointer or the keyboard opens it. What blinks is a follow-up that is due.
-import { useEffect, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { useApi } from '@/lib/hooks/use-api';
 import type { Entry } from '@/lib/outreach/entry';
@@ -87,10 +87,19 @@ export function UplinkEdge({ turns, onLeave }: { turns: number; onLeave: () => v
   }, [api]);
 
   // The wheel goes on by one card at a time, and stands still under a hand or for someone who asked for less motion.
+  // A late card's edge blinks from here too: one attribute every 750 ms. As an animation inside the turned wheel it
+  // made the browser work out the page's styles on every frame.
+  const edge = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (look !== 'wheel' || held || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const el = edge.current;
     const timer = setInterval(() => !document.hidden && setAt((n) => n + 1), STEP_MS);
-    return () => clearInterval(timer);
+    const blink = setInterval(() => el?.toggleAttribute('data-dim'), 750);
+    return () => {
+      clearInterval(timer);
+      clearInterval(blink);
+      el?.removeAttribute('data-dim');
+    };
   }, [look, held]);
 
   if (!look) return null;
@@ -129,7 +138,7 @@ export function UplinkEdge({ turns, onLeave }: { turns: number; onLeave: () => v
     )),
   );
   return (
-    <div className="up-edge" data-look={look} data-due={due > 0 || undefined}>
+    <div ref={edge} className="up-edge" data-look={look} data-due={due > 0 || undefined}>
       <Link
         href="/outreach"
         onClick={onLeave}
