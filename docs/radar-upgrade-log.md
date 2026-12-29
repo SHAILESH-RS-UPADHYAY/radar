@@ -4018,3 +4018,28 @@ Checks: a test for each, seen to fail first. `npm run check` 1462 passed.
 
 Checks: `npm run check` 1462 passed, and the browser tests of every page, its width, onboarding, the country, HACK, Recon
 and MAYBE.
+
+## 2026-12-30: a plan for JSearch, AI jobs, Recon as its own finder, and Outreach
+
+The owner's words: "JSearch is not running. Fix it.", "AI jobs are not coming.", "Recon is its own job finder, running
+24/7", "Tell me which migrations are pending", and "The Outreach panel is cluttered and hard to understand."
+
+- The plan is `docs/recon-outreach-plan.md`: what was asked, what the code does today with the file and line of each
+  finding, the phases with their tests and proof, the risks, and five decisions that are the owner's.
+- Nothing in `src/` changed and there is no migration. The live server was not read: phase 1 does that.
+- Five findings were new. A second JSearch run on the same day repeats the day's first searches. The key that makes
+  vectors is paced in memory, once per process. Each Recon run takes a unit of the account's plan when `plans` is on.
+  Every deploy deletes the worker and starts it again. `outreach_log` already keeps a key per company.
+- Not proven: that the API's old search address is gone for the owner's key. Its documentation describes
+  `/search-v2` and still lists `/search`, and a request without a key is refused before the path is looked at.
+- A first reading of job sources for AI roles gave six candidates and eight that are left out, each with its reason.
+  They are in the plan under phase 3 and are checked again there.
+- Tools: superpowers was installed and off, and is on. security-guidance is installed. The others were there.
+
+A page test failed here at night. `e2e/site/world.ts` took the day of a follow-up "3 days ago" from UTC, and the page
+counts days where its reader is. From midnight to 05:30 in India the page said "4 DAYS LATE" and the test waited for 3. CI runs in UTC and never saw it. The day is the machine's own now, and the page tests give the browser the time
+zone of the test process. The test failed twice before the change. After it, its file passes in three time zones.
+Commit `18cfbbc`.
+
+Checks: `npm run check` 1462 passed; `node scripts/check-workers.mjs` ok; the site tests 203 of 204 before the fix and
+204 of 204 after it.
