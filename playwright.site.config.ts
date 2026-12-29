@@ -11,7 +11,9 @@ export default defineConfig({
   workers: 2,
   reporter: 'list',
   // The full Chromium, as in the extension's tests: CI installs no other.
-  use: { baseURL: url, channel: 'chromium' },
+  // The page's clock is the test's own: e2e/site/world.ts makes "3 days ago" in this process, and the page counts the
+  // days where its reader is. On Windows the browser ignores TZ and would otherwise keep the machine's zone.
+  use: { baseURL: url, channel: 'chromium', timezoneId: Intl.DateTimeFormat().resolvedOptions().timeZone },
   webServer: [
     { command: 'node e2e/site/backend.mjs', url: `http://127.0.0.1:${BACKEND_PORT}/session` },
     { command: `npx next start -H localhost -p ${PORT}`, url: url + '/manifest.webmanifest', env: SITE_ENV },

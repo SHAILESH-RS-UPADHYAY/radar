@@ -716,7 +716,13 @@ const act = (n: number, kind: string, status: string, over: Row = {}): Row => ({
   ...{ last_reply_at: null, notes: null, tags: [], done_by: 'me', created_at: at(22), updated_at: at(22) },
   ...over,
 });
-const dueOn = (daysAgo: number) => hoursAgo(24 * daysAgo).slice(0, 10);
+// The page counts days where the reader is (dayOf in components/outreach/shared.tsx), so this day is the machine's own
+// too. Taken from UTC it was a day behind from midnight to 05:30 in India, and the page said "4 DAYS LATE" for 3.
+const dueOn = (daysAgo: number) => {
+  const day = new Date();
+  day.setDate(day.getDate() - daysAgo);
+  return day.toLocaleDateString('en-CA');
+};
 export const outreach: Row[] = [
   act(1, 'linkedin_dm', 'sent', {
     ...{ person_name: 'Asha Menon', person_role: 'Engineering Manager', company: 'Acme' },
